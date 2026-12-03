@@ -1,0 +1,18 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/run-create.schema.json",
+  "description": "POST /v1/runs bodies.",
+  "examples": [
+    {
+      "event": "synthetic_hurricane_2017"
+    },
+    {
+      "event": "synthetic_hurricane_2017",
+      "speed": 120,
+      "alpha": 0.1,
+      "start_paused": true
+    }
+  ]
+}

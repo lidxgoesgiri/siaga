@@ -1,0 +1,33 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "sse/action-applied.schema.json",
+  "description": "POST /v1/messages/{message_id}/actions responses (201, or 200 on a replayed key).",
+  "examples": [
+    {
+      "id": "01a2456e-9e57-7000-8000-000000000078",
+      "message_id": "01a2456e-9493-7000-8000-000000000077",
+      "action": "acknowledge",
+      "role": null,
+      "class": null,
+      "at": "2026-12-05T09:00:07.127Z"
+    },
+    {
+      "id": "01a2456e-a0bb-7000-8000-00000000007b",
+      "message_id": "01a2456e-96f7-7000-8000-00000000007a",
+      "action": "assign",
+      "role": "sar",
+      "class": null,
+      "at": "2026-12-05T09:00:07.739Z"
+    },
+    {
+      "id": "01a2456e-ab74-7000-8000-000000000083",
+      "message_id": "01a2456e-a1b0-7000-8000-000000000082",
+      "action": "wrong_class",
+      "role": null,
+      "class": "caution_and_advice",
+      "at": "2026-12-05T09:00:10.484Z"
+    }
+  ]
+}

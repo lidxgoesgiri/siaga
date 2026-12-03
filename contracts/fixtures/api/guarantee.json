@@ -1,0 +1,54 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "sse/guarantee-updated.schema.json",
+  "description": "GET /v1/runs/{run_id}/guarantee.",
+  "examples": [
+    {
+      "alpha": 0.1,
+      "delta": 0.05,
+      "guarantees": [
+        {
+          "score": "s0",
+          "active": true,
+          "alpha": 0.1,
+          "delta": 0.025,
+          "n": 603,
+          "k": 45,
+          "tau": 0.216568,
+          "ucb": 0.098584,
+          "label_source": "dataset",
+          "running_n": 17,
+          "running_missed": 0,
+          "fnr_running": 0.0,
+          "fnr_lcb": 0.0,
+          "fnr_ucb": 0.195064,
+          "alarm": false
+        },
+        {
+          "score": "s1",
+          "active": true,
+          "alpha": 0.1,
+          "delta": 0.025,
+          "n": 201,
+          "k": 11,
+          "tau": 0.271319,
+          "ucb": 0.095809,
+          "label_source": "dataset",
+          "running_n": 6,
+          "running_missed": 0,
+          "fnr_running": 0.0,
+          "fnr_lcb": 0.0,
+          "fnr_ucb": 0.459258,
+          "alarm": false
+        }
+      ],
+      "decided": 127,
+      "queued": 31,
+      "promoted": 1,
+      "audited": 2,
+      "read_share": 0.244094
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/try-message.schema.json",
+  "description": "POST /v1/runs/{run_id}/messages bodies.",
+  "examples": [
+    {
+      "text": "Trapped on the second floor at Bayou Dr, Dickinson, 2 kids with me"
+    }
+  ]
+}

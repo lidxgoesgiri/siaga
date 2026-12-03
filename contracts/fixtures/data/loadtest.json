@@ -1,0 +1,35 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "scenario": "steady",
+  "description": "Fixture: steady load against a local server (synthetic numbers).",
+  "target": "local",
+  "endpoint": "POST /v1/messages",
+  "llm": "off",
+  "tool": {
+    "name": "oha",
+    "version": "fixture"
+  },
+  "duration_s": 60,
+  "requested_rps": 200,
+  "rps": 198.4,
+  "p50_ms": 4.1,
+  "p95_ms": 9.8,
+  "p99_ms": 17.5,
+  "n_requests": 11904,
+  "n_errors": 0,
+  "error_rate": 0.0,
+  "messages_sent": 11904,
+  "decisions_stored": 11904,
+  "lost": 0,
+  "queue_depth_max": 37,
+  "drain_s": 1.2,
+  "machine": {
+    "cpu": "Fixture CPU",
+    "vcpus": 4,
+    "ram_gb": 8,
+    "os": "Linux",
+    "provider": null
+  }
+}

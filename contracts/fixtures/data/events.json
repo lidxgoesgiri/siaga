@@ -1,0 +1,77 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "events": [
+    {
+      "id": "synthetic_hurricane_2017",
+      "name": "Synthetic Hurricane",
+      "year": 2017,
+      "kind": "hurricane",
+      "countries": ["US"],
+      "bbox": {
+        "min_lat": 27.5,
+        "min_lon": -97.9,
+        "max_lat": 31.0,
+        "max_lon": -93.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "synthetic_earthquake_2016",
+      "name": "Synthetic Earthquake",
+      "year": 2016,
+      "kind": "earthquake",
+      "countries": ["EC"],
+      "bbox": {
+        "min_lat": -2.5,
+        "min_lon": -81.1,
+        "max_lat": 1.5,
+        "max_lon": -78.0
+      },
+      "lockbox": false
+    },
+    {
+      "id": "synthetic_flood_2018",
+      "name": "Synthetic Flood",
+      "year": 2018,
+      "kind": "flood",
+      "countries": ["IN"],
+      "bbox": {
+        "min_lat": 8.2,
+        "min_lon": 74.8,
+        "max_lat": 12.8,
+        "max_lon": 77.4
+      },
+      "lockbox": false
+    },
+    {
+      "id": "synthetic_cyclone_2019",
+      "name": "Synthetic Cyclone",
+      "year": 2019,
+      "kind": "cyclone",
+      "countries": ["MZ", "ZW"],
+      "bbox": {
+        "min_lat": -21.5,
+        "min_lon": 32.5,
+        "max_lat": -17.0,
+        "max_lon": 35.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "synthetic_wildfire_2018",
+      "name": "Synthetic Wildfire",
+      "year": 2018,
+      "kind": "wildfire",
+      "countries": ["US"],
+      "bbox": {
+        "min_lat": 38.5,
+        "min_lon": -122.5,
+        "max_lat": 40.5,
+        "max_lon": -120.5
+      },
+      "lockbox": true
+    }
+  ]
+}

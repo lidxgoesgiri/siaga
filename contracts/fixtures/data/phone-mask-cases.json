@@ -1,0 +1,93 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "mask": "[phone]",
+  "cases": [
+    {
+      "input": "Call 0812-3456-7890 now",
+      "expected": "Call [phone] now",
+      "why": "Indonesian mobile number with hyphens."
+    },
+    {
+      "input": "Stuck on the roof, call (713) 555-0123",
+      "expected": "Stuck on the roof, call [phone]",
+      "why": "US number with the area code in parentheses."
+    },
+    {
+      "input": "Text +1-281-555-0147 if you see her",
+      "expected": "Text [phone] if you see her",
+      "why": "International format with a leading plus."
+    },
+    {
+      "input": "My number is 08123456789.",
+      "expected": "My number is [phone].",
+      "why": "No separators; the full stop after it stays."
+    },
+    {
+      "input": "Reach us at +62 812 3456 7890 or 021-555-0199",
+      "expected": "Reach us at [phone] or [phone]",
+      "why": "Spaces inside a number, and two numbers in one message."
+    },
+    {
+      "input": "Call 713.555.0188 for a boat",
+      "expected": "Call [phone] for a boat",
+      "why": "Dots as separators."
+    },
+    {
+      "input": "Chat on wa.me/6281234567890 please",
+      "expected": "Chat on wa.me/[phone] please",
+      "why": "A number inside a link is masked too."
+    },
+    {
+      "input": "Help\n0812-3456-7890\nthank you",
+      "expected": "Help\n[phone]\nthank you",
+      "why": "Line breaks are not separators."
+    },
+    {
+      "input": "Call 0812 3456 7890 0813 1111 2222",
+      "expected": "Call [phone]",
+      "why": "Numbers separated only by spaces merge into one masked run: masking too much is safer than leaking."
+    },
+    {
+      "input": "Tolong, banjir setinggi dada di Jl. Melati 12, hubungi 0857 1234 5678",
+      "expected": "Tolong, banjir setinggi dada di Jl. Melati 12, hubungi [phone]",
+      "why": "A house number before a comma stays."
+    },
+    {
+      "input": "Call (021) 5550199 or 555-0123",
+      "expected": "Call [phone] or 555-0123",
+      "why": "A 7-digit local number has fewer than 9 digits, so it stays."
+    },
+    {
+      "input": "1000 homes without power in zip 77002",
+      "expected": "1000 homes without power in zip 77002",
+      "why": "Counts and zip codes have fewer than 9 digits."
+    },
+    {
+      "input": "Rain since 08/27/2017, shelter opens at 10:30",
+      "expected": "Rain since 08/27/2017, shelter opens at 10:30",
+      "why": "Slashes and colons are not separators, so dates and times stay."
+    },
+    {
+      "input": "Category 4 hurricane, 130 mph winds, 30,000 evacuated",
+      "expected": "Category 4 hurricane, 130 mph winds, 30,000 evacuated",
+      "why": "Commas are not separators; no run reaches 9 digits."
+    },
+    {
+      "input": "Flood season 2017-2018 was the worst",
+      "expected": "Flood season 2017-2018 was the worst",
+      "why": "8 digits: a year range stays."
+    },
+    {
+      "input": "Ref AB123456789 and 123456789xyz",
+      "expected": "Ref AB123456789 and 123456789xyz",
+      "why": "Digits joined to letters are part of a code."
+    },
+    {
+      "input": "Already masked: [phone]",
+      "expected": "Already masked: [phone]",
+      "why": "Masking is idempotent."
+    }
+  ]
+}

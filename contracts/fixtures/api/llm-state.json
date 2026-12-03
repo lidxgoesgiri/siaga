@@ -1,0 +1,23 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "sse/llm-state.schema.json",
+  "description": "PUT /v1/runs/{run_id}/llm responses.",
+  "examples": [
+    {
+      "mode": "on",
+      "breaker": "closed",
+      "reason": null,
+      "quota_left": 20,
+      "resets_at": "2026-12-06T00:00:00.000Z"
+    },
+    {
+      "mode": "simulated_down",
+      "breaker": "open",
+      "reason": "simulated",
+      "quota_left": 0,
+      "resets_at": "2026-12-06T00:00:00.000Z"
+    }
+  ]
+}

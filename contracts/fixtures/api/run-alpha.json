@@ -1,0 +1,15 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/run-alpha.schema.json",
+  "description": "PUT /v1/runs/{run_id}/alpha bodies.",
+  "examples": [
+    {
+      "alpha": 0.02
+    },
+    {
+      "alpha": 0.1
+    }
+  ]
+}
