@@ -1,0 +1,45 @@
+name: ml
+
+# The tests validate every committed data file, so changes to data folders run them too.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ml/**"
+      - "contracts/**"
+      - "data/**"
+      - "eval/**"
+      - "frontend/public/data/**"
+      - "loadtest/results/**"
+      - "ruff.toml"
+      - ".github/workflows/ml.yml"
+  pull_request:
+    paths:
+      - "ml/**"
+      - "contracts/**"
+      - "data/**"
+      - "eval/**"
+      - "frontend/public/data/**"
+      - "loadtest/results/**"
+      - "ruff.toml"
+      - ".github/workflows/ml.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest

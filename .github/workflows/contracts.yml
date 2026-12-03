@@ -1,0 +1,40 @@
+name: contracts
+
+# Data files live in several folders, so this runs on every change.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  data:
+    name: data files and fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      # Every file under data/, eval/, frontend/public/data/, loadtest/results/ and
+      # contracts/fixtures/ against its schema; fixtures or -dirty commits in the first four fail.
+      - name: Validate data files (production mode)
+        run: uv run contracts/tools/validate.py --production
+      - name: Fixtures match their generator
+        run: uv run contracts/tools/make_fixtures.py --check
+      - name: Lint the contract tools
+        run: uvx ruff check contracts/tools && uvx ruff format --check contracts/tools
+
+  specs:
+    name: OpenAPI and AsyncAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Lint OpenAPI
+        working-directory: contracts
+        run: npx --yes @redocly/cli@2.87.0 lint openapi.yaml
+      - name: Validate AsyncAPI
+        run: npx --yes @asyncapi/cli@6.3.1 validate contracts/asyncapi.yaml
