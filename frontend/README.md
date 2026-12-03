@@ -17,6 +17,8 @@ Run them in `frontend/`.
 | `pnpm lint` | Lints with oxlint. |
 | `pnpm typecheck` | Type-checks the app, the tests and the build code. |
 | `pnpm test` | Runs the tests once. |
+| `pnpm gen:contract` | Regenerates `src/contract/generated.ts` from `contracts/schemas/`. |
+| `pnpm check:contract` | Fails when `src/contract/generated.ts` differs from what the schemas give. |
 
 `dist/` is a static single-page app. Its host must rewrite unknown paths to `/index.html`, so that `/console` opens directly.
 
@@ -28,8 +30,9 @@ Run them in `frontend/`.
 | `src/shared/` | Design tokens (`styles/tokens.css`), motion tokens and `useMotionPreference()` (`motion/`), API config (`api/`), `cn()` (`lib/`). shadcn components go in `ui/`. | landing and console |
 | `src/landing/` | The landing page at `/`, part of the main chunk. | router |
 | `src/console/` | The operations console at `/console`, a chunk of its own. | router, only through `loadConsolePage()` |
-| `src/contract/` | Types generated from `contracts/schemas/`. Do not edit by hand. | landing and console |
+| `src/contract/` | Contract types. `generated.ts` comes from `contracts/schemas/` (do not edit it by hand); `index.ts` adds the SSE event map and `parseRecording()` for recorded runs. Import from `@/contract`. | landing and console |
 | `build/` | Build-time code: the fixture guard. | `vite.config.ts` |
+| `scripts/` | `gen-contract.mjs`, the generator behind `pnpm gen:contract`. | `package.json` |
 | `public/` | Files copied unchanged into `dist/`. | |
 
 Never import the console statically. Load it with `loadConsolePage()` from `@/console`, so the console and MapLibre stay out of the landing page's JavaScript.
