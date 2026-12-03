@@ -1,0 +1,16 @@
+[package]
+name = "siaga-llm"
+description = "LLM extraction and doubt-band promotion through OpenRouter, behind a circuit breaker and quotas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+siaga-contract.workspace = true
+siaga-core.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

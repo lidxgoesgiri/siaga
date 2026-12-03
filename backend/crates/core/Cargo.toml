@@ -1,0 +1,16 @@
+[package]
+name = "siaga-core"
+description = "Siaga core: embedding, classifier scores, the certified gate, and the traits for LLM extraction, geocoding and incident clustering."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+siaga-contract.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
