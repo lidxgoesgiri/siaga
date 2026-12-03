@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/shared/guarantee-state.schema.json",
+  "title": "GuaranteeState",
+  "description": "One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "score",
+    "active",
+    "alpha",
+    "delta",
+    "n",
+    "k",
+    "tau",
+    "ucb",
+    "label_source",
+    "running_n",
+    "running_missed",
+    "fnr_running",
+    "fnr_lcb",
+    "fnr_ucb",
+    "alarm"
+  ],
+  "properties": {
+    "score": {
+      "$ref": "../common.schema.json#/$defs/ScoreName"
+    },
+    "active": {
+      "description": "Certifiable at this alpha, hence part of the gate value.",
+      "type": "boolean"
+    },
+    "alpha": {
+      "$ref": "../common.schema.json#/$defs/Alpha"
+    },
+    "delta": {
+      "description": "Delta of this guarantee (overall delta / 2).",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "n": {
+      "description": "Calibration messages the score guards.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "k": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "tau": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ucb": {
+      "description": "Calibrated Clopper-Pearson upper bound; at most alpha when active.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "label_source": {
+      "type": "string",
+      "enum": [
+        "dataset",
+        "audit"
+      ]
+    },
+    "running_n": {
+      "description": "Labeled guarded messages seen so far in this run.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "running_missed": {
+      "description": "Of those, how many the gate left below the line. An LLM promotion does not undo a miss: the guarantee is a property of the gate.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "fnr_running": {
+      "description": "running_missed / running_n; null while running_n is 0.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "fnr_lcb": {
+      "description": "Clopper-Pearson lower bound of the running miss rate.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "fnr_ucb": {
+      "description": "Clopper-Pearson upper bound of the running miss rate, shown as uncertainty.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "alarm": {
+      "description": "fnr_lcb > alpha.",
+      "type": "boolean"
+    }
+  }
+}

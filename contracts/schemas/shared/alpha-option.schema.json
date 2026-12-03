@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/shared/alpha-option.schema.json",
+  "title": "AlphaOption",
+  "description": "One stop of the alpha dial. Selectable when at least one guarantee is certifiable at this alpha; a guarantee that is not certifiable is left out of the gate value at this alpha. A disabled stop stays focusable and shows reason.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["alpha", "selectable", "reason", "entries"],
+  "properties": {
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "selectable": { "type": "boolean" },
+    "reason": { "description": "Why the stop is disabled; null when selectable.", "type": ["string", "null"], "minLength": 1 },
+    "entries": {
+      "description": "Calibration entries for s0 and s1 at this alpha.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "calibration-entry.schema.json" }
+    }
+  }
+}

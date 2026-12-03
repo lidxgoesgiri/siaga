@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/recording-header.schema.json",
+  "title": "RecordingHeader",
+  "description": "First line of a run recording (NDJSON), e.g. frontend/public/data/recorded-run.ndjson. Every following line is an SSE envelope with at_ms set. The client plays it through the same adapter as the live stream and labels every card fallback.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "commit", "generated_at", "fixture", "event", "run_id", "speed", "alpha", "recorded_at", "note"],
+  "properties": {
+    "kind": { "type": "string", "const": "recording" },
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+    "run_id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "speed": { "type": "number", "minimum": 1, "maximum": 600 },
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "recorded_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "note": { "type": ["string", "null"], "minLength": 1 }
+  }
+}

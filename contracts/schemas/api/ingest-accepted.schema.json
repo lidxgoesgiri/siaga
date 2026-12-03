@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/ingest-accepted.schema.json",
+  "title": "IngestAccepted",
+  "description": "202 response of POST /v1/messages. ids follow the request order; a duplicate maps to the id of the message already stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["accepted", "duplicates", "ids"],
+  "properties": {
+    "accepted": { "description": "New messages queued for the gate.", "type": "integer", "minimum": 0 },
+    "duplicates": { "type": "integer", "minimum": 0 },
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "../common.schema.json#/$defs/Uuid" }
+    }
+  }
+}

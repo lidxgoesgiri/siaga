@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/health.schema.json",
+  "title": "Health",
+  "description": "GET /healthz: the process is up. Never touches the database, so it can wake a sleeping instance cheaply.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "version", "commit"],
+  "properties": {
+    "status": { "type": "string", "const": "ok" },
+    "version": { "type": "string", "minLength": 1 },
+    "commit": { "description": "Commit the binary was built from; null when unknown.", "type": ["string", "null"], "minLength": 1 }
+  }
+}

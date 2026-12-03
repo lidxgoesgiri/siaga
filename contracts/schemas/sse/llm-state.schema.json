@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/llm-state.schema.json",
+  "title": "LlmState",
+  "description": "Payload of llm.state (sent when it changes) and the response of PUT /v1/runs/{id}/llm. The gate never depends on it: with the breaker open, messages are still gated and only extraction stops.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mode", "breaker", "reason", "quota_left", "resets_at"],
+  "properties": {
+    "mode": {
+      "description": "simulated_down is the console's \"simulate LLM down\" switch; it opens the breaker for this run.",
+      "type": "string",
+      "enum": ["on", "simulated_down"]
+    },
+    "breaker": { "type": "string", "enum": ["closed", "open"] },
+    "reason": {
+      "description": "Why the breaker is open; null while closed.",
+      "oneOf": [{ "type": "string", "enum": ["simulated", "quota", "errors", "auth"] }, { "type": "null" }]
+    },
+    "quota_left": { "description": "LLM calls this run may still make (the smaller of the run and daily quotas); null when unknown.", "type": ["integer", "null"], "minimum": 0 },
+    "resets_at": { "description": "When the daily quota resets (00:00 UTC); null when not limited.", "oneOf": [{ "$ref": "../common.schema.json#/$defs/Timestamp" }, { "type": "null" }] }
+  }
+}

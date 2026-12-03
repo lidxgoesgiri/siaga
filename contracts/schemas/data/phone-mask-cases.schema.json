@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/phone-mask-cases.schema.json",
+  "title": "PhoneMaskCases",
+  "description": "Shared test vectors for phone-number masking. The Python data scripts and the Rust server must both turn every input into its expected output, so the UI, logs and committed data agree. Rule: candidates are the leftmost-first, non-overlapping matches of \\+?\\(?[0-9][0-9 ().-]*[0-9] (ASCII digits; the only separators are space, dot, hyphen and parentheses). A candidate becomes [phone] when it holds at least 9 digits and neither neighbouring character is an ASCII letter, digit or underscore. Masking is idempotent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commit",
+    "generated_at",
+    "fixture",
+    "mask",
+    "cases"
+  ],
+  "properties": {
+    "commit": {
+      "$ref": "../common.schema.json#/$defs/CommitSha"
+    },
+    "generated_at": {
+      "$ref": "../common.schema.json#/$defs/Timestamp"
+    },
+    "fixture": {
+      "type": "boolean"
+    },
+    "mask": {
+      "type": "string",
+      "const": "[phone]"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "title": "PhoneMaskCase",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input",
+          "expected",
+          "why"
+        ],
+        "properties": {
+          "input": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

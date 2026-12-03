@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/ingest-request.schema.json",
+  "title": "IngestRequest",
+  "description": "POST /v1/messages body: one message, or a batch of at most 500. Each message is at most 4 KB of UTF-8 and the whole body at most 1 MB (413 otherwise). A message identical to one already in the run (hash of source, text and sent_at) is not processed twice.",
+  "oneOf": [
+    { "$ref": "#/$defs/IngestMessage" },
+    {
+      "title": "IngestBatch",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messages"],
+      "properties": {
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/IngestMessage" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "IngestMessage": {
+      "title": "IngestMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "source", "text", "sent_at"],
+      "properties": {
+        "run_id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+        "source": { "description": "Sender system, e.g. webhook.", "type": "string", "minLength": 1, "maxLength": 64 },
+        "external_id": { "description": "Id at the source, if any.", "type": "string", "minLength": 1, "maxLength": 128 },
+        "text": { "description": "At most 4096 bytes of UTF-8 (enforced by the server).", "type": "string", "minLength": 1, "maxLength": 4096 },
+        "sent_at": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+      }
+    }
+  }
+}

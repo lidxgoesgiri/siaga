@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/message-detail.schema.json",
+  "title": "MessageDetail",
+  "description": "GET /v1/messages/{id}: the card with its decision receipt, class probabilities and action history.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["card", "receipt", "probs", "run_id", "source", "external_id", "sent_at", "actions"],
+  "properties": {
+    "card": { "$ref": "../shared/card.schema.json" },
+    "receipt": { "$ref": "../shared/receipt.schema.json" },
+    "probs": { "$ref": "../common.schema.json#/$defs/ClassProbabilities" },
+    "run_id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "source": { "type": "string", "minLength": 1 },
+    "external_id": { "description": "Id at the source, e.g. the tweet id; null when the source gave none.", "type": ["string", "null"], "minLength": 1 },
+    "sent_at": { "description": "Original send time at the source.", "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "actions": {
+      "description": "Oldest first.",
+      "type": "array",
+      "items": { "$ref": "../sse/action-applied.schema.json" }
+    }
+  }
+}

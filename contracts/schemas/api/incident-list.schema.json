@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/incident-list.schema.json",
+  "title": "IncidentList",
+  "description": "GET /v1/runs/{id}/incidents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["incidents"],
+  "properties": {
+    "incidents": {
+      "type": "array",
+      "items": { "$ref": "../sse/incident-upserted.schema.json" }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/message-decided.schema.json",
+  "title": "MessageDecided",
+  "description": "Payload of message.decided, sent once for every message the gate decides. A client that keeps only the queue counts below-line messages into the summary by class.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text", "t", "received_at", "s0", "s1", "g", "passed", "class", "origin", "audit", "receipt"],
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "text": { "description": "Text with phone numbers replaced by [phone].", "type": "string", "minLength": 1 },
+    "t": { "description": "Same meaning as Card.t.", "type": "number", "minimum": 0 },
+    "received_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "s0": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "s1": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "g": { "type": "number", "minimum": 0 },
+    "passed": { "type": "boolean" },
+    "class": { "$ref": "../common.schema.json#/$defs/HumaidClass" },
+    "origin": { "$ref": "../common.schema.json#/$defs/Origin" },
+    "audit": { "type": "boolean" },
+    "receipt": { "$ref": "../shared/receipt.schema.json" }
+  }
+}

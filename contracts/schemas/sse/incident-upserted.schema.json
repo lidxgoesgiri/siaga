@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/incident-upserted.schema.json",
+  "title": "Incident",
+  "description": "Payload of incident.upserted, sent whenever an incident changes, and an item of GET /v1/runs/{id}/incidents. The map marker is red while open_urgent > 0 and grey otherwise.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "lat", "lon", "place", "count", "priority", "open_urgent", "message_ids", "first_at", "last_at"],
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+    "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+    "place": { "description": "Geocoded place name; null when the location is uncertain.", "type": ["string", "null"], "minLength": 1 },
+    "count": { "description": "Unique reports (echoes of the same report count once).", "type": "integer", "minimum": 1 },
+    "priority": {
+      "description": "urgent when the incident holds at least one message above the line.",
+      "type": "string",
+      "enum": ["urgent", "normal"]
+    },
+    "open_urgent": { "description": "Urgent cards of this incident not yet actioned.", "type": "integer", "minimum": 0 },
+    "message_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/Uuid" }
+    },
+    "first_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "last_at": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+  }
+}

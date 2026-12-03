@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run-llm.schema.json",
+  "title": "SetLlm",
+  "description": "PUT /v1/runs/{id}/llm body: turn the LLM on, or simulate it being down for this run.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mode"],
+  "properties": {
+    "mode": { "type": "string", "enum": ["on", "simulated_down"] }
+  }
+}

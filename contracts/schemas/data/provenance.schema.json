@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/provenance.schema.json",
+  "title": "Provenance",
+  "description": "Minimum every committed data or result file carries. Used for JSON files that have no schema of their own in contracts/schema-map.json.",
+  "type": "object",
+  "required": ["commit", "generated_at", "fixture"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": {
+      "description": "true only for development fixtures; a production build fails when one ships.",
+      "type": "boolean"
+    }
+  }
+}

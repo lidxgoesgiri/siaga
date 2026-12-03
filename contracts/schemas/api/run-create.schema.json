@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run-create.schema.json",
+  "title": "RunCreate",
+  "description": "POST /v1/runs body. The run starts playing unless start_paused is true (load tests use that and send their own messages).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event"],
+  "properties": {
+    "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+    "speed": { "type": "number", "minimum": 1, "maximum": 600, "default": 60 },
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha", "default": 0.05 },
+    "start_paused": { "type": "boolean", "default": false }
+  }
+}

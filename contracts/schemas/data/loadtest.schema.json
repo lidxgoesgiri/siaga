@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/loadtest.schema.json",
+  "title": "LoadtestResult",
+  "description": "loadtest/results/<scenario>.json: one oha run against POST /v1/messages, with the machine it ran on. The README and the landing only show numbers from these files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "scenario", "description", "target", "endpoint", "llm", "tool", "duration_s", "requested_rps", "rps", "p50_ms", "p95_ms", "p99_ms", "n_requests", "n_errors", "error_rate", "messages_sent", "decisions_stored", "lost", "queue_depth_max", "drain_s", "machine"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "scenario": { "description": "Known values: steady, spike_10x, spike_10x_llm_off.", "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "description": { "type": "string", "minLength": 1 },
+    "target": { "description": "Where the server ran.", "type": "string", "enum": ["local", "render"] },
+    "endpoint": { "type": "string", "minLength": 1 },
+    "llm": { "description": "Whether LLM extraction was on during the run.", "type": "string", "enum": ["on", "off"] },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "duration_s": { "type": "number", "exclusiveMinimum": 0 },
+    "requested_rps": { "description": "Rate asked of the load tool; null for an open-loop run.", "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "rps": { "description": "Achieved successful requests per second.", "type": "number", "minimum": 0 },
+    "p50_ms": { "type": "number", "minimum": 0 },
+    "p95_ms": { "type": "number", "minimum": 0 },
+    "p99_ms": { "type": "number", "minimum": 0 },
+    "n_requests": { "type": "integer", "minimum": 0 },
+    "n_errors": { "type": "integer", "minimum": 0 },
+    "error_rate": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "messages_sent": { "type": "integer", "minimum": 0 },
+    "decisions_stored": { "description": "Decisions in the database after the queue drained; null if not counted.", "type": ["integer", "null"], "minimum": 0 },
+    "lost": { "description": "messages_sent minus decisions_stored (deduplicated); null if not counted.", "type": ["integer", "null"], "minimum": 0 },
+    "queue_depth_max": { "type": ["integer", "null"], "minimum": 0 },
+    "drain_s": { "description": "Seconds from the end of the load until the job queue was empty.", "type": ["number", "null"], "minimum": 0 },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "vcpus", "ram_gb", "os", "provider"],
+      "properties": {
+        "cpu": { "type": "string", "minLength": 1 },
+        "vcpus": { "type": "number", "exclusiveMinimum": 0 },
+        "ram_gb": { "type": "number", "exclusiveMinimum": 0 },
+        "os": { "type": "string", "minLength": 1 },
+        "provider": { "description": "Hosting provider and plan, or null for a local machine.", "type": ["string", "null"], "minLength": 1 }
+      }
+    }
+  }
+}

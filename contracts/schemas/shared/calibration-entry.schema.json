@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/shared/calibration-entry.schema.json",
+  "title": "CalibrationEntry",
+  "description": "Calibrated threshold for one score at one alpha. tau is the largest threshold whose Clopper-Pearson upper bound U(k, n) at 1 - delta stays at or below alpha. When no threshold qualifies (for example n is too small), certifiable is false, tau, k, ucb and read_share are null and reason says why.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["score", "alpha", "delta", "n", "k", "tau", "ucb", "certifiable", "reason", "read_share"],
+  "properties": {
+    "score": { "$ref": "../common.schema.json#/$defs/ScoreName" },
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "delta": { "description": "Delta used for this score (overall delta / 2).", "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+    "n": { "description": "Calibration messages the score guards (P0 for s0, requests for s1).", "type": "integer", "minimum": 0 },
+    "k": { "description": "Guarded messages scoring below tau.", "type": ["integer", "null"], "minimum": 0 },
+    "tau": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "ucb": { "description": "Clopper-Pearson upper bound on the miss rate at tau.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "certifiable": { "type": "boolean" },
+    "reason": {
+      "description": "Plain-English reason when certifiable is false; null otherwise.",
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "read_share": {
+      "description": "Share of all calibration messages with this score at or above tau.",
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

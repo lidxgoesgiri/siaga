@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/try-message-accepted.schema.json",
+  "title": "TryMessageAccepted",
+  "description": "202 response of POST /v1/runs/{id}/messages.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id"],
+  "properties": {
+    "id": { "description": "Message id; watch the stream for message.decided with this id.", "$ref": "../common.schema.json#/$defs/Uuid" }
+  }
+}

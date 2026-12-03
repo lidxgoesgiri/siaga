@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/replay-corpus.schema.json",
+  "title": "ReplayCorpus",
+  "description": "data/replay/<event>.json: every labeled message of one event in original order, replayed by the server through the real pipeline. Dataset labels feed the online monitor (label source: dataset).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "event", "event_name", "model_id", "start_at", "messages"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+    "event_name": { "type": "string", "minLength": 1 },
+    "model_id": { "description": "Model and calibration to replay this event with (trained without it).", "type": "string", "minLength": 1 },
+    "start_at": { "description": "Timestamp of the first message.", "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ReplayMessage" }
+    }
+  },
+  "$defs": {
+    "ReplayMessage": {
+      "title": "ReplayMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "t", "label", "is_p0", "split"],
+      "properties": {
+        "id": { "$ref": "../common.schema.json#/$defs/TweetId" },
+        "text": { "description": "Text with phone numbers replaced by [phone].", "type": "string", "minLength": 1 },
+        "t": { "description": "Seconds since start_at, from the tweet id timestamp; non-decreasing.", "type": "number", "minimum": 0 },
+        "label": { "$ref": "../common.schema.json#/$defs/HumaidClass" },
+        "is_p0": { "type": "boolean" },
+        "split": { "type": "string", "enum": ["train", "dev", "test"] }
+      }
+    }
+  }
+}

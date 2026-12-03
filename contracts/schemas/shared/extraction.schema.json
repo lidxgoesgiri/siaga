@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/shared/extraction.schema.json",
+  "title": "Extraction",
+  "description": "Structured fields the LLM extracted from a queued message. When status is not ok the fields are empty or null and the card shows \"no extraction\" with the status as the reason. Extraction never lowers a message's priority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "needs", "location", "people", "urgency", "contact", "summary", "origin", "model"],
+  "properties": {
+    "status": { "$ref": "#/$defs/ExtractionStatus" },
+    "needs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/Need" }
+    },
+    "location": { "description": "Place as written in the message.", "type": ["string", "null"], "minLength": 1 },
+    "people": { "description": "Number of people mentioned.", "type": ["integer", "null"], "minimum": 0 },
+    "urgency": { "oneOf": [{ "$ref": "#/$defs/Urgency" }, { "type": "null" }] },
+    "contact": { "description": "The message contains a way to reach someone.", "type": ["boolean", "null"] },
+    "summary": { "description": "One sentence.", "type": ["string", "null"], "minLength": 1 },
+    "origin": { "description": "cache = extracted during the build; live = extracted now.", "$ref": "../common.schema.json#/$defs/Origin" },
+    "model": { "description": "LLM model id that answered; null when no call was made.", "type": ["string", "null"], "minLength": 1 }
+  },
+  "$defs": {
+    "ExtractionStatus": {
+      "title": "ExtractionStatus",
+      "description": "ok; failed = invalid output after retries; quota = a call limit was reached; breaker = the circuit breaker is open (including simulated LLM down).",
+      "type": "string",
+      "enum": ["ok", "failed", "quota", "breaker"]
+    },
+    "Need": {
+      "title": "Need",
+      "type": "string",
+      "enum": ["rescue", "medical", "food", "water", "shelter", "evacuation", "power", "transport", "missing_person", "other"]
+    },
+    "Urgency": {
+      "title": "Urgency",
+      "type": "string",
+      "enum": ["high", "medium", "low"]
+    }
+  }
+}

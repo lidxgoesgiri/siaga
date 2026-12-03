@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run-speed.schema.json",
+  "title": "SetSpeed",
+  "description": "PUT /v1/runs/{id}/speed body.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["speed"],
+  "properties": {
+    "speed": { "type": "number", "minimum": 1, "maximum": 600 }
+  }
+}

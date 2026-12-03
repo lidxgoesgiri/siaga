@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/guarantee-updated.schema.json",
+  "title": "GuaranteeUpdated",
+  "description": "Payload of guarantee.updated (at most 4 times per second) and the response of GET /v1/runs/{id}/guarantee: both guarantees plus the run's read load.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["alpha", "delta", "guarantees", "decided", "queued", "promoted", "audited", "read_share"],
+  "properties": {
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "delta": { "description": "Overall delta; each guarantee uses delta / 2.", "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+    "guarantees": {
+      "description": "Exactly two: s0 (combined P0) first, then s1 (requests).",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "../shared/guarantee-state.schema.json" }
+    },
+    "decided": { "type": "integer", "minimum": 0 },
+    "queued": { "description": "Messages above the line, promoted ones included.", "type": "integer", "minimum": 0 },
+    "promoted": { "type": "integer", "minimum": 0 },
+    "audited": { "type": "integer", "minimum": 0 },
+    "read_share": { "description": "queued / decided; null while nothing is decided.", "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+  }
+}

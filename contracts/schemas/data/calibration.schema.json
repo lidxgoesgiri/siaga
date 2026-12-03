@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/calibration.schema.json",
+  "title": "Calibration",
+  "description": "data/calibration/<model_id>.json: thresholds per alpha and per score with Clopper-Pearson upper bounds (fixed-sequence scan at delta/2 per score), plus calibration score histograms. Written by ml/, read by the server and the landing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "model_id", "version", "delta", "alphas", "calibrated_on", "n_calibration", "entries", "histograms"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "model_id": { "description": "Model whose scores were calibrated (matches data/models/<model_id>.json).", "type": "string", "minLength": 1 },
+    "version": { "description": "Threshold version written into every decision receipt.", "type": "string", "minLength": 1 },
+    "delta": { "description": "Overall delta; each score uses delta/2.", "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+    "alphas": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/Alpha" }
+    },
+    "calibrated_on": {
+      "description": "Events whose dev split formed the calibration set.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "../common.schema.json#/$defs/EventId" }
+    },
+    "n_calibration": { "description": "Calibration messages of all classes.", "type": "integer", "minimum": 1 },
+    "entries": {
+      "description": "One entry per alpha and score.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "../shared/calibration-entry.schema.json" }
+    },
+    "histograms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["s0", "s1"],
+      "properties": {
+        "s0": { "$ref": "#/$defs/ScoreHistogram" },
+        "s1": { "$ref": "#/$defs/ScoreHistogram" }
+      }
+    }
+  },
+  "$defs": {
+    "ScoreHistogram": {
+      "title": "ScoreHistogram",
+      "description": "Calibration score histogram. positive = messages the score guards (P0 for s0, requests for s1); negative = all other calibration messages.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bin_edges", "positive", "negative"],
+      "properties": {
+        "bin_edges": {
+          "description": "Ascending edges from 0 to 1; one more item than each count array.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "../common.schema.json#/$defs/Probability" }
+        },
+        "positive": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+        "negative": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }
+      }
+    }
+  }
+}

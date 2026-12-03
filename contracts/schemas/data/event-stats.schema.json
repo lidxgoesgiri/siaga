@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/event-stats.schema.json",
+  "title": "EventStats",
+  "description": "data/stats/<event>.json: labeled tweets per hour and the P0 share of one HumAID event. Hours come from tweet id timestamps.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "event", "event_name", "start_at", "end_at", "n_labeled", "n_p0", "share_p0", "per_class", "hour_labels", "per_hour", "per_hour_p0", "p0_t"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+    "event_name": { "type": "string", "minLength": 1 },
+    "start_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "end_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "n_labeled": { "description": "Labeled tweets in the event (all splits).", "type": "integer", "minimum": 1 },
+    "n_p0": { "type": "integer", "minimum": 0 },
+    "share_p0": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "per_class": { "$ref": "../common.schema.json#/$defs/ClassCounts" },
+    "hour_labels": {
+      "description": "Start of each hour bucket (UTC); same length as per_hour.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+    },
+    "per_hour": {
+      "description": "Labeled tweets per hour bucket.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "per_hour_p0": {
+      "description": "P0 tweets per hour bucket.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "p0_t": {
+      "description": "Seconds since start_at of every P0 tweet, ascending; drives one ring per real P0 message on the landing.",
+      "type": "array",
+      "items": { "type": "number", "minimum": 0 }
+    }
+  }
+}

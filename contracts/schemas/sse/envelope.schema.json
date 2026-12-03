@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/envelope.schema.json",
+  "title": "SseEnvelope",
+  "description": "One event of GET /v1/runs/{id}/stream as JSON. On the wire: `id: <id>`, `event: <event>`, `data: <data as JSON>`. ids increase by one per run; a reconnect with Last-Event-ID replays the missed events from the run log, or sends a fresh queue.snapshot when more than 1,000 were missed. In a recording, at_ms holds milliseconds since the recording started.",
+  "type": "object",
+  "required": ["id", "event", "data"],
+  "properties": {
+    "id": { "type": "integer", "minimum": 1 },
+    "event": { "$ref": "#/$defs/SseEventName" },
+    "data": true,
+    "at_ms": { "type": "number", "minimum": 0 }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    { "properties": { "event": { "const": "run.state" }, "data": { "$ref": "run-state.schema.json" } } },
+    { "properties": { "event": { "const": "queue.snapshot" }, "data": { "$ref": "queue-snapshot.schema.json" } } },
+    { "properties": { "event": { "const": "message.decided" }, "data": { "$ref": "message-decided.schema.json" } } },
+    { "properties": { "event": { "const": "extraction.done" }, "data": { "$ref": "extraction-done.schema.json" } } },
+    { "properties": { "event": { "const": "incident.upserted" }, "data": { "$ref": "incident-upserted.schema.json" } } },
+    { "properties": { "event": { "const": "guarantee.updated" }, "data": { "$ref": "guarantee-updated.schema.json" } } },
+    { "properties": { "event": { "const": "llm.state" }, "data": { "$ref": "llm-state.schema.json" } } },
+    { "properties": { "event": { "const": "action.applied" }, "data": { "$ref": "action-applied.schema.json" } } }
+  ],
+  "$defs": {
+    "SseEventName": {
+      "title": "SseEventName",
+      "type": "string",
+      "enum": [
+        "run.state",
+        "queue.snapshot",
+        "message.decided",
+        "extraction.done",
+        "incident.upserted",
+        "guarantee.updated",
+        "llm.state",
+        "action.applied"
+      ]
+    }
+  }
+}

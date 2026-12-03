@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/try-message.schema.json",
+  "title": "TryMessage",
+  "description": "POST /v1/runs/{id}/messages body (the console's \"Try a message\" box). The text goes through the gate and, quota permitting, to a free LLM provider that may log it. The decision arrives on the run's stream with origin live.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": {
+    "text": { "description": "At most 4096 bytes of UTF-8 (enforced by the server).", "type": "string", "minLength": 1, "maxLength": 4096 }
+  }
+}

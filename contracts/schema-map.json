@@ -1,0 +1,32 @@
+{
+  "$comment": "Where committed JSON files live and which schema each must satisfy. Paths are relative to the repo root, schemas relative to contracts/schemas/. The first matching rule wins. Checked by contracts/tools/validate.py; --production also fails on fixture: true or a -dirty commit under production_roots.",
+  "roots": ["data", "eval", "frontend/public/data", "loadtest/results", "contracts/fixtures"],
+  "production_roots": ["data", "eval", "frontend/public/data", "loadtest/results"],
+  "rules": [
+    { "glob": "data/events.json", "schema": "data/event-catalog.schema.json" },
+    { "glob": "data/stats/*.json", "schema": "data/event-stats.schema.json" },
+    { "glob": "data/models/*.json", "schema": "data/classifier-model.schema.json" },
+    { "glob": "data/calibration/*.json", "schema": "data/calibration.schema.json" },
+    { "glob": "data/replay/*.json", "schema": "data/replay-corpus.schema.json" },
+    { "glob": "data/parity/*.json", "schema": "data/golden-scores.schema.json" },
+    { "glob": "eval/results/loeo.json", "schema": "data/loeo-results.schema.json" },
+    { "glob": "frontend/public/data/hero-sample.json", "schema": "data/hero-sample.schema.json" },
+    { "glob": "frontend/public/data/*.ndjson", "schema": "data/recording-header.schema.json", "lines": "sse/envelope.schema.json" },
+    { "glob": "loadtest/results/*.json", "schema": "data/loadtest.schema.json" },
+
+    { "glob": "contracts/fixtures/data/events.json", "schema": "data/event-catalog.schema.json" },
+    { "glob": "contracts/fixtures/data/event-stats.json", "schema": "data/event-stats.schema.json" },
+    { "glob": "contracts/fixtures/data/model.json", "schema": "data/classifier-model.schema.json" },
+    { "glob": "contracts/fixtures/data/calibration.json", "schema": "data/calibration.schema.json" },
+    { "glob": "contracts/fixtures/data/replay.json", "schema": "data/replay-corpus.schema.json" },
+    { "glob": "contracts/fixtures/data/golden-scores.json", "schema": "data/golden-scores.schema.json" },
+    { "glob": "contracts/fixtures/data/loeo.json", "schema": "data/loeo-results.schema.json" },
+    { "glob": "contracts/fixtures/data/hero-sample.json", "schema": "data/hero-sample.schema.json" },
+    { "glob": "contracts/fixtures/data/loadtest.json", "schema": "data/loadtest.schema.json" },
+    { "glob": "contracts/fixtures/data/phone-mask-cases.json", "schema": "data/phone-mask-cases.schema.json" },
+    { "glob": "contracts/fixtures/sse/*.ndjson", "schema": "data/recording-header.schema.json", "lines": "sse/envelope.schema.json" },
+    { "glob": "contracts/fixtures/api/*.json", "schema": "fixture-collection.schema.json", "examples": true },
+
+    { "glob": "**/*.json", "schema": "data/provenance.schema.json" }
+  ]
+}

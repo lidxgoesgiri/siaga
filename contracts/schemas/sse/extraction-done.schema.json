@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/extraction-done.schema.json",
+  "title": "ExtractionDone",
+  "description": "Payload of extraction.done, sent for every extraction attempt. promoted = true means the LLM judged a below-line message urgent and moved it into the queue; a client without that card fetches GET /v1/messages/{id}.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "status", "needs", "location", "people", "urgency", "contact", "summary", "origin", "model", "promoted"],
+  "properties": {
+    "id": { "description": "Message id.", "$ref": "../common.schema.json#/$defs/Uuid" },
+    "status": { "$ref": "../shared/extraction.schema.json#/$defs/ExtractionStatus" },
+    "needs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "../shared/extraction.schema.json#/$defs/Need" }
+    },
+    "location": { "type": ["string", "null"], "minLength": 1 },
+    "people": { "type": ["integer", "null"], "minimum": 0 },
+    "urgency": { "oneOf": [{ "$ref": "../shared/extraction.schema.json#/$defs/Urgency" }, { "type": "null" }] },
+    "contact": { "type": ["boolean", "null"] },
+    "summary": { "type": ["string", "null"], "minLength": 1 },
+    "origin": { "$ref": "../common.schema.json#/$defs/Origin" },
+    "model": { "type": ["string", "null"], "minLength": 1 },
+    "promoted": { "type": "boolean" }
+  }
+}
