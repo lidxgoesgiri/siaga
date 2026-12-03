@@ -1,0 +1,7 @@
+# Lint settings for openapi.yaml. Run from contracts/:
+#   pnpm --package=@redocly/cli dlx redocly lint openapi.yaml
+extends:
+  - recommended
+rules:
+  info-license: off           # no code licence has been chosen yet (docs/build-log/s0.md)
+  no-server-example.com: off  # localhost is the documented development server

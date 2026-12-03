@@ -1,0 +1,215 @@
+asyncapi: 3.0.0
+info:
+  title: Siaga run stream
+  version: 1.0.0
+  description: |
+    Server-sent events of one replay run: GET /v1/runs/{runId}/stream (see contracts/openapi.yaml).
+    Frozen; change it only through the procedure in contracts/README.md.
+
+    On the wire every event is three SSE fields: `id: <n>`, `event: <name>` and one `data:` line
+    holding the payload as JSON. ids are a per-run sequence that grows by one per event. A client
+    that reconnects with `Last-Event-ID` gets the missed events from the run log, or a fresh
+    queue.snapshot when it missed more than 1,000. A new connection starts with run.state,
+    llm.state, queue.snapshot and guarantee.updated. The server sends an SSE comment every 15 s as
+    a keep-alive.
+
+    The JSON form of one event, used by recordings (frontend/public/data/recorded-run.ndjson) and
+    the mock stream in contracts/fixtures/sse/, is contracts/schemas/sse/envelope.schema.json.
+  externalDocs:
+    description: Schemas and the change procedure
+    url: https://github.com/lidxgoesgiri/siaga/tree/main/contracts
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:8080
+    protocol: http
+    description: Local development (make api).
+  deployed:
+    host: siaga.invalid
+    protocol: https
+    description: The Render web service; its host is known once it is deployed.
+
+channels:
+  runStream:
+    address: /v1/runs/{runId}/stream
+    title: Run stream
+    description: Every event of one run, in order. The client never recomputes the gate.
+    parameters:
+      runId:
+        description: Run id (UUIDv7) from POST /v1/runs.
+    messages:
+      runState: { $ref: '#/components/messages/runState' }
+      queueSnapshot: { $ref: '#/components/messages/queueSnapshot' }
+      messageDecided: { $ref: '#/components/messages/messageDecided' }
+      extractionDone: { $ref: '#/components/messages/extractionDone' }
+      incidentUpserted: { $ref: '#/components/messages/incidentUpserted' }
+      guaranteeUpdated: { $ref: '#/components/messages/guaranteeUpdated' }
+      llmState: { $ref: '#/components/messages/llmState' }
+      actionApplied: { $ref: '#/components/messages/actionApplied' }
+
+operations:
+  sendRunState:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: The run's status, speed or progress changed.
+    messages:
+      - $ref: '#/channels/runStream/messages/runState'
+  sendQueueSnapshot:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: Whole queue, on connect, after an alpha change, or after a long gap.
+    messages:
+      - $ref: '#/channels/runStream/messages/queueSnapshot'
+  sendMessageDecided:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: The gate decided a message.
+    messages:
+      - $ref: '#/channels/runStream/messages/messageDecided'
+  sendExtractionDone:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: An LLM extraction attempt finished, possibly promoting the message.
+    messages:
+      - $ref: '#/channels/runStream/messages/extractionDone'
+  sendIncidentUpserted:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: An incident on the map was created or changed.
+    messages:
+      - $ref: '#/channels/runStream/messages/incidentUpserted'
+  sendGuaranteeUpdated:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: The guarantee panel changed (at most 4 times per second).
+    messages:
+      - $ref: '#/channels/runStream/messages/guaranteeUpdated'
+  sendLlmState:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: The LLM mode or breaker changed.
+    messages:
+      - $ref: '#/channels/runStream/messages/llmState'
+  sendActionApplied:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: A dispatcher action was stored.
+    messages:
+      - $ref: '#/channels/runStream/messages/actionApplied'
+
+components:
+  schemas:
+    EventSequence:
+      type: integer
+      minimum: 1
+      description: Per-run event id; send the last one back as Last-Event-ID.
+
+  messages:
+    runState:
+      name: run.state
+      title: Run state
+      summary: Status (playing, paused, stopped), speed and progress. A replay that reaches its end stops with progress 1.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: run.state }
+      payload: { $ref: 'schemas/sse/run-state.schema.json' }
+
+    queueSnapshot:
+      name: queue.snapshot
+      title: Queue snapshot
+      summary: Cards above the line, the audit lane and per-class summary counts.
+      description: |
+        Sent on connect, after an alpha change (g recomputed from stored scores for unactioned
+        messages; actioned cards stay), and to a client more than 1,000 events behind. Same body as
+        GET /v1/runs/{runId}/queue.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: queue.snapshot }
+      payload: { $ref: 'schemas/sse/queue-snapshot.schema.json' }
+
+    messageDecided:
+      name: message.decided
+      title: Message decided
+      summary: One gate decision with its receipt. Sent once per message.
+      description: |
+        A client that keeps only the queue adds below-line messages to the summary counts by class.
+        Audit samples have audit true and go to the audit lane.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: message.decided }
+      payload: { $ref: 'schemas/sse/message-decided.schema.json' }
+
+    extractionDone:
+      name: extraction.done
+      title: Extraction done
+      summary: Result of an LLM extraction attempt (ok, failed, quota or breaker).
+      description: |
+        promoted true means the LLM judged a message in the doubt band below the line urgent and
+        moved it into the queue; it never moves a message down. A client without that card fetches
+        GET /v1/messages/{id}.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: extraction.done }
+      payload: { $ref: 'schemas/sse/extraction-done.schema.json' }
+
+    incidentUpserted:
+      name: incident.upserted
+      title: Incident upserted
+      summary: An incident was created or changed. The marker is red while open_urgent > 0.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: incident.upserted }
+      payload: { $ref: 'schemas/sse/incident-upserted.schema.json' }
+
+    guaranteeUpdated:
+      name: guarantee.updated
+      title: Guarantee updated
+      summary: Both guarantees at the run's alpha, the running miss rates and the read load.
+      description: At most 4 per second. Same body as GET /v1/runs/{runId}/guarantee.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: guarantee.updated }
+      payload: { $ref: 'schemas/sse/guarantee-updated.schema.json' }
+
+    llmState:
+      name: llm.state
+      title: LLM state
+      summary: LLM mode, breaker state and quota. The gate never depends on it.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: llm.state }
+      payload: { $ref: 'schemas/sse/llm-state.schema.json' }
+
+    actionApplied:
+      name: action.applied
+      title: Action applied
+      summary: A dispatcher action (acknowledge, assign, wrong_class) as stored.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: action.applied }
+      payload: { $ref: 'schemas/sse/action-applied.schema.json' }

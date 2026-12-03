@@ -1,0 +1,700 @@
+openapi: 3.1.0
+info:
+  title: Siaga API
+  version: 1.0.0
+  summary: Disaster-message triage with a calibrated bound on missed emergency messages.
+  description: |
+    HTTP contract of the Siaga server (backend/crates/server). Frozen: change it only
+    through the procedure in contracts/README.md, together with the JSON Schemas, the Rust types in
+    backend/crates/contract and the TypeScript types in frontend/src/contract.
+
+    Request and response bodies are the JSON Schemas under contracts/schemas/ (JSON Schema 2020-12).
+    The SSE stream is described in contracts/asyncapi.yaml; GET /v1/runs/{run_id}/stream is listed
+    here so the HTTP surface is complete.
+
+    Conventions:
+    - Every response carries an `x-request-id` header. Every error body is an ApiError with the same id.
+    - 429 and 503 responses send `Retry-After` (seconds) and repeat it as `retry_after_s` in the body.
+    - Requests are rate limited per IP and per run; a limited request gets 429 with code `rate_limited`.
+    - Bodies are JSON (`application/json`, UTF-8). A message text is at most 4 KB, a body at most 1 MB.
+    - Timestamps are RFC 3339 in UTC. Ids minted by the server are UUIDv7.
+    - CORS allows the static-site origin only (configured on the server); same-origin use needs none.
+    - Runs isolate visitors: each replay gets its own dial, queue and actions. At most 5 runs exist at
+      once and a run is deleted 24 hours after it was created.
+servers:
+  - url: http://localhost:8080
+    description: Local development (make api)
+  - url: https://{host}
+    description: Deployed server
+    variables:
+      host:
+        default: siaga.invalid
+        description: Host of the Render web service, known once it is deployed.
+tags:
+  - name: system
+    description: Health, readiness and metrics.
+  - name: events
+    description: HumAID events that can be replayed.
+  - name: runs
+    description: Replay runs and their controls.
+  - name: messages
+    description: Ingest, message detail and dispatcher actions.
+  - name: stream
+    description: Server-sent events of a run.
+  - name: mcp
+    description: Read-only MCP endpoint (Could).
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness
+      description: The process is up. Never touches the database, so it can wake a sleeping instance cheaply.
+      security: []
+      responses:
+        '200':
+          description: Alive.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/health.schema.json' }
+
+  /readyz:
+    get:
+      tags: [system]
+      operationId: getReady
+      summary: Readiness
+      description: 200 when the database and the model are usable, 503 otherwise, with the same body.
+      security: []
+      responses:
+        '200':
+          description: Ready.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/ready.schema.json' }
+        '503':
+          description: Not ready.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/ready.schema.json' }
+
+  /metrics:
+    get:
+      tags: [system]
+      operationId: getMetrics
+      summary: Prometheus metrics
+      description: |
+        Prometheus text exposition: ingest throughput, job-queue depth, per-stage latency, breaker
+        state, LLM calls and their cost. Contains no message text and no secrets.
+      security: []
+      responses:
+        '200':
+          description: Metrics in the Prometheus text format.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            text/plain; version=0.0.4:
+              schema: { type: string }
+
+  /v1/events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: Events that can be replayed
+      security: []
+      responses:
+        '200':
+          description: Every replayable event with the alpha stops its model supports.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/event-list.schema.json' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs:
+    post:
+      tags: [runs]
+      operationId: createRun
+      summary: Start a replay run
+      description: |
+        Creates a run of one event at the given speed and alpha. The run starts playing unless
+        start_paused is true. When 5 runs already exist the answer is 429 with code too_many_runs.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/run-create.schema.json' }
+      responses:
+        '201':
+          description: Run created.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Location:
+              description: /v1/runs/{run_id} of the new run.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/run.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: getRun
+      summary: Run state
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: pauseRun
+      summary: Pause the replay
+      description: Idempotent; pausing a paused run returns it unchanged. A stopped run answers 409.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: resumeRun
+      summary: Resume the replay
+      description: Idempotent; resuming a playing run returns it unchanged. A stopped run answers 409.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: stopRun
+      summary: Stop the replay for good
+      description: |
+        Idempotent. A stopped run keeps its queue, actions and stream until it expires; it sends no
+        more messages and frees its slot among the 5 runs.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/speed:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    put:
+      tags: [runs]
+      operationId: setRunSpeed
+      summary: Change the replay speed
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/run-speed.schema.json' }
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/alpha:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    put:
+      tags: [runs]
+      operationId: setRunAlpha
+      summary: Turn the alpha dial
+      description: |
+        Takes effect within a second and is written to the audit log. Unactioned messages are
+        re-gated from their stored scores and the stream sends a fresh queue.snapshot and
+        guarantee.updated. An alpha whose option is not selectable answers 422.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/run-alpha.schema.json' }
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/llm:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    put:
+      tags: [runs]
+      operationId: setRunLlm
+      summary: Turn the LLM on or simulate it being down
+      description: |
+        simulated_down opens this run's circuit breaker. The gate, the queue and the audit lane keep
+        working; only extraction and promotion stop. The stream sends llm.state.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/run-llm.schema.json' }
+      responses:
+        '200':
+          description: The run's LLM state after the change.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/sse/llm-state.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/queue:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: getRunQueue
+      summary: Queue, audit lane and summary counts
+      description: Same body as the queue.snapshot event.
+      security: []
+      responses:
+        '200':
+          description: The run's queue at its current alpha.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/sse/queue-snapshot.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/summary:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: searchRunSummary
+      summary: Search the messages below the line
+      description: Newest first. Text search is case-insensitive over the masked text.
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: Words to find in the message text.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: class
+          in: query
+          description: Only messages whose most probable class is this one.
+          schema: { $ref: 'schemas/common.schema.json#/$defs/HumaidClass' }
+        - name: cursor
+          in: query
+          description: next_cursor of the previous page.
+          schema: { type: string, minLength: 1, maxLength: 512 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: One page of matches.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/summary-page.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/incidents:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: listRunIncidents
+      summary: Incidents on the map
+      security: []
+      responses:
+        '200':
+          description: Every incident of the run.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/incident-list.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/guarantee:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: getRunGuarantee
+      summary: Both guarantees and the read load
+      description: Same body as the guarantee.updated event.
+      security: []
+      responses:
+        '200':
+          description: Guarantee panel state.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/sse/guarantee-updated.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/stream:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [stream]
+      operationId: streamRun
+      summary: Server-sent events of a run
+      description: |
+        `text/event-stream`. Each event has `id` (per-run sequence, +1 per event), `event` (one of the
+        8 names in contracts/asyncapi.yaml) and `data` (one JSON line matching the event's schema).
+        A new connection first gets run.state, llm.state, queue.snapshot and guarantee.updated. With
+        Last-Event-ID the server replays the missed events from the run log, or sends a fresh
+        queue.snapshot when more than 1,000 were missed. The server sends a comment line every 15 s
+        as a keep-alive.
+      security: []
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          description: id of the last event the client received.
+          schema: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: An open event stream.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Events whose JSON form is schemas/sse/envelope.schema.json.
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [messages]
+      operationId: tryMessage
+      summary: Try a message in a run
+      description: |
+        The console's "Try a message" box. The text is gated like any message (origin live) and,
+        quota permitting, sent to a free LLM provider that may log it. The decision arrives on the
+        run's stream as message.decided with the returned id.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/try-message.schema.json' }
+      responses:
+        '202':
+          description: Accepted for gating.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/try-message-accepted.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/messages:
+    post:
+      tags: [messages]
+      operationId: ingestMessages
+      summary: Ingest messages (webhook)
+      description: |
+        One message or a batch of at most 500, each at most 4 KB of UTF-8, the body at most 1 MB.
+        A message identical to one already stored in the run (hash of source, text and sent_at) is
+        not processed twice: it counts as a duplicate and maps to the stored id. When the job queue
+        is too deep the server answers 429 with Retry-After (backpressure).
+      security:
+        - ingestToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/ingest-request.schema.json' }
+      responses:
+        '202':
+          description: Accepted; ids follow the request order.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/ingest-accepted.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/messages/{message_id}:
+    parameters:
+      - $ref: '#/components/parameters/MessageId'
+    get:
+      tags: [messages]
+      operationId: getMessage
+      summary: A message with its receipt, probabilities and actions
+      security: []
+      responses:
+        '200':
+          description: The message.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/message-detail.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/messages/{message_id}/actions:
+    parameters:
+      - $ref: '#/components/parameters/MessageId'
+    post:
+      tags: [messages]
+      operationId: applyMessageAction
+      summary: Dispatcher action on a card
+      description: |
+        Acknowledge, assign to a demo role, or mark the class wrong (stored as an audit label).
+        Idempotency-Key is required: the first request stores the action (201); the same key with
+        the same body returns the stored action (200); the same key with another body is a 409.
+        The stream sends action.applied, and incident.upserted when an incident changes.
+      security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-chosen key, unique per intended action (a UUID is a good choice).
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/action-request.schema.json' }
+      responses:
+        '201':
+          description: Action stored.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/sse/action-applied.schema.json' }
+        '200':
+          description: The key was used before with the same body; the stored action.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/sse/action-applied.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /mcp:
+    post:
+      tags: [mcp]
+      operationId: mcp
+      summary: Read-only MCP endpoint (Could)
+      description: |
+        Model Context Protocol over Streamable HTTP (JSON-RPC 2.0) with read-only tools over runs,
+        queues and guarantees. Optional: a server built without it answers 404. Its tool schemas are
+        defined by the server, not by these contracts.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc: { const: '2.0' }
+                id: { type: [string, integer, 'null'] }
+                method: { type: string }
+                params: { type: object }
+      responses:
+        '200':
+          description: JSON-RPC response.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { type: object }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+components:
+  securitySchemes:
+    ingestToken:
+      type: http
+      scheme: bearer
+      description: |
+        Shared ingest token from the SIAGA_INGEST_TOKEN environment variable, compared in constant
+        time. Never logged.
+
+  parameters:
+    RunId:
+      name: run_id
+      in: path
+      required: true
+      schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
+    MessageId:
+      name: message_id
+      in: path
+      required: true
+      schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
+
+  headers:
+    RequestId:
+      description: Request id, also in error bodies and in the server logs.
+      schema: { type: string }
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema: { type: integer, minimum: 0 }
+
+  responses:
+    Run:
+      description: The run after the request.
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/run.schema.json' }
+    BadRequest:
+      description: Malformed JSON, a body that fails its schema, or a bad query parameter (code bad_request).
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    Unauthorized:
+      description: Missing or wrong ingest token (code unauthorized).
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    NotFound:
+      description: Unknown or expired run, message or event (code not_found).
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    Conflict:
+      description: |
+        The request conflicts with the current state (code conflict): a stopped run, or an
+        Idempotency-Key reused with a different body.
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    PayloadTooLarge:
+      description: A message above 4 KB or a body above 1 MB (code payload_too_large).
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    Unprocessable:
+      description: Well-formed but not allowed (code unprocessable), e.g. an alpha that is not selectable.
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    TooManyRequests:
+      description: |
+        Rate limited or under backpressure (code rate_limited), or all 5 run slots are taken
+        (code too_many_runs).
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    Unavailable:
+      description: A dependency such as the database is down (code unavailable).
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
+    Internal:
+      description: Unexpected failure (code internal). The body never holds a stack trace.
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: 'schemas/api/error.schema.json' }
