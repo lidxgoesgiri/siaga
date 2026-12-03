@@ -1,0 +1,548 @@
+---
+version: alpha
+name: Siaga
+description: "A night operations desk for disaster-message triage: calm, precise and checkable. A near-black canvas (#0B0D10) carries two charcoal surfaces (#12151A, #191D24) edged in hairlines, light text (#ECEEF1) and a dim tier (#9AA3AF). One motif runs through both screens, the threshold line τ, drawn in signal yellow (#FFD23F), which otherwise marks only the primary action and the focus ring. Emergency red (#FF5B3A) is spent on P0 messages and the guarantee alarm, verify cyan (#5CC8E0) on audit samples, guarantee status and data-origin labels, and every color comes with text or an icon. Headings are Barlow Condensed 600 in sentence case, text and UI Public Sans, numbers JetBrains Mono with tabular figures. The landing page proves the guarantee in one animated scroll; the console stays dense and quiet and moves only when a state changes."
+
+colors:
+  canvas: "#0B0D10"
+  surface-1: "#12151A"
+  surface-2: "#191D24"
+  ink: "#ECEEF1"
+  ink-dim: "#9AA3AF"
+  signal: "#FFD23F"
+  on-signal: "#0B0D10"
+  emergency: "#FF5B3A"
+  on-emergency: "#0B0D10"
+  verify: "#5CC8E0"
+  hairline: "#2B2D30"
+  control-border: "#686F77"
+
+typography:
+  display-xl:
+    fontFamily: Barlow Condensed
+    fontSize: 80px
+    fontWeight: 600
+    lineHeight: 1.0
+    letterSpacing: -0.5px
+  display-lg:
+    fontFamily: Barlow Condensed
+    fontSize: 56px
+    fontWeight: 600
+    lineHeight: 1.05
+    letterSpacing: -0.25px
+  display-md:
+    fontFamily: Barlow Condensed
+    fontSize: 36px
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: 0
+  title:
+    fontFamily: Barlow Condensed
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: 0
+  body-lg:
+    fontFamily: Public Sans Variable
+    fontSize: 18px
+    fontWeight: 400
+    lineHeight: 1.55
+    letterSpacing: 0
+  body:
+    fontFamily: Public Sans Variable
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: 0
+  body-sm:
+    fontFamily: Public Sans Variable
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.45
+    letterSpacing: 0
+  label:
+    fontFamily: Public Sans Variable
+    fontSize: 12px
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: 0
+  caption:
+    fontFamily: Public Sans Variable
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: 0
+  button:
+    fontFamily: Public Sans Variable
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: 0
+  numeral-lg:
+    fontFamily: JetBrains Mono Variable
+    fontSize: 40px
+    fontWeight: 500
+    lineHeight: 1.0
+    letterSpacing: 0
+    fontFeature: '"tnum"'
+  numeral:
+    fontFamily: JetBrains Mono Variable
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: 0
+    fontFeature: '"tnum"'
+  numeral-sm:
+    fontFamily: JetBrains Mono Variable
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.3
+    letterSpacing: 0
+    fontFeature: '"tnum"'
+
+rounded:
+  xs: 2px
+  sm: 4px
+  md: 6px
+  lg: 8px
+  xl: 12px
+  pill: 9999px
+  full: 9999px
+
+spacing:
+  xxs: 4px
+  xs: 8px
+  sm: 12px
+  md: 16px
+  lg: 24px
+  xl: 32px
+  xxl: 48px
+  section: 96px
+
+components:
+  button-primary:
+    backgroundColor: "{colors.signal}"
+    textColor: "{colors.on-signal}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    padding: 8px 16px
+    height: 36px
+  button-secondary:
+    backgroundColor: "{colors.surface-1}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.control-border}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    padding: 8px 14px
+    height: 36px
+  button-secondary-disabled:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink-dim}"
+    borderColor: "{colors.hairline}"
+  queue-card:
+    backgroundColor: "{colors.surface-1}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.lg}"
+    padding: 12px 16px
+  queue-card-urgent:
+    backgroundColor: "{colors.surface-1}"
+    edgeColor: "{colors.emergency}"
+  queue-card-actioned:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink-dim}"
+    edgeColor: "{colors.control-border}"
+  queue-card-promoted:
+    backgroundColor: "{colors.surface-1}"
+    edgeColor: "{colors.ink-dim}"
+  queue-card-audit:
+    backgroundColor: "{colors.surface-1}"
+    borderColor: "{colors.verify}"
+    edgeColor: "{colors.verify}"
+  class-chip:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: 2px 8px
+  llm-urgency-chip:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.control-border}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: 2px 8px
+  llm-badge:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.canvas}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xs}"
+    padding: 0 6px
+  threshold-line:
+    backgroundColor: "{colors.signal}"
+    textColor: "{colors.ink}"
+    typography: "{typography.numeral-sm}"
+    height: 2px
+  alpha-option:
+    backgroundColor: "{colors.surface-1}"
+    textColor: "{colors.ink-dim}"
+    borderColor: "{colors.control-border}"
+    typography: "{typography.numeral}"
+    rounded: "{rounded.md}"
+    height: 36px
+  alpha-option-selected:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.ink}"
+    edgeColor: "{colors.signal}"
+  alpha-option-unavailable:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink-dim}"
+    borderColor: "{colors.hairline}"
+  guarantee-panel:
+    backgroundColor: "{colors.surface-1}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    statusColor: "{colors.verify}"
+    rounded: "{rounded.lg}"
+    padding: 16px
+  guarantee-panel-alarm:
+    backgroundColor: "{colors.surface-1}"
+    borderColor: "{colors.emergency}"
+    edgeColor: "{colors.emergency}"
+    statusColor: "{colors.emergency}"
+  reconnect-banner:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    typography: "{typography.body-sm}"
+    height: 40px
+  map-marker-urgent:
+    backgroundColor: "{colors.emergency}"
+    textColor: "{colors.on-emergency}"
+    borderColor: "{colors.canvas}"
+    typography: "{typography.numeral-sm}"
+    rounded: "{rounded.full}"
+    size: 24px
+  map-marker-idle:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink-dim}"
+    borderColor: "{colors.ink-dim}"
+    typography: "{typography.numeral-sm}"
+    rounded: "{rounded.full}"
+    size: 24px
+  origin-label:
+    textColor: "{colors.verify}"
+    borderColor: "{colors.verify}"
+    typography: "{typography.label}"
+    rounded: "{rounded.xs}"
+    padding: 0 6px
+  status-pill:
+    backgroundColor: "{colors.surface-1}"
+    textColor: "{colors.verify}"
+    borderColor: "{colors.hairline}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.pill}"
+    padding: 4px 12px
+  timeline-dot:
+    backgroundColor: "{colors.ink}"
+    borderColor: "{colors.control-border}"
+    rounded: "{rounded.full}"
+    size: 10px
+  text-input:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.control-border}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.md}"
+    padding: 8px 12px
+  footer-wordmark:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink-dim}"
+    padding: 64px 32px
+---
+
+## Overview
+
+Siaga is a disaster-message triage demo with two screens: an animated landing page that proves the guarantee in one scroll, and a calm operations console for real work. The direction is a night operations desk: calm, precise and checkable. Every number on screen is imported from a result file committed to the repo, and every animation shows a mechanism or real data, never decoration.
+
+The canvas `{colors.canvas}` is the desk. Cards and panels sit one or two steps up the surface ladder (`{colors.surface-1}`, `{colors.surface-2}`) with `{colors.hairline}` edges, and nothing casts a shadow. Three signal colors each have one job, and color always comes with text or an icon.
+
+### The Threshold Line τ
+
+Siaga has one motif: the threshold line τ, a horizontal line that separates the messages people read from the summary. It appears in the hero, the α dial, the result charts and the console queue.
+
+In every visual that plots messages, the vertical axis is the gate score g = max(s₀/τ₀, s₁/τ₁) for the selected α; a guarantee that is inactive at that α is left out. The line sits at g = 1, so "above the line" is exactly the gate rule (s₀ ≥ τ₀ or s₁ ≥ τ₁). LLM promotion does not change g: a promoted card is shown above the line with an "LLM" badge. On the landing page a dot's color is its dataset label (red = P0) and its position is the gate decision, so a red dot below the line is a missed P0. In the console, red means the message passed the gate.
+
+**Key Characteristics:**
+- Near-black canvas, a two-step surface ladder and hairline edges; no shadows, no glow.
+- One motif, the yellow τ line; yellow otherwise marks only the primary action and the focus ring.
+- Red only for emergencies, cyan only for evidence; every color paired with text or an icon.
+- Barlow Condensed headings in sentence case, Public Sans for text and UI, JetBrains Mono for every number.
+- The landing page may be dramatic; the dense three-column console moves only to mark a change of state.
+- Every number traces to a committed file, and data-origin labels say where each card came from.
+
+## Colors
+
+> Source: the Siaga UI specification (dark mode). `hairline` and `control-border` are derived here from palette mixes.
+
+### Signal Colors
+- **Signal yellow** (`{colors.signal}` #FFD23F): the τ line, the primary action and the focus ring. Nothing else. Text on it is `{colors.on-signal}`.
+- **Emergency red** (`{colors.emergency}` #FF5B3A): P0 messages and the guarantee alarm. Nothing else. Text on a red fill is `{colors.on-emergency}`; light text on red measures 2.65:1 and is not allowed.
+- **Verify cyan** (`{colors.verify}` #5CC8E0): audit samples, guarantee status and data-origin labels. Nothing else. Used as text, edges and small dots, never as a large fill.
+
+### Surface
+- **Canvas** (`{colors.canvas}` #0B0D10): page background on both screens.
+- **Surface 1** (`{colors.surface-1}` #12151A): cards, panels, chart frames.
+- **Surface 2** (`{colors.surface-2}` #191D24): chips, selected and hovered items, the banner, map popups.
+- **Hairline** (`{colors.hairline}` #2B2D30): ink mixed 14% into canvas. 1px card edges and dividers; decorative, never the only boundary of a control.
+- **Control border** (`{colors.control-border}` #686F77): ink-dim mixed 65% into canvas. The 1px boundary of buttons, inputs and α options, at least 3:1 against every surface.
+
+### Text
+- **Ink** (`{colors.ink}` #ECEEF1): headings, body, numbers.
+- **Ink dim** (`{colors.ink-dim}` #9AA3AF): labels, captions, metadata, actioned cards, the gray map marker.
+
+## Typography
+
+### Font Family
+All three are OFL-licensed and self-hosted through Fontsource; no request goes to Google Fonts.
+- **Barlow Condensed** 600 (`@fontsource/barlow-condensed`): every heading, in sentence case. Barlow draws on California's public road signs and license plates.
+- **Public Sans Variable**, 400 to 600 (`@fontsource-variable/public-sans`): text and UI. It comes from the US government's design team; with Barlow it gives a public-service tone, not a startup one.
+- **JetBrains Mono Variable** (`@fontsource-variable/jetbrains-mono`): numbers, scores, times and commit hashes, always with tabular figures (`font-variant-numeric: tabular-nums`).
+
+### Hierarchy
+
+| Token | Family | Size | Weight | Line height | Tracking | Use |
+|---|---|---|---|---|---|---|
+| `{typography.display-xl}` | Barlow Condensed | 80px | 600 | 1.0 | -0.5px | Hero headline |
+| `{typography.display-lg}` | Barlow Condensed | 56px | 600 | 1.05 | -0.25px | Landing section openers |
+| `{typography.display-md}` | Barlow Condensed | 36px | 600 | 1.1 | 0 | Step and figure titles |
+| `{typography.title}` | Barlow Condensed | 20px | 600 | 1.2 | 0 | Console panel titles |
+| `{typography.body-lg}` | Public Sans | 18px | 400 | 1.55 | 0 | Hero subhead, landing lead |
+| `{typography.body}` | Public Sans | 16px | 400 | 1.5 | 0 | Landing body |
+| `{typography.body-sm}` | Public Sans | 14px | 400 | 1.45 | 0 | Message text, console body |
+| `{typography.label}` | Public Sans | 12px | 600 | 1.3 | 0 | Chips, badges, origin labels, card status |
+| `{typography.caption}` | Public Sans | 12px | 400 | 1.4 | 0 | Notes, attribution, help text |
+| `{typography.button}` | Public Sans | 14px | 600 | 1.2 | 0 | Button labels |
+| `{typography.numeral-lg}` | JetBrains Mono | 40px | 500 | 1.0 | 0 | Landing counters, result figures |
+| `{typography.numeral}` | JetBrains Mono | 14px | 500 | 1.3 | 0 | g, scores, counts, α values |
+| `{typography.numeral-sm}` | JetBrains Mono | 12px | 400 | 1.3 | 0 | Times, commit hashes, the τ label |
+
+### Principles
+- Sentence case everywhere, headings included. No all-caps labels and no positive letter-spacing.
+- Weight carries hierarchy: 600 for headings, buttons and labels, 400 for reading text.
+- A number is always mono, even inside a Public Sans sentence, so scores, counts and times line up.
+
+## Layout
+
+### Spacing System
+- **Base unit**: 4px. Tokens: `{spacing.xxs}` 4px · `{spacing.xs}` 8px · `{spacing.sm}` 12px · `{spacing.md}` 16px · `{spacing.lg}` 24px · `{spacing.xl}` 32px · `{spacing.xxl}` 48px · `{spacing.section}` 96px.
+- Console: cards pad 12px 16px with 8px between them; panels pad 16px.
+- Landing: figure frames pad 24px; sections sit 96px apart.
+
+### Grid & Container
+- **Landing** (`/`): content up to 1200px on a 12-column grid with 24px gutters; prose stays under about 68 characters a line. The first screen holds the headline, "Open live console", "Watch the demo video", the status pill and the hero data canvas with its τ line, "Read by people" column, three counters (scanned, read by people, P0 missed) and a Pause button. The landing page never stands between a visitor and the console.
+- **Console** (`/console`): three columns on desktop. Queue left (starting width 400px), map center (fills), controls right (starting width 340px) with the two guarantees, the α dial, replay controls (event, speed, play, pause, stop), the LLM state badge and the "Simulate LLM down" button. Phones get tabs.
+
+### Whitespace Philosophy
+The canvas is the whitespace. The console stays dense and separates with hairlines and the surface ladder, not air; the landing page breathes, with one data visual holding each screen.
+
+## Elevation & Depth
+
+| Level | Treatment | Use |
+|---|---|---|
+| 0 Flat | `{colors.canvas}`, no border | Page, hero canvas, footer; actioned cards drop here but keep their hairline |
+| 1 Panel | `{colors.surface-1}` + 1px `{colors.hairline}` | Queue cards, guarantee panel, chart frames |
+| 2 Lift | `{colors.surface-2}` + 1px `{colors.hairline}` | Chips, selected α, hovered card, banner, map popup |
+| Focus | 2px `{colors.signal}` outline, 2px offset | Every focusable element |
+| Alarm | 1px `{colors.emergency}` border, 3px top edge | The guarantee panel in alarm, nothing else |
+
+No shadows anywhere, map popups included: they separate from the basemap with `{colors.control-border}`. A hover or selection lift is a cross-fade of an overlay layer, because only opacity and transform animate. The hero data canvas and a real console screenshot are the only imagery.
+
+## Shapes
+
+### Border Radius Scale
+
+| Token | Value | Use |
+|---|---|---|
+| `{rounded.xs}` | 2px | Origin labels, the LLM badge |
+| `{rounded.sm}` | 4px | Class and urgency chips |
+| `{rounded.md}` | 6px | Buttons, inputs, α options |
+| `{rounded.lg}` | 8px | Cards, panels, the banner |
+| `{rounded.xl}` | 12px | Landing figure frames, the console screenshot |
+| `{rounded.pill}` | 9999px | The status pill only |
+| `{rounded.full}` | 9999px | Dots, timeline dots, map markers |
+
+The τ line is a solid 2px rule with square ends, always horizontal. Buttons are never pills.
+
+## Components
+
+### Buttons
+- **`button-primary`**: `{colors.signal}` fill, `{colors.on-signal}` text, 36px tall, `{rounded.md}`. One per view: "Open live console" on the landing page, the button that starts the replay in the console. Hover fades in a 12% ink overlay over `--dur-micro`; press scales to 0.98.
+- **`button-secondary`**: `{colors.surface-1}`, `{colors.ink}` text, 1px `{colors.control-border}`. Every other action: "Watch the demo video", "Acknowledge", "Assign", "Wrong class", "View as table", "Watch a recorded run".
+- **`button-secondary-disabled`**: `{colors.canvas}`, `{colors.ink-dim}` text, `{colors.hairline}` edge, `aria-disabled` with the reason in text nearby. Used for the actions of a recorded run.
+
+### Queue Card
+**`queue-card`**: `{colors.surface-1}`, 1px `{colors.hairline}`, `{rounded.lg}`, message text in `{typography.body-sm}`. The top row holds the status, a `class-chip`, an `llm-urgency-chip` when there is one and an `origin-label`; g and the time sit at the right in mono. Opening a card shows its decision receipt, numbers in mono. Above the line, cards are ordered by g from high to low; an LLM urgency of "high" can only move a card up. `edgeColor` is a 3px left edge.
+- **New urgent** (`queue-card-urgent`): passed the gate, not yet actioned. A `{colors.emergency}` edge and "Urgent" in red with an alert icon.
+- **Actioned** (`queue-card-actioned`): after Acknowledge or Assign the card drops to `{colors.canvas}`, its edge turns `{colors.control-border}`, its text `{colors.ink-dim}`, and the status reads "Acknowledged" or "Assigned: SAR" with a check icon and the time. It keeps its place in the queue.
+- **LLM-promoted** (`queue-card-promoted`): above the line with the `llm-badge` beside its g, which stays below 1 because promotion does not change g. Red means "passed the gate", so its edge is `{colors.ink-dim}`; "Urgent", the badge and the urgency chip say why it is there.
+- **Audit sample** (`queue-card-audit`): below the line, part of the 3% audit sample: 1px `{colors.verify}` border and edge, "Audit sample" in cyan with an icon.
+
+Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Medical, Logistics), labelled "demo roles"; "Wrong class" opens the 10 HumAID classes and saves the choice as an audit label.
+
+### Chips and Badges
+- **`class-chip`**: `{colors.surface-2}`, ink `{typography.label}`, `{rounded.sm}`. One of the three urgent classes: request for help, casualties, missing people. Other classes appear only in the summary.
+- **`llm-urgency-chip`**: canvas fill, `{colors.control-border}` edge, ink text, e.g. "LLM urgency: high". Never red: extraction can only raise a card, it does not change g.
+- **`llm-badge`**: "LLM" in `{typography.label}`, canvas text on an `{colors.ink}` fill. The only inverted label in the system, so a promoted card reads at a glance.
+
+### Threshold Line
+**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, cards that passed the gate or were promoted. Below it, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
+
+### α Dial
+**`alpha-option`**, **`alpha-option-selected`**, **`alpha-option-unavailable`**: one component for the landing page and the console. A `role="radiogroup"` with one radio per α in the calibration file, values in `{typography.numeral}`. Tab enters at the selected option; arrow keys move and select. Selected: `{colors.surface-2}`, ink text and a 2px signal edge along the bottom, the τ line in miniature. Unselected: `{colors.surface-1}`, ink-dim text, control border. Unavailable (not certifiable): `aria-disabled="true"`, not `disabled`, so it stays focusable in the arrow-key order. It shows a lock icon, focusing it leaves the selection unchanged, and the calibration file's `reason` appears under the dial, linked with `aria-describedby`.
+
+### Guarantee Panel
+- **`guarantee-panel`**: the combined guarantee (s₀) and the request-for-help guarantee (s₁), each with α, δ, n, k, the upper bound, the running FNR and its lower bound in mono, updated at most 4 times a second. Status in cyan with an icon, e.g. "Guarantee holds"; a guarantee inactive at the selected α says so in ink-dim with its reason. The LLM state badge below it swaps text and icon when the breaker opens; an open breaker leaves the guarantee status untouched.
+- **`guarantee-panel-alarm`**: when the FNR lower bound exceeds α the panel flashes once (2 × 300 ms) and stays red: 1px emergency border, 3px emergency top edge, an alarm icon, "Alarm" in red and one sentence in ink saying what crossed. It never pulses.
+
+### Origin Label and Status Pill
+Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: never red, never pulsing.
+- **`origin-label`**: lowercase "live", "replay", "cache" or "fallback" (recorded-run cards read "fallback: recorded run"), cyan text and a 1px cyan edge at `{rounded.xs}`, no dot. Every queue card carries one.
+- **`status-pill`**: on the landing hero, fed by `/healthz`: a filled cyan dot and "Live demo: online", or a hollow cyan ring and "Waking the demo server (about 1 min)". The text changes; the dot never animates.
+
+### Banner, Markers and Timeline
+- **`reconnect-banner`**: when SSE drops, a `{colors.surface-2}` bar with a static icon and "Reconnecting" slides down from the top of the console and leaves once the stream resumes with `Last-Event-ID`. Neutral, never red.
+- **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a canvas-colored report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The popup says the same in words. MapLibre with a dark basemap, no API key and OpenStreetMap attribution.
+- **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside its real commit date and hash in mono, linking to the commit. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
+
+### Inputs and Footer
+- **`text-input`**: "Search the summary", and the collapsed "Try a message" box in the right panel, headed "Sent to a free LLM provider that may log text. Do not enter personal data." Its results are labelled "live", or "no extraction: quota".
+- **`footer-wordmark`**: "siaga" drawn in halftone dots that step aside from the pointer and settle back; static under reduced motion, `aria-hidden` with the name in text. The columns hold real links in sentence case (repo, README, pre-registration, `CREDITS.md`, HumAID, video), the team, the HumAID attribution (CC BY-NC-SA 4.0), "Built Dec 1–7, 2026" and "Research demo, not an emergency service".
+
+### Failure States
+
+| State | What shows |
+|---|---|
+| API waking | The status pill's waking text; `/healthz` polled every 5 s for up to 90 s |
+| All five run slots busy (`429` with `Retry-After`) | A mono countdown from `Retry-After` and "Watch a recorded run" |
+| API still unreachable after 90 s | "Watch a recorded run" |
+| SSE dropped | `reconnect-banner`, then resume with `Last-Event-ID` |
+| Recorded run playing | Every card labelled "fallback: recorded run"; actions use `button-secondary-disabled` |
+
+## Motion
+
+### Tokens
+One set serves CSS and TypeScript, so both screens feel like one product.
+
+| Token | Value | Use |
+|---|---|---|
+| `--dur-micro` | 120ms | Hover and press |
+| `--dur-ui` | 220ms | Cards, panels, banners |
+| `--dur-emph` | 360ms | α change, new P0 card |
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Elements entering |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Elements moving |
+| scrub | 0.6–1 | Pinned landing sections |
+
+Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. Stagger at most 8 elements, 40–60 ms apart.
+
+### Rules
+- Every animation shows a mechanism or real data. The landing page may be dramatic; the console moves only to mark a change of state.
+- Only `transform` and `opacity` animate. Layout changes use the layout animation (FLIP) from `motion`; color swaps are cross-fades between two layers.
+- Nothing loops forever. Automatic motion longer than 5 s (hero stream, problem-section background, message strip) has a pause control and stops on hover or focus (WCAG 2.2.2); the hero loop also stops off-screen (`IntersectionObserver`) or when `document.hidden` is true. The global "Pause motion" toggle in the landing nav (`aria-pressed`, kept in `localStorage`) stops all of it; the hero keeps its own Pause.
+- Under `prefers-reduced-motion` every section shows its final state.
+- At most two pinned sections; today only "How it works". Below 768px pins are off and become plain reveals.
+- Lenis runs on the landing page only, with `respectReducedMotion` on; the console scrolls natively. GSAP goes through `useGSAP` with `scope`, split by `gsap.matchMedia()` into desktop, mobile and reduced motion. `motion` and GSAP never animate the same element.
+
+### Console Motion
+
+| Event | Motion | Duration | Reduced motion |
+|---|---|---|---|
+| New P0 card | Enters from the top; other cards shift by layout animation | 240 ms | Appears without shifting; still announced via ARIA live |
+| α changed | τ line moves, queue re-sorts, numbers count | 360 ms | Jumps to the new state |
+| New incident | Marker scales from 60% to 100% while fading in | 200 ms | Appears at once |
+| Report joins an incident | Report count counts up | 300 ms | Number swaps |
+| LLM breaker opens | Badge cross-fades to new text and tone | 160 ms | Swaps at once |
+| SSE drops | "Reconnecting" banner slides down | 220 ms | Appears at once |
+| Guarantee alarm (FNR lower bound > α) | Panel flashes once, then stays red with explanatory text | 2 × 300 ms | Red without the flash |
+
+### Budget
+- Hero canvas: DPR capped at 2; at least 50 fps and no long task over 50 ms in a 10-second recording.
+- SSE bursts are batched per frame; counters update at most 4 times a second.
+- Lighthouse CI targets: LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 200 ms; score mobile ≥ 80, desktop ≥ 90, accessibility ≥ 95. Initial landing JS ≤ 180 KB gzip in the `vite build` report.
+
+## Do's and Don'ts
+
+### Do
+- Keep `{colors.canvas}` as the anchor and lift with the surface ladder and hairlines.
+- Spend yellow on three jobs only: the τ line, one primary action per view, the focus ring.
+- Spend red only on P0 messages (in the console, cards that passed the gate) and the guarantee alarm; cyan only on audit samples, guarantee status and data-origin labels.
+- Pair every color with text or an icon.
+- Set headings in Barlow Condensed 600, sentence case, and every number in JetBrains Mono with tabular figures.
+- Import every number at build time from committed files (`eval/results/`, the calibration files, `loadtest/results/`, `data/stats/`); hovering a number shows its file and commit. Fixtures carry `"fixture": true` and fail a production build.
+- Use the allowed claim as written: "at most α of urgent posts missed, with 95% confidence, while new posts resemble the calibration data".
+- Call HumAID counts "labeled tweets", and cite a source for any real-world social media volume.
+
+### Don't
+- Don't use purple gradients, glow, gradient text, sparkles or meteors, bento grids, emoji as icons, small letter-spaced uppercase labels above headings, endlessly pulsing elements, or fake logos or testimonials. They are template marks that make Siaga look like everyone else.
+- Don't install these Aceternity components: `sparkles`, `aurora-background`, `lamp`, `vortex`, `background-beams`, `spotlight`, `glowing-effect`, `bento-grid`, `text-generate-effect`, `typewriter-effect`, `flip-words`, `moving-border`, `3d-card`, `wavy-background`.
+- Don't claim "never misses", "100%" or "saves lives", and don't show user counts that are not real.
+- Don't use red for form errors, connection trouble or decoration; don't use yellow for links, hover highlights or chart lines other than τ.
+- Don't add shadows, and don't put light text on red or cyan fills (2.65:1 and 1.67:1).
+- Don't animate layout properties or colors directly, loop anything forever, or pulse a status dot.
+- Don't pill-round buttons; the pill shape belongs to the status pill.
+- Don't let the client compute the gate; it animates what `queue.snapshot` says.
+
+## Responsive Behavior
+
+### Breakpoints
+
+| Name | Width | Key Changes |
+|---|---|---|
+| Desktop | ≥ 1280px | Console in three columns; display-xl at 80px |
+| Laptop | 1024–1279px | Three columns; the map narrows, queue and controls keep their widths |
+| Tablet | 768–1023px | Queue left; controls stacked over the map on the right |
+| Mobile | < 768px | Console tabs: Queue, Map, Controls. Landing pins off; display-xl clamps toward 44px |
+
+### Touch Targets
+- Buttons and α options are 36px tall with a fine pointer and at least 44px with a coarse one; tabs are at least 44px, and card actions keep 8px between them.
+
+### Collapsing Strategy
+- Console: the Queue tab keeps the threshold line, the summary fold and the audit cards together.
+- Landing: two-column sections stack; "How it works" shows its four visuals in sequence; the first screen still holds "Open live console" and the hero's τ line.
+- Images: the console preview is a real Playwright screenshot of the same build, AVIF or WebP at its own aspect ratio, never cropped; the hero canvas redraws on resize at no more than DPR 2.
+
+## Accessibility
+
+Contrast measured for this document with the WCAG 2.x relative-luminance formula, (L1 + 0.05) / (L2 + 0.05). The figures match the Siaga UI specification's to one decimal.
+
+| Pair | Ratio | Passes |
+|---|---|---|
+| Ink #ECEEF1 on canvas | 16.74:1 | AAA text |
+| Ink dim #9AA3AF on canvas | 7.63:1 | AAA text |
+| Emergency red #FF5B3A on canvas | 6.31:1 | AA text |
+| Verify cyan #5CC8E0 on canvas | 10.00:1 | AAA text |
+| Canvas text on the signal-yellow button | 13.47:1 | AAA text |
+| Red on surface-2, the weakest text pair on any surface | 5.48:1 | AA text |
+| Yellow focus ring on surface-2 | 11.70:1 | 3:1 non-text |
+| Control border on surface-2 | 3.32:1 | 3:1 non-text |
+
+- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a canvas gap around the yellow button.
+- **Color**: never the only signal. Markers add shape, a count and words; card states add status text and icons.
+- **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, only while the queue has focus (WCAG 2.1.4).
+- **α dial**: a radiogroup driven by arrow keys; unavailable options stay focusable and announce their reason.
+- **Announcements**: new urgent cards go to a polite live region, batched; the reconnect banner is `role="status"`; the guarantee alarm is announced once with `role="alert"`.
+- **Canvas and charts**: the hero canvas is `aria-hidden`, with a text summary carrying the same numbers; every chart has a "View as table" button.
+- **Motion**: pause controls as in Motion; Playwright runs every landing section with `prefers-reduced-motion: reduce` emulated.
+
+## Known Gaps
+
+- The Siaga UI specification fixes the palette, families, weights and motion tokens. The type scale, spacing, radii, breakpoints, column widths and the two derived border colors are set in this document.
+- Open: the specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and leaves the underline undecided.
+- Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
+- Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
+- Not covered yet: marker contrast against the basemap tiles (style not chosen), chart styling beyond the τ line (histograms, CI whiskers, the peak chart), form error states, and a light mode (the palette is dark mode only).
+
+## Sources
+
+Format and starting point: the linear.app and aljazeera entries of awesome-design-md (MIT), https://github.com/VoltAgent/awesome-design-md; tokens from the Siaga UI specification.
