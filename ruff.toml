@@ -1,0 +1,9 @@
+# Python lint and format settings for ml/, contracts/tools/ and scripts/.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "RUF"]
+
+[lint.per-file-ignores]
+"contracts/tools/make_fixtures.py" = ["E501"]

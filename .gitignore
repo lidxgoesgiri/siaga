@@ -1,0 +1,33 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Rust
+target/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.lighthouseci/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Raw downloads (HumAID, GeoNames) stay on each machine
+data/raw/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
