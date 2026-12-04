@@ -226,7 +226,7 @@ const BREAKER_REASON: Record<string, string> = {
   simulated: 'simulated',
   quota: 'quota used up',
   errors: 'provider errors',
-  auth: 'provider rejected the key',
+  auth: 'no API key set, or the provider rejected it',
 }
 
 function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource }) {
