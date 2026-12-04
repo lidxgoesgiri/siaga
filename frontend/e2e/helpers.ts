@@ -31,9 +31,13 @@ export async function showSection(page: Page, name: 'Queue' | 'Map' | 'Controls'
 
 /** axe: no serious or critical violation (WCAG 2.x A and AA). */
 export async function expectNoSeriousA11yIssues(page: Page, label: string) {
+  // Judge the resting state: a marker mid-entry is scaled to 60% and would fail target-size.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, {
+    timeout: 5_000,
+  })
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    // MapLibre's canvas is decorative for screen readers: markers and the incident list carry the content.
+    // MapLibre's canvas is decorative for screen readers: the incident list carries the content.
     .exclude('.maplibregl-canvas')
     .analyze()
   const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
