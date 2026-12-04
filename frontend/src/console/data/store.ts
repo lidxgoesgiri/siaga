@@ -40,8 +40,8 @@ export interface ConsoleState {
   receipts: Record<string, Receipt>
   /** Id of the last envelope applied; the stream resumes after it. */
   lastEventId: number
-  /** Ids of cards that newly passed the gate, oldest first, for the live region. */
-  arrivals: string[]
+  /** How many cards entered the queue (passed or promoted) since the run began, for the live region. */
+  arrivals: number
   /** How many queue.snapshot events were applied; a change marks an alpha re-sort. */
   snapshots: number
 }
@@ -72,7 +72,7 @@ export const initialConsoleState = (): ConsoleState => ({
   incidents: [],
   receipts: {},
   lastEventId: 0,
-  arrivals: [],
+  arrivals: 0,
   snapshots: 0,
 })
 
@@ -150,7 +150,7 @@ function onDecided(state: ConsoleState, message: MessageDecided): ConsoleState {
       receipts,
       decided,
       cards: insertSorted(state.cards, card),
-      arrivals: [...state.arrivals, card.id],
+      arrivals: state.arrivals + 1,
     }
   }
   const summary = {
@@ -197,7 +197,7 @@ function onExtraction(state: ConsoleState, done: ExtractionDone): ConsoleState {
     audit: state.audit.filter((c) => c.id !== done.id),
     below: state.below.filter((c) => c.id !== done.id),
     cards: insertSorted(state.cards, promoted),
-    arrivals: [...state.arrivals, promoted.id],
+    arrivals: state.arrivals + 1,
   }
 }
 
