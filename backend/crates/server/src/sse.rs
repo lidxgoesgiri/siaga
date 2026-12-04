@@ -25,6 +25,9 @@ use crate::view;
 pub const MAX_REPLAY: i64 = 1000;
 const PAGE: i64 = 500;
 
+/// Sent as `retry:` at the start of every stream.
+const RECONNECT_AFTER: Duration = Duration::from_secs(3);
+
 fn frame(seq: i64, name: &str, data: String) -> Event {
     Event::default().id(seq.to_string()).event(name).data(data)
 }
@@ -75,6 +78,8 @@ pub async fn stream(
 
     let stream = async_stream::stream! {
         let _slot = slot;
+        // How long the browser waits before reconnecting after a drop.
+        yield Ok(Event::default().retry(RECONNECT_AFTER));
         for f in initial {
             yield Ok(f);
         }
