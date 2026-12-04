@@ -3,7 +3,7 @@
   Browsers only send Last-Event-ID to a real connection (a fulfilled Playwright route never gets
   it), so the reconnect test needs a real server. For each run id: the first connection gets the
   first 40 events of the mock recording and is then dropped; a later connection records its
-  Last-Event-ID, waits 1.5 s and streams the rest, staying open.
+  Last-Event-ID, waits 1.5 s before answering and streams the rest, staying open.
 */
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
@@ -40,9 +40,12 @@ export default async function globalSetup() {
     const runId = stream[1] as string
     const count = (connections.get(runId) ?? 0) + 1
     connections.set(runId, count)
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
-    res.write('retry: 500\n\n')
+    const open = () => {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+      res.write('retry: 500\n\n')
+    }
     if (count === 1) {
+      open()
       res.write(envelopes.slice(0, FIRST_PART).map(frame).join(''))
       setTimeout(() => res.end(), 400)
       return
@@ -50,7 +53,10 @@ export default async function globalSetup() {
     const header = req.headers['last-event-id']
     if (!resumedWith.has(runId) && typeof header === 'string') resumedWith.set(runId, header)
     const start = Number(header ?? 0)
+    // The reconnect answers after 1.5 s, headers included: the browser counts the stream as open
+    // once headers arrive, so this keeps "Reconnecting" up long enough to assert on a busy machine.
     setTimeout(() => {
+      open()
       res.write(envelopes.filter((e) => e.id > start).map(frame).join(''))
       // Stays open, as a live stream does, until the browser goes away.
     }, 1500)
