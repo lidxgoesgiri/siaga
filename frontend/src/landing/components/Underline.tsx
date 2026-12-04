@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { cn } from '@/shared/lib/utils'
 
 /**
@@ -9,7 +9,7 @@ import { cn } from '@/shared/lib/utils'
  */
 export function Underline({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const [drawn, setDrawn] = useState(false)
 
   useEffect(() => {

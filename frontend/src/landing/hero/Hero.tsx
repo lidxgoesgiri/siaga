@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Pause, Play } from 'lucide-react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { alphaLabel, count, eventName, percent } from '../data/format'
 import type { HeroState } from '../data/useHeroSample'
 import { SourceNote } from '../components/SourceNote'
@@ -59,7 +59,7 @@ export function Hero({ state }: { state: HeroState }) {
 }
 
 function HeroFigure({ state }: { state: HeroState }) {
-  const { animate, reducedMotion } = useMotionPreference()
+  const { animate, reducedMotion } = useMotion()
   const [localPaused, setLocalPaused] = useState(false)
   const [counts, setCounts] = useState<FlowCounts>({ scanned: 0, read: 0, missed: 0 })
   const [lineY, setLineY] = useState<number | null>(null)

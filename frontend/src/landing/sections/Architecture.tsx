@@ -16,11 +16,11 @@ const W = 142
 const H = 76
 
 const NODES: Node[] = [
-  { id: 'sources', title: 'Posts', detail: 'replay or ingest API', x: 10, y: 70 },
+  { id: 'sources', title: 'Posts', detail: 'replay or API', x: 10, y: 70 },
   { id: 'ingest', title: 'axum ingest', detail: 'dedup, idempotency', x: 174, y: 70 },
-  { id: 'queue', title: 'Postgres queue', detail: 'FOR UPDATE SKIP LOCKED', x: 338, y: 70 },
-  { id: 'gate', title: 'Gate worker', detail: 'fastembed ONNX, τ0 and τ1', x: 502, y: 70, tone: 'gate' },
-  { id: 'sse', title: 'SSE stream', detail: 'decisions, guarantee', x: 666, y: 70 },
+  { id: 'queue', title: 'Postgres queue', detail: 'SKIP LOCKED', x: 338, y: 70 },
+  { id: 'gate', title: 'Gate worker', detail: 'ONNX embed, τ₀ τ₁', x: 502, y: 70, tone: 'gate' },
+  { id: 'sse', title: 'SSE stream', detail: 'decisions, bound', x: 666, y: 70 },
   { id: 'console', title: 'Console', detail: 'queue and summary', x: 830, y: 70 },
   { id: 'audit', title: 'Audit sample', detail: '3% under the line', x: 338, y: 240, tone: 'audit' },
   { id: 'llm', title: 'LLM extraction', detail: 'OpenRouter, breaker', x: 666, y: 240, tone: 'side' },

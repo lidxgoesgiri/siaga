@@ -6,7 +6,7 @@
 */
 import { m, useScroll, useTransform } from 'motion/react'
 import { useRef, type ReactNode } from 'react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../../../hooks/useMotion'
 
 export interface TimelineEntry {
   title: string
@@ -15,7 +15,7 @@ export interface TimelineEntry {
 
 export function Timeline({ data }: { data: TimelineEntry[] }) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const { scrollYProgress } = useScroll({ target: containerRef, offset: ['start 70%', 'end 50%'] })
   const scaleY = useTransform(scrollYProgress, [0, 1], [0, 1])
 

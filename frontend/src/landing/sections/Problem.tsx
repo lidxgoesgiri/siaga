@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EventStats, HeroMessage } from '@/contract'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { Section, Pending } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
@@ -128,7 +128,7 @@ function HourTable({ stats }: { stats: EventStats }) {
  * off screen; with reduced motion the sea is still and there are no rings.
  */
 function P0Rings({ stats }: { stats: EventStats }) {
-  const { animate, reducedMotion } = useMotionPreference()
+  const { animate, reducedMotion } = useMotion()
   const control = useRef<GlyphHandle>(null)
   const span = useMemo(() => {
     const start = Date.parse(stats.start_at)

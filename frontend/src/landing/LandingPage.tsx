@@ -34,7 +34,7 @@ function BelowTheFold({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (near) return
     const node = sentinel.current
-    if (!node) return
+    if (!node || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) setNear(true)

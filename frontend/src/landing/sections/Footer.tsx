@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { HERO_MAX_DPR } from '@/shared/motion/tokens'
 import { LINKS } from '../links'
 
@@ -27,7 +27,7 @@ interface Dot {
 function HalftoneWordmark() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
 
   useEffect(() => {
     const wrap = wrapRef.current

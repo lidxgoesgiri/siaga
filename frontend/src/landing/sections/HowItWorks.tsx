@@ -1,7 +1,7 @@
 import { m } from 'motion/react'
 import { useMemo } from 'react'
 import type { HeroMessage } from '@/contract'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
@@ -49,7 +49,7 @@ const STEPS: StickyStep[] = [
 ]
 
 export function HowItWorks({ hero }: { hero: HeroState }) {
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const messages = hero.status === 'ready' ? hero.source.data.messages : null
   return (
     <Section id="how-it-works" labelledBy="how-title">

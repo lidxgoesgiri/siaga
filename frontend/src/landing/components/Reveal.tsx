@@ -1,11 +1,11 @@
 import { m } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 
 /** A light fade-and-rise when a block first enters the screen. Plain markup for reduced motion. */
 export function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   if (reducedMotion) return <div className={className}>{children}</div>
   return (
     <m.div

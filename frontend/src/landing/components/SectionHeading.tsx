@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useGSAP } from '@gsap/react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { gsap, SplitText } from '../sections/gsap'
 
 /**
@@ -20,7 +20,7 @@ export function SectionHeading({
   align?: 'left' | 'center'
 }) {
   const scope = useRef<HTMLDivElement>(null)
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
 
   useGSAP(
     () => {

@@ -1,12 +1,12 @@
 import { Pause, Play } from 'lucide-react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 
 /**
  * The global "Pause motion" switch. It stops every automatic motion on the page (hero, glyph
  * background, moving strip, charts) and is remembered in localStorage by the shared provider.
  */
 export function MotionToggle() {
-  const { paused, setPaused, reducedMotion } = useMotionPreference()
+  const { paused, setPaused, reducedMotion } = useMotion()
   if (reducedMotion) {
     return <span className="hidden text-sm text-ink-dim sm:inline">Reduced motion is on</span>
   }

@@ -1,7 +1,7 @@
 import { m } from 'motion/react'
 import { useMemo, useState } from 'react'
 import type { Calibration, CalibrationEntry, ScoreHistogram, ScoreName } from '@/contract'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { AlphaDial, type DialOption } from '../components/AlphaDial'
 import { CountUp } from '../components/CountUp'
@@ -179,10 +179,13 @@ function yOf(s: number) {
  */
 function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau: number | null; guards: string }) {
   const [ref, { width }] = useElementSize<HTMLDivElement>()
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const edges = histogram.bin_edges
   const maxPos = Math.max(...histogram.positive, 1)
   const maxNeg = Math.max(...histogram.negative, 1)
+  // Square-root lengths, so a bin of 14 posts stays visible beside one of 2,000.
+  const lenPos = (v: number) => Math.sqrt(v / maxPos) * half
+  const lenNeg = (v: number) => Math.sqrt(v / maxNeg) * half
   const cx = width / 2
   const half = Math.max(cx - PAD.mid, 10)
   const yTau = tau === null ? null : yOf(tau)
@@ -234,8 +237,8 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
           <g clipPath="url(#above-tau)">
             {bars.map((b, i) => (
               <g key={i}>
-                <rect x={cx - PAD.mid - (b.pos / maxPos) * half} y={b.yTop} width={(b.pos / maxPos) * half} height={b.h} fill="#FF5B3A" />
-                <rect x={cx + PAD.mid} y={b.yTop} width={(b.neg / maxNeg) * half} height={b.h} fill="#9AA3AF" />
+                <rect x={cx - PAD.mid - lenPos(b.pos)} y={b.yTop} width={lenPos(b.pos)} height={b.h} fill="#FF5B3A" />
+                <rect x={cx + PAD.mid} y={b.yTop} width={lenNeg(b.neg)} height={b.h} fill="#9AA3AF" />
               </g>
             ))}
           </g>
@@ -243,15 +246,15 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
             {bars.map((b, i) => (
               <g key={i}>
                 <rect
-                  x={cx - PAD.mid - (b.pos / maxPos) * half + 0.75}
+                  x={cx - PAD.mid - lenPos(b.pos) + 0.75}
                   y={b.yTop + 0.75}
-                  width={Math.max((b.pos / maxPos) * half - 1.5, 0)}
+                  width={Math.max(lenPos(b.pos) - 1.5, 0)}
                   height={Math.max(b.h - 1.5, 0)}
                   fill="none"
                   stroke="#FF5B3A"
                   strokeWidth={1.5}
                 />
-                <rect x={cx + PAD.mid} y={b.yTop} width={(b.neg / maxNeg) * half} height={b.h} fill="#9AA3AF" opacity={0.3} />
+                <rect x={cx + PAD.mid} y={b.yTop} width={lenNeg(b.neg)} height={b.h} fill="#9AA3AF" opacity={0.3} />
               </g>
             ))}
           </g>
@@ -264,10 +267,10 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
             </m.g>
           )}
           <text x={4} y={H - 8} className="fill-ink-dim text-[11px]">
-            {guards} (max bin {count(maxPos)})
+            {guards}, largest bin {count(maxPos)}
           </text>
           <text x={width - 4} y={H - 8} textAnchor="end" className="fill-ink-dim text-[11px]">
-            other posts (max bin {count(maxNeg)})
+            other posts, largest bin {count(maxNeg)} (bar length: square root)
           </text>
         </svg>
       ) : null}

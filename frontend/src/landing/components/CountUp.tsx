@@ -1,6 +1,6 @@
 import { animate, useInView } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { EASE } from '@/shared/motion/tokens'
 
 /**
@@ -24,7 +24,7 @@ export function CountUp({
 }) {
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' })
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const [shown, setShown] = useState(reducedMotion ? value : 0)
   const fromRef = useRef(reducedMotion ? value : 0)
 

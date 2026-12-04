@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from './useMotion'
 
 /**
  * Smooth scrolling for the landing page only; the console keeps native scrolling. Lenis is loaded
  * on demand and never starts for reduced motion.
  */
 export function useLenis(): void {
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   useEffect(() => {
     if (reducedMotion) return
     let cancelled = false

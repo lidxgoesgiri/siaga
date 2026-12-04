@@ -1,7 +1,7 @@
 import { AnimatePresence, m } from 'motion/react'
 import { useState } from 'react'
 import type { LoeoResult, LoeoResults } from '@/contract'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE, exitDuration } from '@/shared/motion/tokens'
 import { cn } from '@/shared/lib/utils'
 import { Pending, Section } from '../components/Section'
@@ -78,7 +78,7 @@ function StateCard({
 
 export function FailSafe() {
   const state = useAsyncData(loadLoeo)
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const [llmOn, setLlmOn] = useState(true)
   const source = state.status === 'ready' ? state.value : null
   const pair = source ? pickPair(source.data) : null

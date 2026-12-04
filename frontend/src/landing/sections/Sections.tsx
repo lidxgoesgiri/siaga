@@ -1,5 +1,5 @@
 import { domMax, LazyMotion } from 'motion/react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import type { HeroState } from '../data/useHeroSample'
 import { consoleHref } from '../links'
 import { Architecture } from './Architecture'
@@ -14,7 +14,7 @@ import { Protocol } from './Protocol'
 
 /** Sections 2 to 9 and the footer: the lazy chunk behind the hero. */
 export default function Sections({ hero }: { hero: HeroState }) {
-  const { animate } = useMotionPreference()
+  const { animate } = useMotion()
   const sample = hero.status === 'ready' ? hero.source.data : null
   return (
     <LazyMotion features={domMax} strict>

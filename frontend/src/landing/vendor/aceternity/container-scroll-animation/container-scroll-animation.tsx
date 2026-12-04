@@ -8,7 +8,7 @@
 */
 import { m, useScroll, useTransform } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../../../hooks/useMotion'
 import { PIN_MIN_WIDTH_PX } from '@/shared/motion/tokens'
 
 function useWide(): boolean {
@@ -25,7 +25,7 @@ function useWide(): boolean {
 
 export function ContainerScroll({ header, children }: { header: ReactNode; children: ReactNode }) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const wide = useWide()
   const { scrollYProgress } = useScroll({ target: containerRef, offset: ['start end', 'center center'] })
   const rotateX = useTransform(scrollYProgress, [0, 1], [20, 0])

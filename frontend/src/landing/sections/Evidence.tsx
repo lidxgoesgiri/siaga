@@ -1,7 +1,7 @@
 import { m } from 'motion/react'
 import { useState } from 'react'
 import type { LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { EASE, STAGGER } from '@/shared/motion/tokens'
 import { AlphaDial } from '../components/AlphaDial'
 import { CountUp } from '../components/CountUp'
@@ -170,7 +170,7 @@ const LABEL_W = 210
  */
 function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
   const [ref, { width }] = useElementSize<HTMLDivElement>()
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const narrow = width < 560
   const labelW = narrow ? 0 : LABEL_W
   const shareW = 72

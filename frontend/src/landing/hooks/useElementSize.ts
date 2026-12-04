@@ -6,7 +6,7 @@ export function useElementSize<T extends HTMLElement>() {
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
     const node = ref.current
-    if (!node) return
+    if (!node || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
       setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }))

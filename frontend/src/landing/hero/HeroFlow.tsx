@@ -83,6 +83,7 @@ export function HeroFlow({ messages, animate, paused, reducedMotion, onCounts, o
       lineRef.current(next.lineY)
     }
     resize()
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(resize)
     observer.observe(wrap)
     return () => observer.disconnect()
@@ -91,7 +92,7 @@ export function HeroFlow({ messages, animate, paused, reducedMotion, onCounts, o
   // Pause off screen and in background tabs.
   useEffect(() => {
     const wrap = wrapRef.current
-    if (!wrap) return
+    if (!wrap || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
     io.observe(wrap)
     const onVisibility = () => setPageVisible(!document.hidden)

@@ -1,6 +1,6 @@
 import { m } from 'motion/react'
 import type { EventStats } from '@/contract'
-import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useMotion } from '../hooks/useMotion'
 import { CountUp } from '../components/CountUp'
 import { count } from '../data/format'
 import { useElementSize } from '../hooks/useElementSize'
@@ -29,7 +29,7 @@ function hourLabel(iso: string): string {
  */
 export function PeakChart({ stats }: { stats: EventStats }) {
   const [ref, { width }] = useElementSize<HTMLDivElement>()
-  const { reducedMotion } = useMotionPreference()
+  const { reducedMotion } = useMotion()
   const values = stats.per_hour
   const p0 = stats.per_hour_p0
   const n = values.length
