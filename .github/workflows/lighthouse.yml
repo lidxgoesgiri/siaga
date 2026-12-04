@@ -42,6 +42,15 @@ jobs:
         working-directory: frontend
       - name: Lighthouse CI (${{ matrix.profile }})
         run: npx --yes @lhci/cli@0.16.1 autorun --config=.github/lighthouse/${{ matrix.profile }}.json
+      - name: Layout shifts and LCP element
+        if: always()
+        run: |
+          for f in frontend/lighthouse/ci/${{ matrix.profile }}/*.report.json; do
+            [ -e "$f" ] || continue
+            jq -r '"\(input_filename): CLS \(.audits["cumulative-layout-shift"].numericValue), LCP \(.audits["largest-contentful-paint"].numericValue) ms",
+              (.audits["layout-shifts"].details.items // [] | .[] | "  shift \(.score) \(.node.selector // "?") \(.node.nodeLabel // "" | .[0:80])"),
+              (.audits["largest-contentful-paint-element"].details.items[0].items[0].node.selector // empty | "  lcp element \(.)")' "$f"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
