@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { formatClock, plural } from '../format'
 import type { ConsoleState } from '../data/store'
 import { incidentLabel } from './incident-label'
+import { decodeEntities } from '@/shared/lib/entities'
 
 // MapLibre is most of the console's JavaScript; load it in a chunk of its own after the queue.
 const IncidentMap = lazy(() => import('./IncidentMap'))
@@ -133,8 +134,8 @@ function IncidentDetails({
         <ul className="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto">
           {members.map((card) => (
             <li key={card.id} className="flex items-start gap-2 text-sm">
-              <p className="min-w-0 flex-1 truncate" title={card.text}>
-                {card.text}
+              <p className="min-w-0 flex-1 truncate" title={decodeEntities(card.text)}>
+                {decodeEntities(card.text)}
               </p>
               <Button size="sm" onClick={() => onShowCard(card.id)}>
                 Show in queue

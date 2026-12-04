@@ -11,6 +11,7 @@
 pub mod breaker;
 pub mod clock;
 mod http;
+pub mod ledger;
 pub mod limits;
 pub mod schema;
 
@@ -31,6 +32,7 @@ use uuid::Uuid;
 use crate::breaker::{Breaker, BreakerConfig, Rejected};
 use crate::clock::{Clock, SystemClock, next_utc_midnight};
 use crate::http::{CallError, ChatRequest, Mode};
+use crate::ledger::{QuotaLedger, Refused, Taken};
 use crate::limits::{DailyQuota, MinuteWindow};
 use crate::schema::{Answer, parse_answer};
 
@@ -211,6 +213,8 @@ pub struct OpenRouterExtractor {
     clock: Arc<dyn Clock>,
     permits: Semaphore,
     shared: Mutex<Shared>,
+    /// Where the daily and per-run counts live; `None` counts in memory.
+    ledger: Option<Arc<dyn QuotaLedger>>,
 }
 
 /// How one extraction ended before a model answered.
@@ -245,7 +249,15 @@ impl OpenRouterExtractor {
             http,
             clock,
             shared: Mutex::new(shared),
+            ledger: None,
         }
+    }
+
+    /// Keeps the daily and per-run counts in `ledger` instead of in memory, so they survive a
+    /// restart and hold across instances.
+    pub fn with_ledger(mut self, ledger: Arc<dyn QuotaLedger>) -> Self {
+        self.ledger = Some(ledger);
+        self
     }
 
     fn shared(&self) -> MutexGuard<'_, Shared> {
@@ -276,7 +288,68 @@ impl OpenRouterExtractor {
     }
 
     /// Takes the breaker, the run's quota and the daily quota for one request.
-    fn admit(&self, run_id: Uuid) -> Result<(), Stop> {
+    async fn admit(&self, run_id: Uuid) -> Result<(), Stop> {
+        let Some(ledger) = self.ledger.clone() else {
+            return self.admit_in_memory(run_id);
+        };
+        let now = self.clock.now();
+        let per_run = u64::from(self.config.limits.per_run);
+        let per_day = u64::from(self.config.limits.per_day);
+        {
+            let mut s = self.shared();
+            if self.run(&s, run_id).mode == LlmMode::SimulatedDown {
+                return Err(Stop::Breaker);
+            }
+            if let Err(Rejected { reason, .. }) = s.breaker.allow(now) {
+                return Err(if reason == BreakerReason::Quota {
+                    Stop::Quota
+                } else {
+                    Stop::Breaker
+                });
+            }
+        }
+        let result = ledger.take(run_id, now.date_naive(), per_run, per_day).await;
+        let mut s = self.shared();
+        // The in-memory counts mirror the ledger, so state() reports what is left.
+        let mirror = |s: &mut Shared, run_used: u64, day_used: u64| {
+            let run = self.run(s, run_id);
+            s.runs.insert(
+                run_id,
+                RunState {
+                    used: run_used,
+                    ..run
+                },
+            );
+            s.daily.set_used(now, day_used);
+        };
+        match result {
+            Ok(Ok(Taken { run_used, day_used })) => {
+                mirror(&mut s, run_used, day_used);
+                Ok(())
+            }
+            Ok(Err(Refused::Run)) => {
+                s.breaker.record_neutral();
+                let day_used = s.daily.used(now);
+                mirror(&mut s, per_run, day_used);
+                Err(Stop::Quota)
+            }
+            Ok(Err(Refused::Day)) => {
+                s.breaker.record_neutral();
+                s.daily.set_used(now, per_day);
+                s.breaker.open_until(next_utc_midnight(now), BreakerReason::Quota);
+                Err(Stop::Quota)
+            }
+            Err(error) => {
+                // No count, no request: the gate is unaffected and the message shows "failed".
+                tracing::warn!(%error, "LLM quota ledger unavailable; no request sent");
+                s.breaker.record_neutral();
+                Err(Stop::Failed)
+            }
+        }
+    }
+
+    /// [`Self::admit`] with the counts in memory.
+    fn admit_in_memory(&self, run_id: Uuid) -> Result<(), Stop> {
         let now = self.clock.now();
         let per_run = u64::from(self.config.limits.per_run);
         let mut s = self.shared();
@@ -358,7 +431,7 @@ impl OpenRouterExtractor {
             } else {
                 Mode::Strict
             };
-            self.admit(request.run_id)?;
+            self.admit(request.run_id).await?;
             let chat = ChatRequest {
                 model,
                 mode,
@@ -386,7 +459,7 @@ impl OpenRouterExtractor {
                             // The endpoint answered, so a probe has its verdict; the answer
                             // itself gets one correction before it counts as a failure.
                             self.shared().breaker.record_neutral();
-                            self.admit(request.run_id)?;
+                            self.admit(request.run_id).await?;
                             let repair = ChatRequest {
                                 model,
                                 mode,

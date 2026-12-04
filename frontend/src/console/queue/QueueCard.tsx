@@ -6,6 +6,7 @@ import { CLASS_LABEL, HUMAID_CLASSES, formatAlpha, formatPercent } from '@/share
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { formatClock, formatEventTime, formatScore } from '../format'
+import { decodeEntities } from '@/shared/lib/entities'
 
 const DEMO_ROLES: { role: DemoRole; label: string }[] = [
   { role: 'sar', label: 'SAR' },
@@ -144,7 +145,7 @@ export function QueueCard({
       </div>
 
       <p id={`${id}-text`} className="mt-2 leading-[1.45] break-words">
-        {card.text}
+        {decodeEntities(card.text)}
       </p>
 
       {extraction && extraction.status === 'ok' && (

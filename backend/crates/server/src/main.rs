@@ -81,7 +81,9 @@ async fn serve() -> Result<(), String> {
                 "OPENROUTER_API_KEY or SIAGA_LLM_MODEL is not set: extraction is off, the gate is unaffected"
             );
         }
-        Arc::new(siaga_llm::OpenRouterExtractor::new(llm))
+        // Daily and per-run counts in Postgres, so a restart cannot hand the quota out again.
+        let ledger = Arc::new(siaga_server::llm_quota::PgQuotaLedger::new(pool.clone()));
+        Arc::new(siaga_llm::OpenRouterExtractor::new(llm).with_ledger(ledger))
     };
     let geo = match &config.geonames_path {
         Some(path) => {

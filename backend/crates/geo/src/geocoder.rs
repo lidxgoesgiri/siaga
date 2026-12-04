@@ -33,6 +33,133 @@ const STOPWORDS: &[&str] = &[
     "will", "wind", "with", "would", "year", "you", "your",
 ];
 
+/// Countries, states and provinces. GeoNames lists some as alternate names of a city ("Puerto
+/// Rico" for San Juan, "Maryland" for Maryland City, "Mexico" for Mexico City) or as the name of a
+/// small town elsewhere ("Florida" in Cuba), but in a message they name the whole region, so they
+/// are never indexed. Found by running `siaga-cli incidents` on the HumAID replay corpora.
+const REGION_NAMES: &[&str] = &[
+    // US states and territories.
+    "alabama",
+    "alaska",
+    "arizona",
+    "arkansas",
+    "california",
+    "colorado",
+    "connecticut",
+    "delaware",
+    "florida",
+    "georgia",
+    "hawaii",
+    "idaho",
+    "illinois",
+    "indiana",
+    "iowa",
+    "kansas",
+    "kentucky",
+    "louisiana",
+    "maine",
+    "maryland",
+    "massachusetts",
+    "michigan",
+    "minnesota",
+    "mississippi",
+    "missouri",
+    "montana",
+    "nebraska",
+    "nevada",
+    "new hampshire",
+    "new jersey",
+    "new mexico",
+    "new york",
+    "north carolina",
+    "north dakota",
+    "ohio",
+    "oklahoma",
+    "oregon",
+    "pennsylvania",
+    "rhode island",
+    "south carolina",
+    "south dakota",
+    "tennessee",
+    "texas",
+    "utah",
+    "vermont",
+    "virginia",
+    "washington",
+    "west virginia",
+    "wisconsin",
+    "wyoming",
+    "puerto rico",
+    "virgin islands",
+    "us virgin islands",
+    // Canadian provinces.
+    "alberta",
+    "british columbia",
+    "manitoba",
+    "ontario",
+    "quebec",
+    "saskatchewan",
+    "nova scotia",
+    "new brunswick",
+    // Indian and Sri Lankan regions.
+    "kerala",
+    "karnataka",
+    "tamil nadu",
+    "maharashtra",
+    "gujarat",
+    "punjab",
+    "kashmir",
+    "azad kashmir",
+    // Countries of the HumAID events and their neighbours.
+    "mexico",
+    "ecuador",
+    "pakistan",
+    "india",
+    "sri lanka",
+    "italy",
+    "greece",
+    "haiti",
+    "cuba",
+    "bahamas",
+    "jamaica",
+    "dominica",
+    "dominican republic",
+    "barbuda",
+    "antigua",
+    "mozambique",
+    "zimbabwe",
+    "malawi",
+    "canada",
+    "new zealand",
+    "colombia",
+    "peru",
+    "nepal",
+    "indonesia",
+    "philippines",
+    "venezuela",
+    "usa",
+    "america",
+    "united states",
+    "caribbean",
+];
+
+/// Words that are city names somewhere but, in the HumAID messages, name a storm or a person:
+/// the storms of the HumAID events (the event's own storm would otherwise become its busiest
+/// "place", e.g. Florence, SC for Hurricane Florence) and the Chief Minister of Kerala.
+const NOT_PLACES: &[&str] = &[
+    "harvey", "irma", "maria", "matthew", "matthews", "florence", "dorian", "idai", "michael", "pinarayi",
+];
+
+/// A place name right after one of these words names a storm ("Hurricane Florence").
+const STORM_WORDS: &[&str] = &[
+    "hurricane",
+    "storm",
+    "cyclone",
+    "typhoon",
+    "tropical",
+    "depression",
+];
+
 /// One gazetteer entry.
 #[derive(Debug, Clone)]
 struct Entry {
@@ -154,6 +281,9 @@ impl Geocoder for GeoNamesGeocoder {
         // Best so far: (matched name length, population, primary, place index).
         let mut best: Option<(usize, u64, bool, usize)> = None;
         for start in 0..tokens.len() {
+            if start > 0 && STORM_WORDS.contains(&tokens[start - 1].as_str()) {
+                continue;
+            }
             for n in 1..=MAX_NGRAM.min(tokens.len() - start) {
                 let key = tokens[start..start + n].join(" ");
                 let Some(candidates) = self.index.get(&key) else {
@@ -257,7 +387,11 @@ fn index_key(name: &str) -> Option<String> {
         return None;
     }
     let key = tokens.join(" ");
-    if key.chars().count() < MIN_NAME_CHARS || STOPWORDS.contains(&key.as_str()) {
+    if key.chars().count() < MIN_NAME_CHARS
+        || [STOPWORDS, REGION_NAMES, NOT_PLACES]
+            .iter()
+            .any(|list| list.contains(&key.as_str()))
+    {
         return None;
     }
     Some(key)
@@ -296,6 +430,10 @@ mod tests {
         assert_eq!(index_key("Of"), None);
         assert_eq!(index_key("Most"), None);
         assert_eq!(index_key("a b c d e"), None);
+        assert_eq!(index_key("Florida"), None);
+        assert_eq!(index_key("Puerto Rico"), None);
+        assert_eq!(index_key("Florence"), None);
+        assert_eq!(index_key("Pinarayi"), None);
     }
 
     #[test]

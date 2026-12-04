@@ -20,6 +20,7 @@ import type {
   SseEnvelope,
 } from '@/contract'
 import { CONNECT_STATE_EVENTS } from '@/contract'
+import { decodeEntities } from '@/shared/lib/entities'
 
 /** How many below-the-line messages the client keeps for promotion and local search. */
 export const BELOW_LINE_CACHE = 5000
@@ -287,7 +288,8 @@ export function searchBelowLine(state: ConsoleState, query: string, limit = 50):
   const needle = query.trim().toLowerCase()
   if (needle === '') return []
   return [...state.audit, ...state.below]
-    .filter((c) => c.text.toLowerCase().includes(needle))
+    // Match what people read: "&" finds a post stored as "&amp;".
+    .filter((c) => decodeEntities(c.text).toLowerCase().includes(needle))
     .sort((a, b) => (a.received_at < b.received_at ? 1 : -1))
     .slice(0, limit)
 }

@@ -363,6 +363,42 @@ Checks, run in `backend/` before the last push:
   - An incident's center is the running mean of its member places (wrong across the antimeridian, fine at city scale).
   - A message joins an incident when its time is within `window_s` of the incident's span.
 
+### Follow-up after integration (Dec 4)
+
+`s2-core` was merged into `main` through the integration pull request #2. S3 checked parity on the 2,000-message golden file: probabilities within 1.4e-6, inside the 1e-5 tolerance. This follow-up checks clustering on the real replay corpora.
+
+#### Done
+
+- **`siaga-cli incidents`.** Runs the server's clustering path offline on a replay corpus: score with the event's model, keep messages above the line at alpha, geocode their masked text inside the event's box, then cluster in event-time order over a grid of settings. It writes NDJSON: the gate and geocoder funnel, one summary per setting (incidents, singletons, largest, repeats, place agreement, read ratio), and, with `--pairs`, message pairs per similarity band to read.
+- **Geocoder false positives fixed.** The first sweep showed whole events resolved to the wrong place:
+  - **Storm names:** "Florence" went to Florence, SC (1,614 of 1,889 geocoded messages for Hurricane Florence), and "Hurricane Matthews" to Matthews, NC.
+  - **Region names:** "Florida" went to a town in Cuba (844 for Irma). "Puerto Rico" is an alternate name of San Juan (1,589 for Maria), and "Maryland" one of Maryland City (172). "Mexico" pointed to Mexico City.
+  - **A person:** "Pinarayi" is the Chief Minister of Kerala (58).
+  - **Fixes:** countries, states and provinces are never indexed, nor are the HumAID storm names and that one person's name, and a name right after a storm word ("Hurricane", "Tropical Storm", …) is skipped. Afterwards the top places are the expected ones: Wilmington, Charlotte and New Bern for Florence; Miami, Tampa and Key West for Irma; Ellicott City for Maryland.
+- **Incident span cap.** `ClusterConfig` has a new field, `max_span_s`. A steady stream of reports from one city (Houston) never leaves the window, so it chained into one incident of 555 messages. The cap starts a new incident after 12 hours.
+- **Defaults chosen from data.** Sweep over the 19 corpora at alpha 5% (6,064 geocoded queue messages):
+
+| Setting (radius, window, max span) | Incidents | Read ratio | Largest | Members at the incident's place |
+|---|---|---|---|---|
+| 10 km, 6 h, 6 h | 1,860 | 30.7% | 268 | 98.4% |
+| **10 km, 6 h, 12 h (default)** | **1,635** | **27.0%** | **297** | **98.4%** |
+| 10 km, 6 h, no cap | 1,504 | 24.8% | 555 | 98.4% |
+| 25 km, 6 h, 12 h | 1,402 | 23.1% | 300 | 92.5% |
+
+The duplicate similarity stays at 0.9: pairs at or above 0.9 read as the same report (rewordings of one news item), and pairs below 0.85 as different reports.
+
+Checks: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` all pass. The full-GeoNames geocoder test passes.
+
+#### Not done
+
+- **Geocoding stays at city level** (`cities15000`), so the radius matters little. Neighbourhoods, roads and villages below 15,000 people (Rockport, TX) are not found.
+- **Not covered by the lists:** a storm name typed alone ("#Florence") and region names outside the list still resolve to towns.
+
+#### Decisions
+
+- **`ClusterConfig` has a new field, `max_span_s`.** The server uses `ClusterConfig::default()`, so it needs no change; a struct literal needs the new field.
+- **Exclusion lists are data-driven and documented in `geocoder.rs`.** A real report from Florence, SC is now missed. That is the price of not filing the whole storm under one town.
+
 ## S3: ML training and evaluation
 
 Branch `s3-ml`. Dec 4, 2026 (WIB).
@@ -639,7 +675,7 @@ Checks run here:
 
 ## S7: integration
 
-Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request #2 (`integrate` into `main`, draft).
+Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request #2 (`integrate` into `main`) was merged by the owner at 1b67cb2 with all checks green; the commits after it (basemap credit, console screenshot, refreshed landing screenshots and Lighthouse, this log) are in pull request #3, after merging `main` back into `integrate`.
 
 ### Merges
 
@@ -651,6 +687,7 @@ Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request
 | 4 | `s4-console` | bdcdc7d | none | frontend: check:contract, lint, typecheck, 78 tests, build |
 | 5 | `s5-landing` | 168e371 | none in git; one test broke across folders (below) | frontend: 99 tests after the fix, build, e2e 42 |
 | 6 | `s3-ml` | be47f36 | none (merged last, after the orchestrator's go-ahead) | backend tests including the parity test on `data/parity/final.json` (2,000 texts, real embedder); `siaga-eval check`; ml ruff and 44 tests; contracts `--production` (136 files); frontend tests and production build with no fixture |
+| 7 | `s2-core` (again) | 2945ca9 | none; S2 resumed after #2 (its pull request #4) with geocoder false-positive fixes, `ClusterConfig::max_span_s` (12 h per incident), clustering defaults from the replay corpora and `siaga-cli incidents`; the server already uses `ClusterConfig::default()` | backend fmt, clippy, all tests with Postgres, sqlx check; a 100 s replay of `hurricane_florence_2018` on the release build made 24 incidents, all in the Carolinas and Virginia (Wilmington, Charlotte, Columbia, Charleston, Raleigh, Norfolk), none at Florence, SC from the storm's name |
 
 ### Done
 
@@ -668,9 +705,13 @@ Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request
 
 - **Real data in place of fixtures** (after `s3-ml`): the server in `SIAGA_ENV=production` loads all 19 events with their leave-one-event-out models; `render.yaml` sets `SIAGA_ENV=production`; validation and the production build pass with no fixture shipped. The regression workflow and the ML workflow run S3's `siaga-eval check` (τ recomputed from the committed calibration scores).
 - **Recorded run** (`frontend/public/data/recorded-run.ndjson`, `scripts/record_run.py`): one full replay of `ecuador_earthquake_2016` at 600× on the integrated build (2ea21d4), real model and calibration, Postgres 16, fastembed, GeoNames; 3,843 events over 4.3 minutes, 2.2 MB. The LLM was off (no key) and the header says so; the console plays it with every card labelled "fallback: recorded run" and the badge "LLM down (no API key set, or the provider rejected it)".
-- **Lighthouse and screenshots with real data** (`frontend/lighthouse/`): mobile 99 / accessibility 100 / LCP 1.9 s / CLS 0 / TBT 25 ms; desktop 100 / 100 / 0.5 s / 0 / 0 ms; screenshots at 375, 768 and 1440 px with and without reduced motion. Lighthouse CI is green on mobile and desktop.
+- **Console screenshot for the landing's section 8** (`frontend/src/landing/assets/console-preview.webp`, 226 kB): the production build playing the recorded run, 1440×900 at 2×, with the basemap once the owner allowed `tiles.openfreemap.org`. The capture script now plays the recorded run instead of photographing the setup screen.
+- **Lighthouse and screenshots with real data** (`frontend/lighthouse/`): mobile 99 / accessibility 100 / LCP 1.9 s / CLS 0 / TBT 24 ms; desktop 100 / 100 / 0.5 s / 0 / 0 ms; screenshots at 375, 768 and 1440 px with and without reduced motion. Lighthouse CI is green on mobile and desktop.
 - **Load test** (`loadtest/results/`, from `make load` against the integrated server here, 4 vCPU Xeon 2.3 GHz, 15.7 GB): steady 50/s for 5 min, p95 2.2 ms, no errors; spikes 500/s for 60 s, p95 8.6 ms (LLM on) and 4.4 ms (LLM down), the gate queue peaked near 12,000 and drained in 83 s and 78 s. No stored message went undecided in any scenario.
 - **Landing says "not run"** for B2 (LLM only) and Siaga with LLM promotion, with the reason from `eval/results/baselines_status.json`; before, the chart dropped them silently and the fail-safe section claimed `loeo.json` was missing.
+
+- **HTML entities decoded for display** (after #2, at the owner's request): `shared/lib/entities.ts` decodes named, decimal and hex references one level, leaves unknown names and invalid code points as written, and returns plain text that React renders as text. It is applied where people read tweets: queue cards, the summary, the map's incident panel, the landing hero's post note and the problem section's strip; the console's local summary search matches the decoded text. The API, the stream, recordings, the committed corpora and the LLM keep the raw text. The console screenshot and the landing screenshots were re-taken (no entity left on the page); Lighthouse is unaffected and was not re-run.
+- **LLM counters in Postgres** (after #2): `siaga-llm` gains a `QuotaLedger` trait; the server's `PgQuotaLedger` (`runs.llm_used`, `llm_daily`, migration `20261204000002`) takes one request per transaction (run row locked, day row upserted only below the limit, a refusal rolls back). The OpenRouter extractor counts through it and mirrors the counts for `llm.state`; an extractor built without a ledger counts in memory as before (the crate's tests), and `SIAGA_DEV_DOUBLES` uses S1's `OffExtractor`, which sends nothing. If the database cannot be reached, no request is sent and the message shows "failed". Tests: fake ledgers in `siaga-llm` (grant mirrored, run and day refusals, unreachable ledger) and 40 concurrent requests against Postgres with a daily limit of 10.
 
 ### Fixes across folders
 
@@ -686,6 +727,7 @@ Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request
 - **Lighthouse mobile CLS on CI** turned out to be the body font, not the heading font: Lighthouse's root cause was the Public Sans swap re-wrapping the hero text under CI's wider fallback. Both faces are preloaded with `font-display: optional`; CI mobile is green.
 - **Map markers and WCAG 2.5.8.** With the map rendering on CI, axe found markers of nearby incidents overlapping (and, mid-animation, under 24 px). Markers are now pointer-only (`aria-hidden`, out of the tab order); the incident list beside the map is the equivalent control with full-size buttons, the criterion's exception. The axe helper waits for running animations.
 - **Load test "lost" messages.** `oha -Z` picks body lines at random, so about a third of requests repeat a message that the server deduplicates; the summary reported those as lost (5,155 of 15,000). With the database available, `messages_sent` is now the number of distinct messages stored; every one was decided.
+- **Basemap credited twice.** MapLibre drops only identical attribution strings and OpenFreeMap's TileJSON words its credit differently from the console's own; the console's copy now goes once a source credits OpenStreetMap (it stays when the basemap cannot load).
 - **Regression τ check** called `siaga-tau-check`, which S3 shipped as `siaga-eval check`.
 - **LLM badge** said "provider rejected the key" for reason `auth`, which `siaga-llm` also reports when no key is set; it now says "no API key set, or the provider rejected it".
 
@@ -698,24 +740,23 @@ Fixed: the run log grew by a full queue copy on every α change (only the newest
 Left, with reasons:
 - `/metrics` stays public: load counters and costs only, no message text, and the PRD lists it as an observability surface for the demo.
 - serde messages in 400 bodies can quote the client's own input: JSON responses to the sender only.
-- LLM quotas live in process memory and reset with the instance; per-IP LLM caps don't exist. The LLM is off until the owner adds a key, the per-run cap (20) and the daily cap still bound one process; moving the counters to Postgres is listed under Not done.
+- Per-IP LLM caps don't exist; the per-run cap (20) and the daily cap bound the spend, and both are kept in Postgres since #3, so a restart no longer resets them.
 - A few addresses can hold all five run slots for up to an hour; the per-client caps (2 active, 10 per hour), idle stop and the new stop-on-leave limit it. Judges get "Watch a recorded run" when slots are full.
 - The console does not fetch an unseen promoted message, an action on an audit card stays in the audit lane until the next snapshot, an `Idempotency-Key` is new per click, and a stopped run's stream reconnects every few seconds while the tab stays open. All are S4's known edges or minor; none breaks the demo flow.
 - The ingest token is visible in `ps` during `make load` (single-user machine); images and actions are pinned by tag, not digest.
 
 ### Not done
 
-- **Console screenshot for the landing's section 8.** `tiles.openfreemap.org` is refused by this container's network, so the map would have no basemap; the landing keeps its "Console screenshot pending" frame. Once the host is allowed: `pnpm build && pnpm preview`, then `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome node src/landing/scripts/capture-console.mjs` in `frontend/` (it now plays the recorded run for a minute), then rebuild and commit `src/landing/assets/console-preview.png`.
 - **Re-record the run with the LLM on**, once the OpenRouter key exists (`scripts/record_run.py`, same event).
 - **Deployed checks**: Render URLs, the smoke workflow, a replay in a private window on a laptop and a phone. Only the owner can deploy; the same checks ran locally against the production build and a local server (above).
 - **Load test on Render** (`LOADTEST_TARGET=render`, `render_<scenario>.json`) after the deploy.
-- **LLM counters in Postgres** (see Reviews); B2 and Siaga with LLM promotion (S3's request to the owner).
-- **Tweet text shows HTML entities** (`&amp;`) as HumAID stores them; unescaping belongs in S3's corpus build and would change the committed replay files, so it is left.
+- **B2 and Siaga with LLM promotion** (S3's request to the owner; needs the OpenRouter key).
+- **`llm.state` after a restart** shows the full quota until the first request of the day refreshes the mirrored counts from Postgres; the counts themselves are enforced from the database.
+- **The server's summary search** (`GET /v1/runs/{id}/summary?q=`) matches the raw text, so "&" also finds "&amp;" but "<" does not find "&lt;"; the console's local search matches the decoded text.
 
 ### Requests
 
 - **Owner, Render and GitHub** (`.github/DEPLOY.md`): after merging, make the GHCR package `siaga-server` public; apply the Blueprint; secrets `DATABASE_URL` (with `?sslmode=require` if it has no `sslmode`), `SIAGA_INGEST_TOKEN`, and when available `OPENROUTER_API_KEY` with `SIAGA_LLM_MODEL`; GitHub secret `RENDER_DEPLOY_HOOK_URL`, variables `SIAGA_API_URL` and `SIAGA_WEB_URL`; run the smoke workflow.
-- **Owner, network for the integration container:** allow `tiles.openfreemap.org`, for the console screenshot.
 - **Owner, OpenRouter:** the key and a model id, then S3's `cd ml && uv run siaga-eval b2 && uv run siaga-eval tables` and a re-recorded run.
 
 ### Decisions

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO llm_daily (day, used) VALUES ($1, 1)\n             ON CONFLICT (day) DO UPDATE SET used = llm_daily.used + 1 WHERE llm_daily.used < $2\n             RETURNING used",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f8ba7a6c35f7ef6e5d6f0bd5995afa3fd0db121bb074539cc9010cf77140bb7b"
+}

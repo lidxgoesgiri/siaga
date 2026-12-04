@@ -14,6 +14,7 @@ import type { HeroState } from '../data/useHeroSample'
 import { InfiniteMovingCards } from '../vendor/aceternity/infinite-moving-cards/infinite-moving-cards'
 import { GlyphBackground, type GlyphHandle } from '../vendor/animate-ui/glyph'
 import { PeakChart } from './PeakChart'
+import { decodeEntities } from '@/shared/lib/entities'
 
 /** Seconds over which a whole event's P0 posts replay as rings in the background. */
 const RING_REPLAY_S = 60
@@ -193,7 +194,7 @@ function PostStrip({ messages }: { messages: readonly HeroMessage[] }) {
         key: m.id,
         content: (
           <figure className="flex h-full flex-col justify-between gap-3">
-            <blockquote className="line-clamp-3 text-sm text-ink">{m.text}</blockquote>
+            <blockquote className="line-clamp-3 text-sm text-ink">{decodeEntities(m.text)}</blockquote>
             <figcaption className="flex items-center gap-2 text-xs text-ink-dim">
               {m.is_p0 ? (
                 <span className="inline-flex items-center gap-1.5 text-emergency">

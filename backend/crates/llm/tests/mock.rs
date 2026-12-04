@@ -564,3 +564,79 @@ fn debug_output_hides_the_key() {
     assert!(!printed.contains("sk-or-secret-value"), "{printed}");
     assert!(printed.contains("<set>"));
 }
+
+/// A ledger that answers what it was told, and counts the calls.
+#[derive(Debug)]
+struct FakeLedger {
+    answer: Result<Result<siaga_llm::ledger::Taken, siaga_llm::ledger::Refused>, String>,
+    calls: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl siaga_llm::ledger::QuotaLedger for FakeLedger {
+    async fn take(
+        &self,
+        _run_id: Uuid,
+        _day: chrono::NaiveDate,
+        _per_run: u64,
+        _per_day: u64,
+    ) -> Result<Result<siaga_llm::ledger::Taken, siaga_llm::ledger::Refused>, String> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.answer.clone()
+    }
+}
+
+async fn with_ledger(
+    answer: Result<Result<siaga_llm::ledger::Taken, siaga_llm::ledger::Refused>, String>,
+) -> (Arc<Mock>, OpenRouterExtractor, Arc<FakeLedger>) {
+    let (mock, url) = serve().await;
+    let ledger = Arc::new(FakeLedger {
+        answer,
+        calls: AtomicUsize::new(0),
+    });
+    let e = OpenRouterExtractor::with_clock(config(&url), Arc::new(clock())).with_ledger(ledger.clone());
+    (mock, e, ledger)
+}
+
+#[tokio::test]
+async fn a_ledger_grant_is_mirrored_in_the_state() {
+    use siaga_llm::ledger::Taken;
+    let (mock, e, ledger) = with_ledger(Ok(Ok(Taken {
+        run_used: 7,
+        day_used: 30,
+    })))
+    .await;
+    let run = Uuid::now_v7();
+    assert_eq!(
+        e.extract(&queue(run, "water rising")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.count(), 1);
+    assert_eq!(ledger.calls.load(Ordering::SeqCst), 1);
+    // Defaults: 20 per run, 50 per day. min(20 - 7, 50 - 30) = 13.
+    assert_eq!(e.state(run).quota_left, Some(13));
+}
+
+#[tokio::test]
+async fn ledger_refusals_send_nothing() {
+    use siaga_llm::ledger::Refused;
+    for refused in [Refused::Run, Refused::Day] {
+        let (mock, e, _) = with_ledger(Ok(Err(refused))).await;
+        let run = Uuid::now_v7();
+        let out = e.extract(&queue(run, "trapped on a roof")).await;
+        assert_eq!(out.extraction.status, ExtractionStatus::Quota, "{refused:?}");
+        assert_eq!(mock.count(), 0);
+        assert_eq!(e.state(run).quota_left, Some(0), "{refused:?}");
+        if refused == Refused::Day {
+            assert_eq!(e.state(run).reason, Some(BreakerReason::Quota));
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_unreachable_ledger_sends_nothing() {
+    let (mock, e, _) = with_ledger(Err("connection refused".into())).await;
+    let out = e.extract(&queue(Uuid::now_v7(), "need water")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    assert_eq!(mock.count(), 0);
+}
