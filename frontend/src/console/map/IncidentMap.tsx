@@ -4,7 +4,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef, useState } from 'react'
 import type { Incident } from '@/contract'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
-import { plural } from '../format'
+import { incidentLabel } from './incident-label'
 import { BASEMAP_ATTRIBUTION, BASEMAP_STYLE_URL } from './basemap'
 
 // MapLibre loads its tile worker from a separate file; point it at the copy Vite emits.
@@ -18,11 +18,6 @@ export interface IncidentMapProps {
   onUnavailable: () => void
 }
 
-export function incidentLabel(incident: Incident): string {
-  const place = incident.place ?? 'Uncertain location'
-  const urgent = incident.open_urgent > 0 ? `${incident.open_urgent} unactioned urgent` : 'all urgent cards actioned'
-  return `${place}: ${plural(incident.count, 'report')}, ${urgent}`
-}
 
 function styleMarker(element: HTMLButtonElement, incident: Incident, selected: boolean) {
   const urgent = incident.open_urgent > 0
@@ -37,7 +32,7 @@ function styleMarker(element: HTMLButtonElement, incident: Incident, selected: b
  * MapLibre map of the run's incidents. A marker is a red disc with the report count while the
  * incident has unactioned urgent cards, and a hollow grey ring once all are actioned.
  */
-export function IncidentMap({ incidents, selectedId, onSelect, onUnavailable }: IncidentMapProps) {
+export default function IncidentMap({ incidents, selectedId, onSelect, onUnavailable }: IncidentMapProps) {
   const { animate } = useMotionPreference()
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)

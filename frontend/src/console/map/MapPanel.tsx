@@ -1,12 +1,15 @@
 import { MapPin, X } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import type { Card, Incident } from '@/contract'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { formatClock, plural } from '../format'
 import type { ConsoleState } from '../data/store'
-import { IncidentMap, incidentLabel } from './IncidentMap'
+import { incidentLabel } from './incident-label'
+
+// MapLibre is most of the console's JavaScript; load it in a chunk of its own after the queue.
+const IncidentMap = lazy(() => import('./IncidentMap'))
 
 export interface MapPanelProps {
   state: ConsoleState
@@ -35,12 +38,14 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
       </header>
       {!mapFailed && (
         <div className="relative min-h-[260px] flex-[3]">
-          <IncidentMap
-            incidents={state.incidents}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onUnavailable={onUnavailable}
-          />
+          <Suspense fallback={<p className="p-4 text-xs text-ink-dim">Loading the map…</p>}>
+            <IncidentMap
+              incidents={state.incidents}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onUnavailable={onUnavailable}
+            />
+          </Suspense>
         </div>
       )}
       {mapFailed && (
