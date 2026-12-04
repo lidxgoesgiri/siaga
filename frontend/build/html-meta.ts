@@ -2,8 +2,8 @@ import type { Plugin } from 'vite'
 
 /*
   Adds to index.html what needs the build output or the site's address:
-  - a preload of the Barlow Condensed 600 latin woff2 (hashed by the build), so headings do not
-    shift when the font swaps in;
+  - preloads of the Barlow Condensed 600 and Public Sans latin woff2 files (hashed by the build),
+    so both are ready for the first paint (fonts.css shows them only then);
   - Open Graph and Twitter card tags. Crawlers need an absolute image URL: set VITE_SITE_URL to the
     deployed origin at build time. Without it the tags use a root-relative path.
 */
@@ -34,15 +34,16 @@ export function htmlMeta(siteUrl: string): Plugin {
           tags.push({ tag: 'meta', attrs: { name: name!, content: content! }, injectTo: 'head' })
         }
         if (origin) tags.push({ tag: 'meta', attrs: { property: 'og:url', content: `${origin}/` }, injectTo: 'head' })
-        const font = Object.keys(ctx.bundle ?? {}).find((file) =>
-          /barlow-condensed-latin-600-normal-[\w-]+\.woff2$/.test(file),
-        )
-        if (font) {
-          tags.unshift({
-            tag: 'link',
-            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${font}`, crossorigin: true },
-            injectTo: 'head',
-          })
+        // The heading and body faces (latin), declared with font-display: optional in fonts.css.
+        for (const pattern of [/barlow-condensed-latin-600-normal-[\w-]+\.woff2$/, /public-sans-latin-wght-normal-[\w-]+\.woff2$/]) {
+          const font = Object.keys(ctx.bundle ?? {}).find((file) => pattern.test(file))
+          if (font) {
+            tags.unshift({
+              tag: 'link',
+              attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${font}`, crossorigin: true },
+              injectTo: 'head',
+            })
+          }
         }
         return tags
       },
