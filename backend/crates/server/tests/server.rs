@@ -1124,3 +1124,72 @@ async fn a_promotion_or_an_action_does_not_undo_a_miss() {
     // ...but the gate still missed them.
     assert_eq!(after, 3);
 }
+
+#[tokio::test]
+async fn llm_quota_counts_hold_under_concurrency_and_across_days() {
+    use siaga_llm::ledger::{Refused, Taken};
+    use siaga_server::llm_quota::PgQuotaLedger;
+    let app = app!();
+    let ledger = PgQuotaLedger::new(app.state.pool.clone());
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
+
+    // 40 concurrent requests from 2 runs against a daily limit of 10: exactly 10 are counted.
+    let mut runs = Vec::new();
+    for _ in 0..2 {
+        runs.push(new_run(&app, true).await);
+    }
+    let mut tasks = tokio::task::JoinSet::new();
+    for i in 0..40 {
+        let (ledger, run) = (ledger.clone(), runs[i % runs.len()]);
+        tasks.spawn(async move { ledger.try_take(run, day, 100, 10).await.unwrap() });
+    }
+    let mut taken = 0;
+    while let Some(result) = tasks.join_next().await {
+        match result.unwrap() {
+            Ok(_) => taken += 1,
+            Err(refused) => assert_eq!(refused, Refused::Day),
+        }
+    }
+    assert_eq!(taken, 10);
+    let used: i32 = sqlx::query_scalar("SELECT used FROM llm_daily WHERE day = $1")
+        .bind(day)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(used, 10);
+    let run_total: i64 = sqlx::query_scalar("SELECT sum(llm_used)::bigint FROM runs WHERE id = ANY($1)")
+        .bind(&runs)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(run_total, 10, "a refused day counts nothing against the run");
+
+    // The per-run limit, then a new day for the same run.
+    let run = new_run(&app, true).await;
+    let next = day.succ_opt().unwrap();
+    for n in 1..=3 {
+        assert_eq!(
+            ledger.try_take(run, next, 3, 50).await.unwrap(),
+            Ok(Taken {
+                run_used: n,
+                day_used: n
+            })
+        );
+    }
+    assert_eq!(
+        ledger.try_take(run, next, 3, 50).await.unwrap(),
+        Err(Refused::Run)
+    );
+    let day_used: i32 = sqlx::query_scalar("SELECT used FROM llm_daily WHERE day = $1")
+        .bind(next)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(day_used, 3, "a refused run counts nothing against the day");
+
+    // A run that does not exist (deleted) has no budget.
+    assert_eq!(
+        ledger.try_take(Uuid::now_v7(), next, 3, 50).await.unwrap(),
+        Err(Refused::Run)
+    );
+}
