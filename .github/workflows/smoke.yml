@@ -6,7 +6,7 @@ name: smoke
 #
 # Runs after the image workflow deployed main (waiting until /healthz reports that commit), every
 # 6 hours, and on demand. The URLs are repository variables (Settings, Secrets and variables,
-# Actions, Variables): SIAGA_WEB_URL (static site) and SIAGA_API_URL (web service).
+# Actions, Variables): SIAGA_WEB_URL (the Vercel site) and SIAGA_API_URL (the Render web service).
 on:
   workflow_run:
     workflows: [image]

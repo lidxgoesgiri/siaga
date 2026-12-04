@@ -1,27 +1,38 @@
 # Deploying Siaga
 
-Two Render services from `render.yaml`: `siaga-api` (web service running the GHCR image) and
-`siaga-web` (static site with the landing and the console). Postgres is the managed database
-that already exists; the Blueprint does not create one.
+The API runs on Render: one web service, `siaga-api`, from the GHCR image (`render.yaml`), next to
+the managed Postgres that already exists (the Blueprint does not create one). The landing and the
+console are one Vite single-page app hosted on Vercel (`vercel.json`).
 
 ## Pipeline
 
 | Step | Where | What happens |
 | --- | --- | --- |
 | Push to `main` touching `backend/` or `data/` | `.github/workflows/image.yml` | Builds `backend/Dockerfile`, starts the image against Postgres 16, checks `/healthz`, pushes `ghcr.io/lidxgoesgiri/siaga-server:latest` and `:sha-<12>`, then calls the Render deploy hook with that exact digest |
-| Push to `main` touching `frontend/`, `data/`, `eval/` or `loadtest/results/` | Render | Rebuilds the static site (`pnpm build`, which fails if fixture data would ship) |
+| Push to `main` touching `frontend/`, `data/`, `eval/`, `loadtest/results/`, `contracts/schemas/` or `vercel.json` | Vercel | Rebuilds the site (`pnpm build`, which fails if fixture data would ship); other pushes are skipped by the `ignoreCommand` in `vercel.json` |
 | After the image workflow succeeds on `main` | `.github/workflows/smoke.yml` | Waits until `/healthz` reports the new commit, then runs `scripts/smoke-live.mjs` (Playwright, fresh context) |
 | Every 5 minutes, Dec 6 to 13 (WIB) | `.github/workflows/uptime.yml` | Pings `/healthz` and the landing; the run list is the uptime history |
 
 ## One-time setup (repository owner)
+
+The site needs the API's URL at build time and the API needs the site's origin for CORS. This
+order settles both without a commit:
 
 1. **GHCR package.** After the first image run on `main`, open the `siaga-server` package
    (GitHub profile, Packages), and under Package settings set visibility to Public, so Render can
    pull it without a credential. If it must stay private: create a GitHub token with
    `read:packages`, add it in Render as a registry credential, and add
    `creds: { fromRegistryCreds: { name: <credential name> } }` under `image:` in `render.yaml`.
-2. **Render Blueprint.** Render dashboard, New, Blueprint, pick this repository and branch
-   `main`. Enter the secrets it asks for:
+2. **Vercel project.** Vercel dashboard, Add New, Project, import this repository. Settings:
+   root directory = the repository root (the build reads `data/`, `eval/`, `loadtest/results/`
+   and `contracts/schemas/` next to `frontend/`); framework preset Other (`vercel.json` sets the
+   install and build commands and `frontend/dist` as output); Node.js 24.x (the version CI builds with). Production
+   environment variables: `VITE_API_BASE` = `https://siaga-api.onrender.com` for now (corrected in
+   step 4 if Render gives another URL) and `VITE_SITE_URL` = the project's production URL (for
+   example `https://siaga.vercel.app`). Deploy, and note the production URL.
+3. **Render Blueprint.** Render dashboard, New, Blueprint, pick this repository and branch
+   `main`. Enter the values it asks for:
+   - `SIAGA_ALLOWED_ORIGIN`: the Vercel production origin from step 2, without a trailing slash;
    - `DATABASE_URL`: the managed Postgres connection string (internal URL when the database is
      in the same region as the service). Render's external URL needs TLS: append
      `?sslmode=require` if it has no `sslmode`;
@@ -30,21 +41,30 @@ that already exists; the Blueprint does not create one.
      that supports structured outputs. Both may stay empty: the LLM is then off (`breaker`,
      reason `auth`) and the gate does not need it. Optional: `SIAGA_LLM_FALLBACK_MODELS`
      (comma-separated) and `SIAGA_LLM_PER_DAY=1000` once the $10 credit is bought.
-3. **URLs.** If Render gives a service a URL other than `https://siaga-api.onrender.com` or
-   `https://siaga-web.onrender.com`, change `VITE_API_BASE`, `VITE_SITE_URL`,
-   `SIAGA_ALLOWED_ORIGIN` and the CSP `connect-src` in `render.yaml` to the real ones.
-4. **Deploy hook.** Render, `siaga-api`, Settings, Deploy Hook: copy the URL into a GitHub
+4. **API URL in Vercel.** If the API's URL is not `https://siaga-api.onrender.com`, set
+   `VITE_API_BASE` in the Vercel project to the real one and redeploy (Deployments, Redeploy).
+   The site's CSP allows any `https://*.onrender.com` origin, so no commit is needed.
+5. **Deploy hook.** Render, `siaga-api`, Settings, Deploy Hook: copy the URL into a GitHub
    Actions secret named `RENDER_DEPLOY_HOOK_URL` (Settings, Secrets and variables, Actions).
-5. **Repository variables** (same page, Variables tab): `SIAGA_API_URL` and `SIAGA_WEB_URL`, the
-   two service URLs. The smoke test and the uptime check read them.
-6. **Check.** Run the `smoke` workflow by hand (Actions, smoke, Run workflow), and open the
-   landing in a private window on a desktop and a phone.
+6. **Repository variables** (same page, Variables tab): `SIAGA_API_URL` (the Render API URL) and
+   `SIAGA_WEB_URL` (the Vercel production URL). The smoke test and the uptime check read them.
+7. **Check.** Run the `smoke` workflow by hand (Actions, smoke, Run workflow), and open the
+   landing in a private window on a desktop and a phone; open `/console?event=<id>` directly too.
 
 The free web service sleeps after a period without traffic and takes about a minute to wake; the
 landing calls `/healthz` on load for that reason. The uptime workflow keeps it awake during the
 judging window, but GitHub can delay scheduled runs, so an external monitor pinging `/healthz`
 every 5 minutes (for example UptimeRobot) is a good backup. Keep a single free web service in
 the workspace so the monthly free hours cover the whole window.
+
+## Site settings (`vercel.json`)
+
+| Setting | Value |
+| --- | --- |
+| Build | `cd frontend && npx --yes pnpm@10.28.0 install --frozen-lockfile`, then `... build`; output `frontend/dist` |
+| Routes | Every path that is not a file goes to `/index.html`, so `/console?event=<id>` opens directly; `/assets/*`, `/data/*.json` and the other files in `dist` are served as they are |
+| Headers | CSP (`connect-src 'self' https://*.onrender.com https://tiles.openfreemap.org`, fonts self-hosted, YouTube frames only from `youtube-nocookie.com`), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, immutable caching for `/assets/*` |
+| Skipped builds | `ignoreCommand`: no change under `frontend`, `data`, `eval`, `loadtest/results`, `contracts/schemas` or `vercel.json` since the previous commit |
 
 ## API settings
 

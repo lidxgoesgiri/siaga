@@ -1,9 +1,9 @@
-# Render Blueprint for Siaga: the API (web service from the GHCR image) and the landing and console
-# (static site). Steps to connect it are in .github/DEPLOY.md.
+# Render Blueprint for Siaga: the API only (web service from the GHCR image). The landing and
+# console are hosted on Vercel (vercel.json). Steps to connect both are in .github/DEPLOY.md.
 #
-# Names decide the default URLs: https://siaga-api.onrender.com and https://siaga-web.onrender.com.
-# If Render gives a service another URL (the name is taken), update VITE_API_BASE, VITE_SITE_URL,
-# SIAGA_ALLOWED_ORIGIN and the CSP connect-src below to match.
+# The name decides the default URL, https://siaga-api.onrender.com. If Render gives another one,
+# nothing here changes: set VITE_API_BASE in the Vercel project to the real URL and redeploy there
+# (the site's CSP allows any https://*.onrender.com origin).
 services:
   # API: built by .github/workflows/image.yml and pushed to GHCR. autoDeploy is off: on main, that
   # workflow calls the service's deploy hook with the exact image digest it tested.
@@ -27,8 +27,10 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       # Plain settings.
+      # The Vercel production origin (for example https://siaga.vercel.app), entered when the
+      # Blueprint is applied: CORS allows only that origin.
       - key: SIAGA_ALLOWED_ORIGIN
-        value: https://siaga-web.onrender.com
+        sync: false
       # Refuses fixture data and SIAGA_DEV_DOUBLES: the real model and calibration are in data/.
       - key: SIAGA_ENV
         value: production
@@ -40,65 +42,3 @@ services:
         sync: false
       - key: RUST_LOG
         value: info
-
-  # Landing and console: one Vite single-page app on Render's CDN.
-  - type: web
-    name: siaga-web
-    runtime: static
-    # The build reads data/, eval/ and loadtest/results/ besides frontend/, so it runs from the root.
-    buildCommand: >-
-      cd frontend &&
-      npx --yes pnpm@10.28.0 install --frozen-lockfile &&
-      npx --yes pnpm@10.28.0 build
-    staticPublishPath: frontend/dist
-    buildFilter:
-      paths:
-        - frontend/**
-        - data/**
-        - eval/**
-        - loadtest/results/**
-        - contracts/schemas/**
-        - render.yaml
-    envVars:
-      - key: NODE_VERSION
-        value: "24"
-      # Read at build time; the landing calls <VITE_API_BASE>/healthz to wake the API.
-      - key: VITE_API_BASE
-        value: https://siaga-api.onrender.com
-      # Absolute base for the Open Graph image URL.
-      - key: VITE_SITE_URL
-        value: https://siaga-web.onrender.com
-    routes:
-      # /console?event=<id> and every other client route open directly.
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /*
-        name: Content-Security-Policy
-        value: >-
-          default-src 'self';
-          script-src 'self';
-          style-src 'self' 'unsafe-inline';
-          img-src 'self' data: blob:;
-          font-src 'self' data:;
-          connect-src 'self' https://siaga-api.onrender.com https://tiles.openfreemap.org;
-          worker-src 'self' blob:;
-          child-src blob:;
-          frame-src https://www.youtube-nocookie.com;
-          object-src 'none';
-          base-uri 'self';
-          form-action 'self';
-          frame-ancestors 'none'
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: Referrer-Policy
-        value: strict-origin-when-cross-origin
-      - path: /*
-        name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=()
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable

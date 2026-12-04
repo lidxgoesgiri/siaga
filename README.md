@@ -174,7 +174,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | Console and landing | `frontend/` (React, Vite, MapLibre GL) | A static site; the console streams one run over SSE. |
 | Contracts | `contracts/` | JSON Schemas, OpenAPI and AsyncAPI; every committed data file is validated against them in CI. |
 
-Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres; the frontend is a Render static site. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
+Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres; the landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
 ## Demo
 
@@ -254,4 +254,4 @@ Install dependencies once with `pnpm install` in `frontend/` and `uv sync` in `m
 
 ## Credits and licence
 
-Data, models, fonts and libraries are listed in [CREDITS.md](CREDITS.md). The HumAID dataset is licensed CC BY-NC-SA 4.0, so Siaga is a non-commercial demo. Licence of the code: OWNER-TODO(license).
+The code is under the [MIT License](LICENSE). The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only. Data, models, fonts and libraries are listed in [CREDITS.md](CREDITS.md).
