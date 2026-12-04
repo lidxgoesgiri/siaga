@@ -268,11 +268,16 @@ pub struct Frame {
 
 /// Reads frames from an SSE response body until `n` arrived or `secs` passed.
 pub async fn read_frames(body: Body, n: usize, secs: u64) -> Vec<Frame> {
+    read_until(body, secs, |frames| frames.len() >= n).await
+}
+
+/// Reads frames until `done` holds or `secs` passed.
+pub async fn read_until(body: Body, secs: u64, done: impl Fn(&[Frame]) -> bool) -> Vec<Frame> {
     let mut body = body;
     let mut buffer = String::new();
     let mut frames = Vec::new();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(secs);
-    while frames.len() < n {
+    while !done(&frames) {
         let next = tokio::time::timeout_at(deadline, body.frame()).await;
         let Ok(Some(Ok(frame))) = next else { break };
         let Ok(data) = frame.into_data() else { continue };
