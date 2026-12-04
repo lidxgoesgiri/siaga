@@ -20,6 +20,9 @@ serde.workspace = true
 serde_json.workspace = true
 siaga-contract.workspace = true
 siaga-core.workspace = true
+siaga-geo.workspace = true
+uuid.workspace = true
+chrono.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 

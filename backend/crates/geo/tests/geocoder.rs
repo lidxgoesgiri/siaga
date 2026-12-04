@@ -226,3 +226,45 @@ fn full_file_smoke() {
         assert_eq!(g.geocode(text, &TEXAS), None, "{text}");
     }
 }
+
+// False positives found by running `siaga-cli incidents` on the HumAID replay corpora.
+
+#[test]
+fn region_names_do_not_resolve_to_a_city() {
+    // "Puerto Rico" is an alternate name of San Juan in GeoNames; the island is not a city.
+    assert_eq!(
+        geocoder().geocode("Puerto Rico needs help now", &PUERTO_RICO),
+        None
+    );
+    let puebla = BoundingBox {
+        min_lat: 18.0,
+        min_lon: -99.6,
+        max_lat: 19.8,
+        max_lon: -97.6,
+    };
+    assert_eq!(geocoder().geocode("Mexico needs help", &puebla), None);
+    assert_eq!(
+        geocoder()
+            .geocode("Quake in Mexico City", &puebla)
+            .map(|p| p.name),
+        Some("Mexico City".to_string())
+    );
+    // A city named in the same text still resolves.
+    let p = geocoder()
+        .geocode("Puerto Rico: no power in San Juan", &PUERTO_RICO)
+        .expect("San Juan");
+    assert_eq!(p.name, "San Juan");
+}
+
+#[test]
+fn a_storm_name_is_not_a_place() {
+    // "Hurricane Victoria" names a storm; Houston is the place.
+    let p = geocoder()
+        .geocode("Hurricane Victoria floods Houston", &TEXAS)
+        .expect("Houston");
+    assert_eq!(p.name, "Houston");
+    assert_eq!(
+        geocoder().geocode("Tropical Storm Victoria is coming", &TEXAS),
+        None
+    );
+}
