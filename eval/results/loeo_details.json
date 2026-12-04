@@ -1,0 +1,1261 @@
+{
+  "commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "generated_at": "2026-12-04T03:49:54Z",
+  "fixture": false,
+  "preregistration_commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "note": "Supplement to loeo.json: precision of the queue and per-fold certifiability.",
+  "precision": [
+    {
+      "method": "keyword",
+      "alpha": null,
+      "target": "p0",
+      "n_read": 30961,
+      "n_read_positive": 9534,
+      "precision": 0.30793579018765543
+    },
+    {
+      "method": "keyword",
+      "alpha": null,
+      "target": "requests",
+      "n_read": 30961,
+      "n_read_positive": 2417,
+      "precision": 0.07806595394205613
+    },
+    {
+      "method": "threshold_0_5",
+      "alpha": null,
+      "target": "p0",
+      "n_read": 8116,
+      "n_read_positive": 7073,
+      "precision": 0.8714884179398719
+    },
+    {
+      "method": "threshold_0_5",
+      "alpha": null,
+      "target": "requests",
+      "n_read": 8116,
+      "n_read_positive": 733,
+      "precision": 0.09031542631838343
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.02,
+      "target": "p0",
+      "n_read": 63636,
+      "n_read_positive": 10194,
+      "precision": 0.16019234395625118
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.02,
+      "target": "requests",
+      "n_read": 63636,
+      "n_read_positive": 2549,
+      "precision": 0.040055943176818154
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.05,
+      "target": "p0",
+      "n_read": 48730,
+      "n_read_positive": 10050,
+      "precision": 0.20623845680279088
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.05,
+      "target": "requests",
+      "n_read": 48730,
+      "n_read_positive": 2507,
+      "precision": 0.05144674738354196
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.1,
+      "target": "p0",
+      "n_read": 35120,
+      "n_read_positive": 9739,
+      "precision": 0.27730637813211845
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.1,
+      "target": "requests",
+      "n_read": 35120,
+      "n_read_positive": 2399,
+      "precision": 0.06830865603644647
+    }
+  ],
+  "folds": [
+    {
+      "event": "california_wildfires_2018",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 816,
+          "k": 8,
+          "tau": 0.003921731859082599,
+          "ucb": 0.01922582770998247,
+          "certifiable": true,
+          "read_share": 0.6211678832116788
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 251,
+          "k": 0,
+          "tau": 0.00018850996422619597,
+          "ucb": 0.014589261072592759,
+          "certifiable": true,
+          "read_share": 0.8302189781021898
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 816,
+          "k": 28,
+          "tau": 0.021357009116364963,
+          "ucb": 0.04921284124357326,
+          "certifiable": true,
+          "read_share": 0.345985401459854
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 251,
+          "k": 5,
+          "tau": 0.00208834489224171,
+          "ucb": 0.04587254539623503,
+          "certifiable": true,
+          "read_share": 0.54992700729927
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 816,
+          "k": 64,
+          "tau": 0.06091059489039495,
+          "ucb": 0.09905400346173862,
+          "certifiable": true,
+          "read_share": 0.2243795620437956
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 251,
+          "k": 15,
+          "tau": 0.007753789428417137,
+          "ucb": 0.09665187373069284,
+          "certifiable": true,
+          "read_share": 0.3429197080291971
+        }
+      ]
+    },
+    {
+      "event": "canada_wildfires_2016",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1039,
+          "k": 11,
+          "tau": 0.0052553684217666085,
+          "ucb": 0.018864131984516315,
+          "certifiable": true,
+          "read_share": 0.6091673447247085
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 257,
+          "k": 0,
+          "tau": 0.0002953567816201229,
+          "ucb": 0.014251094505782236,
+          "certifiable": true,
+          "read_share": 0.7716300515324112
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1039,
+          "k": 38,
+          "tau": 0.031140779780737426,
+          "ucb": 0.049856674800849356,
+          "certifiable": true,
+          "read_share": 0.32804448060754
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 257,
+          "k": 5,
+          "tau": 0.002186512711112499,
+          "ucb": 0.044815550635659396,
+          "certifiable": true,
+          "read_share": 0.5252237591537836
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1039,
+          "k": 84,
+          "tau": 0.0882687532600321,
+          "ucb": 0.09911756563551993,
+          "certifiable": true,
+          "read_share": 0.21792785462435585
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 257,
+          "k": 16,
+          "tau": 0.006331583838418137,
+          "ucb": 0.099134018712807,
+          "certifiable": true,
+          "read_share": 0.35760781122864116
+        }
+      ]
+    },
+    {
+      "event": "cyclone_idai_2019",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 980,
+          "k": 11,
+          "tau": 0.006918433619620503,
+          "ucb": 0.01999478139230455,
+          "certifiable": true,
+          "read_share": 0.5411748368282183
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 244,
+          "k": 0,
+          "tau": 0.0002668650965573657,
+          "ucb": 0.015004649788349866,
+          "certifiable": true,
+          "read_share": 0.7697542008054437
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 980,
+          "k": 35,
+          "tau": 0.027088201839499858,
+          "ucb": 0.0493219744413972,
+          "certifiable": true,
+          "read_share": 0.32912095542285796
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 244,
+          "k": 5,
+          "tau": 0.0034087632835274402,
+          "ucb": 0.04717049725502428,
+          "certifiable": true,
+          "read_share": 0.43368976531037357
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 980,
+          "k": 79,
+          "tau": 0.09356524434206347,
+          "ucb": 0.09945613730587026,
+          "certifiable": true,
+          "read_share": 0.20538814053603666
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 244,
+          "k": 15,
+          "tau": 0.00731247291328204,
+          "ucb": 0.09936808532215667,
+          "certifiable": true,
+          "read_share": 0.3196778225246494
+        }
+      ]
+    },
+    {
+      "event": "ecuador_earthquake_2016",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 975,
+          "k": 10,
+          "tau": 0.0045567931698821265,
+          "ucb": 0.018780786444409555,
+          "certifiable": true,
+          "read_share": 0.6197769716512159
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 250,
+          "k": 0,
+          "tau": 0.0003111010499727423,
+          "ucb": 0.014647188635680361,
+          "certifiable": true,
+          "read_share": 0.7691790944511622
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 975,
+          "k": 35,
+          "tau": 0.022367110461438976,
+          "ucb": 0.04957310688997913,
+          "certifiable": true,
+          "read_share": 0.3568453580545479
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 250,
+          "k": 5,
+          "tau": 0.0020995365064609616,
+          "ucb": 0.04605357715381729,
+          "certifiable": true,
+          "read_share": 0.5276098347440548
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 975,
+          "k": 79,
+          "tau": 0.07968570815455443,
+          "ucb": 0.09996088605043034,
+          "certifiable": true,
+          "read_share": 0.21442966545747683
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 250,
+          "k": 15,
+          "tau": 0.006452689422573549,
+          "ucb": 0.09703078089909854,
+          "certifiable": true,
+          "read_share": 0.3498589278516727
+        }
+      ]
+    },
+    {
+      "event": "greece_wildfires_2018",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 987,
+          "k": 11,
+          "tau": 0.005237543038210096,
+          "ucb": 0.019853600460456877,
+          "certifiable": true,
+          "read_share": 0.5935821697099892
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 257,
+          "k": 0,
+          "tau": 0.0003099291200974531,
+          "ucb": 0.014251094505782236,
+          "certifiable": true,
+          "read_share": 0.7709452201933404
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 987,
+          "k": 35,
+          "tau": 0.026127334797306074,
+          "ucb": 0.04897463320669924,
+          "certifiable": true,
+          "read_share": 0.3347207303974221
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 257,
+          "k": 5,
+          "tau": 0.0019962243748795584,
+          "ucb": 0.044815550635659396,
+          "certifiable": true,
+          "read_share": 0.539876476906552
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 987,
+          "k": 80,
+          "tau": 0.08857523229368952,
+          "ucb": 0.09986483789735279,
+          "certifiable": true,
+          "read_share": 0.20622986036519872
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 257,
+          "k": 16,
+          "tau": 0.006111622188924925,
+          "ucb": 0.099134018712807,
+          "certifiable": true,
+          "read_share": 0.3602309344790548
+        }
+      ]
+    },
+    {
+      "event": "hurricane_dorian_2019",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1017,
+          "k": 11,
+          "tau": 0.006982673393762782,
+          "ucb": 0.019270457664230287,
+          "certifiable": true,
+          "read_share": 0.5547905068854381
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 241,
+          "k": 0,
+          "tau": 0.0006969360853063207,
+          "ucb": 0.01519000387436258,
+          "certifiable": true,
+          "read_share": 0.6457661881043071
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1017,
+          "k": 37,
+          "tau": 0.026951533678869495,
+          "ucb": 0.049800532194083945,
+          "certifiable": true,
+          "read_share": 0.3461763844125403
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 241,
+          "k": 5,
+          "tau": 0.0034065677681541224,
+          "ucb": 0.047749520112711726,
+          "certifiable": true,
+          "read_share": 0.4236741869323176
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1017,
+          "k": 82,
+          "tau": 0.10776588710484525,
+          "ucb": 0.09909554548047432,
+          "certifiable": true,
+          "read_share": 0.21169059478464694
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 241,
+          "k": 14,
+          "tau": 0.00681606179776379,
+          "ucb": 0.09554728821599819,
+          "certifiable": true,
+          "read_share": 0.32273659537064164
+        }
+      ]
+    },
+    {
+      "event": "hurricane_florence_2018",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1006,
+          "k": 11,
+          "tau": 0.006753870398366684,
+          "ucb": 0.019480255918187212,
+          "certifiable": true,
+          "read_share": 0.5784862846474221
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 254,
+          "k": 0,
+          "tau": 0.0005753428423089306,
+          "ucb": 0.014418195244244383,
+          "certifiable": true,
+          "read_share": 0.7111877064483699
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1006,
+          "k": 36,
+          "tau": 0.03022166824463419,
+          "ucb": 0.04919978665964139,
+          "certifiable": true,
+          "read_share": 0.33936521614246734
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 254,
+          "k": 5,
+          "tau": 0.0038033209410794316,
+          "ucb": 0.04533788897664616,
+          "certifiable": true,
+          "read_share": 0.44477954904495187
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1006,
+          "k": 81,
+          "tau": 0.09765934044067559,
+          "ucb": 0.09908327047464134,
+          "certifiable": true,
+          "read_share": 0.21815309493034613
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 254,
+          "k": 15,
+          "tau": 0.008199766747723674,
+          "ucb": 0.09553269471806508,
+          "certifiable": true,
+          "read_share": 0.321987649001867
+        }
+      ]
+    },
+    {
+      "event": "hurricane_harvey_2017",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 936,
+          "k": 10,
+          "tau": 0.005452212557092905,
+          "ucb": 0.019559800325929796,
+          "certifiable": true,
+          "read_share": 0.5913382286827514
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 225,
+          "k": 0,
+          "tau": 0.0003578963241589693,
+          "ucb": 0.016261352946163155,
+          "certifiable": true,
+          "read_share": 0.7464408811628952
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 936,
+          "k": 33,
+          "tau": 0.0310806894978741,
+          "ucb": 0.049158851847202374,
+          "certifiable": true,
+          "read_share": 0.32264348868574855
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 225,
+          "k": 4,
+          "tau": 0.0017329530908529451,
+          "ucb": 0.04489013836801709,
+          "certifiable": true,
+          "read_share": 0.5426344972276338
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 936,
+          "k": 75,
+          "tau": 0.09210081403083446,
+          "ucb": 0.09940785154431335,
+          "certifiable": true,
+          "read_share": 0.213247414955792
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 225,
+          "k": 13,
+          "tau": 0.008530341540649883,
+          "ucb": 0.09677532613550956,
+          "certifiable": true,
+          "read_share": 0.3012138468454968
+        }
+      ]
+    },
+    {
+      "event": "hurricane_irma_2017",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 937,
+          "k": 10,
+          "tau": 0.0048842091933959525,
+          "ucb": 0.01953901919061309,
+          "certifiable": true,
+          "read_share": 0.6297411198073449
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 246,
+          "k": 0,
+          "tau": 0.0004686514242295659,
+          "ucb": 0.014883573138216514,
+          "certifiable": true,
+          "read_share": 0.7441300421432872
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 937,
+          "k": 33,
+          "tau": 0.029001083455406255,
+          "ucb": 0.0491067668582,
+          "certifiable": true,
+          "read_share": 0.3431667670078266
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 246,
+          "k": 5,
+          "tau": 0.0021098785462792327,
+          "ucb": 0.046792219987675576,
+          "certifiable": true,
+          "read_share": 0.5412402167369055
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 937,
+          "k": 75,
+          "tau": 0.09116209582389816,
+          "ucb": 0.09930287672244935,
+          "certifiable": true,
+          "read_share": 0.21944611679711018
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 246,
+          "k": 15,
+          "tau": 0.0065525557913241345,
+          "ucb": 0.09857657776523444,
+          "certifiable": true,
+          "read_share": 0.36393738711619505
+        }
+      ]
+    },
+    {
+      "event": "hurricane_maria_2017",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 938,
+          "k": 10,
+          "tau": 0.004461336392840589,
+          "ucb": 0.019518282165100664,
+          "certifiable": true,
+          "read_share": 0.6088921282798834
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 187,
+          "k": 0,
+          "tau": 0.00016151419623354062,
+          "ucb": 0.019533331286935237,
+          "certifiable": true,
+          "read_share": 0.7941690962099125
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 938,
+          "k": 33,
+          "tau": 0.02065593496724719,
+          "ucb": 0.04905479211404187,
+          "certifiable": true,
+          "read_share": 0.3619533527696793
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 187,
+          "k": 3,
+          "tau": 0.0010599338465553316,
+          "ucb": 0.04616568007291618,
+          "certifiable": true,
+          "read_share": 0.5813411078717201
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 938,
+          "k": 75,
+          "tau": 0.08989083478349257,
+          "ucb": 0.09919812331551796,
+          "certifiable": true,
+          "read_share": 0.2065597667638484
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 187,
+          "k": 10,
+          "tau": 0.0036600076623850273,
+          "ucb": 0.09614340436339476,
+          "certifiable": true,
+          "read_share": 0.39693877551020407
+        }
+      ]
+    },
+    {
+      "event": "hurricane_matthew_2016",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1013,
+          "k": 11,
+          "tau": 0.005499740881298036,
+          "ucb": 0.019346223036155772,
+          "certifiable": true,
+          "read_share": 0.5907990314769975
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 254,
+          "k": 0,
+          "tau": 0.00031010180055462933,
+          "ucb": 0.014418195244244383,
+          "certifiable": true,
+          "read_share": 0.7682270648372344
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1013,
+          "k": 37,
+          "tau": 0.026037784388458825,
+          "ucb": 0.049995798075209666,
+          "certifiable": true,
+          "read_share": 0.341000807102502
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 254,
+          "k": 5,
+          "tau": 0.001873420746134109,
+          "ucb": 0.04533788897664616,
+          "certifiable": true,
+          "read_share": 0.5441216034436374
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1013,
+          "k": 82,
+          "tau": 0.08209020880461028,
+          "ucb": 0.09948287425597573,
+          "certifiable": true,
+          "read_share": 0.21805219262846381
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 254,
+          "k": 15,
+          "tau": 0.006607733428064017,
+          "ucb": 0.09553269471806508,
+          "certifiable": true,
+          "read_share": 0.3446327683615819
+        }
+      ]
+    },
+    {
+      "event": "italy_earthquake_aug_2016",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1020,
+          "k": 11,
+          "tau": 0.005341892205729897,
+          "ucb": 0.019214021931825975,
+          "certifiable": true,
+          "read_share": 0.5982620320855615
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 256,
+          "k": 0,
+          "tau": 0.0002848197399892319,
+          "ucb": 0.014306362729039375,
+          "certifiable": true,
+          "read_share": 0.7779411764705882
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1020,
+          "k": 37,
+          "tau": 0.025687935396476454,
+          "ucb": 0.04965508074426012,
+          "certifiable": true,
+          "read_share": 0.3422459893048128
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 256,
+          "k": 5,
+          "tau": 0.0018375150279473771,
+          "ucb": 0.04498832111637432,
+          "certifiable": true,
+          "read_share": 0.5459893048128343
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1020,
+          "k": 83,
+          "tau": 0.08615367313529329,
+          "ucb": 0.09987640511578517,
+          "certifiable": true,
+          "read_share": 0.2124331550802139
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 256,
+          "k": 16,
+          "tau": 0.006243183199495017,
+          "ucb": 0.0995135311004295,
+          "certifiable": true,
+          "read_share": 0.35401069518716577
+        }
+      ]
+    },
+    {
+      "event": "kaikoura_earthquake_2016",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1028,
+          "k": 11,
+          "tau": 0.00512090717381589,
+          "ucb": 0.019065130151819817,
+          "certifiable": true,
+          "read_share": 0.6095147736513961
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 257,
+          "k": 0,
+          "tau": 0.0002608183139263182,
+          "ucb": 0.014251094505782236,
+          "certifiable": true,
+          "read_share": 0.7886961236107346
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1028,
+          "k": 37,
+          "tau": 0.0267767353638304,
+          "ucb": 0.0492713315545436,
+          "certifiable": true,
+          "read_share": 0.3433179723502304
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 257,
+          "k": 5,
+          "tau": 0.0016960040027619995,
+          "ucb": 0.044815550635659396,
+          "certifiable": true,
+          "read_share": 0.5627541339116292
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1028,
+          "k": 83,
+          "tau": 0.09078029548204479,
+          "ucb": 0.09910696468194222,
+          "certifiable": true,
+          "read_share": 0.2149634047167254
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 257,
+          "k": 16,
+          "tau": 0.006753517565802072,
+          "ucb": 0.099134018712807,
+          "certifiable": true,
+          "read_share": 0.346706424505286
+        }
+      ]
+    },
+    {
+      "event": "kerala_floods_2018",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 944,
+          "k": 10,
+          "tau": 0.0041023588177408095,
+          "ucb": 0.019394778503154055,
+          "certifiable": true,
+          "read_share": 0.6163818503241013
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 199,
+          "k": 0,
+          "tau": 0.0005650920975821634,
+          "ucb": 0.018366327694415267,
+          "certifiable": true,
+          "read_share": 0.6608721272834414
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 944,
+          "k": 34,
+          "tau": 0.028182536883712323,
+          "ucb": 0.04996848745922647,
+          "certifiable": true,
+          "read_share": 0.3210076605774897
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 199,
+          "k": 3,
+          "tau": 0.0009006555358007938,
+          "ucb": 0.043422256879566745,
+          "certifiable": true,
+          "read_share": 0.5995875073659399
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 944,
+          "k": 76,
+          "tau": 0.08003879556903236,
+          "ucb": 0.09973404703385287,
+          "certifiable": true,
+          "read_share": 0.2164113140836771
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 199,
+          "k": 11,
+          "tau": 0.004481310012535303,
+          "ucb": 0.09675069727404291,
+          "certifiable": true,
+          "read_share": 0.36122569239835
+        }
+      ]
+    },
+    {
+      "event": "maryland_floods_2018",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1021,
+          "k": 11,
+          "tau": 0.004895062715209038,
+          "ucb": 0.01919528340524275,
+          "certifiable": true,
+          "read_share": 0.6111332536203002
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 259,
+          "k": 0,
+          "tau": 0.00028289575540888895,
+          "ucb": 0.014141829285951934,
+          "certifiable": true,
+          "read_share": 0.7778663478145343
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1021,
+          "k": 37,
+          "tau": 0.02563015735961533,
+          "ucb": 0.04960678553664978,
+          "certifiable": true,
+          "read_share": 0.3415703467516939
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 259,
+          "k": 6,
+          "tau": 0.0033395491586934545,
+          "ucb": 0.049738119904240936,
+          "certifiable": true,
+          "read_share": 0.45409857845091006
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1021,
+          "k": 83,
+          "tau": 0.0813046580642813,
+          "ucb": 0.09977957248488754,
+          "certifiable": true,
+          "read_share": 0.21801514547628537
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 259,
+          "k": 16,
+          "tau": 0.0064565224389611315,
+          "ucb": 0.09838360833642303,
+          "certifiable": true,
+          "read_share": 0.3531287365484257
+        }
+      ]
+    },
+    {
+      "event": "pakistan_earthquake_2019",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 998,
+          "k": 11,
+          "tau": 0.004257384251415532,
+          "ucb": 0.019635728575059977,
+          "certifiable": true,
+          "read_share": 0.6348777522625962
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 257,
+          "k": 0,
+          "tau": 0.0002659745164205088,
+          "ucb": 0.014251094505782236,
+          "certifiable": true,
+          "read_share": 0.7841415642307172
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 998,
+          "k": 36,
+          "tau": 0.026365510982753044,
+          "ucb": 0.04959139772871452,
+          "certifiable": true,
+          "read_share": 0.33445900310684856
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 257,
+          "k": 5,
+          "tau": 0.0019510284714665314,
+          "ucb": 0.044815550635659396,
+          "certifiable": true,
+          "read_share": 0.5427529379981089
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 998,
+          "k": 81,
+          "tau": 0.08558509716161604,
+          "ucb": 0.0998693975960224,
+          "certifiable": true,
+          "read_share": 0.20991489936512225
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 257,
+          "k": 16,
+          "tau": 0.006804777079426733,
+          "ucb": 0.099134018712807,
+          "certifiable": true,
+          "read_share": 0.3494529244900716
+        }
+      ]
+    },
+    {
+      "event": "puebla_mexico_earthquake_2017",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1009,
+          "k": 11,
+          "tau": 0.005067277091581604,
+          "ucb": 0.01942258652050715,
+          "certifiable": true,
+          "read_share": 0.6024063809652562
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 253,
+          "k": 0,
+          "tau": 0.0003501949131088836,
+          "ucb": 0.014474769706924151,
+          "certifiable": true,
+          "read_share": 0.7588211437069082
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1009,
+          "k": 36,
+          "tau": 0.0242224361039502,
+          "ucb": 0.04905452222354907,
+          "certifiable": true,
+          "read_share": 0.3512234689739083
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 253,
+          "k": 5,
+          "tau": 0.0018736732180362802,
+          "ucb": 0.04551471776034549,
+          "certifiable": true,
+          "read_share": 0.5425172367175882
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1009,
+          "k": 82,
+          "tau": 0.08642187171603587,
+          "ucb": 0.09987324198728943,
+          "certifiable": true,
+          "read_share": 0.21346491821008517
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 253,
+          "k": 15,
+          "tau": 0.006624616753330139,
+          "ucb": 0.09590286459628317,
+          "certifiable": true,
+          "read_share": 0.34635663106664866
+        }
+      ]
+    },
+    {
+      "event": "srilanka_floods_2017",
+      "calibration": [
+        {
+          "score": "s0",
+          "alpha": 0.02,
+          "n": 1033,
+          "k": 11,
+          "tau": 0.00502761623291074,
+          "ucb": 0.018973238930299292,
+          "certifiable": true,
+          "read_share": 0.6062292909211399
+        },
+        {
+          "score": "s1",
+          "alpha": 0.02,
+          "n": 256,
+          "k": 0,
+          "tau": 0.00035853509515190447,
+          "ucb": 0.014306362729039375,
+          "certifiable": true,
+          "read_share": 0.7508283631544069
+        },
+        {
+          "score": "s0",
+          "alpha": 0.05,
+          "n": 1033,
+          "k": 37,
+          "tau": 0.026554293676137763,
+          "ucb": 0.049034485665946814,
+          "certifiable": true,
+          "read_share": 0.3379721669980119
+        },
+        {
+          "score": "s1",
+          "alpha": 0.05,
+          "n": 256,
+          "k": 5,
+          "tau": 0.0016411978148485576,
+          "ucb": 0.04498832111637432,
+          "certifiable": true,
+          "read_share": 0.5575878064943671
+        },
+        {
+          "score": "s0",
+          "alpha": 0.1,
+          "n": 1033,
+          "k": 84,
+          "tau": 0.08774750830263019,
+          "ucb": 0.09968748669224362,
+          "certifiable": true,
+          "read_share": 0.21100066269052353
+        },
+        {
+          "score": "s1",
+          "alpha": 0.1,
+          "n": 256,
+          "k": 16,
+          "tau": 0.006664790984414911,
+          "ucb": 0.0995135311004295,
+          "certifiable": true,
+          "read_share": 0.340622929092114
+        }
+      ]
+    }
+  ]
+}

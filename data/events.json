@@ -1,0 +1,320 @@
+{
+  "commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "generated_at": "2026-12-04T03:49:52Z",
+  "fixture": false,
+  "events": [
+    {
+      "id": "california_wildfires_2018",
+      "name": "California Wildfires",
+      "year": 2018,
+      "kind": "wildfire",
+      "countries": [
+        "US"
+      ],
+      "bbox": {
+        "min_lat": 33.5,
+        "min_lon": -124.5,
+        "max_lat": 40.5,
+        "max_lon": -117.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "canada_wildfires_2016",
+      "name": "Fort McMurray Wildfire",
+      "year": 2016,
+      "kind": "wildfire",
+      "countries": [
+        "CA"
+      ],
+      "bbox": {
+        "min_lat": 55.5,
+        "min_lon": -113.5,
+        "max_lat": 58.0,
+        "max_lon": -109.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "cyclone_idai_2019",
+      "name": "Cyclone Idai",
+      "year": 2019,
+      "kind": "cyclone",
+      "countries": [
+        "MZ",
+        "ZW",
+        "MW"
+      ],
+      "bbox": {
+        "min_lat": -21.5,
+        "min_lon": 32.0,
+        "max_lat": -13.0,
+        "max_lon": 36.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "ecuador_earthquake_2016",
+      "name": "Ecuador Earthquake",
+      "year": 2016,
+      "kind": "earthquake",
+      "countries": [
+        "EC"
+      ],
+      "bbox": {
+        "min_lat": -2.5,
+        "min_lon": -81.1,
+        "max_lat": 1.5,
+        "max_lon": -78.0
+      },
+      "lockbox": false
+    },
+    {
+      "id": "greece_wildfires_2018",
+      "name": "Greece Wildfires",
+      "year": 2018,
+      "kind": "wildfire",
+      "countries": [
+        "GR"
+      ],
+      "bbox": {
+        "min_lat": 37.7,
+        "min_lon": 23.4,
+        "max_lat": 38.3,
+        "max_lon": 24.2
+      },
+      "lockbox": false
+    },
+    {
+      "id": "hurricane_dorian_2019",
+      "name": "Hurricane Dorian",
+      "year": 2019,
+      "kind": "hurricane",
+      "countries": [
+        "BS",
+        "US"
+      ],
+      "bbox": {
+        "min_lat": 25.0,
+        "min_lon": -82.0,
+        "max_lat": 36.5,
+        "max_lon": -75.0
+      },
+      "lockbox": false
+    },
+    {
+      "id": "hurricane_florence_2018",
+      "name": "Hurricane Florence",
+      "year": 2018,
+      "kind": "hurricane",
+      "countries": [
+        "US"
+      ],
+      "bbox": {
+        "min_lat": 32.0,
+        "min_lon": -81.5,
+        "max_lat": 37.0,
+        "max_lon": -75.4
+      },
+      "lockbox": false
+    },
+    {
+      "id": "hurricane_harvey_2017",
+      "name": "Hurricane Harvey",
+      "year": 2017,
+      "kind": "hurricane",
+      "countries": [
+        "US"
+      ],
+      "bbox": {
+        "min_lat": 27.5,
+        "min_lon": -97.9,
+        "max_lat": 31.0,
+        "max_lon": -93.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "hurricane_irma_2017",
+      "name": "Hurricane Irma",
+      "year": 2017,
+      "kind": "hurricane",
+      "countries": [
+        "US",
+        "CU",
+        "AG"
+      ],
+      "bbox": {
+        "min_lat": 17.5,
+        "min_lon": -83.5,
+        "max_lat": 31.0,
+        "max_lon": -61.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "hurricane_maria_2017",
+      "name": "Hurricane Maria",
+      "year": 2017,
+      "kind": "hurricane",
+      "countries": [
+        "PR",
+        "DM"
+      ],
+      "bbox": {
+        "min_lat": 15.0,
+        "min_lon": -67.5,
+        "max_lat": 18.7,
+        "max_lon": -61.0
+      },
+      "lockbox": false
+    },
+    {
+      "id": "hurricane_matthew_2016",
+      "name": "Hurricane Matthew",
+      "year": 2016,
+      "kind": "hurricane",
+      "countries": [
+        "HT",
+        "US",
+        "BS",
+        "CU"
+      ],
+      "bbox": {
+        "min_lat": 17.5,
+        "min_lon": -82.5,
+        "max_lat": 36.0,
+        "max_lon": -71.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "italy_earthquake_aug_2016",
+      "name": "Central Italy Earthquake",
+      "year": 2016,
+      "kind": "earthquake",
+      "countries": [
+        "IT"
+      ],
+      "bbox": {
+        "min_lat": 42.3,
+        "min_lon": 12.9,
+        "max_lat": 43.0,
+        "max_lon": 13.6
+      },
+      "lockbox": false
+    },
+    {
+      "id": "kaikoura_earthquake_2016",
+      "name": "Kaikoura Earthquake",
+      "year": 2016,
+      "kind": "earthquake",
+      "countries": [
+        "NZ"
+      ],
+      "bbox": {
+        "min_lat": -43.0,
+        "min_lon": 172.5,
+        "max_lat": -41.0,
+        "max_lon": 174.5
+      },
+      "lockbox": false
+    },
+    {
+      "id": "kerala_floods_2018",
+      "name": "Kerala Floods",
+      "year": 2018,
+      "kind": "flood",
+      "countries": [
+        "IN"
+      ],
+      "bbox": {
+        "min_lat": 8.2,
+        "min_lon": 74.8,
+        "max_lat": 12.8,
+        "max_lon": 77.4
+      },
+      "lockbox": false
+    },
+    {
+      "id": "maryland_floods_2018",
+      "name": "Maryland Floods",
+      "year": 2018,
+      "kind": "flood",
+      "countries": [
+        "US"
+      ],
+      "bbox": {
+        "min_lat": 38.9,
+        "min_lon": -77.3,
+        "max_lat": 39.6,
+        "max_lon": -76.4
+      },
+      "lockbox": false
+    },
+    {
+      "id": "midwestern_us_floods_2019",
+      "name": "Midwestern US Floods",
+      "year": 2019,
+      "kind": "flood",
+      "countries": [
+        "US"
+      ],
+      "bbox": {
+        "min_lat": 37.0,
+        "min_lon": -100.0,
+        "max_lat": 43.5,
+        "max_lon": -89.0
+      },
+      "lockbox": true
+    },
+    {
+      "id": "pakistan_earthquake_2019",
+      "name": "Pakistan Earthquake",
+      "year": 2019,
+      "kind": "earthquake",
+      "countries": [
+        "PK"
+      ],
+      "bbox": {
+        "min_lat": 32.8,
+        "min_lon": 73.4,
+        "max_lat": 33.6,
+        "max_lon": 74.2
+      },
+      "lockbox": false
+    },
+    {
+      "id": "puebla_mexico_earthquake_2017",
+      "name": "Puebla Earthquake",
+      "year": 2017,
+      "kind": "earthquake",
+      "countries": [
+        "MX"
+      ],
+      "bbox": {
+        "min_lat": 18.0,
+        "min_lon": -99.6,
+        "max_lat": 19.8,
+        "max_lon": -97.6
+      },
+      "lockbox": false
+    },
+    {
+      "id": "srilanka_floods_2017",
+      "name": "Sri Lanka Floods",
+      "year": 2017,
+      "kind": "flood",
+      "countries": [
+        "LK"
+      ],
+      "bbox": {
+        "min_lat": 5.9,
+        "min_lon": 79.8,
+        "max_lat": 7.6,
+        "max_lon": 81.0
+      },
+      "lockbox": false
+    }
+  ]
+}
