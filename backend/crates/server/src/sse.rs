@@ -37,16 +37,19 @@ fn frame_of(seq: i64, event: &SseEvent) -> AppResult<Event> {
     Ok(frame(seq, event.name(), data))
 }
 
-/// The four events a client needs to draw the run from scratch.
+/// The four events a client needs to draw the run from scratch. The run row is locked while they
+/// are read (every append takes that lock), so they describe the state at exactly `head`.
 async fn snapshot_frames(state: &SharedState, run_id: Uuid) -> AppResult<(i64, Vec<Event>)> {
-    let run = run::load(&state.pool, run_id, false).await?;
+    let mut tx = state.pool.begin().await?;
+    let run = run::load(&mut *tx, run_id, true).await?;
     let head = run.last_seq;
     let events = [
         SseEvent::RunState(run.run_state()),
         SseEvent::LlmState(state.extractor.state(run_id)),
-        SseEvent::QueueSnapshot(view::snapshot(state, &run).await?),
-        SseEvent::GuaranteeUpdated(view::guarantee(state, &run).await?),
+        SseEvent::QueueSnapshot(view::snapshot(state, &mut tx, &run).await?),
+        SseEvent::GuaranteeUpdated(view::guarantee(state, &mut tx, &run).await?),
     ];
+    tx.commit().await?;
     let frames = events
         .iter()
         .map(|e| frame_of(head, e))

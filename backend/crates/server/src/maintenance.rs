@@ -52,8 +52,11 @@ async fn guarantee_tick(
     for r in runs {
         let mut events = Vec::new();
         if last_decided.get(&r.id) != Some(&r.decided) {
-            let run = run::load(&state.pool, r.id, false).await?;
-            events.push(SseEvent::GuaranteeUpdated(view::guarantee(state, &run).await?));
+            let mut conn = state.pool.acquire().await?;
+            let run = run::load(&mut *conn, r.id, false).await?;
+            events.push(SseEvent::GuaranteeUpdated(
+                view::guarantee(state, &mut conn, &run).await?,
+            ));
             last_decided.insert(r.id, r.decided);
         }
         let llm = state.extractor.state(r.id);

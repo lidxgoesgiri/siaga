@@ -380,13 +380,13 @@ pub async fn set_alpha(
         }),
     )
     .await?;
-    let updated = run::load(&mut *tx, id, false).await?;
     tx.commit().await?;
-    // Re-gate from the stored scores. Built after the commit (the read models use the pool);
-    // the snapshot reflects every decision up to the sequence id it is appended at.
-    let snapshot = view::snapshot(&state, &updated).await?;
-    let guarantee = view::guarantee(&state, &updated).await?;
+    // Re-gate from the stored scores. The run row stays locked from here to the append, and every
+    // append takes that lock first, so the snapshot holds exactly the decisions logged before it.
     let mut tx = state.pool.begin().await?;
+    let updated = run::load(&mut *tx, id, true).await?;
+    let snapshot = view::snapshot(&state, &mut tx, &updated).await?;
+    let guarantee = view::guarantee(&state, &mut tx, &updated).await?;
     let last = hub::append(
         &mut tx,
         id,
@@ -445,16 +445,18 @@ pub async fn get_queue(
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<siaga_contract::QueueSnapshot>> {
-    let run = run::load(&state.pool, id, false).await?;
-    Ok(Json(view::snapshot(&state, &run).await?))
+    let mut conn = state.pool.acquire().await?;
+    let run = run::load(&mut *conn, id, false).await?;
+    Ok(Json(view::snapshot(&state, &mut conn, &run).await?))
 }
 
 pub async fn get_guarantee(
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<siaga_contract::GuaranteeUpdated>> {
-    let run = run::load(&state.pool, id, false).await?;
-    Ok(Json(view::guarantee(&state, &run).await?))
+    let mut conn = state.pool.acquire().await?;
+    let run = run::load(&mut *conn, id, false).await?;
+    Ok(Json(view::guarantee(&state, &mut conn, &run).await?))
 }
 
 pub async fn get_incidents(

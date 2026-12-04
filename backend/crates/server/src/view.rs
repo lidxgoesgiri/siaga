@@ -12,7 +12,7 @@ use siaga_contract::{
     Need, Origin, QueueSnapshot, QueueSummary, Receipt, ScoreName, SummaryPage, Timestamp, Urgency,
 };
 use siaga_core::{Gate, Scores, Thresholds};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
@@ -177,7 +177,11 @@ impl CardRow {
 }
 
 /// Card rows of a run, optionally only the given messages.
-pub async fn card_rows(pool: &PgPool, run_id: Uuid, only: Option<&[Uuid]>) -> sqlx::Result<Vec<CardRow>> {
+pub async fn card_rows<'e>(
+    exec: impl sqlx::PgExecutor<'e>,
+    run_id: Uuid,
+    only: Option<&[Uuid]>,
+) -> sqlx::Result<Vec<CardRow>> {
     sqlx::query_as!(
         CardRow,
         r#"
@@ -202,16 +206,17 @@ pub async fn card_rows(pool: &PgPool, run_id: Uuid, only: Option<&[Uuid]>) -> sq
         run_id,
         only as Option<&[Uuid]>
     )
-    .fetch_all(pool)
+    .fetch_all(exec)
     .await
 }
 
-/// The whole queue at the run's current alpha (`queue.snapshot`, `GET /queue`).
-pub async fn snapshot(state: &AppState, run: &RunRow) -> AppResult<QueueSnapshot> {
+/// The whole queue at the run's current alpha (`queue.snapshot`, `GET /queue`). Read on `conn`, so
+/// a caller that holds the run row locked gets the queue exactly as of the run's last sequence id.
+pub async fn snapshot(state: &AppState, conn: &mut PgConnection, run: &RunRow) -> AppResult<QueueSnapshot> {
     let entry = run::entry(state, run)?;
     let gate = entry.gate.as_ref();
     let thresholds = run::thresholds(gate, run.alpha());
-    let rows = card_rows(&state.pool, run.id, None).await?;
+    let rows = card_rows(&mut *conn, run.id, None).await?;
     let decided = rows.len() as u64;
     let mut cards = Vec::new();
     let mut audit = Vec::new();
@@ -244,7 +249,11 @@ pub async fn snapshot(state: &AppState, run: &RunRow) -> AppResult<QueueSnapshot
 }
 
 /// Both guarantees with their running miss rates from the dataset labels (`guarantee.updated`).
-pub async fn guarantee(state: &AppState, run: &RunRow) -> AppResult<GuaranteeUpdated> {
+pub async fn guarantee(
+    state: &AppState,
+    conn: &mut PgConnection,
+    run: &RunRow,
+) -> AppResult<GuaranteeUpdated> {
     let entry = run::entry(state, run)?;
     let alpha = run.alpha();
     let thresholds = run::thresholds(entry.gate.as_ref(), alpha);
@@ -279,7 +288,7 @@ pub async fn guarantee(state: &AppState, run: &RunRow) -> AppResult<GuaranteeUpd
         thresholds.tau1,
         thresholds.tau0.is_none() && thresholds.tau1.is_none()
     )
-    .fetch_one(&state.pool)
+    .fetch_one(&mut *conn)
     .await?;
     let calibration = &entry.calibration;
     let state_for = |score: ScoreName, n: i64, missed: i64| {
