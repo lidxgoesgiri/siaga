@@ -1,8 +1,8 @@
 # Render Blueprint for Siaga: the API (web service from the GHCR image) and the landing and console
-# (static site). Steps to connect it are in docs/deploy.md.
+# (static site). Steps to connect it are in .github/DEPLOY.md.
 #
 # Names decide the default URLs: https://siaga-api.onrender.com and https://siaga-web.onrender.com.
-# If Render gives a service another URL (the name is taken), update VITE_API_BASE,
+# If Render gives a service another URL (the name is taken), update VITE_API_BASE, VITE_SITE_URL,
 # SIAGA_ALLOWED_ORIGIN and the CSP connect-src below to match.
 services:
   # API: built by .github/workflows/image.yml and pushed to GHCR. autoDeploy is off: on main, that
@@ -29,6 +29,12 @@ services:
       # Plain settings.
       - key: SIAGA_ALLOWED_ORIGIN
         value: https://siaga-web.onrender.com
+      # Render puts one proxy in front of the service; its X-Forwarded-For entry is the client.
+      - key: SIAGA_TRUSTED_PROXIES
+        value: "1"
+      # Optional LLM settings (read by siaga-llm); without a model the LLM stays off.
+      - key: SIAGA_LLM_MODEL
+        sync: false
       - key: RUST_LOG
         value: info
 
@@ -56,6 +62,9 @@ services:
       # Read at build time; the landing calls <VITE_API_BASE>/healthz to wake the API.
       - key: VITE_API_BASE
         value: https://siaga-api.onrender.com
+      # Absolute base for the Open Graph image URL.
+      - key: VITE_SITE_URL
+        value: https://siaga-web.onrender.com
     routes:
       # /console?event=<id> and every other client route open directly.
       - type: rewrite
@@ -70,7 +79,7 @@ services:
           style-src 'self' 'unsafe-inline';
           img-src 'self' data: blob:;
           font-src 'self' data:;
-          connect-src 'self' https://siaga-api.onrender.com;
+          connect-src 'self' https://siaga-api.onrender.com https://tiles.openfreemap.org;
           worker-src 'self' blob:;
           child-src blob:;
           frame-src https://www.youtube-nocookie.com;
