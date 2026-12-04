@@ -1,9 +1,9 @@
 import { m } from 'motion/react'
 import { useState } from 'react'
-import type { LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
+import type { Alpha, LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
 import { EASE, STAGGER } from '@/shared/motion/tokens'
-import { AlphaDial } from '../components/AlphaDial'
+import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountUp } from '../components/CountUp'
 import { Reveal } from '../components/Reveal'
 import { Pending, Section } from '../components/Section'
@@ -57,7 +57,9 @@ export function Evidence() {
 function LoeoPanel({ source }: { source: Sourced<LoeoResults> }) {
   const loeo = source.data
   const [target, setTarget] = useState<Target>('p0')
-  const [alpha, setAlpha] = useState<number>(loeo.alphas.includes(0.05) ? 0.05 : loeo.alphas[0])
+  // The dial's stops are the contract's alphas; the results file types its list as numbers.
+  const alphas = loeo.alphas.filter((a): a is Alpha => a === 0.02 || a === 0.05 || a === 0.1)
+  const [alpha, setAlpha] = useState<Alpha>(alphas.includes(0.05) ? 0.05 : alphas[0])
   const rows = ORDER.map((method) =>
     loeo.results.find((r) => r.method === method && r.target === target && (r.alpha === null || r.alpha === alpha)),
   ).filter((r): r is LoeoResult => r !== undefined)
@@ -68,7 +70,7 @@ function LoeoPanel({ source }: { source: Sourced<LoeoResults> }) {
     <Reveal className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <AlphaDial
-          options={loeo.alphas.map((a) => ({ alpha: a, certifiable: true, reason: null }))}
+          options={alphas.map((a) => ({ alpha: a, selectable: true, reason: null }))}
           value={alpha}
           onChange={setAlpha}
           label="Alpha for Siaga's rows"

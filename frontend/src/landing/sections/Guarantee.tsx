@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import type { Calibration, CalibrationEntry, ScoreHistogram, ScoreName } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
-import { AlphaDial, type DialOption } from '../components/AlphaDial'
+import { AlphaDial, type AlphaDialOption } from '@/shared/components/AlphaDial'
 import { CountUp } from '../components/CountUp'
 import { Reveal } from '../components/Reveal'
 import { Pending, Section } from '../components/Section'
@@ -54,17 +54,17 @@ function GuaranteeExplorer({ source }: { source: Sourced<Calibration> }) {
   const cal = source.data
   const [scoreName, setScoreName] = useState<ScoreName>('s0')
   const entries = cal.entries.filter((e) => e.score === scoreName)
-  const options: DialOption[] = cal.alphas.map((alpha) => {
+  const options: AlphaDialOption[] = cal.alphas.map((alpha) => {
     const entry = entries.find((e) => e.alpha === alpha)
     return {
       alpha,
-      certifiable: entry?.certifiable ?? false,
+      selectable: entry?.certifiable ?? false,
       reason: entry?.reason ?? (entry ? null : 'no calibration entry'),
     }
   })
-  const preferred = options.find((o) => o.alpha === 0.05 && o.certifiable) ?? options.find((o) => o.certifiable)
+  const preferred = options.find((o) => o.alpha === 0.05 && o.selectable) ?? options.find((o) => o.selectable)
   const [alpha, setAlpha] = useState<number | null>(null)
-  const chosenAlpha = options.find((o) => o.alpha === alpha && o.certifiable)?.alpha ?? preferred?.alpha ?? null
+  const chosenAlpha = options.find((o) => o.alpha === alpha && o.selectable)?.alpha ?? preferred?.alpha ?? null
   const entry = entries.find((e) => e.alpha === chosenAlpha)
   const meta = SCORES.find((s) => s.id === scoreName) ?? SCORES[0]
 
