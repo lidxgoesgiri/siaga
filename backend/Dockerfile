@@ -13,8 +13,9 @@ ARG RUST_IMAGE=rust:1.97.0-slim-trixie
 ARG RUNTIME_IMAGE=debian:trixie-slim
 
 FROM ${RUST_IMAGE} AS chef
+# g++ brings libstdc++, which the statically linked ONNX Runtime (ort) needs at link time.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends pkg-config libssl-dev ca-certificates curl \
+ && apt-get install -y --no-install-recommends pkg-config libssl-dev ca-certificates curl g++ \
  && rm -rf /var/lib/apt/lists/*
 RUN cargo install cargo-chef --version 0.1.78 --locked
 WORKDIR /app/backend
@@ -89,7 +90,7 @@ RUN --network=none if /out/siaga-cli embed --help | grep -q -- '--cache-dir'; th
 
 FROM ${RUNTIME_IMAGE} AS runtime
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates libssl3t64 \
+ && apt-get install -y --no-install-recommends ca-certificates libssl3t64 libstdc++6 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin siaga
 WORKDIR /app
