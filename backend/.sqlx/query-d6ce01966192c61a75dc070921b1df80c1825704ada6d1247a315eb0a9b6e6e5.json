@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.text_masked, d.passed,\n                  EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = m.id) AS \"done!\"\n             FROM messages m JOIN decisions d ON d.message_id = m.id\n            WHERE m.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "text_masked",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "passed",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "done!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d6ce01966192c61a75dc070921b1df80c1825704ada6d1247a315eb0a9b6e6e5"
+}

@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT i.id, i.lat, i.lon, i.place, i.count, i.priority, i.open_urgent, i.first_at, i.last_at,\n               coalesce(array_agg(im.message_id ORDER BY im.message_id)\n                        FILTER (WHERE im.message_id IS NOT NULL), '{}') AS \"message_ids!\"\n          FROM incidents i\n          LEFT JOIN incident_messages im ON im.incident_id = i.id\n         WHERE i.run_id = $1\n         GROUP BY i.id\n         ORDER BY i.first_at, i.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "lat",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "lon",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "place",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "priority",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "open_urgent",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "first_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "last_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "message_ids!",
+        "type_info": "UuidArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "e3aadb6344b179df3377b703babd68badf6962a85c231a7621aeab68a1b6e90b"
+}

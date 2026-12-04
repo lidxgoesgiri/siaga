@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO events (id, name, year, kind, bbox, start_at, n_messages, n_p0, duration_s, model_id)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n             ON CONFLICT (id) DO UPDATE SET name = $2, year = $3, kind = $4, bbox = $5, start_at = $6,\n                    n_messages = $7, n_p0 = $8, duration_s = $9, model_id = $10, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int2",
+        "Text",
+        "Jsonb",
+        "Timestamptz",
+        "Int4",
+        "Int4",
+        "Float8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e555d018db2764957cea2ba0bb9da39a91511e695f71e49252714f3925316d5"
+}

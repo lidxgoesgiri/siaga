@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH q AS (\n            SELECT m.is_p0, m.label, d.audit,\n                   coalesce(e.promoted, false) AS promoted,\n                   (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)\n                    OR coalesce(e.promoted, false)\n                    OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue\n              FROM decisions d\n              JOIN messages m ON m.id = d.message_id\n              LEFT JOIN extractions e ON e.message_id = d.message_id\n             WHERE d.run_id = $1\n        )\n        SELECT count(*) AS \"decided!\",\n               count(*) FILTER (WHERE in_queue) AS \"queued!\",\n               count(*) FILTER (WHERE promoted) AS \"promoted!\",\n               count(*) FILTER (WHERE audit AND NOT in_queue) AS \"audited!\",\n               count(*) FILTER (WHERE is_p0) AS \"p0_n!\",\n               count(*) FILTER (WHERE is_p0 AND NOT in_queue) AS \"p0_missed!\",\n               count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS \"req_n!\",\n               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT in_queue) AS \"req_missed!\"\n          FROM q\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "decided!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "queued!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "promoted!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "audited!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "p0_n!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "p0_missed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "req_n!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "req_missed!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c9940fe98496f1ae458d3c6ad131264730a29ad4cd08b5f3105558051186dc3b"
+}

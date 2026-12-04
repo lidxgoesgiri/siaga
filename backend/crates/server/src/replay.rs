@@ -1,0 +1,191 @@
+//! Replay: sends each playing run's corpus messages at their original pace, sped up.
+//!
+//! Every tick advances the run's event time by the wall time since the last tick times its speed,
+//! and stores the messages whose time has come together with the new position, in one
+//! transaction. After a crash the replay continues from the stored position; the content hash
+//! keeps a message from being stored twice.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use chrono::Utc;
+use siaga_contract::{Origin, RunStatus, SseEvent};
+use uuid::Uuid;
+
+use crate::error::AppError;
+use crate::hub;
+use crate::ingest::{self, NewMessage};
+use crate::run;
+use crate::state::SharedState;
+
+/// Most messages one tick stores for one run; the rest wait for the next tick.
+const MAX_PER_TICK: usize = 1000;
+
+/// Runs the replay driver until shutdown.
+pub async fn run(state: SharedState) {
+    let mut last_state_event: HashMap<Uuid, Instant> = HashMap::new();
+    let mut interval = tokio::time::interval(state.config.replay_tick);
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = interval.tick() => {}
+            () = state.shutdown.cancelled() => break,
+        }
+        if let Err(error) = tick(&state, &mut last_state_event).await {
+            tracing::warn!(%error, "replay tick failed");
+        }
+    }
+    tracing::info!("replay driver stopped");
+}
+
+/// One tick over every playing run.
+pub async fn tick(
+    state: &SharedState,
+    last_state_event: &mut HashMap<Uuid, Instant>,
+) -> Result<(), AppError> {
+    let playing: Vec<Uuid> = sqlx::query_scalar!(
+        "SELECT id FROM runs WHERE status = 'playing' AND expires_at > now() ORDER BY created_at"
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    last_state_event.retain(|id, _| playing.contains(id));
+    for run_id in playing {
+        if let Err(error) = advance(state, run_id, last_state_event).await {
+            tracing::warn!(%error, %run_id, "replay of run failed");
+        }
+    }
+    Ok(())
+}
+
+async fn advance(
+    state: &SharedState,
+    run_id: Uuid,
+    last_state_event: &mut HashMap<Uuid, Instant>,
+) -> Result<(), AppError> {
+    let mut tx = state.pool.begin().await?;
+    // SKIP LOCKED: another instance (or an API request) holding the run just skips this tick.
+    let locked = sqlx::query!(
+        r#"SELECT ticked_at FROM runs WHERE id = $1 AND status = 'playing' FOR UPDATE SKIP LOCKED"#,
+        run_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(locked) = locked else { return Ok(()) };
+    let run = run::load(&mut *tx, run_id, false).await?;
+    let entry = run::entry(state, &run)?.clone();
+    let now = Utc::now();
+    let elapsed = locked.ticked_at.map_or(0.0, |t| {
+        (now - t).num_microseconds().unwrap_or(0).max(0) as f64 / 1e6
+    });
+    let corpus = &entry.corpus;
+    let total = corpus.messages.len();
+    let mut pos = usize::try_from(run.replay_pos).unwrap_or(0).min(total);
+    let mut event_t = (run.event_t + elapsed * run.speed).min(entry.duration_s.max(run.event_t));
+    let mut batch = Vec::new();
+    while pos < total && corpus.messages[pos].t <= event_t && batch.len() < MAX_PER_TICK {
+        let m = &corpus.messages[pos];
+        let sent_at = corpus.start_at + chrono::Duration::microseconds((m.t * 1e6).round() as i64);
+        batch.push(NewMessage {
+            id: Uuid::now_v7(),
+            run_id,
+            source: "humaid".to_owned(),
+            external_id: Some(m.id.clone()),
+            text: m.text.clone(),
+            sent_at,
+            t: m.t,
+            origin: Origin::Replay,
+            label: Some(m.label),
+        });
+        pos += 1;
+    }
+    if batch.len() == MAX_PER_TICK && pos < total {
+        // Cut short: keep the clock at the last message sent so none is skipped.
+        event_t = corpus.messages[pos - 1].t;
+    }
+    if !batch.is_empty() {
+        ingest::store(&mut tx, &batch).await?;
+    }
+    let finished = pos >= total;
+    let event_t = if finished {
+        entry.duration_s.max(event_t)
+    } else {
+        event_t
+    };
+    let mut events = Vec::new();
+    if finished {
+        sqlx::query!(
+            "UPDATE runs SET replay_pos = $2, event_t = $3, ticked_at = NULL, status = 'stopped',
+                    stopped_at = now() WHERE id = $1",
+            run_id,
+            pos as i32,
+            event_t
+        )
+        .execute(&mut *tx)
+        .await?;
+        events.push(SseEvent::RunState(siaga_contract::RunState {
+            status: RunStatus::Stopped,
+            speed: run.speed,
+            progress: 1.0,
+        }));
+        audit(
+            &mut tx,
+            run_id,
+            "replay_finished",
+            serde_json::json!({ "messages": total }),
+        )
+        .await?;
+    } else {
+        sqlx::query!(
+            "UPDATE runs SET replay_pos = $2, event_t = $3, ticked_at = $4 WHERE id = $1",
+            run_id,
+            pos as i32,
+            event_t,
+            now
+        )
+        .execute(&mut *tx)
+        .await?;
+        let due = last_state_event
+            .get(&run_id)
+            .is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
+        if due && elapsed > 0.0 {
+            let progress = if entry.duration_s > 0.0 {
+                (event_t / entry.duration_s).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            events.push(SseEvent::RunState(siaga_contract::RunState {
+                status: RunStatus::Playing,
+                speed: run.speed,
+                progress,
+            }));
+            last_state_event.insert(run_id, Instant::now());
+        }
+    }
+    hub::append(&mut tx, run_id, &events).await?;
+    tx.commit().await?;
+    if !events.is_empty() {
+        state.hub.notify(run_id);
+    }
+    if !batch.is_empty() {
+        state.jobs_ready.notify_waiters();
+    }
+    Ok(())
+}
+
+/// Appends to the audit log.
+pub async fn audit(
+    conn: &mut sqlx::PgConnection,
+    run_id: Uuid,
+    kind: &str,
+    payload: serde_json::Value,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "INSERT INTO audit_log (run_id, actor, kind, payload) VALUES ($1, 'operator', $2, $3)",
+        run_id,
+        kind,
+        payload
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}

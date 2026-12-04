@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.text, m.text_masked, m.sent_at, e.location AS \"location?\",\n                  EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = m.id) AS \"done!\"\n             FROM messages m LEFT JOIN extractions e ON e.message_id = m.id\n            WHERE m.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "text_masked",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "sent_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "location?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "done!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "6bca6e2578073889fd57ad28a0d1e56f893e54de208458ae6ce3e3b3afa75475"
+}

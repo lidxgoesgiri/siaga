@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO incident_messages (incident_id, message_id, run_id)\n         SELECT $1, m, $2 FROM UNNEST($3::uuid[]) AS u(m)\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5b7b40a8b0df50555055b6284d61912bde33ba2b2b909f4f793fe177a0f4de17"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jobs (kind, run_id, message_id, purpose)\n         SELECT $1, * FROM UNNEST($2::uuid[], $3::uuid[], $4::text[])\n         ON CONFLICT (kind, message_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30eecab97ce0f559ee6c99d33e128741ef9695dad8b165818b51e680bf03a9df"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET replay_pos = $2, event_t = $3, ticked_at = NULL, status = 'stopped',\n                    stopped_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c48fa761714a95b5fe7f87b3223301c9a295085c1efd8d663195d82f032a046d"
+}

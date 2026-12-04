@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs\n            SET event_t = CASE WHEN ticked_at IS NULL THEN event_t\n                               ELSE least(duration_s, event_t + extract(epoch FROM now() - ticked_at) * speed) END,\n                ticked_at = CASE WHEN ticked_at IS NULL THEN NULL ELSE now() END,\n                speed = $2\n          WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b79c4a9abf0c26deb62ef23de50f808172c63e6a5fe401ad6331d2ed1cd690e7"
+}

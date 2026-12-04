@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, (SELECT count(*) FROM decisions d WHERE d.run_id = r.id) AS \"decided!\"\n             FROM runs r\n            WHERE r.expires_at > now()\n              AND (r.status <> 'stopped' OR r.stopped_at > now() - interval '1 minute')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "decided!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "1bbb2caa3f0c2d5ee79c7897879948f6555b89cbcc368abe253d9a030390c0c7"
+}
