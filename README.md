@@ -174,7 +174,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | Console and landing | `frontend/` (React, Vite, MapLibre GL) | A static site; the console streams one run over SSE. |
 | Contracts | `contracts/` | JSON Schemas, OpenAPI and AsyncAPI; every committed data file is validated against them in CI. |
 
-Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres; the frontend is a Render static site. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
+Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres; the landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
 ## Demo
 

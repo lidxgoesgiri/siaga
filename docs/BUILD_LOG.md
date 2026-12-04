@@ -828,6 +828,8 @@ Dec 4, 2026 (WIB). Branch `s8-docs`, from `main` at f099670. Pull request #5 (dr
 - **Load-test table** shows "Requests" and "Distinct messages stored" separately (oha repeats bodies; the server deduplicates), and says the "LLM on" runs had no key, so no LLM requests were sent.
 - **`make api-release`** added instead of changing `make api`: `make api` stays the fast-compiling dev server; a debug build would measure the debug build.
 - **Code licence: MIT** (owner, Dec 4). `LICENSE` reads "Copyright (c) 2026 the Siaga team"; README and CREDITS say the code is MIT and the HumAID-derived files stay CC BY-NC-SA 4.0.
+- **Frontend on Vercel, API on Render** (owner, Dec 4). Overrides the UI spec's Render Static Site; everything else that section asks for is kept: SPA rewrite, CSP `connect-src` with the API, CORS on the API for the site's origin only (`SIAGA_ALLOWED_ORIGIN`, now entered when the Blueprint is applied), `VITE_API_BASE` at build time, self-hosted fonts. `vercel.json` ports the build, rewrite, headers and build filter from the old `siaga-web` service.
+- **CSP `connect-src` allows `https://*.onrender.com`** instead of the exact API origin, so an API URL other than `siaga-api.onrender.com` needs only a Vercel setting and a redeploy, not a commit.
 - **Code licence left to the owner**, with `OWNER-TODO(license)` so the submission check catches it. CREDITS.md states the HumAID-derived files stay CC BY-NC-SA 4.0 whatever the code licence.
 - **Technique credits**: the 21st.dev author is named only where it is known from the UI spec (Peak Chart, Louis Studios); the others wait for the owner's URLs.
 - **Thumbnail** carries no numbers, so it cannot go stale; its source line names the real data.
