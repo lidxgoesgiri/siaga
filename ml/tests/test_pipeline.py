@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 
@@ -105,3 +107,29 @@ def test_check_calibration_recomputes_tau_exactly(corpus: evaluate.Corpus, tmp_p
     doc["entries"][0]["tau"] = 0.123456
     path.write_text(json.dumps(doc))
     assert pipeline.check_calibration()
+
+
+def test_status_command_writes_the_status_file_alone(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from siaga_ml import cli
+
+    monkeypatch.setattr(pipeline.paths, "RESULTS_DIR", tmp_path)
+    assert cli.main(["status"]) == 0
+    assert [p.name for p in tmp_path.iterdir()] == ["baselines_status.json"]
+    doc = json.loads((tmp_path / "baselines_status.json").read_text())
+    assert doc["baselines"]["llm_only"] == {"id": "B2", "status": "not_run", "reason": pipeline.B2_NOT_RUN}
+    assert doc["baselines"]["siaga_llm"]["status"] == "not_run"
+
+
+def test_b2_that_cannot_start_records_why(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from siaga_ml import llm_baseline
+
+    def refuse() -> None:
+        raise llm_baseline.NotRun("OPENROUTER_API_KEY is not set, so the LLM-only baseline (B2) was not run.")
+
+    monkeypatch.setattr(pipeline.paths, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr(llm_baseline, "Runner", refuse)
+    with pytest.raises(SystemExit) as stop:
+        pipeline.run_b2()
+    assert stop.value.code == 3
+    doc = json.loads((tmp_path / "baselines_status.json").read_text())
+    assert doc["baselines"]["llm_only"]["reason"].startswith("OPENROUTER_API_KEY is not set")
