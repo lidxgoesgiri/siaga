@@ -23,12 +23,16 @@ that already exists; the Blueprint does not create one.
 2. **Render Blueprint.** Render dashboard, New, Blueprint, pick this repository and branch
    `main`. Enter the secrets it asks for:
    - `DATABASE_URL`: the managed Postgres connection string (internal URL when the database is
-     in the same region as the service);
+     in the same region as the service). Render's external URL needs TLS: append
+     `?sslmode=require` if it has no `sslmode`;
    - `SIAGA_INGEST_TOKEN`: a long random value, for example `openssl rand -hex 32`;
-   - `OPENROUTER_API_KEY`: the OpenRouter key (may stay empty; the gate does not need the LLM).
+   - `OPENROUTER_API_KEY` and `SIAGA_LLM_MODEL`: the OpenRouter key and a current `:free` model
+     that supports structured outputs. Both may stay empty: the LLM is then off (`breaker`,
+     reason `auth`) and the gate does not need it. Optional: `SIAGA_LLM_FALLBACK_MODELS`
+     (comma-separated) and `SIAGA_LLM_PER_DAY=1000` once the $10 credit is bought.
 3. **URLs.** If Render gives a service a URL other than `https://siaga-api.onrender.com` or
-   `https://siaga-web.onrender.com`, change `VITE_API_BASE`, `SIAGA_ALLOWED_ORIGIN` and the CSP
-   `connect-src` in `render.yaml` to the real ones.
+   `https://siaga-web.onrender.com`, change `VITE_API_BASE`, `VITE_SITE_URL`,
+   `SIAGA_ALLOWED_ORIGIN` and the CSP `connect-src` in `render.yaml` to the real ones.
 4. **Deploy hook.** Render, `siaga-api`, Settings, Deploy Hook: copy the URL into a GitHub
    Actions secret named `RENDER_DEPLOY_HOOK_URL` (Settings, Secrets and variables, Actions).
 5. **Repository variables** (same page, Variables tab): `SIAGA_API_URL` and `SIAGA_WEB_URL`, the
@@ -41,6 +45,15 @@ landing calls `/healthz` on load for that reason. The uptime workflow keeps it a
 judging window, but GitHub can delay scheduled runs, so an external monitor pinging `/healthz`
 every 5 minutes (for example UptimeRobot) is a good backup. Keep a single free web service in
 the workspace so the monthly free hours cover the whole window.
+
+## API settings
+
+The image sets `PORT`, `SIAGA_COMMIT`, `SIAGA_DATA_DIR=/app/data` (model, calibration, events
+and replays under it), `SIAGA_EMBED_CACHE=/opt/siaga/models`,
+`SIAGA_GEONAMES_PATH=/app/data/geonames/cities15000.txt` and `HF_HUB_OFFLINE=1`. `render.yaml`
+adds `SIAGA_ALLOWED_ORIGIN`, `SIAGA_TRUSTED_PROXIES=1` and, once the real model and calibration
+are committed, `SIAGA_ENV=production` (refuses fixture data). Every other setting, with its default, is in `backend/crates/server/README.md` and
+`backend/.env.example`.
 
 ## Local equivalents
 

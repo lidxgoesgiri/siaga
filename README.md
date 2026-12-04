@@ -38,6 +38,12 @@ Install dependencies once with `pnpm install` in `frontend/` and `uv sync` in `m
 
 Health endpoints: `GET /healthz` reports the version and commit; `GET /readyz` will check the database and the model.
 
+## Deploy
+
+The API runs on Render from the image CI pushes to GHCR; the landing and console are a Render
+Static Site. `render.yaml` is the Blueprint, and the one-time steps, settings and checks are in
+[`.github/DEPLOY.md`](.github/DEPLOY.md).
+
 ## Credits
 
 Data, models, fonts and libraries are listed in [CREDITS.md](CREDITS.md). The HumAID dataset is licensed CC BY-NC-SA 4.0, so Siaga is a non-commercial demo.

@@ -31,3 +31,6 @@ data/raw/
 Thumbs.db
 .idea/
 .vscode/
+
+# fastembed model cache (siaga-cli and the server default outside data/raw/)
+.fastembed_cache/
