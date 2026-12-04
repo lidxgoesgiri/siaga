@@ -1,0 +1,74 @@
+/*
+  Landing-only styles: the threshold view transition, Lenis, and keyframes for the CSS-driven
+  motion (moving strip, architecture packets). Everything here stops for reduced motion through
+  the safety net in src/app/styles/index.css, and for the global pause through [data-paused].
+*/
+
+/* The hero's threshold line morphs into the console's queue divider (same name there). */
+.threshold-line {
+  view-transition-name: threshold;
+}
+
+::view-transition-group(threshold) {
+  animation-duration: var(--dur-emph);
+  animation-timing-function: var(--ease-in-out);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-ui);
+}
+
+/* Lenis, as its own stylesheet recommends. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* Moving strip of real posts. Duplicated content, so -50% loops seamlessly. */
+@keyframes landing-strip {
+  to {
+    transform: translate3d(calc(-50% - 0.5rem), 0, 0);
+  }
+}
+
+.landing-strip {
+  animation: landing-strip var(--strip-duration, 90s) linear infinite;
+}
+
+.landing-strip-host:hover .landing-strip,
+.landing-strip-host:focus-within .landing-strip,
+[data-paused] .landing-strip {
+  animation-play-state: paused;
+}
+
+/* Data packets along the architecture diagram's wires. */
+@keyframes landing-packet {
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+.landing-packet {
+  stroke-dasharray: 4 116;
+  animation: landing-packet 2.4s linear infinite;
+}
+
+[data-paused] .landing-packet {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-strip,
+  .landing-packet {
+    animation: none;
+  }
+}
