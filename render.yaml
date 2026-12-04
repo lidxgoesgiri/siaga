@@ -37,6 +37,13 @@ services:
       # Render puts one proxy in front of the service; its X-Forwarded-For entry is the client.
       - key: SIAGA_TRUSTED_PROXIES
         value: "1"
+      # The free instance has 0.1 CPU and 512 MB. With the defaults (2 gate workers, batches of
+      # 64), a gate that fell behind embedded 64 long posts at once and the instance ran out of
+      # memory (docs/build-log/deploy.md). One worker and batches of 16 keep it well below.
+      - key: SIAGA_GATE_WORKERS
+        value: "1"
+      - key: SIAGA_GATE_BATCH
+        value: "16"
       # Optional LLM settings (read by siaga-llm); without a model the LLM stays off.
       - key: SIAGA_LLM_MODEL
         sync: false

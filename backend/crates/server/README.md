@@ -44,7 +44,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |
 | `SIAGA_RUN_TTL_S` / `SIAGA_RUN_IDLE_S` | 86400 / 1800 | Run deletion / stop after being paused this long |
 | `SIAGA_AUDIT_RATE` | 0.03 | Audit sample share below the line |
-| `SIAGA_GATE_WORKERS` / `SIAGA_GATE_BATCH` | 2 / 64 | Gate workers and their batch size |
+| `SIAGA_GATE_WORKERS` / `SIAGA_GATE_BATCH` | 2 / 64 | Gate workers and their batch size (1 / 16 on Render's free instance, `render.yaml`). However large the batch, one ONNX run embeds at most 16 texts |
 | `SIAGA_EXTRACT_WORKERS` | 4 | Extraction workers (the LLM's own limit is `SIAGA_LLM_CONCURRENT`) |
 | `SIAGA_JOB_LEASE_S` / `SIAGA_JOB_MAX_ATTEMPTS` | 30 / 5 | Job lease and attempts before a job is parked as `failed` |
 | `SIAGA_MAX_QUEUE_DEPTH` | 20000 | Queued gate jobs above which ingest answers 429 |
