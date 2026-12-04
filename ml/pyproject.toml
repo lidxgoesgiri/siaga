@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "Siaga training, calibration and evaluation: HumAID data, embeddings, logistic regression, Clopper-Pearson thresholds and leave-one-event-out results."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "fastembed>=0.9.1",
+    "numpy>=2.5.5",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+]
 
 [project.scripts]
 siaga-eval = "siaga_ml.cli:main"
