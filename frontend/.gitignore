@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# End-to-end build with the mock run (fixtures), never deployed
+dist-e2e

@@ -1,0 +1,74 @@
+/* HTTP calls of the console. Errors carry the contract's ApiError body when the server sent one. */
+import type {
+  ActionApplied,
+  ActionRequest,
+  Alpha,
+  ApiError,
+  EventList,
+  LlmState,
+  MessageDetail,
+  Run,
+  RunCreate,
+  SetLlm,
+  SummaryPage,
+  TryMessageAccepted,
+} from '@/contract'
+import { apiUrl } from '@/shared/api/config'
+
+export class ApiRequestError extends Error {
+  readonly status: number
+  readonly body: ApiError | null
+  /** Seconds from the Retry-After header or the body, when the server sent one. */
+  readonly retryAfterS: number | null
+
+  constructor(status: number, body: ApiError | null, retryAfterS: number | null) {
+    super(body?.message ?? `Request failed with status ${status}`)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.body = body
+    this.retryAfterS = retryAfterS
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body !== undefined) headers.set('Content-Type', 'application/json')
+  const response = await fetch(apiUrl(path), { ...init, headers, signal })
+  if (!response.ok) {
+    let body: ApiError | null = null
+    try {
+      body = (await response.json()) as ApiError
+    } catch {
+      body = null
+    }
+    const header = Number(response.headers.get('Retry-After'))
+    const retryAfterS = Number.isFinite(header) && header > 0 ? header : (body?.retry_after_s ?? null)
+    throw new ApiRequestError(response.status, body, retryAfterS)
+  }
+  return (await response.json()) as T
+}
+
+const post = <T>(path: string, body?: unknown, headers?: HeadersInit) =>
+  request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers })
+const put = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
+
+export const api = {
+  health: (signal?: AbortSignal) => request<{ status: 'ok' }>('/healthz', {}, signal),
+  events: () => request<EventList>('/v1/events'),
+  createRun: (body: RunCreate) => post<Run>('/v1/runs', body),
+  pause: (runId: string) => post<Run>(`/v1/runs/${runId}/pause`),
+  resume: (runId: string) => post<Run>(`/v1/runs/${runId}/resume`),
+  stop: (runId: string) => post<Run>(`/v1/runs/${runId}/stop`),
+  setSpeed: (runId: string, speed: number) => put<Run>(`/v1/runs/${runId}/speed`, { speed }),
+  setAlpha: (runId: string, alpha: Alpha) => put<Run>(`/v1/runs/${runId}/alpha`, { alpha }),
+  setLlm: (runId: string, mode: SetLlm['mode']) => put<LlmState>(`/v1/runs/${runId}/llm`, { mode }),
+  tryMessage: (runId: string, text: string) =>
+    post<TryMessageAccepted>(`/v1/runs/${runId}/messages`, { text }),
+  message: (messageId: string) => request<MessageDetail>(`/v1/messages/${messageId}`),
+  applyAction: (messageId: string, action: ActionRequest, idempotencyKey: string) =>
+    post<ActionApplied>(`/v1/messages/${messageId}/actions`, action, { 'Idempotency-Key': idempotencyKey }),
+  searchSummary: (runId: string, q: string) =>
+    request<SummaryPage>(`/v1/runs/${runId}/summary?${new URLSearchParams({ q, limit: '50' })}`),
+  streamUrl: (runId: string) => apiUrl(`/v1/runs/${runId}/stream`),
+}

@@ -1,0 +1,59 @@
+/*
+  One interface for every way the console gets a run: the live SSE stream, the mock run built
+  from the fixtures (development and tests only) and a recorded run (the fallback). The console
+  code above this line does not know which one it talks to.
+*/
+import type { ActionRequest, Alpha, AlphaOption, Card, Receipt, SetLlm, SseEnvelope } from '@/contract'
+
+export type SourceKind = 'live' | 'mock' | 'recorded'
+
+export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'closed'
+
+export interface RunSourceListener {
+  /** Envelopes in stream order. A source may deliver several at once. */
+  onEvents: (envelopes: SseEnvelope[]) => void
+  onStatus: (status: ConnectionStatus) => void
+  /** A new connection without Last-Event-ID starts over at a fresh snapshot: forget the last id. */
+  onResync?: () => void
+}
+
+export interface RunInfo {
+  runId: string
+  eventId: string
+  eventName: string
+  alphaOptions: AlphaOption[]
+  /** Speed-up over the event's original timing. */
+  speed: number
+}
+
+export interface RunSource {
+  readonly kind: SourceKind
+  readonly info: RunInfo
+  /** Dispatcher actions are off in a recorded run; the reason is shown next to them. */
+  readonly actionsDisabledReason: string | null
+  /** The "Try a message" box needs the live server; the reason is shown when it is off. */
+  readonly tryMessageDisabledReason: string | null
+  /** Starts delivering events. Returns a function that disconnects. */
+  connect: (listener: RunSourceListener) => () => void
+  play: () => Promise<void>
+  pause: () => Promise<void>
+  stop: () => Promise<void>
+  setSpeed: (speed: number) => Promise<void>
+  setAlpha: (alpha: Alpha) => Promise<void>
+  setLlm: (mode: SetLlm['mode']) => Promise<void>
+  applyAction: (messageId: string, action: ActionRequest) => Promise<void>
+  tryMessage: (text: string) => Promise<void>
+  /** Server-side search of the summary; null means search the client's own cache. */
+  searchSummary: ((query: string) => Promise<Card[]>) | null
+  /** Fetches a receipt the stream did not carry (cards from a snapshot); null when unavailable. */
+  fetchReceipt: ((messageId: string) => Promise<Receipt>) | null
+}
+
+/** Replay speeds offered in the console, within the API's 1× to 600× range. */
+export const SPEEDS = [1, 10, 60, 150, 300, 600] as const
+
+/** A key unique per intended action, for the Idempotency-Key header. */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}

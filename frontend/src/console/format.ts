@@ -1,0 +1,26 @@
+/** Seconds since the event's first message as "T+3:05:09" (hours unpadded), for card times. */
+export function formatEventTime(t: number): string {
+  const total = Math.max(0, Math.floor(t))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  return `T+${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+/** An RFC 3339 time as "09:00:07 UTC". */
+export function formatClock(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return `${date.toISOString().slice(11, 19)} UTC`
+}
+
+/** A score or gate value with three decimals. */
+export function formatScore(value: number | null | undefined, digits = 3): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '–'
+  return value.toFixed(digits)
+}
+
+/** "1 message", "2 messages". */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`
+}

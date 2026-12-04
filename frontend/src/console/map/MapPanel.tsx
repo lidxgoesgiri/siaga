@@ -1,0 +1,148 @@
+import { MapPin, X } from 'lucide-react'
+import { lazy, Suspense, useCallback, useState } from 'react'
+import type { Card, Incident } from '@/contract'
+import { CountingNumber } from '@/shared/components/CountingNumber'
+import { cn } from '@/shared/lib/utils'
+import { Button } from '@/shared/ui/button'
+import { formatClock, plural } from '../format'
+import type { ConsoleState } from '../data/store'
+import { incidentLabel } from './incident-label'
+
+// MapLibre is most of the console's JavaScript; load it in a chunk of its own after the queue.
+const IncidentMap = lazy(() => import('./IncidentMap'))
+
+export interface MapPanelProps {
+  state: ConsoleState
+  /** Asks the queue to focus a card (and the phone layout to switch to the queue tab). */
+  onShowCard: (id: string) => void
+}
+
+/** Center column: the incident map, the selected incident and a plain list of incidents. */
+export function MapPanel({ state, onShowCard }: MapPanelProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [mapFailed, setMapFailed] = useState(false)
+  const onUnavailable = useCallback(() => setMapFailed(true), [])
+  const selected = state.incidents.find((i) => i.id === selectedId) ?? null
+  const sorted = [...state.incidents].sort((a, b) => b.open_urgent - a.open_urgent || b.count - a.count)
+
+  return (
+    <section aria-labelledby="map-title" className="flex min-h-0 flex-1 flex-col">
+      <header className="flex items-baseline gap-3 border-b border-border px-4 py-3">
+        <h2 id="map-title" className="font-display text-xl font-semibold">
+          Incidents
+        </h2>
+        <p className="text-xs text-ink-dim">
+          <CountingNumber value={state.incidents.length} className="text-ink" /> on the map · red: unactioned urgent cards,
+          grey ring: all actioned
+        </p>
+      </header>
+      {!mapFailed && (
+        <div className="relative min-h-[260px] flex-[3]">
+          <Suspense fallback={<p className="p-4 text-xs text-ink-dim">Loading the map…</p>}>
+            <IncidentMap
+              incidents={state.incidents}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onUnavailable={onUnavailable}
+            />
+          </Suspense>
+        </div>
+      )}
+      {mapFailed && (
+        <p className="border-b border-border px-4 py-3 text-xs text-ink-dim">
+          The map could not start in this browser (it needs WebGL). The incidents are listed below.
+        </p>
+      )}
+      {selected && (
+        <IncidentDetails
+          incident={selected}
+          cards={state.cards}
+          onClose={() => setSelectedId(null)}
+          onShowCard={onShowCard}
+        />
+      )}
+      <div className={cn('min-h-0 overflow-y-auto border-t border-border', mapFailed ? 'flex-1' : 'max-h-[40%] flex-[2]')}>
+        {sorted.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-ink-dim">No incident yet. Urgent reports that share a place and time form one.</p>
+        ) : (
+          <ul aria-label="Incident list" className="divide-y divide-border">
+            {sorted.map((incident) => (
+              <li key={incident.id}>
+                <button
+                  type="button"
+                  aria-pressed={incident.id === selectedId}
+                  onClick={() => setSelectedId(incident.id)}
+                  className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-surface pointer-coarse:min-h-11"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs tabular-nums',
+                      incident.open_urgent > 0 ? 'bg-emergency text-canvas' : 'text-ink-dim ring-2 ring-ink-dim ring-inset',
+                    )}
+                  >
+                    {incident.count}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{incidentLabel(incident)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function IncidentDetails({
+  incident,
+  cards,
+  onClose,
+  onShowCard,
+}: {
+  incident: Incident
+  cards: Card[]
+  onClose: () => void
+  onShowCard: (id: string) => void
+}) {
+  const members = incident.message_ids
+    .map((id) => cards.find((c) => c.id === id))
+    .filter((c): c is Card => c !== undefined)
+  return (
+    <div role="region" aria-label="Selected incident" className="border-t border-border bg-surface-raised px-4 py-3">
+      <div className="flex items-start gap-2">
+        <MapPin aria-hidden="true" className="mt-0.5 size-4 text-ink-dim" />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-lg font-semibold">{incident.place ?? 'Uncertain location'}</h3>
+          <p className="text-xs text-ink-dim">
+            <CountingNumber value={incident.count} className="text-ink" /> reports ·{' '}
+            {incident.open_urgent > 0 ? (
+              <span className="text-emergency">{plural(incident.open_urgent, 'unactioned urgent card')}</span>
+            ) : (
+              'all urgent cards actioned'
+            )}{' '}
+            · <span className="font-mono tabular-nums">{formatClock(incident.first_at)}</span> to{' '}
+            <span className="font-mono tabular-nums">{formatClock(incident.last_at)}</span>
+          </p>
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Close incident" onClick={onClose}>
+          <X aria-hidden="true" />
+        </Button>
+      </div>
+      {members.length > 0 && (
+        <ul className="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto">
+          {members.map((card) => (
+            <li key={card.id} className="flex items-start gap-2 text-sm">
+              <p className="min-w-0 flex-1 truncate" title={card.text}>
+                {card.text}
+              </p>
+              <Button size="sm" onClick={() => onShowCard(card.id)}>
+                Show in queue
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
