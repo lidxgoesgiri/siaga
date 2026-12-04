@@ -195,3 +195,32 @@ fn decide_uses_the_thresholds() {
         assert_eq!(d.passed, d.g >= 1.0);
     }
 }
+
+#[test]
+fn receipts_reproduce_the_decision() {
+    use siaga_core::receipt::{DecisionContext, receipt, receipt_is_consistent};
+    let gate = gate();
+    let t = gate.thresholds(Alpha::Five).expect("thresholds");
+    let golden: GoldenScores = fixture("golden-scores.json");
+    let context = DecisionContext {
+        decided_at: chrono::Utc::now(),
+        latency_ms: 1.5,
+        audit_rate: 0.03,
+        audit_seed: 7,
+    };
+    for m in &golden.messages {
+        let s = gate
+            .score(&padded(&m.embedding_head.expect("head"), gate.dim()))
+            .expect("score");
+        let d = gate.decide(&s, &t);
+        let r = receipt(&gate, &s, &t, &d, &context);
+        assert_eq!(
+            (r.model_id.as_str(), r.calibration_version.as_str()),
+            ("loeo-synthetic_hurricane_2017", "fixture")
+        );
+        assert!(receipt_is_consistent(&r));
+        let mut forged = r.clone();
+        forged.passed = !forged.passed;
+        assert!(!receipt_is_consistent(&forged));
+    }
+}
