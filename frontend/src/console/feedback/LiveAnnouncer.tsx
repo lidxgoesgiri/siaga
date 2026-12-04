@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLatest } from '@/shared/hooks/use-latest'
 
 /** How often new urgent cards are announced, batched, so a burst is one message. */
 export const ANNOUNCE_EVERY_MS = 3_000
@@ -7,8 +8,7 @@ export const ANNOUNCE_EVERY_MS = 3_000
 export function LiveAnnouncer({ arrivals }: { arrivals: number }) {
   const [message, setMessage] = useState('')
   const announced = useRef(arrivals)
-  const latest = useRef(arrivals)
-  latest.current = arrivals
+  const latest = useLatest(arrivals)
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -18,7 +18,7 @@ export function LiveAnnouncer({ arrivals }: { arrivals: number }) {
       setMessage(count === 1 ? '1 new urgent message in the queue.' : `${count} new urgent messages in the queue.`)
     }, ANNOUNCE_EVERY_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [latest])
 
   return (
     <div aria-live="polite" aria-atomic="true" className="sr-only" data-testid="live-announcer">

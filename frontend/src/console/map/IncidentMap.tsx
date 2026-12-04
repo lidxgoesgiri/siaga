@@ -3,6 +3,7 @@ import { AttributionControl, LngLatBounds, Map as MapLibreMap, Marker, Navigatio
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef, useState } from 'react'
 import type { Incident } from '@/contract'
+import { useLatest } from '@/shared/hooks/use-latest'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { incidentLabel } from './incident-label'
 import { BASEMAP_ATTRIBUTION, BASEMAP_STYLE_URL } from './basemap'
@@ -38,8 +39,7 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
   const map = useRef<MapLibreMap | null>(null)
   const markers = useRef(new Map<string, { marker: Marker; element: HTMLButtonElement }>())
   const fitted = useRef(false)
-  const onSelectRef = useRef(onSelect)
-  onSelectRef.current = onSelect
+  const onSelectRef = useLatest(onSelect)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -114,7 +114,7 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       for (const incident of incidents) bounds.extend([incident.lon, incident.lat])
       instance.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: animate ? 600 : 0 })
     }
-  }, [incidents, selectedId, ready, animate])
+  }, [incidents, selectedId, ready, animate, onSelectRef])
 
   const fitAll = () => {
     const instance = map.current

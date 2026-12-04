@@ -19,6 +19,8 @@ Run them in `frontend/`.
 | `pnpm test` | Runs the tests once. |
 | `pnpm gen:contract` | Regenerates `src/contract/generated.ts` from `contracts/schemas/`. |
 | `pnpm check:contract` | Fails when `src/contract/generated.ts` differs from what the schemas give. |
+| `pnpm build:e2e` | Builds `dist-e2e/` with the mock run from the fixtures (`--mode e2e`). Never deploy it. |
+| `pnpm e2e` | Builds `dist-e2e/`, serves it and runs the Playwright tests in `e2e/` at 375, 768 and 1440 px, each with and without reduced motion, with axe. |
 
 `dist/` is a static single-page app. Its host must rewrite unknown paths to `/index.html`, so that `/console` opens directly.
 
@@ -34,6 +36,18 @@ Run them in `frontend/`.
 | `build/` | Build-time code: the fixture guard. | `vite.config.ts` |
 | `scripts/` | `gen-contract.mjs`, the generator behind `pnpm gen:contract`. | `package.json` |
 | `public/` | Files copied unchanged into `dist/`. | |
+
+## Console
+
+`/console` gets its run from one of three sources behind the same interface (`src/console/data/source.ts`), all folded by one reducer (`src/console/data/store.ts`):
+
+| Source | When | Labels |
+| --- | --- | --- |
+| Live: `GET /v1/runs/{id}/stream` through `EventSource` | Default. The console checks `/healthz` (every 5 s, up to 90 s while the server wakes), lists `/v1/events` and starts a run on "Start replay". `?event=<id>` preselects the event. | the card's own origin |
+| Recorded run: `public/data/recorded-run.ndjson` | "Watch a recorded run" while the server wakes, stays down or has no free slot, or `?source=recorded`. Actions, the dial and the LLM switch are off. | "fallback: recorded run" |
+| Mock run: `contracts/fixtures/sse/mock-run.ndjson` | `?source=mock`, in `pnpm dev` and the e2e build only. It also answers the dial, actions and the LLM switch as the server would. `&rate=N` plays it N times faster. | "Mock run from fixtures" |
+
+The basemap is OpenFreeMap's dark style (no API key, OpenStreetMap attribution). Its host, `tiles.openfreemap.org`, must be allowed in the deployed site's CSP (`connect-src`; MapLibre's worker is a same-origin file, so `worker-src 'self'`).
 
 Never import the console statically. Load it with `loadConsolePage()` from `@/console`, so the console and MapLibre stay out of the landing page's JavaScript.
 

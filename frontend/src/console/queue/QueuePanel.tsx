@@ -5,6 +5,7 @@ import { CountingNumber } from '@/shared/components/CountingNumber'
 import { ThresholdLine } from '@/shared/components/ThresholdLine'
 import { formatAlpha } from '@/shared/lib/labels'
 import { Button } from '@/shared/ui/button'
+import { useLatest } from '@/shared/hooks/use-latest'
 import { DURATION_MS, EASE, exitDuration } from '@/shared/motion/tokens'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
@@ -43,10 +44,12 @@ export function QueuePanel({ state, source, focusRequest }: QueuePanelProps) {
   // While an action menu is open the order holds still, so the card does not move under the
   // pointer; new cards wait and are counted until the menu closes.
   const [frozen, setFrozen] = useState<string[] | null>(null)
+  const latest = useLatest({ cards: state.cards, limit })
   useEffect(() => {
-    setFrozen(menu ? state.cards.slice(0, limit).map((c) => c.id) : null)
-    // Freeze on opening or closing a menu only.
-  }, [menu])
+    // Freeze on opening or closing a menu only, not on later queue changes.
+    const { cards, limit: shown } = latest.current
+    setFrozen(menu ? cards.slice(0, shown).map((c) => c.id) : null)
+  }, [menu, latest])
   const byId = new Map(state.cards.map((c) => [c.id, c]))
   const above = frozen
     ? frozen.map((id) => byId.get(id)).filter((c): c is Card => c !== undefined)
@@ -75,11 +78,12 @@ export function QueuePanel({ state, source, focusRequest }: QueuePanelProps) {
 
   useEffect(() => {
     if (!focusRequest) return
-    const index = state.cards.findIndex((c) => c.id === focusRequest.id)
-    if (index >= limit) setLimit(index + 1)
+    // Only a new request moves focus, not later queue changes.
+    const { cards, limit: shown } = latest.current
+    const index = cards.findIndex((c) => c.id === focusRequest.id)
+    if (index >= shown) setLimit(index + 1)
     focusCard(focusRequest.id)
-    // Only a new request moves focus, not later queue changes, so the deps hold the request alone.
-  }, [focusRequest])
+  }, [focusRequest, focusCard, latest])
 
   const act = useCallback(
     async (card: Card, action: ActionRequest) => {

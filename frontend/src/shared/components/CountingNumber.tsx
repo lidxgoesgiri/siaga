@@ -2,6 +2,7 @@ import { animate } from 'motion/react'
 import { useLayoutEffect, useRef } from 'react'
 import { COUNTER_MAX_HZ, EASE } from '@/shared/motion/tokens'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useLatest } from '@/shared/hooks/use-latest'
 import { useThrottledValue } from '@/shared/hooks/use-throttled-value'
 import { cn } from '@/shared/lib/utils'
 
@@ -25,8 +26,7 @@ export function CountingNumber({ value, format = defaultFormat, durationMs = 300
   const ref = useRef<HTMLSpanElement>(null)
   // NaN makes the first run write the text without counting.
   const from = useRef(Number.NaN)
-  const formatRef = useRef(format)
-  formatRef.current = format
+  const formatRef = useLatest(format)
 
   useLayoutEffect(() => {
     const node = ref.current
@@ -45,7 +45,7 @@ export function CountingNumber({ value, format = defaultFormat, durationMs = 300
       },
     })
     return () => controls.stop()
-  }, [shown, canAnimate, durationMs])
+  }, [shown, canAnimate, durationMs, formatRef])
 
   return (
     // The text is written by the effect above, so React and the animation never fight over it.

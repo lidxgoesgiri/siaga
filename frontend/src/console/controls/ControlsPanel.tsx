@@ -7,6 +7,7 @@ import { OriginLabel } from '@/shared/components/OriginLabel'
 import { formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
+import { useLatest } from '@/shared/hooks/use-latest'
 import { DURATION_MS } from '@/shared/motion/tokens'
 import { formatScore } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
@@ -171,8 +172,7 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
 /** Messages per second over the last five seconds of wall time, sampled four times a second. */
 function useRate(decided: number): number {
   const samples = useRef<{ at: number; decided: number }[]>([])
-  const latest = useRef(decided)
-  latest.current = decided
+  const latest = useLatest(decided)
   const [rate, setRate] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => {
@@ -184,7 +184,7 @@ function useRate(decided: number): number {
       setRate(Math.max(0, (last.decided - first.decided) / ((last.at - first.at) / 1000)))
     }, 250)
     return () => clearInterval(timer)
-  }, [])
+  }, [latest])
   return rate
 }
 

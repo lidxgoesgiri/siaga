@@ -2,7 +2,7 @@
   Connects a RunSource to React. Envelopes are collected and applied once per animation frame,
   so a burst of SSE events causes one render.
 */
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { SseEnvelope } from '@/contract'
 import type { ConnectionStatus, RunSource } from './source'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from './store'
@@ -65,7 +65,8 @@ export class RunStore {
 
 /** The run's state and connection status, kept up to date while the component is mounted. */
 export function useRun(source: RunSource): RunSnapshot {
-  const store = useMemo(() => new RunStore(), [source])
+  // One store per mounted view; RunView is keyed by the run, so a new source mounts a new view.
+  const [store] = useState(() => new RunStore())
   useEffect(() => {
     const disconnect = source.connect({
       onEvents: store.push,

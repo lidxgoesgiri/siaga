@@ -4,7 +4,7 @@ import type { EventSummary } from '@/contract'
 import { Button } from '@/shared/ui/button'
 import { SPEEDS } from '../data/source'
 import { plural } from '../format'
-import { WAKE_LIMIT_MS, type Phase } from './use-console-session'
+import { MOCK_AVAILABLE, WAKE_LIMIT_MS, type Phase } from './use-console-session'
 
 export interface BootScreenProps {
   phase: Exclude<Phase, { kind: 'running' }>
@@ -38,9 +38,17 @@ function useNow(intervalMs: number) {
 
 function RecordedButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button onClick={onClick} className="self-start">
-      Watch a recorded run
-    </Button>
+    <>
+      <Button onClick={onClick} className="self-start">
+        Watch a recorded run
+      </Button>
+      {MOCK_AVAILABLE && (
+        // Development and e2e builds only: the fixture-driven mock run needs no server.
+        <a href="?source=mock" className="text-xs text-ink-dim underline underline-offset-4 hover:text-ink">
+          Development build: play the mock run from the fixtures
+        </a>
+      )}
+    </>
   )
 }
 
