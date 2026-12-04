@@ -6,11 +6,26 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+default = ["fastembed"]
+# The ONNX embedder. Without it `FastEmbedder::start` reports an error and nothing downloads ONNX Runtime.
+fastembed = ["dep:fastembed"]
+
 [dependencies]
 async-trait.workspace = true
+chrono.workspace = true
+fastembed = { version = "7.8.0", default-features = false, features = ["ort-download-binaries-native-tls", "hf-hub-native-tls", "fancy-regex"], optional = true }
+regex = "1.12"
 siaga-contract.workspace = true
+statrs = "0.19.1"
 thiserror.workspace = true
+tokio = { version = "1.54.1", features = ["sync"] }
 uuid.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }
 
 [lints]
 workspace = true

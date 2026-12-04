@@ -1,0 +1,1126 @@
+//! End-to-end tests against Postgres (see `common` for how the database is chosen).
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
+use siaga_contract::{GuaranteeUpdated, MessageDetail, QueueSnapshot, Run, SummaryPage};
+use siaga_server::dev::HashEmbedder;
+use siaga_server::{Workers, gate_worker, maintenance, spawn_workers};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+macro_rules! app {
+    ($options:expr) => {
+        match common::app($options).await {
+            Some(app) => app,
+            None => return,
+        }
+    };
+    () => {
+        app!(Options::default())
+    };
+}
+
+fn only_gate(n: usize) -> Workers {
+    Workers {
+        gate: n,
+        extract: 0,
+        cluster: false,
+        replay: false,
+        tickers: false,
+        listener: false,
+    }
+}
+
+const DECISIONS: &str = "SELECT count(*) FROM decisions WHERE run_id = $1";
+const MESSAGES: &str = "SELECT count(*) FROM messages WHERE run_id = $1";
+const DECIDED_EVENTS: &str = "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'message.decided'";
+
+#[tokio::test]
+async fn runs_are_created_controlled_and_limited_to_five() {
+    let app = app!();
+    let reply = common::create_run(&app, serde_json::json!({ "event": common::event_id() })).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    let run: Run = serde_json::from_value(reply.body.clone()).unwrap();
+    assert_eq!(
+        reply.headers.get("location").unwrap(),
+        &format!("/v1/runs/{}", run.id)
+    );
+    assert_eq!(run.speed, 60.0);
+    assert_eq!(run.alpha.value(), 0.05);
+    assert_eq!(run.audit_rate, 0.03);
+    assert!(run.expires_at - run.created_at == chrono::Duration::hours(24));
+
+    // Pause and resume are idempotent; a stopped run refuses both and frees its slot.
+    let r = app.router();
+    let pause = send(
+        r.clone(),
+        json_request(
+            "POST",
+            &format!("/v1/runs/{}/pause", run.id),
+            &serde_json::json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(pause.body["status"], "paused");
+    let pause = send(
+        r.clone(),
+        json_request(
+            "POST",
+            &format!("/v1/runs/{}/pause", run.id),
+            &serde_json::json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(pause.status, StatusCode::OK);
+    let resume = send(
+        r.clone(),
+        json_request(
+            "POST",
+            &format!("/v1/runs/{}/resume", run.id),
+            &serde_json::json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(resume.body["status"], "playing");
+
+    for _ in 0..4 {
+        new_run(&app, true).await;
+    }
+    let sixth = common::create_run(&app, serde_json::json!({ "event": common::event_id() })).await;
+    assert_eq!(sixth.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(sixth.body["code"], "too_many_runs");
+    let retry: u64 = sixth
+        .headers
+        .get("retry-after")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(retry >= 1);
+    assert_eq!(sixth.body["retry_after_s"], retry);
+
+    let stop = send(
+        r.clone(),
+        json_request(
+            "POST",
+            &format!("/v1/runs/{}/stop", run.id),
+            &serde_json::json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(stop.body["status"], "stopped");
+    let again = send(
+        r.clone(),
+        json_request(
+            "POST",
+            &format!("/v1/runs/{}/resume", run.id),
+            &serde_json::json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(again.status, StatusCode::CONFLICT);
+    let seventh = common::create_run(&app, serde_json::json!({ "event": common::event_id() })).await;
+    assert_eq!(seventh.status, StatusCode::CREATED);
+
+    // Validation.
+    let bad_speed = common::create_run(
+        &app,
+        serde_json::json!({ "event": common::event_id(), "speed": 601 }),
+    )
+    .await;
+    assert_eq!(bad_speed.status, StatusCode::BAD_REQUEST);
+    let unknown = common::create_run(&app, serde_json::json!({ "event": "nope" })).await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+    let missing = send(r.clone(), get(&format!("/v1/runs/{}", Uuid::now_v7()))).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    let audit = count(
+        &app.state,
+        "SELECT count(*) FROM audit_log WHERE run_id = $1",
+        run.id,
+    )
+    .await;
+    assert!(audit >= 4, "every control is in the audit log");
+}
+
+#[tokio::test]
+async fn an_alpha_that_is_not_certifiable_is_refused() {
+    let catalog = common::catalog(1000.0, |c| {
+        for e in &mut c.entries {
+            if e.alpha == siaga_contract::Alpha::Two {
+                e.certifiable = false;
+                e.tau = None;
+                e.k = None;
+                e.ucb = None;
+                e.reason = Some("too few calibration positives".into());
+            }
+        }
+    });
+    let app = app!(Options {
+        catalog,
+        ..Options::default()
+    });
+    let create = common::create_run(
+        &app,
+        serde_json::json!({ "event": common::event_id(), "alpha": 0.02 }),
+    )
+    .await;
+    assert_eq!(create.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(create.body["message"].as_str().unwrap().contains("too few"));
+    let run = new_run(&app, true).await;
+    let put = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.02 }),
+        ),
+    )
+    .await;
+    assert_eq!(put.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn ingest_dedups_limits_and_queues_for_the_gate() {
+    let app = app!();
+    let run = new_run(&app, true).await;
+    let body = ingest_body(
+        run,
+        &[
+            "need water at the school",
+            "bridge closed",
+            "need water at the school",
+        ],
+    );
+    let reply = send(app.router(), ingest_request(&body)).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
+    // The third message differs in sent_at, so it is not a duplicate.
+    assert_eq!(reply.body["accepted"], 3);
+    let again = send(app.router(), ingest_request(&body)).await;
+    assert_eq!(again.body["accepted"], 0);
+    assert_eq!(again.body["duplicates"], 3);
+    assert_eq!(
+        again.body["ids"], reply.body["ids"],
+        "duplicates map to the stored ids"
+    );
+    assert_eq!(count(&app.state, MESSAGES, run).await, 3);
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'gate'",
+            run
+        )
+        .await,
+        3
+    );
+
+    // A duplicate inside one batch, and an external id seen before.
+    let same = serde_json::json!({ "messages": [
+        { "run_id": run, "source": "sms", "external_id": "a1", "text": "help", "sent_at": "2026-12-05T10:00:00Z" },
+        { "run_id": run, "source": "sms", "external_id": "a1", "text": "help", "sent_at": "2026-12-05T10:00:00Z" },
+        { "run_id": run, "source": "sms", "external_id": "a1", "text": "help (retry)", "sent_at": "2026-12-05T10:00:05Z" },
+    ]});
+    let reply = send(app.router(), ingest_request(&same)).await;
+    assert_eq!(reply.body["accepted"], 1);
+    assert_eq!(reply.body["duplicates"], 2);
+    let ids = reply.body["ids"].as_array().unwrap();
+    assert!(ids.iter().all(|id| *id == ids[0]));
+
+    // One message without a batch wrapper.
+    let one = serde_json::json!({ "run_id": run, "source": "sms", "text": "trapped on roof", "sent_at": "2026-12-05T11:00:00Z" });
+    assert_eq!(
+        send(app.router(), ingest_request(&one)).await.status,
+        StatusCode::ACCEPTED
+    );
+
+    // Limits.
+    let long = "x".repeat(4097);
+    let too_long = ingest_body(run, &[long.as_str()]);
+    assert_eq!(
+        send(app.router(), ingest_request(&too_long)).await.status,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    let texts: Vec<String> = (0..501).map(|i| format!("m{i}")).collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let too_many = ingest_body(run, &refs);
+    assert_eq!(
+        send(app.router(), ingest_request(&too_many)).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    let unknown = ingest_body(Uuid::now_v7(), &["help"]);
+    assert_eq!(
+        send(app.router(), ingest_request(&unknown)).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    // Backpressure.
+    app.state
+        .queue_depth
+        .store(app.state.config.max_queue_depth, Ordering::Relaxed);
+    let reply = send(app.router(), ingest_request(&ingest_body(run, &["later"]))).await;
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(reply.headers.contains_key("retry-after"));
+    app.state.queue_depth.store(0, Ordering::Relaxed);
+
+    // A stopped run takes no more messages.
+    send(
+        app.router(),
+        json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({})),
+    )
+    .await;
+    let reply = send(app.router(), ingest_request(&ingest_body(run, &["late"]))).await;
+    assert_eq!(reply.status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn the_gate_stores_receipts_and_events_once() {
+    let app = app!();
+    let run = new_run(&app, true).await;
+    let texts: Vec<String> = (0..80)
+        .map(|i| format!("message number {i} about the flood"))
+        .collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+
+    let mut workers = spawn_workers(&app.state, only_gate(2));
+    assert!(eventually(10, || async { count(&app.state, DECISIONS, run).await == 80 }).await);
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
+
+    assert_eq!(count(&app.state, DECIDED_EVENTS, run).await, 80);
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM jobs WHERE kind = 'gate' AND run_id = $1",
+            run
+        )
+        .await,
+        0
+    );
+    // The audit lane only draws below the line, and every receipt names the model and the seed.
+    let wrong = count(
+        &app.state,
+        "SELECT count(*) FROM decisions WHERE run_id = $1 AND audit AND passed",
+        run,
+    )
+    .await;
+    assert_eq!(wrong, 0);
+    let seeds = count(
+        &app.state,
+        "SELECT count(DISTINCT audit_seed) FROM decisions WHERE run_id = $1 AND model_id = 'loeo-synthetic_hurricane_2017'",
+        run,
+    )
+    .await;
+    assert_eq!(seeds, 1);
+    // Receipts cannot be rewritten.
+    let update = sqlx::query("UPDATE decisions SET passed = NOT passed WHERE run_id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await;
+    assert!(update.is_err());
+
+    // The message detail carries the receipt and the probabilities.
+    let id: Uuid = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1 LIMIT 1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let detail = send(app.router(), get(&format!("/v1/messages/{id}"))).await;
+    assert_eq!(detail.status, StatusCode::OK, "{}", detail.body);
+    let detail: MessageDetail = serde_json::from_value(detail.body).unwrap();
+    assert_eq!(detail.run_id, run);
+    assert_eq!(detail.receipt.model_id, "loeo-synthetic_hurricane_2017");
+    let total: f64 = siaga_contract::HumaidClass::ALL
+        .iter()
+        .map(|c| detail.probs.get(*c))
+        .sum();
+    assert!((total - 1.0).abs() < 1e-6);
+}
+
+/// The reliability test: a worker dies holding a claimed batch, mid-run. Its lease runs out, another
+/// worker takes the batch again, and every message ends with exactly one decision and one event.
+#[tokio::test]
+async fn a_worker_killed_mid_run_loses_no_message() {
+    let mut config = common::test_config();
+    config.job_lease = Duration::from_secs(1);
+    config.gate_batch = 16;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let total = common::corpus_len() as i64;
+    // The replay feeds the run while the workers below come and go.
+    let mut replay = spawn_workers(
+        &app.state,
+        Workers {
+            replay: true,
+            ..only_gate(0)
+        },
+    );
+    let run = new_run(&app, false).await;
+
+    // Worker A claims a batch and hangs inside it; then it is killed.
+    let hanging = Arc::new(common::HangingEmbedder::default());
+    let doomed = app.sibling(hanging.clone());
+    let worker_a = tokio::spawn(gate_worker::run(doomed.clone(), "doomed".into()));
+    assert!(eventually(10, || async { hanging.calls.load(Ordering::SeqCst) > 0 }).await);
+    let held = count(
+        &app.state,
+        "SELECT count(*) FROM jobs WHERE run_id = $1 AND locked_by = 'doomed'",
+        run,
+    )
+    .await;
+    assert!(held > 0, "worker A holds a batch when it dies");
+    worker_a.abort();
+    assert!(worker_a.await.unwrap_err().is_cancelled());
+
+    // Worker B (another process, as far as the database knows) finishes the run.
+    let survivor = app.sibling(Arc::new(HashEmbedder::new(384)));
+    let mut workers = spawn_workers(&survivor, only_gate(2));
+    let all_decided = eventually(60, || async {
+        count(&app.state, MESSAGES, run).await == total && count(&app.state, DECISIONS, run).await == total
+    })
+    .await;
+    assert!(
+        all_decided,
+        "messages {} decisions {} of {total}",
+        count(&app.state, MESSAGES, run).await,
+        count(&app.state, DECISIONS, run).await
+    );
+    survivor.shutdown.cancel();
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
+    while replay.join_next().await.is_some() {}
+
+    assert_eq!(
+        count(&app.state, DECIDED_EVENTS, run).await,
+        total,
+        "one event per message"
+    );
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'gate'",
+            run
+        )
+        .await,
+        0
+    );
+    let retaken = count(
+        &app.state,
+        "SELECT count(*) FROM decisions d JOIN messages m ON m.id = d.message_id WHERE d.run_id = $1",
+        run,
+    )
+    .await;
+    assert_eq!(retaken, total);
+    let status: String = sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(status, "stopped", "the replay finished");
+}
+
+#[tokio::test]
+async fn shutdown_drains_the_batch_in_hand() {
+    let app = app!();
+    let run = new_run(&app, true).await;
+    let texts: Vec<String> = (0..40).map(|i| format!("drain {i}")).collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+    let mut workers = spawn_workers(&app.state, only_gate(1));
+    assert!(eventually(10, || async { count(&app.state, DECISIONS, run).await > 0 }).await);
+    app.state.shutdown.cancel();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while workers.join_next().await.is_some() {}
+    })
+    .await
+    .expect("workers stop after shutdown");
+    // Whatever was claimed is either decided or back in the queue; nothing is left half done.
+    let running = count(
+        &app.state,
+        "SELECT count(*) FROM jobs WHERE run_id = $1 AND status = 'running'",
+        run,
+    )
+    .await;
+    assert_eq!(running, 0);
+    let decided = count(&app.state, DECISIONS, run).await;
+    let queued = count(
+        &app.state,
+        "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'gate' AND status = 'queued'",
+        run,
+    )
+    .await;
+    assert_eq!(decided + queued, 40);
+}
+
+async fn decided_run(app: &common::TestApp, n: usize) -> Uuid {
+    let run = new_run(app, true).await;
+    let texts: Vec<String> = (0..n).map(|i| format!("report {i} from the shelter")).collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    for chunk in refs.chunks(500) {
+        let reply = send(app.router(), ingest_request(&ingest_body(run, chunk))).await;
+        assert_eq!(reply.status, StatusCode::ACCEPTED);
+    }
+    loop {
+        let batch = siaga_server::jobs::claim(
+            &app.state.pool,
+            siaga_server::jobs::JobKind::Gate,
+            500,
+            Duration::from_secs(30),
+            "test",
+        )
+        .await
+        .unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        gate_worker::process(&app.state, &batch).await.unwrap();
+    }
+    run
+}
+
+#[tokio::test]
+async fn alpha_changes_regate_from_stored_scores() {
+    let app = app!();
+    let run = decided_run(&app, 120).await;
+    let r = app.router();
+    let before: QueueSnapshot =
+        serde_json::from_value(send(r.clone(), get(&format!("/v1/runs/{run}/queue"))).await.body).unwrap();
+    assert_eq!(before.decided, 120);
+    assert_eq!(before.cards.len() as u64 + before.summary.total, 120);
+    assert!(
+        before.cards.windows(2).all(|w| w[0].g >= w[1].g),
+        "highest g first"
+    );
+
+    let put = send(
+        r.clone(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.1 }),
+        ),
+    )
+    .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    assert_eq!(put.body["alpha"], 0.1);
+    let after: QueueSnapshot =
+        serde_json::from_value(send(r.clone(), get(&format!("/v1/runs/{run}/queue"))).await.body).unwrap();
+    assert_eq!(after.alpha.value(), 0.1);
+    assert_eq!(after.cards.len() as u64 + after.summary.total, 120);
+    // The decisions themselves are untouched; only the line moved.
+    let at_five = count(
+        &app.state,
+        "SELECT count(*) FROM decisions WHERE run_id = $1 AND alpha = 0.05",
+        run,
+    )
+    .await;
+    assert_eq!(at_five, 120);
+    // The stream got a fresh snapshot and guarantee, and the audit log the change.
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT kind FROM run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 2")
+            .bind(run)
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(kinds, ["guarantee.updated", "queue.snapshot"]);
+    let logged = count(
+        &app.state,
+        "SELECT count(*) FROM audit_log WHERE run_id = $1 AND kind = 'alpha'",
+        run,
+    )
+    .await;
+    assert_eq!(logged, 1);
+
+    let g: GuaranteeUpdated = serde_json::from_value(
+        send(r.clone(), get(&format!("/v1/runs/{run}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(g.decided, 120);
+    assert_eq!(g.queued, after.cards.len() as u64);
+    assert_eq!(g.guarantees[0].alpha.value(), 0.1);
+    assert!(g.guarantees[0].active);
+
+    // Changing alpha again keeps one snapshot in the log: the newest replaces the queue.
+    let back = send(
+        r.clone(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.05 }),
+        ),
+    )
+    .await;
+    assert_eq!(back.status, StatusCode::OK, "{}", back.body);
+    let snapshots = count(
+        &app.state,
+        "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'queue.snapshot'",
+        run,
+    )
+    .await;
+    assert_eq!(snapshots, 1);
+}
+
+#[tokio::test]
+async fn actions_are_idempotent_per_key() {
+    let app = app!();
+    let run = decided_run(&app, 10).await;
+    let id: Uuid = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1 LIMIT 1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let action = |key: Option<&str>, body: serde_json::Value| {
+        let mut b = Request::builder()
+            .method("POST")
+            .uri(format!("/v1/messages/{id}/actions"))
+            .header("content-type", "application/json");
+        if let Some(k) = key {
+            b = b.header("idempotency-key", k);
+        }
+        b.body(Body::from(serde_json::to_vec(&body).unwrap())).unwrap()
+    };
+    let assign = serde_json::json!({ "action": "assign", "role": "medical" });
+    let first = send(app.router(), action(Some("k-1"), assign.clone())).await;
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
+    assert_eq!(first.body["role"], "medical");
+    let replay = send(app.router(), action(Some("k-1"), assign.clone())).await;
+    assert_eq!(replay.status, StatusCode::OK);
+    assert_eq!(replay.body, first.body);
+    let clash = send(
+        app.router(),
+        action(Some("k-1"), serde_json::json!({ "action": "acknowledge" })),
+    )
+    .await;
+    assert_eq!(clash.status, StatusCode::CONFLICT);
+    let missing = send(app.router(), action(None, assign)).await;
+    assert_eq!(missing.status, StatusCode::BAD_REQUEST);
+    let wrong = send(
+        app.router(),
+        action(
+            Some("k-2"),
+            serde_json::json!({ "action": "wrong_class", "class": "requests_or_urgent_needs" }),
+        ),
+    )
+    .await;
+    assert_eq!(wrong.status, StatusCode::CREATED);
+    assert_eq!(
+        count(&app.state, "SELECT count(*) FROM actions WHERE run_id = $1", run).await,
+        2
+    );
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM audit_labels WHERE run_id = $1 AND source = 'dispatcher' AND is_p0",
+            run
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'action.applied'",
+            run
+        )
+        .await,
+        2
+    );
+    // An actioned card stays in the queue whatever the alpha.
+    let snapshot: QueueSnapshot = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/queue")))
+            .await
+            .body,
+    )
+    .unwrap();
+    let card = snapshot
+        .cards
+        .iter()
+        .find(|c| c.id == id)
+        .expect("actioned card in the queue");
+    assert_eq!(
+        card.action.as_ref().unwrap().action,
+        siaga_contract::ActionKind::WrongClass
+    );
+    let detail: MessageDetail =
+        serde_json::from_value(send(app.router(), get(&format!("/v1/messages/{id}"))).await.body).unwrap();
+    assert_eq!(detail.actions.len(), 2);
+}
+
+#[tokio::test]
+async fn the_summary_is_searchable_and_paged() {
+    let app = app!();
+    let run = new_run(&app, true).await;
+    let mut texts: Vec<String> = (0..30).map(|i| format!("road report {i}")).collect();
+    texts.push("call +62 812 3456 7890 for boats".into());
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+    let batch = siaga_server::jobs::claim(
+        &app.state.pool,
+        siaga_server::jobs::JobKind::Gate,
+        500,
+        Duration::from_secs(30),
+        "t",
+    )
+    .await
+    .unwrap();
+    gate_worker::process(&app.state, &batch).await.unwrap();
+    let snapshot: QueueSnapshot = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/queue")))
+            .await
+            .body,
+    )
+    .unwrap();
+    let below = snapshot.summary.total;
+
+    let mut seen = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let uri = match &cursor {
+            Some(c) => format!("/v1/runs/{run}/summary?limit=7&cursor={c}"),
+            None => format!("/v1/runs/{run}/summary?limit=7"),
+        };
+        let page: SummaryPage = serde_json::from_value(send(app.router(), get(&uri)).await.body).unwrap();
+        assert_eq!(page.total, below);
+        assert!(page.items.len() <= 7);
+        assert!(page.items.iter().all(|c| !c.passed));
+        seen.extend(page.items.iter().map(|c| c.id));
+        match page.next_cursor {
+            Some(c) => cursor = Some(c),
+            None => break,
+        }
+    }
+    assert_eq!(seen.len() as u64, below);
+    let mut sorted = seen.clone();
+    sorted.sort_by(|a, b| b.cmp(a));
+    assert_eq!(seen, sorted, "newest first");
+
+    // Phone numbers are masked before anything is shown or searched.
+    let all: Vec<String> = sqlx::query_scalar("SELECT text_masked FROM messages WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert!(all.iter().any(|t| t == "call [phone] for boats"));
+    let page = send(app.router(), get(&format!("/v1/runs/{run}/summary?q=812"))).await;
+    assert_eq!(page.body["total"], 0);
+    let page = send(app.router(), get(&format!("/v1/runs/{run}/summary?q=REPORT%201"))).await;
+    for item in page.body["items"].as_array().unwrap() {
+        assert!(item["text"].as_str().unwrap().to_lowercase().contains("report 1"));
+    }
+    let bad = send(app.router(), get(&format!("/v1/runs/{run}/summary?limit=500"))).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    let bad = send(app.router(), get(&format!("/v1/runs/{run}/summary?class=nope"))).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn try_message_is_gated_and_limited_per_run() {
+    let mut config = common::test_config();
+    config.try_per_run = 2;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let run = new_run(&app, true).await;
+    let uri = format!("/v1/runs/{run}/messages");
+    let first = send(
+        app.router(),
+        json_request(
+            "POST",
+            &uri,
+            &serde_json::json!({ "text": "trapped at the market" }),
+        ),
+    )
+    .await;
+    assert_eq!(first.status, StatusCode::ACCEPTED, "{}", first.body);
+    let id: Uuid = first.body["id"].as_str().unwrap().parse().unwrap();
+    let origin: String = sqlx::query_scalar("SELECT origin FROM messages WHERE id = $1")
+        .bind(id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(origin, "live");
+    send(
+        app.router(),
+        json_request("POST", &uri, &serde_json::json!({ "text": "second" })),
+    )
+    .await;
+    let third = send(
+        app.router(),
+        json_request("POST", &uri, &serde_json::json!({ "text": "third" })),
+    )
+    .await;
+    assert_eq!(third.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(third.body["code"], "rate_limited");
+    let empty = send(
+        app.router(),
+        json_request("POST", &uri, &serde_json::json!({ "text": "  " })),
+    )
+    .await;
+    assert_eq!(empty.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn the_per_ip_limit_answers_429() {
+    let mut config = common::test_config();
+    config.rate_per_ip = 3;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let mut last = StatusCode::OK;
+    for _ in 0..4 {
+        last = send(app.router(), get("/v1/events")).await.status;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+    // Health checks are not limited.
+    assert_eq!(send(app.router(), get("/healthz")).await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn expired_runs_are_deleted_with_everything_in_them() {
+    let app = app!();
+    let run = decided_run(&app, 5).await;
+    sqlx::query("UPDATE runs SET expires_at = now() - interval '1 second', created_at = now() - interval '24 hours' WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        send(app.router(), get(&format!("/v1/runs/{run}"))).await.status,
+        StatusCode::NOT_FOUND
+    );
+    maintenance::expire(&app.state).await.unwrap();
+    assert_eq!(
+        count(&app.state, "SELECT count(*) FROM runs WHERE id = $1", run).await,
+        0
+    );
+    assert_eq!(count(&app.state, MESSAGES, run).await, 0);
+    assert_eq!(count(&app.state, DECISIONS, run).await, 0);
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM run_events WHERE run_id = $1",
+            run
+        )
+        .await,
+        0
+    );
+    // The audit log outlives the run.
+    assert!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM audit_log WHERE run_id = $1",
+            run
+        )
+        .await
+            > 0
+    );
+}
+
+#[tokio::test]
+async fn the_stream_starts_with_a_snapshot_and_resumes_from_last_event_id() {
+    let app = app!();
+    let run = decided_run(&app, 20).await;
+    let head: i64 = sqlx::query_scalar("SELECT last_seq FROM runs WHERE id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert!(head >= 22, "run.state, llm.state and 20 decisions");
+
+    // A new connection: the four state events, all at the head id.
+    let response = app
+        .router()
+        .oneshot(get(&format!("/v1/runs/{run}/stream")))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers().get("content-type").unwrap(),
+        "text/event-stream"
+    );
+    let frames = common::read_frames(response.into_body(), 4, 5).await;
+    let names: Vec<&str> = frames.iter().map(|f| f.event.as_str()).collect();
+    assert_eq!(
+        names,
+        ["run.state", "llm.state", "queue.snapshot", "guarantee.updated"]
+    );
+    assert!(frames.iter().all(|f| f.id == Some(head)));
+    let snapshot: QueueSnapshot = serde_json::from_value(frames[2].data.clone()).unwrap();
+    assert_eq!(snapshot.decided, 20);
+
+    // Resuming from id 2 replays exactly the missed events, in order.
+    let request = Request::builder()
+        .uri(format!("/v1/runs/{run}/stream"))
+        .header("last-event-id", "2")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.router().oneshot(request).await.unwrap();
+    let frames = common::read_frames(response.into_body(), (head - 2) as usize, 5).await;
+    let ids: Vec<i64> = frames.iter().filter_map(|f| f.id).collect();
+    assert_eq!(ids, (3..=head).collect::<Vec<_>>());
+    assert!(frames.iter().all(|f| f.event == "message.decided"));
+    for f in &frames {
+        let _: siaga_contract::MessageDecided = serde_json::from_value(f.data.clone()).unwrap();
+    }
+
+    // New events reach an open stream.
+    let request = Request::builder()
+        .uri(format!("/v1/runs/{run}/stream"))
+        .header("last-event-id", head.to_string())
+        .body(Body::empty())
+        .unwrap();
+    let response = app.router().oneshot(request).await.unwrap();
+    let reader = tokio::spawn(common::read_frames(response.into_body(), 1, 5));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    send(
+        app.router(),
+        json_request("POST", &format!("/v1/runs/{run}/resume"), &serde_json::json!({})),
+    )
+    .await;
+    let frames = reader.await.unwrap();
+    assert_eq!(frames.len(), 1);
+    assert_eq!(frames[0].event, "run.state");
+    assert_eq!(frames[0].id, Some(head + 1));
+    assert_eq!(frames[0].data["status"], "playing");
+}
+
+#[tokio::test]
+async fn a_client_too_far_behind_gets_a_fresh_snapshot() {
+    let app = app!();
+    let run = decided_run(&app, 1100).await;
+    let request = Request::builder()
+        .uri(format!("/v1/runs/{run}/stream"))
+        .header("last-event-id", "1")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.router().oneshot(request).await.unwrap();
+    let frames = common::read_frames(response.into_body(), 4, 10).await;
+    assert_eq!(frames[2].event, "queue.snapshot");
+    let snapshot: QueueSnapshot = serde_json::from_value(frames[2].data.clone()).unwrap();
+    assert_eq!(snapshot.decided, 1100);
+}
+
+#[tokio::test]
+async fn a_replay_streams_every_message_in_event_time_order() {
+    let app = app!();
+    let mut workers = spawn_workers(
+        &app.state,
+        Workers {
+            gate: 2,
+            extract: 1,
+            cluster: false,
+            replay: true,
+            tickers: true,
+            listener: true,
+        },
+    );
+    let run = new_run(&app, false).await;
+    let total = common::corpus_len() as i64;
+    let response = app
+        .router()
+        .oneshot(get(&format!("/v1/runs/{run}/stream")))
+        .await
+        .unwrap();
+    let frames = common::read_until(response.into_body(), 60, |frames| {
+        frames.iter().filter(|f| f.event == "message.decided").count() as i64 == total
+            && frames
+                .iter()
+                .any(|f| f.event == "run.state" && f.data["status"] == "stopped")
+    })
+    .await;
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
+
+    let decided: Vec<&common::Frame> = frames.iter().filter(|f| f.event == "message.decided").collect();
+    assert_eq!(
+        decided.len() as i64,
+        total,
+        "every corpus message was decided and streamed"
+    );
+    let ids: Vec<i64> = frames.iter().skip(4).filter_map(|f| f.id).collect();
+    assert!(
+        ids.windows(2).all(|w| w[1] == w[0] + 1),
+        "ids are a gapless sequence"
+    );
+    // Replayed messages carry the replay origin and their original event time.
+    assert!(decided.iter().all(|f| f.data["origin"] == "replay"));
+    assert!(
+        frames.iter().any(
+            |f| f.event == "guarantee.updated" && f.data["guarantees"][0]["running_n"].as_u64() > Some(0)
+        )
+    );
+    assert!(
+        frames
+            .iter()
+            .any(|f| f.event == "extraction.done" && f.data["status"] == "breaker")
+    );
+    let run_state = frames.iter().rev().find(|f| f.event == "run.state").unwrap();
+    assert_eq!(run_state.data["status"], "stopped");
+    // Event-time order of storage follows the corpus.
+    let ts: Vec<f64> =
+        sqlx::query_scalar("SELECT t FROM messages WHERE run_id = $1 ORDER BY received_at, id")
+            .bind(run)
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    assert!(ts.windows(2).all(|w| w[0] <= w[1]));
+}
+
+#[tokio::test]
+async fn one_client_cannot_hold_every_slot_or_stream() {
+    let mut config = common::test_config();
+    config.max_runs_per_ip = 2;
+    config.max_streams_per_ip = 2;
+    config.controls_per_run = 3;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let run = new_run(&app, true).await;
+    new_run(&app, true).await;
+    let third = common::create_run(&app, serde_json::json!({ "event": common::event_id() })).await;
+    assert_eq!(third.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(third.body["code"], "too_many_runs");
+
+    // Open streams are capped per client; closing one frees its slot.
+    let open = || async {
+        app.router()
+            .oneshot(get(&format!("/v1/runs/{run}/stream")))
+            .await
+            .unwrap()
+    };
+    let a = open().await;
+    let b = open().await;
+    assert_eq!(a.status(), StatusCode::OK);
+    assert_eq!(b.status(), StatusCode::OK);
+    assert_eq!(open().await.status(), StatusCode::TOO_MANY_REQUESTS);
+    drop(a);
+    assert_eq!(open().await.status(), StatusCode::OK);
+
+    // Controls are limited per run.
+    let mut last = StatusCode::OK;
+    for i in 0..4 {
+        let uri = format!("/v1/runs/{run}/{}", if i % 2 == 0 { "resume" } else { "pause" });
+        last = send(app.router(), json_request("POST", &uri, &serde_json::json!({})))
+            .await
+            .status;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn a_run_playing_too_long_is_stopped() {
+    let app = app!();
+    let run = new_run(&app, false).await;
+    sqlx::query("UPDATE runs SET created_at = now() - interval '2 hours' WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    maintenance::expire(&app.state).await.unwrap();
+    let status: String = sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(status, "stopped");
+}
+
+#[tokio::test]
+async fn a_promotion_or_an_action_does_not_undo_a_miss() {
+    let app = app!();
+    let run = decided_run(&app, 120).await;
+    // The highest certified alpha has the highest thresholds, so some messages fall below them.
+    let put = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.1 }),
+        ),
+    )
+    .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let g: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    let tau = |i: usize| {
+        g.guarantees[i]
+            .tau
+            .filter(|_| g.guarantees[i].active)
+            .unwrap_or(f64::INFINITY)
+    };
+    let below: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT message_id FROM decisions WHERE run_id = $1 AND s0 < $2 AND s1 < $3 ORDER BY message_id LIMIT 3",
+    )
+    .bind(run)
+    .bind(tau(0))
+    .bind(tau(1))
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(below.len(), 3, "the run needs messages below the line");
+    sqlx::query("UPDATE messages SET is_p0 = true WHERE id = ANY($1)")
+        .bind(&below)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let missed = |app: &common::TestApp| {
+        let r = app.router();
+        async move {
+            let g: GuaranteeUpdated =
+                serde_json::from_value(send(r, get(&format!("/v1/runs/{run}/guarantee"))).await.body)
+                    .unwrap();
+            (
+                g.guarantees[0].running_n,
+                g.guarantees[0].running_missed,
+                g.queued,
+            )
+        }
+    };
+    let (n, before, queued_before) = missed(&app).await;
+    assert!(n >= 3);
+    assert_eq!(before, 3);
+
+    // The LLM promotes one and a dispatcher acts on another: both join the queue...
+    sqlx::query(
+        "INSERT INTO extractions (message_id, run_id, status, origin, promoted) VALUES ($1, $2, 'ok', 'live', true)",
+    )
+    .bind(below[0])
+    .bind(run)
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action)
+         VALUES ($1, $2, $3, 'k1', '\\x00', 'acknowledge')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(run)
+    .bind(below[1])
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    let (_, after, queued_after) = missed(&app).await;
+    assert_eq!(queued_after, queued_before + 2);
+    // ...but the gate still missed them.
+    assert_eq!(after, 3);
+}

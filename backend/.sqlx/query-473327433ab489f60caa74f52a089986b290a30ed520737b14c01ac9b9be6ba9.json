@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO incidents (id, run_id, lat, lon, place, count, priority, open_urgent, first_at, last_at)\n         VALUES ($1, $2, $3, $4, $5, $6, 'urgent', 0, $7, $8)\n         ON CONFLICT (id) DO UPDATE SET lat = $3, lon = $4, place = $5, count = $6,\n                first_at = $7, last_at = $8, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Text",
+        "Int4",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "473327433ab489f60caa74f52a089986b290a30ed520737b14c01ac9b9be6ba9"
+}

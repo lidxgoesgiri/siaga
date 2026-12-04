@@ -1,0 +1,32 @@
+{
+  "commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "generated_at": "2026-12-04T03:49:54Z",
+  "fixture": false,
+  "baselines": {
+    "keyword": {
+      "id": "B1",
+      "status": "run",
+      "file": "eval/results/loeo.json"
+    },
+    "llm_only": {
+      "id": "B2",
+      "status": "not_run",
+      "reason": "No OpenRouter key was available to the evaluation machine, and openrouter.ai was not reachable from it; the runner (siaga-eval b2) is built and tested against a mock."
+    },
+    "threshold_0_5": {
+      "id": "B3",
+      "status": "run",
+      "file": "eval/results/loeo.json"
+    },
+    "siaga": {
+      "id": "B4",
+      "status": "run",
+      "file": "eval/results/loeo.json"
+    },
+    "siaga_llm": {
+      "id": "B4 with LLM promotion",
+      "status": "not_run",
+      "reason": "Needs the LLM (OpenRouter key), like B2."
+    }
+  }
+}

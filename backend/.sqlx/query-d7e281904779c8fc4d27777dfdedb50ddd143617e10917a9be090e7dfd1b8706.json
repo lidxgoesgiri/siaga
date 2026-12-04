@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO runs (id, event_id, status, speed, alpha, audit_rate, audit_seed, ip_hash, model_id,\n                           model_version, calibration_version, duration_s, ticked_at, paused_at, expires_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,\n                 CASE WHEN $3 = 'playing' THEN now() END, CASE WHEN $3 = 'paused' THEN now() END,\n                 now() + make_interval(secs => $13))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d7e281904779c8fc4d27777dfdedb50ddd143617e10917a9be090e7dfd1b8706"
+}

@@ -23,9 +23,3 @@ def test_data_files_match_the_contracts(repo_root: Path) -> None:
     report = load_validator(repo_root).run(None, production=False)
     assert report.checked > 0
     assert not report.errors, "\n".join(report.errors)
-
-
-def test_cli_stub_says_not_implemented() -> None:
-    from siaga_ml.cli import NOT_IMPLEMENTED, main
-
-    assert main([]) == NOT_IMPLEMENTED

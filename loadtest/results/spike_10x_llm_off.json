@@ -1,0 +1,35 @@
+{
+  "commit": "855bce531cc1435a9da5069085236cceffd2d300",
+  "generated_at": "2026-12-04T05:57:34Z",
+  "fixture": false,
+  "scenario": "spike_10x_llm_off",
+  "description": "Spike: 500 messages/s for 60 seconds with the LLM simulated down.",
+  "target": "local",
+  "endpoint": "POST /v1/messages",
+  "llm": "off",
+  "tool": {
+    "name": "oha",
+    "version": "1.17.0"
+  },
+  "duration_s": 60.0,
+  "requested_rps": 500.0,
+  "rps": 499.98,
+  "p50_ms": 1.942,
+  "p95_ms": 4.401,
+  "p99_ms": 7.213,
+  "n_requests": 30000,
+  "n_errors": 0,
+  "error_rate": 0.0,
+  "messages_sent": 19706,
+  "decisions_stored": 19706,
+  "lost": 0,
+  "queue_depth_max": 11302,
+  "drain_s": 77.73,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "vcpus": 4.0,
+    "ram_gb": 15.71,
+    "os": "Linux 6.18.44-fc-v1252",
+    "provider": null
+  }
+}

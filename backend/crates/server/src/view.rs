@@ -1,0 +1,603 @@
+//! Read models: cards, the queue snapshot, the guarantee panel, the summary search, incidents.
+//!
+//! The line is always drawn at the run's current alpha from the stored scores, so an alpha change
+//! re-gates every message without touching a decision. A card is in the queue when it passes at
+//! the current alpha, was promoted by the LLM, or was already acted on (actioned cards stay).
+
+use std::collections::HashMap;
+
+use siaga_contract::{
+    ActionApplied, ActionKind, Card, ClassCounts, ClassProbabilities, DemoRole, Extraction, ExtractionStatus,
+    GuaranteeState, GuaranteeUpdated, HumaidClass, Incident, IncidentPriority, LabelSource, MessageDetail,
+    Need, Origin, QueueSnapshot, QueueSummary, Receipt, ScoreName, SummaryPage, Timestamp, Urgency,
+};
+use siaga_core::{Gate, Scores, Thresholds};
+use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
+
+use crate::error::{AppError, AppResult};
+use crate::run::{self, RunRow};
+use crate::state::AppState;
+use siaga_core::stats::MissMonitor;
+
+/// Position above the line: g from high to low, then oldest first. An LLM urgency of "high" can
+/// only move a card up, so it sorts as if g were at least 1. The console orders cards the same way
+/// (`frontend/src/console/data/store.ts`, `sortKey`).
+fn sort_key(card: &Card) -> f64 {
+    match card.extraction.as_ref().and_then(|e| e.urgency) {
+        Some(Urgency::High) => card.g.max(1.0),
+        _ => card.g,
+    }
+}
+
+fn compare_cards(a: &Card, b: &Card) -> std::cmp::Ordering {
+    sort_key(b)
+        .total_cmp(&sort_key(a))
+        .then(a.received_at.cmp(&b.received_at))
+}
+
+pub fn parse_class(s: &str) -> Option<HumaidClass> {
+    HumaidClass::ALL.into_iter().find(|c| c.as_str() == s)
+}
+
+pub fn parse_origin(s: &str) -> Origin {
+    match s {
+        "replay" => Origin::Replay,
+        "cache" => Origin::Cache,
+        "fallback" => Origin::Fallback,
+        _ => Origin::Live,
+    }
+}
+
+fn parse_extraction_status(s: &str) -> ExtractionStatus {
+    match s {
+        "ok" => ExtractionStatus::Ok,
+        "quota" => ExtractionStatus::Quota,
+        "breaker" => ExtractionStatus::Breaker,
+        _ => ExtractionStatus::Failed,
+    }
+}
+
+fn parse_urgency(s: &str) -> Option<Urgency> {
+    match s {
+        "high" => Some(Urgency::High),
+        "medium" => Some(Urgency::Medium),
+        "low" => Some(Urgency::Low),
+        _ => None,
+    }
+}
+
+pub fn parse_action(s: &str) -> ActionKind {
+    match s {
+        "assign" => ActionKind::Assign,
+        "wrong_class" => ActionKind::WrongClass,
+        _ => ActionKind::Acknowledge,
+    }
+}
+
+pub fn parse_role(s: &str) -> Option<DemoRole> {
+    match s {
+        "sar" => Some(DemoRole::Sar),
+        "medical" => Some(DemoRole::Medical),
+        "logistics" => Some(DemoRole::Logistics),
+        _ => None,
+    }
+}
+
+/// One row of the card query.
+#[derive(Debug, Clone)]
+pub struct CardRow {
+    pub id: Uuid,
+    pub text_masked: String,
+    pub t: f64,
+    pub received_at: Timestamp,
+    pub origin: String,
+    pub s0: f64,
+    pub s1: f64,
+    pub class: String,
+    pub audit: bool,
+    pub e_status: Option<String>,
+    pub e_needs: Option<serde_json::Value>,
+    pub e_location: Option<String>,
+    pub e_people: Option<i32>,
+    pub e_urgency: Option<String>,
+    pub e_contact: Option<bool>,
+    pub e_summary: Option<String>,
+    pub e_origin: Option<String>,
+    pub e_model: Option<String>,
+    pub promoted: bool,
+    pub incident_id: Option<Uuid>,
+    pub a_id: Option<Uuid>,
+    pub a_action: Option<String>,
+    pub a_role: Option<String>,
+    pub a_class: Option<String>,
+    pub a_at: Option<Timestamp>,
+}
+
+impl CardRow {
+    fn extraction(&self) -> Option<Extraction> {
+        let status = self.e_status.as_deref()?;
+        Some(Extraction {
+            status: parse_extraction_status(status),
+            needs: self
+                .e_needs
+                .clone()
+                .and_then(|v| serde_json::from_value::<Vec<Need>>(v).ok())
+                .unwrap_or_default(),
+            location: self.e_location.clone(),
+            people: self.e_people.and_then(|p| u64::try_from(p).ok()),
+            urgency: self.e_urgency.as_deref().and_then(parse_urgency),
+            contact: self.e_contact,
+            summary: self.e_summary.clone(),
+            origin: parse_origin(self.e_origin.as_deref().unwrap_or("live")),
+            model: self.e_model.clone(),
+        })
+    }
+
+    fn action(&self) -> Option<ActionApplied> {
+        Some(ActionApplied {
+            id: self.a_id?,
+            message_id: self.id,
+            action: parse_action(self.a_action.as_deref()?),
+            role: self.a_role.as_deref().and_then(parse_role),
+            class: self.a_class.as_deref().and_then(parse_class),
+            at: self.a_at?,
+        })
+    }
+
+    /// The card at `thresholds`, and whether it is in the queue.
+    pub fn card(&self, gate: &dyn Gate, thresholds: &Thresholds) -> (Card, bool) {
+        let scores = Scores {
+            probs: ClassProbabilities::default(),
+            s0: self.s0,
+            s1: self.s1,
+        };
+        let decision = gate.decide(&scores, thresholds);
+        let action = self.action();
+        let in_queue = decision.passed || self.promoted || action.is_some();
+        let card = Card {
+            id: self.id,
+            text: self.text_masked.clone(),
+            t: self.t,
+            received_at: self.received_at,
+            s0: self.s0,
+            s1: self.s1,
+            g: decision.g.max(0.0),
+            passed: decision.passed,
+            promoted: self.promoted,
+            class: parse_class(&self.class).unwrap_or(HumaidClass::NotHumanitarian),
+            origin: parse_origin(&self.origin),
+            audit: self.audit,
+            extraction: self.extraction(),
+            incident_id: self.incident_id,
+            action,
+        };
+        (card, in_queue)
+    }
+}
+
+/// Card rows of a run, optionally only the given messages.
+pub async fn card_rows<'e>(
+    exec: impl sqlx::PgExecutor<'e>,
+    run_id: Uuid,
+    only: Option<&[Uuid]>,
+) -> sqlx::Result<Vec<CardRow>> {
+    sqlx::query_as!(
+        CardRow,
+        r#"
+        SELECT m.id, m.text_masked, m.t, m.received_at, m.origin, d.s0, d.s1, d.class, d.audit,
+               e.status AS "e_status?", e.needs AS "e_needs?", e.location AS "e_location?",
+               e.people AS "e_people?", e.urgency AS "e_urgency?", e.contact AS "e_contact?",
+               e.summary AS "e_summary?", e.origin AS "e_origin?", e.model AS "e_model?",
+               coalesce(e.promoted, false) AS "promoted!",
+               im.incident_id AS "incident_id?",
+               a.id AS "a_id?", a.action AS "a_action?", a.role AS "a_role?", a.class AS "a_class?",
+               a.at AS "a_at?"
+          FROM decisions d
+          JOIN messages m ON m.id = d.message_id
+          LEFT JOIN extractions e ON e.message_id = d.message_id
+          LEFT JOIN incident_messages im ON im.message_id = d.message_id
+          LEFT JOIN LATERAL (
+               SELECT x.id, x.action, x.role, x.class, x.at FROM actions x
+                WHERE x.message_id = d.message_id
+                ORDER BY x.at DESC, x.id DESC LIMIT 1) a ON true
+         WHERE d.run_id = $1 AND ($2::uuid[] IS NULL OR d.message_id = ANY($2))
+        "#,
+        run_id,
+        only as Option<&[Uuid]>
+    )
+    .fetch_all(exec)
+    .await
+}
+
+/// The whole queue at the run's current alpha (`queue.snapshot`, `GET /queue`). Read on `conn`, so
+/// a caller that holds the run row locked gets the queue exactly as of the run's last sequence id.
+pub async fn snapshot(state: &AppState, conn: &mut PgConnection, run: &RunRow) -> AppResult<QueueSnapshot> {
+    let entry = run::entry(state, run)?;
+    let gate = entry.gate.as_ref();
+    let thresholds = run::thresholds(gate, run.alpha());
+    let rows = card_rows(&mut *conn, run.id, None).await?;
+    let decided = rows.len() as u64;
+    let mut cards = Vec::new();
+    let mut audit = Vec::new();
+    let mut by_class = ClassCounts::default();
+    let mut below = 0u64;
+    for row in &rows {
+        let (card, in_queue) = row.card(gate, &thresholds);
+        if in_queue {
+            cards.push(card);
+        } else {
+            below += 1;
+            *by_class.get_mut(card.class) += 1;
+            if card.audit {
+                audit.push(card);
+            }
+        }
+    }
+    cards.sort_by(compare_cards);
+    audit.sort_by(|a, b| b.received_at.cmp(&a.received_at).then(b.id.cmp(&a.id)));
+    Ok(QueueSnapshot {
+        alpha: run.alpha(),
+        cards,
+        audit,
+        summary: QueueSummary {
+            total: below,
+            by_class,
+        },
+        decided,
+    })
+}
+
+/// Both guarantees with their running miss rates from the dataset labels (`guarantee.updated`).
+pub async fn guarantee(
+    state: &AppState,
+    conn: &mut PgConnection,
+    run: &RunRow,
+) -> AppResult<GuaranteeUpdated> {
+    let entry = run::entry(state, run)?;
+    let alpha = run.alpha();
+    let thresholds = run::thresholds(entry.gate.as_ref(), alpha);
+    let c = sqlx::query!(
+        r#"
+        WITH q AS (
+            SELECT m.is_p0, m.label, d.audit,
+                   coalesce(e.promoted, false) AS promoted,
+                   -- The gate alone; with no certified threshold every message goes to a human.
+                   ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)) AS passed,
+                   ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+                    OR coalesce(e.promoted, false)
+                    OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue
+              FROM decisions d
+              JOIN messages m ON m.id = d.message_id
+              LEFT JOIN extractions e ON e.message_id = d.message_id
+             WHERE d.run_id = $1
+        )
+        SELECT count(*) AS "decided!",
+               count(*) FILTER (WHERE in_queue) AS "queued!",
+               count(*) FILTER (WHERE promoted) AS "promoted!",
+               count(*) FILTER (WHERE audit AND NOT in_queue) AS "audited!",
+               count(*) FILTER (WHERE is_p0) AS "p0_n!",
+               -- A miss is the gate's: a later LLM promotion or dispatcher action does not undo it.
+               count(*) FILTER (WHERE is_p0 AND NOT passed) AS "p0_missed!",
+               count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS "req_n!",
+               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS "req_missed!"
+          FROM q
+        "#,
+        run.id,
+        thresholds.tau0,
+        thresholds.tau1,
+        thresholds.tau0.is_none() && thresholds.tau1.is_none()
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    let calibration = &entry.calibration;
+    let state_for = |score: ScoreName, n: i64, missed: i64| {
+        let e = calibration.entry(score, alpha);
+        let delta = e.map_or(calibration.delta / 2.0, |e| e.delta);
+        let running = MissMonitor {
+            n: n.max(0) as u64,
+            missed: missed.max(0) as u64,
+        }
+        .snapshot(alpha.value(), delta);
+        GuaranteeState {
+            score,
+            active: e.is_some_and(|e| e.certifiable),
+            alpha,
+            delta,
+            n: e.map_or(0, |e| e.n),
+            k: e.and_then(|e| e.k),
+            tau: e.and_then(|e| e.tau),
+            ucb: e.and_then(|e| e.ucb),
+            label_source: LabelSource::Dataset,
+            running_n: running.n,
+            running_missed: running.missed,
+            fnr_running: running.fnr,
+            fnr_lcb: running.lcb,
+            fnr_ucb: running.ucb,
+            alarm: running.alarm,
+        }
+    };
+    let decided = c.decided.max(0) as u64;
+    let queued = c.queued.max(0) as u64;
+    Ok(GuaranteeUpdated {
+        alpha,
+        delta: calibration.delta,
+        guarantees: [
+            state_for(ScoreName::S0, c.p0_n, c.p0_missed),
+            state_for(ScoreName::S1, c.req_n, c.req_missed),
+        ],
+        decided,
+        queued,
+        promoted: c.promoted.max(0) as u64,
+        audited: c.audited.max(0) as u64,
+        read_share: (decided > 0).then(|| queued as f64 / decided as f64),
+    })
+}
+
+/// Escapes `%`, `_` and `\` for ILIKE.
+fn like_pattern(q: &str) -> String {
+    let mut out = String::with_capacity(q.len() + 2);
+    out.push('%');
+    for c in q.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('%');
+    out
+}
+
+/// One page of the messages below the line, newest first.
+pub async fn summary(
+    state: &AppState,
+    run: &RunRow,
+    q: Option<&str>,
+    class: Option<HumaidClass>,
+    cursor: Option<Uuid>,
+    limit: i64,
+) -> AppResult<SummaryPage> {
+    let entry = run::entry(state, run)?;
+    let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
+    let pattern = q.map(like_pattern);
+    let class = class.map(|c| c.as_str().to_owned());
+    let rows = sqlx::query!(
+        r#"
+        WITH below AS (
+            SELECT d.message_id
+              FROM decisions d
+              JOIN messages m ON m.id = d.message_id
+              LEFT JOIN extractions e ON e.message_id = d.message_id
+             WHERE d.run_id = $1
+               AND NOT (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+                        OR coalesce(e.promoted, false)
+                        OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))
+               AND ($4::text IS NULL OR m.text_masked ILIKE $4 ESCAPE '\')
+               AND ($5::text IS NULL OR d.class = $5)
+        )
+        SELECT message_id AS "id!", (SELECT count(*) FROM below) AS "total!"
+          FROM below
+         WHERE ($6::uuid IS NULL OR message_id < $6)
+         ORDER BY message_id DESC
+         LIMIT $7
+        "#,
+        run.id,
+        thresholds.tau0,
+        thresholds.tau1,
+        pattern,
+        class,
+        cursor,
+        limit + 1
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let total = rows.first().map_or(0, |r| r.total.max(0) as u64);
+    let mut ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let next_cursor = if ids.len() as i64 > limit {
+        ids.truncate(limit as usize);
+        ids.last().map(Uuid::to_string)
+    } else {
+        None
+    };
+    // A run with nothing below the line but a cursor past the end still reports the total.
+    let total = if rows.is_empty() && cursor.is_some() {
+        count_below(state, run, &thresholds).await?
+    } else {
+        total
+    };
+    let card_rows = card_rows(&state.pool, run.id, Some(&ids)).await?;
+    let mut by_id: HashMap<Uuid, Card> = card_rows
+        .iter()
+        .map(|r| (r.id, r.card(entry.gate.as_ref(), &thresholds).0))
+        .collect();
+    let items = ids.iter().filter_map(|id| by_id.remove(id)).collect();
+    Ok(SummaryPage {
+        items,
+        total,
+        next_cursor,
+    })
+}
+
+async fn count_below(state: &AppState, run: &RunRow, thresholds: &Thresholds) -> AppResult<u64> {
+    let n = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM decisions d LEFT JOIN extractions e ON e.message_id = d.message_id
+            WHERE d.run_id = $1
+              AND NOT (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+                       OR coalesce(e.promoted, false)
+                       OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))"#,
+        run.id,
+        thresholds.tau0,
+        thresholds.tau1
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    Ok(n.max(0) as u64)
+}
+
+/// Every incident of the run.
+pub async fn incidents(pool: &PgPool, run_id: Uuid) -> sqlx::Result<Vec<Incident>> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT i.id, i.lat, i.lon, i.place, i.count, i.priority, i.open_urgent, i.first_at, i.last_at,
+               coalesce(array_agg(im.message_id ORDER BY im.message_id)
+                        FILTER (WHERE im.message_id IS NOT NULL), '{}') AS "message_ids!"
+          FROM incidents i
+          LEFT JOIN incident_messages im ON im.incident_id = i.id
+         WHERE i.run_id = $1
+         GROUP BY i.id
+         ORDER BY i.first_at, i.id
+        "#,
+        run_id
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| Incident {
+            id: r.id,
+            lat: r.lat,
+            lon: r.lon,
+            place: r.place,
+            count: r.count.max(1) as u64,
+            priority: if r.priority == "urgent" {
+                IncidentPriority::Urgent
+            } else {
+                IncidentPriority::Normal
+            },
+            open_urgent: r.open_urgent.max(0) as u64,
+            message_ids: r.message_ids,
+            first_at: r.first_at,
+            last_at: r.last_at,
+        })
+        .collect())
+}
+
+/// One incident, as `incident.upserted` sends it.
+pub async fn incident(pool: &PgPool, run_id: Uuid, id: Uuid) -> sqlx::Result<Option<Incident>> {
+    Ok(incidents(pool, run_id).await?.into_iter().find(|i| i.id == id))
+}
+
+/// Every action on a message, oldest first.
+pub async fn actions(pool: &PgPool, message_id: Uuid) -> sqlx::Result<Vec<ActionApplied>> {
+    let rows = sqlx::query!(
+        "SELECT id, message_id, action, role, class, at FROM actions WHERE message_id = $1 ORDER BY at, id",
+        message_id
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| ActionApplied {
+            id: r.id,
+            message_id: r.message_id,
+            action: parse_action(&r.action),
+            role: r.role.as_deref().and_then(parse_role),
+            class: r.class.as_deref().and_then(parse_class),
+            at: r.at,
+        })
+        .collect())
+}
+
+/// `GET /v1/messages/{id}`.
+pub async fn message_detail(state: &AppState, message_id: Uuid) -> AppResult<MessageDetail> {
+    let m = sqlx::query!(
+        r#"
+        SELECT m.run_id, m.source, m.external_id, m.sent_at,
+               d.probs, d.model_id, d.model_version, d.calibration_version, d.alpha, d.tau0, d.tau1,
+               d.s0, d.s1, d.g, d.passed, d.decided_at, d.latency_ms, d.audit_rate, d.audit_seed
+          FROM messages m
+          JOIN runs r ON r.id = m.run_id AND r.expires_at > now()
+          JOIN decisions d ON d.message_id = m.id
+         WHERE m.id = $1
+        "#,
+        message_id
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::not_found("message"))?;
+    let run = run::load(&state.pool, m.run_id, false).await?;
+    let entry = run::entry(state, &run)?;
+    let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
+    let row = card_rows(&state.pool, run.id, Some(&[message_id]))
+        .await?
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::not_found("message"))?;
+    let (card, _) = row.card(entry.gate.as_ref(), &thresholds);
+    let probs: ClassProbabilities =
+        serde_json::from_value(m.probs).map_err(|e| AppError::internal(format!("stored probs: {e}")))?;
+    Ok(MessageDetail {
+        card,
+        receipt: Receipt {
+            model_id: m.model_id,
+            model_version: m.model_version,
+            calibration_version: m.calibration_version,
+            alpha: siaga_contract::Alpha::from_value(m.alpha).unwrap_or(run.alpha()),
+            tau0: m.tau0,
+            tau1: m.tau1,
+            s0: m.s0,
+            s1: m.s1,
+            g: m.g,
+            passed: m.passed,
+            decided_at: m.decided_at,
+            latency_ms: m.latency_ms,
+            audit_rate: m.audit_rate,
+            audit_seed: m.audit_seed.max(0) as u64,
+        },
+        probs,
+        run_id: m.run_id,
+        source: m.source,
+        external_id: m.external_id,
+        sent_at: m.sent_at,
+        actions: actions(&state.pool, message_id).await?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(g: f64, second: i64, urgency: Option<Urgency>) -> Card {
+        Card {
+            id: Uuid::now_v7(),
+            text: String::new(),
+            t: 0.0,
+            received_at: chrono::DateTime::from_timestamp(second, 0).expect("time"),
+            s0: 0.0,
+            s1: 0.0,
+            g,
+            passed: g >= 1.0,
+            promoted: false,
+            class: HumaidClass::RequestsOrUrgentNeeds,
+            origin: Origin::Replay,
+            audit: false,
+            extraction: urgency.map(|u| Extraction {
+                status: ExtractionStatus::Ok,
+                needs: Vec::new(),
+                location: None,
+                people: None,
+                urgency: Some(u),
+                contact: None,
+                summary: None,
+                origin: Origin::Live,
+                model: None,
+            }),
+            incident_id: None,
+            action: None,
+        }
+    }
+
+    #[test]
+    fn high_urgency_sorts_as_if_g_were_at_least_one() {
+        let mut cards = [
+            card(1.5, 1, None),
+            card(0.9, 2, Some(Urgency::High)),
+            card(1.0, 3, None),
+            card(0.95, 0, Some(Urgency::Low)),
+        ];
+        cards.sort_by(compare_cards);
+        let order: Vec<f64> = cards.iter().map(|c| c.g).collect();
+        // 0.9 (high) ties with 1.0 at key 1 and is older, so it comes first.
+        assert_eq!(order, vec![1.5, 0.9, 1.0, 0.95]);
+    }
+}

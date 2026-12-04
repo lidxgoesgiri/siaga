@@ -1,0 +1,244 @@
+import { Loader, Play } from 'lucide-react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import type { EventSummary } from '@/contract'
+import { Button } from '@/shared/ui/button'
+import { SPEEDS } from '../data/source'
+import { plural } from '../format'
+import { MOCK_AVAILABLE, WAKE_LIMIT_MS, type Phase } from './use-console-session'
+
+export interface BootScreenProps {
+  phase: Exclude<Phase, { kind: 'running' }>
+  initialEvent: string | null
+  onStart: (eventId: string, speed: number) => void
+  onWatchRecorded: () => void
+  onRetry: () => void
+}
+
+function Frame({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-1 items-start justify-center overflow-y-auto px-4 py-10 sm:items-center">
+      <section aria-labelledby="boot-title" className="w-full max-w-md rounded-lg border border-border bg-surface p-6">
+        <h2 id="boot-title" className="font-display text-2xl font-semibold">
+          {title}
+        </h2>
+        <div className="mt-3 flex flex-col gap-4 text-sm">{children}</div>
+      </section>
+    </div>
+  )
+}
+
+function useNow(intervalMs: number) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(timer)
+  }, [intervalMs])
+  return now
+}
+
+function RecordedButton({ onClick }: { onClick: () => void }) {
+  return (
+    <>
+      <Button onClick={onClick} className="self-start">
+        Watch a recorded run
+      </Button>
+      {MOCK_AVAILABLE && (
+        // Development and e2e builds only: the fixture-driven mock run needs no server.
+        <a href="?source=mock" className="text-xs text-ink-dim underline underline-offset-4 hover:text-ink">
+          Development build: play the mock run from the fixtures
+        </a>
+      )}
+    </>
+  )
+}
+
+/** Everything before a run plays: checking, waking, choosing an event, and the failure states. */
+export function BootScreen({ phase, initialEvent, onStart, onWatchRecorded, onRetry }: BootScreenProps) {
+  switch (phase.kind) {
+    case 'checking':
+    case 'loading-recorded':
+      return (
+        <Frame title={phase.kind === 'checking' ? 'Connecting to the demo server' : 'Loading the recorded run'}>
+          <p role="status" className="flex items-center gap-2 text-ink-dim">
+            <Loader aria-hidden="true" className="size-4" />
+            One moment.
+          </p>
+        </Frame>
+      )
+    case 'waking':
+      return <Waking startedAt={phase.startedAt} onWatchRecorded={onWatchRecorded} />
+    case 'unreachable':
+      return (
+        <Frame title="The demo server is not answering">
+          <p className="text-ink-dim">
+            It did not wake within 90 seconds. You can watch a recorded run of the same console instead, or try again.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <RecordedButton onClick={onWatchRecorded} />
+            <Button variant="ghost" onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
+        </Frame>
+      )
+    case 'busy':
+      return <Busy retryAt={phase.retryAt} onRetry={onRetry} onWatchRecorded={onWatchRecorded} />
+    case 'failed':
+      return (
+        <Frame title="The replay could not start">
+          <p className="text-ink-dim">{phase.message}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={onRetry}>Try again</Button>
+            <RecordedButton onClick={onWatchRecorded} />
+          </div>
+        </Frame>
+      )
+    case 'no-recording':
+      return (
+        <Frame title="No recorded run">
+          <p className="text-ink-dim">{phase.message}</p>
+          <Button onClick={onRetry} className="self-start">
+            Try the live server
+          </Button>
+        </Frame>
+      )
+    case 'setup':
+    case 'starting':
+      return (
+        <Setup
+          events={phase.events}
+          mock={phase.mode === 'mock'}
+          starting={phase.kind === 'starting'}
+          initialEvent={initialEvent}
+          onStart={onStart}
+          onWatchRecorded={onWatchRecorded}
+        />
+      )
+  }
+}
+
+function Waking({ startedAt, onWatchRecorded }: { startedAt: number; onWatchRecorded: () => void }) {
+  const now = useNow(1000)
+  const left = Math.max(0, Math.ceil((startedAt + WAKE_LIMIT_MS - now) / 1000))
+  return (
+    <Frame title="Waking the demo server">
+      <p role="status" className="text-ink-dim">
+        The free server sleeps when idle and takes about a minute to start. Checking every 5 seconds; giving up in{' '}
+        <span className="font-mono text-ink tabular-nums">{left}</span> s.
+      </p>
+      <RecordedButton onClick={onWatchRecorded} />
+    </Frame>
+  )
+}
+
+function Busy({ retryAt, onRetry, onWatchRecorded }: { retryAt: number; onRetry: () => void; onWatchRecorded: () => void }) {
+  const now = useNow(1000)
+  const left = Math.max(0, Math.ceil((retryAt - now) / 1000))
+  return (
+    <Frame title="All five replay slots are in use">
+      <p role="timer" aria-live="off" className="text-ink-dim">
+        Other visitors are running replays. A slot frees up in about{' '}
+        <span className="font-mono text-ink tabular-nums">{left}</span> s.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button inert={left > 0} onClick={onRetry}>
+          Try again
+        </Button>
+        <RecordedButton onClick={onWatchRecorded} />
+      </div>
+    </Frame>
+  )
+}
+
+function Setup({
+  events,
+  mock,
+  starting,
+  initialEvent,
+  onStart,
+  onWatchRecorded,
+}: {
+  events: EventSummary[]
+  mock: boolean
+  starting: boolean
+  initialEvent: string | null
+  onStart: (eventId: string, speed: number) => void
+  onWatchRecorded: () => void
+}) {
+  const id = useId()
+  const preferred = events.find((e) => e.id === initialEvent) ?? events[0]
+  const [eventId, setEventId] = useState(preferred?.id ?? '')
+  const [speed, setSpeed] = useState<number>(300)
+  const event = events.find((e) => e.id === eventId)
+
+  if (events.length === 0) {
+    return (
+      <Frame title="No event to replay">
+        <p className="text-ink-dim">The server lists no replayable event yet.</p>
+        <RecordedButton onClick={onWatchRecorded} />
+      </Frame>
+    )
+  }
+
+  return (
+    <Frame title="Replay a disaster">
+      <p className="text-ink-dim">
+        Real posts from one event are sent to the gate at their original pace, sped up. Each is either queued for a
+        dispatcher or summarised below the threshold line.
+      </p>
+      {mock && (
+        <p className="rounded-md border border-verify px-3 py-2 text-xs text-verify">
+          Mock run: synthetic fixture data for development and tests, not a real event or result.
+        </p>
+      )}
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (event && !starting) onStart(event.id, speed)
+        }}
+      >
+        <label htmlFor={`${id}-event`} className="text-xs font-semibold text-ink-dim">
+          Event
+        </label>
+        <select
+          id={`${id}-event`}
+          value={eventId}
+          onChange={(e) => setEventId(e.target.value)}
+          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 text-sm text-ink pointer-coarse:min-h-11"
+        >
+          {events.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name} ({e.year})
+            </option>
+          ))}
+        </select>
+        {event && (
+          <p className="-mt-1 text-xs text-ink-dim">
+            {plural(event.n_messages, 'labeled tweet')}, about{' '}
+            <span className="font-mono tabular-nums">{Math.round(event.duration_s / 3600)}</span> hours of posts.
+          </p>
+        )}
+        <label htmlFor={`${id}-speed`} className="text-xs font-semibold text-ink-dim">
+          Speed
+        </label>
+        <select
+          id={`${id}-speed`}
+          value={speed}
+          onChange={(e) => setSpeed(Number(e.target.value))}
+          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 font-mono text-sm text-ink tabular-nums pointer-coarse:min-h-11"
+        >
+          {SPEEDS.map((s) => (
+            <option key={s} value={s}>
+              {s}×
+            </option>
+          ))}
+        </select>
+        <Button type="submit" variant="primary" inert={starting} className="self-start">
+          <Play aria-hidden="true" />
+          {starting ? 'Starting…' : 'Start replay'}
+        </Button>
+      </form>
+    </Frame>
+  )
+}

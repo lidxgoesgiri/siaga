@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT c.ord AS \"ord!\", m.id AS \"id!\"\n              FROM UNNEST($1::uuid[], $2::bytea[], $3::text[], $4::text[])\n                   WITH ORDINALITY AS c(run_id, hash, source, external_id, ord)\n              JOIN LATERAL (\n                   SELECT id FROM messages m\n                    WHERE m.run_id = c.run_id\n                      AND (m.content_hash = c.hash\n                           OR (c.external_id IS NOT NULL AND m.source = c.source\n                               AND m.external_id = c.external_id))\n                    ORDER BY (m.content_hash = c.hash) DESC\n                    LIMIT 1) m ON true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ord!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "ByteaArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "dc0dd83c43caf4c8d9bd707504088ecffdf3a02a5bca2ffab49ae0ed1a074447"
+}

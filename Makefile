@@ -1,6 +1,6 @@
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: db api web test lint contracts eval load
+.PHONY: db api web test lint contracts eval load image smoke parity tau ops
 
 # Postgres on :5432 (infra/docker-compose.yml).
 db:
@@ -36,6 +36,28 @@ contracts:
 eval:
 	cd ml && uv run siaga-eval
 
-# Load tests (loadtest/).
+# Load tests (loadtest/README.md): steady, 10x spike, 10x spike with the LLM down. Needs a
+# running server (make api), oha and SIAGA_INGEST_TOKEN; writes loadtest/results/<scenario>.json.
 load:
-	@echo "make load: not implemented yet" >&2 && exit 2
+	loadtest/run.sh all
+
+# The API image, as CI builds it (needs Docker).
+image:
+	docker build -f backend/Dockerfile --build-arg SIAGA_COMMIT=$$(git rev-parse HEAD) -t siaga-server .
+
+# Playwright smoke test of a deployment: SIAGA_WEB_URL=... SIAGA_API_URL=... make smoke
+smoke:
+	node scripts/smoke-live.mjs
+
+# Rust scores against the Python golden files in data/parity/.
+parity:
+	cd backend && cargo build --release --locked -p siaga-cli
+	python3 scripts/ci/check_parity.py
+
+# Thresholds recomputed from the committed calibration scores equal data/calibration/.
+tau:
+	scripts/ci/check_tau.sh
+
+# Tests of loadtest/ and scripts/.
+ops:
+	uv run --with pytest --with 'jsonschema[format-nongpl]>=4.23' --with 'referencing>=0.35' pytest -q loadtest/tests scripts/tests

@@ -1,5 +1,4 @@
-import '@fontsource/barlow-condensed/600.css'
-import '@fontsource-variable/public-sans'
+import './app/styles/fonts.css'
 import '@fontsource-variable/jetbrains-mono'
 import './app/styles/index.css'
 

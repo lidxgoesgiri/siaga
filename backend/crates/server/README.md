@@ -1,0 +1,89 @@
+# siaga-server
+
+The API, the SSE stream and the workers, in one binary. Postgres holds everything that must
+survive a crash: messages, the job queue, decision receipts, actions and the per-run event log.
+
+## How a message flows
+
+1. **In.** The replay driver (every 250 ms, per playing run), `POST /v1/messages` (webhook, bearer
+   token) or `POST /v1/runs/{id}/messages` (console) store the message and a `gate` job in one
+   transaction. A message whose (run, SHA-256 of source, text and sent_at) or (run, source,
+   external_id) is already stored is a duplicate and maps to the stored id.
+2. **Gate.** Gate workers claim jobs with `FOR UPDATE SKIP LOCKED` and a lease, embed the batch,
+   score it with the run's model, decide at the run's alpha, draw the audit sample (deterministic
+   from the run's seed and the message id), and write the receipt, the `message.decided` event and
+   any follow-up `extract` job in one transaction. A job whose lease ran out (its worker died) is
+   claimed again; receipts are inserted `ON CONFLICT DO NOTHING`, so the second run has no effect.
+3. **LLM.** Extraction workers fill the fields of queue cards and check doubt-band messages
+   (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. Without
+   `OPENROUTER_API_KEY` or `SIAGA_LLM_MODEL` every extraction reports status `breaker` (reason
+   `auth`) and nothing is sent; the gate is unaffected.
+4. **Incidents.** With `SIAGA_GEONAMES_PATH`, queue cards with a place go through geocoding and
+   clustering (`cluster` jobs).
+5. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
+   SSE streams. `GET /v1/runs/{id}/stream` sends the current state first, then the log; with
+   `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
+   events behind.
+
+The line is drawn at read time from the stored scores, so an alpha change re-gates every
+unactioned message without touching a receipt (receipts are immutable: a trigger refuses updates).
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | (required) | Postgres; migrations run at startup |
+| `PORT` | 8080 | HTTP port |
+| `SIAGA_COMMIT` | | Commit shown by `/healthz` |
+| `SIAGA_ENV` | | `production` refuses fixture data and `SIAGA_DEV_DOUBLES` |
+| `SIAGA_DATA_DIR` | `../data` | `events.json`, `replay/`, `models/`, `calibration/`; falls back to the fixtures when it has no replayable event |
+| `SIAGA_FIXTURE_DIR` | `../contracts/fixtures/data` | Fixture fallback |
+| `SIAGA_INGEST_TOKEN` | | Bearer token for `POST /v1/messages`; unset means 401 for all |
+| `SIAGA_ALLOWED_ORIGIN` | | The static site's origin for CORS; unset means same-origin only |
+| `SIAGA_TRUSTED_PROXIES` | 0 | Proxies whose `X-Forwarded-For` entry is trusted (1 on Render) |
+| `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |
+| `SIAGA_RUN_TTL_S` / `SIAGA_RUN_IDLE_S` | 86400 / 1800 | Run deletion / stop after being paused this long |
+| `SIAGA_AUDIT_RATE` | 0.03 | Audit sample share below the line |
+| `SIAGA_GATE_WORKERS` / `SIAGA_GATE_BATCH` | 2 / 64 | Gate workers and their batch size |
+| `SIAGA_EXTRACT_WORKERS` | 4 | Extraction workers (the LLM's own limit is `SIAGA_LLM_CONCURRENT`) |
+| `SIAGA_JOB_LEASE_S` / `SIAGA_JOB_MAX_ATTEMPTS` | 30 / 5 | Job lease and attempts before a job is parked as `failed` |
+| `SIAGA_MAX_QUEUE_DEPTH` | 20000 | Queued gate jobs above which ingest answers 429 |
+| `SIAGA_DOUBT_BAND` | 0.8 | Lowest g sent to the LLM for promotion |
+| `SIAGA_REPLAY_TICK_MS` | 250 | How often the replay sends the next due messages |
+| `SIAGA_RATE_PER_IP` | 600 | `/v1` requests per minute per client IP |
+| `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` / `SIAGA_CONTROLS_PER_RUN` | 10 / 240 / 30 | Per-run limits per minute (typed messages are also limited to twice `SIAGA_TRY_PER_RUN` per client) |
+| `SIAGA_MAX_RUNS_PER_IP` / `SIAGA_RUNS_PER_IP_HOUR` | 2 / 10 | Active runs and run creations per client |
+| `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
+| `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
+| `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
+| `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | LLM extraction; both needed, otherwise the LLM is off |
+| `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | Comma-separated fallback models, API base (OpenRouter), attribution header |
+| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | LLM call limits, read by `siaga_llm::OpenRouterConfig::from_env` |
+| `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
+| `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |
+| `SIAGA_DEV_DOUBLES` | | `1`: hash embedder, reference gate and no LLM, for tests and quick runs without the model download. Scores mean nothing |
+| `RUST_LOG` | `info` | Log filter; logs are JSON |
+
+## Development
+
+```bash
+# A local Postgres (make db), then:
+export DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga
+cargo run -p siaga-server                       # migrates, loads data, serves on :8080
+SIAGA_DEV_DOUBLES=1 cargo run -p siaga-server   # without the embedding model: scores mean nothing
+
+# A replay to the terminal
+RUN=$(curl -s -X POST localhost:8080/v1/runs -H 'content-type: application/json' \
+  -d '{"event":"synthetic_hurricane_2017","speed":600}' | jq -r .id)
+curl -N localhost:8080/v1/runs/$RUN/stream
+```
+
+Queries are checked at compile time by sqlx. After changing one, with a migrated database in
+`DATABASE_URL`, run `cargo sqlx prepare --workspace` and commit `backend/.sqlx/`. Builds without
+a database use that data (`SQLX_OFFLINE=true`).
+
+Per-client limits key IPv4 addresses whole and IPv6 addresses by their /64.
+
+Tests: `cargo test -p siaga-server`. The database tests create one database per test on the
+server in `DATABASE_URL` (the user needs `CREATEDB`); without `DATABASE_URL` they print
+`skipped` and pass, unless `SIAGA_REQUIRE_DB=1`.

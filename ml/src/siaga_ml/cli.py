@@ -1,16 +1,65 @@
-"""`siaga-eval`: the evaluation entry point behind `make eval`."""
+"""`siaga-eval`: the evaluation entry point behind `make eval`.
+
+    uv run siaga-eval download        # HumAID into data/raw/humaid (not committed)
+    uv run siaga-eval stats           # data/events.json and data/stats/<event>.json
+    uv run siaga-eval run             # models, calibration, leave-one-event-out, hero, parity
+    uv run siaga-eval tables          # eval/results/README_TABLES.md from the result files
+    uv run siaga-eval check           # recompute every tau from the committed calibration scores
+    uv run siaga-eval compact         # one-line JSON for replay corpora and calibration scores
+    uv run siaga-eval b2              # LLM-only baseline (needs OPENROUTER_API_KEY, SIAGA_B2_MODEL)
+    uv run siaga-eval lockbox --confirm   # once, after the protocol is final
+
+With no command it runs download, stats, run and tables (what `make eval` does).
+"""
 
 from __future__ import annotations
 
+import argparse
 import sys
 
-NOT_IMPLEMENTED = 2
+USAGE_ERROR = 2
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    print(f"siaga-eval: not implemented yet (arguments: {args})", file=sys.stderr)
-    return NOT_IMPLEMENTED
+    parser = argparse.ArgumentParser(prog="siaga-eval", description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("download")
+    sub.add_parser("stats")
+    run = sub.add_parser("run")
+    run.add_argument("--allow-unregistered", action="store_true", help="development only")
+    sub.add_parser("tables")
+    sub.add_parser("check")
+    sub.add_parser("b2")
+    lock = sub.add_parser("lockbox")
+    lock.add_argument("--confirm", action="store_true")
+    sub.add_parser("compact")
+    sub.add_parser("all")
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+
+    from . import humaid, pipeline, tables
+    from .provenance import Provenance
+
+    command = args.command or "all"
+    if command in ("download", "all") and (command == "download" or not humaid.list_events_safe()):
+        print(f"HumAID revision {humaid.download()}", file=sys.stderr)
+    if command in ("stats", "all"):
+        pipeline.write_stats(Provenance.capture(repo=pipeline.paths.REPO_ROOT))
+    if command in ("run", "all"):
+        pipeline.run(allow_unregistered=getattr(args, "allow_unregistered", False))
+    if command in ("tables", "all"):
+        tables.write()
+    if command == "check":
+        problems = pipeline.check_calibration()
+        for p in problems:
+            print(p, file=sys.stderr)
+        return 1 if problems else 0
+    if command == "compact":
+        print(f"rewrote {pipeline.compact_large_files()} file(s)", file=sys.stderr)
+    if command == "b2":
+        pipeline.run_b2()
+    if command == "lockbox":
+        pipeline.run_lockbox(confirm=args.confirm)
+    return 0
 
 
 if __name__ == "__main__":

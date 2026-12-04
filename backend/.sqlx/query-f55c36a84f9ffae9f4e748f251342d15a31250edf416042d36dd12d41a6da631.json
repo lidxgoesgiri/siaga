@@ -1,0 +1,130 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT m.run_id, m.source, m.external_id, m.sent_at,\n               d.probs, d.model_id, d.model_version, d.calibration_version, d.alpha, d.tau0, d.tau1,\n               d.s0, d.s1, d.g, d.passed, d.decided_at, d.latency_ms, d.audit_rate, d.audit_seed\n          FROM messages m\n          JOIN runs r ON r.id = m.run_id AND r.expires_at > now()\n          JOIN decisions d ON d.message_id = m.id\n         WHERE m.id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "external_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "sent_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "probs",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "model_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "model_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "calibration_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "alpha",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "tau0",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "tau1",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 11,
+        "name": "s0",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 12,
+        "name": "s1",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 13,
+        "name": "g",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 14,
+        "name": "passed",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "decided_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "latency_ms",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 17,
+        "name": "audit_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 18,
+        "name": "audit_seed",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f55c36a84f9ffae9f4e748f251342d15a31250edf416042d36dd12d41a6da631"
+}

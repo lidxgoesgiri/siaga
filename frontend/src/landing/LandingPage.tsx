@@ -1,25 +1,70 @@
-import { Link } from 'react-router'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import './landing.css'
+import { Nav } from './components/Nav'
+import { useHeroSample } from './data/useHeroSample'
+import { Hero } from './hero/Hero'
+import { useLenis } from './hooks/useLenis'
+import { consoleHref } from './links'
+
+// Everything below the hero is one chunk, fetched when the visitor nears it. GSAP, the glyph
+// background and the charts live there, so the first load carries only the hero.
+const Sections = lazy(() => import('./sections/Sections'))
 
 export function LandingPage() {
+  const hero = useHeroSample()
+  useLenis()
+  const event = hero.status === 'ready' ? hero.source.data.event : null
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-6 sm:px-10">
-      <header className="py-6">
-        <p className="font-display text-2xl font-semibold">Siaga</p>
-      </header>
-      <main className="flex flex-1 flex-col items-start justify-center gap-10 py-16">
-        <h1 className="max-w-4xl font-display text-6xl font-semibold text-balance sm:text-8xl">
-          The calls for help, found in the flood.
-        </h1>
-        <Link
-          to="/console"
-          className="inline-flex h-12 items-center rounded-md bg-primary px-6 font-semibold text-primary-foreground transition-opacity duration-(--dur-micro) ease-out hover:opacity-90"
-        >
-          Open live console
-        </Link>
+    <div className="landing min-h-dvh">
+      <Nav consoleHref={consoleHref(event)} />
+      <main id="main">
+        <Hero state={hero} />
+        <BelowTheFold>
+          <Sections hero={hero} />
+        </BelowTheFold>
       </main>
-      <footer className="border-t py-6 text-sm text-ink-dim">
-        Research demo, not an emergency service.
-      </footer>
     </div>
+  )
+}
+
+/**
+ * Loads the sections once the visitor shows intent to go past the hero: the first scroll, key
+ * press or touch, or a link to an anchor further down. A page that is only opened (a link
+ * preview, a lab test) runs the hero alone.
+ */
+function BelowTheFold({ children }: { children: React.ReactNode }) {
+  const [near, setNear] = useState(() => typeof window !== 'undefined' && window.location.hash.length > 1)
+  const startY = useRef(0)
+
+  useEffect(() => {
+    if (near) return
+    startY.current = window.scrollY
+    const load = () => setNear(true)
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - startY.current) > 4) load()
+    }
+    const options = { passive: true } as const
+    window.addEventListener('scroll', onScroll, options)
+    window.addEventListener('wheel', load, options)
+    window.addEventListener('touchmove', load, options)
+    window.addEventListener('keydown', load)
+    window.addEventListener('hashchange', load)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('wheel', load)
+      window.removeEventListener('touchmove', load)
+      window.removeEventListener('keydown', load)
+      window.removeEventListener('hashchange', load)
+    }
+  }, [near])
+
+  return (
+    <>
+      {near ? (
+        <Suspense fallback={<div className="min-h-[100dvh]" />}>{children}</Suspense>
+      ) : (
+        <div className="min-h-[100dvh]" />
+      )}
+    </>
   )
 }

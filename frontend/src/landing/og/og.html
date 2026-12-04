@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Open Graph image for the landing page. Render: node ../scripts/render-og.mjs (writes og-image.png, 1200x630). -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Barlow;font-weight:600;src:url(../../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2)}
+@font-face{font-family:Public;src:url(../../../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2)}
+html,body{margin:0;width:1200px;height:630px;background:#0B0D10;color:#ECEEF1;overflow:hidden}
+.wrap{position:relative;width:1200px;height:630px;box-sizing:border-box;padding:64px 72px}
+.mark{font:600 40px Barlow}
+h1{font:600 104px/0.96 Barlow;margin:46px 0 0;max-width:720px;letter-spacing:-0.5px}
+p{font:400 28px/1.4 Public;color:#9AA3AF;max-width:640px;margin:28px 0 0}
+.line{position:absolute;left:0;right:0;top:372px;height:3px;background:#FFD23F}
+.tau{position:absolute;right:20px;top:330px;font:600 30px Public;color:#FFD23F}
+svg{position:absolute;right:0;top:0}
+</style></head><body><div class="wrap">
+<svg width="420" height="630" id="dots"></svg>
+<div class="line"></div><div class="tau">τ</div>
+<div class="mark">siaga</div>
+<h1>The calls for help, found in the flood.</h1>
+<p>At most α of urgent posts missed, with 95% confidence, checked live.</p>
+</div>
+<script>
+// Decorative field: above the line stacked like the hero's "read by people" column, below it faded.
+const s=document.getElementById('dots');let h='';
+for(let i=0;i<60;i++){const c=i%12,r=Math.floor(i/12);const red=[2,7,13,19,26,31,40,44,53].includes(i);h+='<circle cx="'+(110+c*24)+'" cy="'+(346-r*24)+'" r="7" fill="'+(red?'#FF5B3A':'#9AA3AF')+'"/>'}
+for(let i=0;i<48;i++){const c=i%12,r=Math.floor(i/12);h+='<circle cx="'+(110+c*24)+'" cy="'+(410+r*24)+'" r="6" fill="#9AA3AF" opacity="0.3"/>'}
+s.innerHTML=h;
+</script></body></html>

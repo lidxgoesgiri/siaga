@@ -15,7 +15,9 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "gen:contract": "node scripts/gen-contract.mjs",
-    "check:contract": "node scripts/gen-contract.mjs --check"
+    "check:contract": "node scripts/gen-contract.mjs --check",
+    "build:e2e": "tsc -b && SIAGA_ALLOW_FIXTURES=1 vite build --mode e2e --outDir dist-e2e",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@animate-ui/react": "2.4.6",

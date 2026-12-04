@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET status = 'stopped', stopped_at = now(), ticked_at = NULL\n          WHERE (status = 'paused' AND paused_at < now() - make_interval(secs => $1))\n             OR (status = 'playing' AND created_at < now() - make_interval(secs => $2))\n          RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f2bf11382a4ffa2c5c3f07455022c51c37639c1fa874006d644beeaeaf5b4c3d"
+}

@@ -1,0 +1,34 @@
+name: ops
+
+# The deployment and load-test tooling: workflow lint, shell lint, and the Python tests of
+# loadtest/ and scripts/.
+on:
+  push:
+    branches: [main]
+    paths: [".github/**", "scripts/**", "loadtest/**", "render.yaml", "Makefile", "contracts/schemas/**"]
+  pull_request:
+    paths: [".github/**", "scripts/**", "loadtest/**", "render.yaml", "Makefile", "contracts/schemas/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - name: actionlint
+        run: uvx --from actionlint-py==1.7.12.25 actionlint
+      - name: shellcheck
+        run: uvx --from shellcheck-py==0.11.0.1 shellcheck scripts/*.sh scripts/ci/*.sh loadtest/*.sh
+      - name: ruff
+        run: uvx ruff check scripts loadtest && uvx ruff format --check scripts loadtest
+      - name: render.yaml parses
+        run: uv run --with pyyaml python -c "import yaml; yaml.safe_load(open('render.yaml'))"
+      - name: smoke test script parses
+        run: node --check scripts/smoke-live.mjs
+      - name: tests
+        run: >-
+          uv run --with pytest --with 'jsonschema[format-nongpl]>=4.23' --with 'referencing>=0.35'
+          pytest -q loadtest/tests scripts/tests

@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
+import eventsFixture from '@fixtures/api/events.json'
+import { parseRecording, type EventList, type SseEnvelope } from '@/contract'
+import { createRecordingSource, gateValue, thresholdsAt } from './recording-source'
+import type { ConnectionStatus } from './source'
+import { applyEnvelopes, initialConsoleState } from './store'
+
+const recording = parseRecording(mockRunText)
+const event = (eventsFixture.examples[0] as EventList).events[0]!
+const info = {
+  runId: recording.header.run_id,
+  eventId: event.id,
+  eventName: event.name,
+  alphaOptions: event.alpha_options,
+  speed: recording.header.speed,
+}
+const lastAt = recording.events.at(-1)?.at_ms ?? 0
+
+function start(kind: 'mock' | 'recorded', rate = 1) {
+  const source = createRecordingSource({ kind, recording, info, rate })
+  const received: SseEnvelope[] = []
+  const statuses: ConnectionStatus[] = []
+  const disconnect = source.connect({
+    onEvents: (batch) => received.push(...batch),
+    onStatus: (status) => statuses.push(status),
+  })
+  return { source, received, statuses, disconnect, state: () => applyEnvelopes(initialConsoleState(), received) }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('gate helpers', () => {
+  it('skips a guarantee that is not certifiable', () => {
+    expect(gateValue(0.5, 0.2, { tau0: 0.25, tau1: null })).toBe(2)
+    expect(gateValue(0.1, 0.2, { tau0: 0.25, tau1: 0.1 })).toBe(2)
+  })
+  it('reads the thresholds of an alpha option', () => {
+    const t = thresholdsAt(info.alphaOptions, 0.05)
+    expect(t.tau0).toBeCloseTo(0.07847)
+  })
+})
+
+describe('recording source', () => {
+  it('plays the whole recording in time and ends stopped', () => {
+    const { received, statuses, state } = start('mock')
+    expect(statuses).toEqual(['open'])
+    const first = received.length
+    expect(first).toBeGreaterThan(0)
+    vi.advanceTimersByTime(lastAt / 2)
+    expect(received.length).toBeGreaterThan(first)
+    vi.advanceTimersByTime(lastAt)
+    const final = state()
+    expect(final.run?.status).toBe('stopped')
+    expect(final.decided).toBeGreaterThan(100)
+    // Ids are the player's own and strictly increase.
+    expect(received.every((e, i) => i === 0 || e.id > (received[i - 1] as SseEnvelope).id)).toBe(true)
+  })
+
+  it('pauses and resumes', async () => {
+    const { source, received, state } = start('mock')
+    vi.advanceTimersByTime(2000)
+    await source.pause()
+    const count = received.length
+    vi.advanceTimersByTime(lastAt)
+    expect(received.length).toBe(count)
+    expect(state().run?.status).toBe('paused')
+    await source.play()
+    vi.advanceTimersByTime(lastAt * 2)
+    expect(state().run?.status).toBe('stopped')
+  })
+
+  it('compresses time with speed and rate', async () => {
+    const { source, state } = start('mock', 10)
+    await source.setSpeed(600)
+    vi.advanceTimersByTime(lastAt / 20 + 100)
+    expect(state().run?.status).toBe('stopped')
+    expect(state().run?.speed).toBe(600)
+  })
+
+  it('answers the dial like the server, with a fresh snapshot', async () => {
+    const { source, state } = start('mock')
+    vi.advanceTimersByTime(20_000)
+    const before = state()
+    await source.setAlpha(0.02)
+    const after = state()
+    expect(after.alpha).toBe(0.02)
+    expect(after.snapshots).toBe(before.snapshots + 1)
+    expect(after.cards.length).toBeGreaterThanOrEqual(before.cards.length)
+    expect(after.guarantee?.alpha).toBe(0.02)
+    // Later decisions are gated at the new alpha.
+    vi.advanceTimersByTime(5000)
+    const t = thresholdsAt(info.alphaOptions, 0.02)
+    for (const card of state().cards.filter((c) => !c.promoted && c.action === null)) {
+      expect(card.g).toBeCloseTo(gateValue(card.s0, card.s1, t), 4)
+    }
+  })
+
+  it('applies actions and the LLM switch in the mock', async () => {
+    const { source, state } = start('mock')
+    vi.advanceTimersByTime(5000)
+    const card = state().cards.find((c) => c.action === null)!
+    await source.applyAction(card.id, { action: 'assign', role: 'medical' })
+    expect(state().cards.find((c) => c.id === card.id)?.action?.role).toBe('medical')
+    await source.setLlm('simulated_down')
+    expect(state().llm?.breaker).toBe('open')
+    vi.advanceTimersByTime(lastAt)
+    const statuses = state().cards.map((c) => c.extraction?.status)
+    expect(statuses).toContain('breaker')
+  })
+
+  it('labels a recorded run as fallback and refuses actions', async () => {
+    const { source, state } = start('recorded')
+    vi.advanceTimersByTime(lastAt)
+    expect(state().cards.length).toBeGreaterThan(0)
+    expect(state().cards.every((c) => c.origin === 'fallback')).toBe(true)
+    expect(source.actionsDisabledReason).not.toBeNull()
+    await expect(source.applyAction('x', { action: 'acknowledge' })).rejects.toThrow()
+    await expect(source.setAlpha(0.1)).rejects.toThrow()
+  })
+
+  it('stops delivering after disconnect', () => {
+    const { received, disconnect, statuses } = start('mock')
+    disconnect()
+    const count = received.length
+    vi.advanceTimersByTime(lastAt)
+    expect(received.length).toBe(count)
+    expect(statuses.at(-1)).toBe('closed')
+  })
+})

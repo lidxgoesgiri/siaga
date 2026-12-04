@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH below AS (\n            SELECT d.message_id\n              FROM decisions d\n              JOIN messages m ON m.id = d.message_id\n              LEFT JOIN extractions e ON e.message_id = d.message_id\n             WHERE d.run_id = $1\n               AND NOT (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)\n                        OR coalesce(e.promoted, false)\n                        OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))\n               AND ($4::text IS NULL OR m.text_masked ILIKE $4 ESCAPE '\\')\n               AND ($5::text IS NULL OR d.class = $5)\n        )\n        SELECT message_id AS \"id!\", (SELECT count(*) FROM below) AS \"total!\"\n          FROM below\n         WHERE ($6::uuid IS NULL OR message_id < $6)\n         ORDER BY message_id DESC\n         LIMIT $7\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "0d1e153b64380a5f119069fce965ac98640eca3e4e72dc34fad5decf38a6c548"
+}

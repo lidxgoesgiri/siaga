@@ -1,0 +1,125 @@
+import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMediaQuery } from '@/shared/hooks/use-media-query'
+import { cn } from '@/shared/lib/utils'
+import { ControlsPanel } from '../controls/ControlsPanel'
+import type { RunSource } from '../data/source'
+import { useRun } from '../data/use-run'
+import { LiveAnnouncer } from '../feedback/LiveAnnouncer'
+import { ReconnectBanner } from '../feedback/ReconnectBanner'
+import { MapPanel } from '../map/MapPanel'
+import { QueuePanel } from '../queue/QueuePanel'
+
+type Tab = 'queue' | 'map' | 'controls'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'queue', label: 'Queue' },
+  { id: 'map', label: 'Map' },
+  { id: 'controls', label: 'Controls' },
+]
+
+export interface RunViewProps {
+  source: RunSource
+  onNewRun: () => void
+}
+
+/**
+ * A running replay. Three columns from 1024 px (queue, map, controls); from 768 px the controls
+ * stack over the map; below 768 px the three are tabs.
+ */
+export function RunView({ source, onNewRun }: RunViewProps) {
+  const { state, connection } = useRun(source)
+  const wide = useMediaQuery('(min-width: 768px)')
+  const [tab, setTab] = useState<Tab>('queue')
+  const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null)
+
+  const showCard = useCallback((id: string) => {
+    setTab('queue')
+    setFocusRequest((previous) => ({ id, nonce: (previous?.nonce ?? 0) + 1 }))
+  }, [])
+
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+    if (step === undefined) return
+    event.preventDefault()
+    const next = TABS[(index + step + TABS.length) % TABS.length]
+    if (!next) return
+    setTab(next.id)
+    document.getElementById(`console-tab-${next.id}`)?.focus()
+  }
+
+  const urgentOpen = state.cards.filter((c) => c.action === null).length
+
+  const panel = (id: Tab, className: string, children: ReactNode) => (
+    <div
+      id={`console-panel-${id}`}
+      role={wide ? undefined : 'tabpanel'}
+      aria-labelledby={wide ? undefined : `console-tab-${id}`}
+      hidden={!wide && tab !== id}
+      className={cn('flex min-h-0 flex-col', className)}
+    >
+      {children}
+    </div>
+  )
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <ReconnectBanner connection={connection} />
+      <LiveAnnouncer arrivals={state.arrivals} />
+      {!wide && (
+        <div role="tablist" aria-label="Console sections" className="grid grid-cols-3 border-b border-border">
+          {TABS.map((t, index) => (
+            <button
+              key={t.id}
+              id={`console-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`console-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              onKeyDown={(event) => onTabKey(event, index)}
+              className={cn(
+                'relative min-h-11 text-sm font-semibold',
+                tab === t.id ? 'text-ink' : 'text-ink-dim',
+              )}
+            >
+              {t.label}
+              {t.id === 'queue' && urgentOpen > 0 && (
+                <span className="ml-1.5 font-mono text-xs text-emergency tabular-nums">
+                  {urgentOpen}
+                  <span className="sr-only"> urgent to act on</span>
+                </span>
+              )}
+              <span
+                aria-hidden="true"
+                className={cn('absolute inset-x-3 bottom-0 h-0.5 bg-ink transition-opacity duration-[var(--dur-micro)]', tab === t.id ? 'opacity-100' : 'opacity-0')}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 flex-col',
+          'md:grid md:grid-cols-[minmax(320px,1fr)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
+          'lg:grid-cols-[400px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]',
+        )}
+      >
+        {panel(
+          'queue',
+          'flex-1 md:row-span-2 md:border-r md:border-border lg:row-span-1',
+          <QueuePanel state={state} source={source} focusRequest={focusRequest} />,
+        )}
+        {panel(
+          'map',
+          'flex-1 md:col-start-2 md:row-start-2 md:border-t md:border-border lg:row-start-1 lg:border-t-0',
+          <MapPanel state={state} onShowCard={showCard} />,
+        )}
+        {panel(
+          'controls',
+          'flex-1 overflow-y-auto md:col-start-2 md:row-start-1 lg:col-start-3 lg:border-l lg:border-border',
+          <ControlsPanel state={state} source={source} onNewRun={onNewRun} />,
+        )}
+      </div>
+    </div>
+  )
+}

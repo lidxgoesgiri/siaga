@@ -37,7 +37,18 @@ describe('parseRecording', () => {
     expect(() => parseRecording('{"id":1,"event":"run.state","data":{}}')).toThrow('header')
     expect(() => parseRecording(`${header}\n{"id":1,"event":"run.started","data":{}}`)).toThrow('unknown event')
     expect(() =>
-      parseRecording(`${header}\n{"id":2,"event":"run.state","data":{}}\n{"id":2,"event":"run.state","data":{}}`),
+      parseRecording(`${header}\n{"id":2,"event":"run.state","data":{}}\n{"id":1,"event":"run.state","data":{}}`),
     ).toThrow('does not increase')
+    expect(() =>
+      parseRecording(`${header}\n{"id":2,"event":"run.state","data":{}}\n{"id":2,"event":"message.decided","data":{}}`),
+    ).toThrow('does not increase')
+  })
+
+  it('accepts the connect-time state events at one shared id', () => {
+    const header = mockRun.split('\n')[0]
+    const lines = ['run.state', 'llm.state', 'queue.snapshot', 'guarantee.updated'].map(
+      (event) => `{"id":7,"event":"${event}","data":{}}`,
+    )
+    expect(parseRecording([header, ...lines].join('\n')).events).toHaveLength(4)
   })
 })

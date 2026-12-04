@@ -1,0 +1,35 @@
+{
+  "commit": "855bce531cc1435a9da5069085236cceffd2d300",
+  "generated_at": "2026-12-04T05:55:16Z",
+  "fixture": false,
+  "scenario": "spike_10x",
+  "description": "Spike: 10x the steady rate (500 messages/s) for 60 seconds, LLM on.",
+  "target": "local",
+  "endpoint": "POST /v1/messages",
+  "llm": "on",
+  "tool": {
+    "name": "oha",
+    "version": "1.17.0"
+  },
+  "duration_s": 60.0,
+  "requested_rps": 500.0,
+  "rps": 499.98,
+  "p50_ms": 3.093,
+  "p95_ms": 8.635,
+  "p99_ms": 11.896,
+  "n_requests": 30000,
+  "n_errors": 0,
+  "error_rate": 0.0,
+  "messages_sent": 19740,
+  "decisions_stored": 19740,
+  "lost": 0,
+  "queue_depth_max": 12073,
+  "drain_s": 82.74,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "vcpus": 4.0,
+    "ram_gb": 15.71,
+    "os": "Linux 6.18.44-fc-v1252",
+    "provider": null
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_labels (run_id, message_id, source, class, is_p0)\n             SELECT r, m, 'dataset', c, p FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::bool[]) AS u(r, m, c, p)\n             ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "84f15f43552d57c38bf80052e90bc0d59ca4eda9d76c6b5163699f506721e4a9"
+}

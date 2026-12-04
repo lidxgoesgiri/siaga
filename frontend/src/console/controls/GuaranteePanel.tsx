@@ -1,0 +1,161 @@
+import { AlertOctagon, ShieldCheck, ShieldOff } from 'lucide-react'
+import { motion, useAnimationControls } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import type { AlphaOption, GuaranteeState, GuaranteeUpdated } from '@/contract'
+import { useThrottledValue } from '@/shared/hooks/use-throttled-value'
+import { formatAlpha, formatPercent } from '@/shared/lib/labels'
+import { cn } from '@/shared/lib/utils'
+import { COUNTER_MAX_HZ } from '@/shared/motion/tokens'
+import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { formatScore } from '../format'
+
+const TITLES = {
+  s0: { title: 'Urgent messages, combined', score: 's₀' },
+  s1: { title: 'Requests for help', score: 's₁' },
+} as const
+
+export interface GuaranteePanelProps {
+  guarantee: GuaranteeUpdated | null
+  alphaOptions: readonly AlphaOption[]
+}
+
+/** Both guarantees: calibration bound, running miss rate and its bounds, and the alarm. */
+export function GuaranteePanel({ guarantee: live, alphaOptions }: GuaranteePanelProps) {
+  // guarantee.updated comes at most 4 times a second; the panel holds to the same rate.
+  const guarantee = useThrottledValue(live, 1000 / COUNTER_MAX_HZ)
+  const alarm = guarantee?.guarantees.some((g) => g.active && g.alarm) ?? false
+
+  return (
+    <section aria-labelledby="guarantee-title" className="flex flex-col gap-3">
+      <h2 id="guarantee-title" className="font-display text-xl font-semibold">
+        Guarantees
+      </h2>
+      {guarantee === null ? (
+        <p className="text-sm text-ink-dim">Waiting for the first guarantee update.</p>
+      ) : (
+        <>
+          {guarantee.guarantees.map((state) => (
+            <GuaranteeCard
+              key={state.score}
+              state={state}
+              reason={
+                alphaOptions
+                  .find((o) => o.alpha === guarantee.alpha)
+                  ?.entries.find((e) => e.score === state.score)?.reason ?? null
+              }
+            />
+          ))}
+          <p className="text-xs text-ink-dim">
+            Each bound holds with {formatPercent(1 - guarantee.delta, 0)} confidence while new posts resemble the
+            calibration data. The LLM is not part of it.
+          </p>
+        </>
+      )}
+      <AlarmAnnouncer alarm={alarm} />
+    </section>
+  )
+}
+
+function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: string | null }) {
+  const { animate } = useMotionPreference()
+  const flash = useAnimationControls()
+  const wasAlarm = useRef(state.alarm)
+  const alarm = state.active && state.alarm
+  const { title, score } = TITLES[state.score]
+
+  useEffect(() => {
+    if (alarm && !wasAlarm.current && animate) {
+      // One flash (2 × 300 ms), then the panel stays red. It never pulses.
+      void flash.start({ opacity: [0, 1, 0], transition: { duration: 0.6, times: [0, 0.5, 1] } })
+    }
+    wasAlarm.current = alarm
+  }, [alarm, animate, flash])
+
+  const labels = state.label_source === 'dataset' ? 'dataset labels' : 'audit labels'
+
+  return (
+    <div
+      data-alarm={alarm || undefined}
+      className={cn(
+        'relative overflow-hidden rounded-lg border bg-surface p-4',
+        alarm ? 'border-emergency' : 'border-border',
+      )}
+    >
+      {alarm && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emergency" />}
+      <motion.span
+        aria-hidden="true"
+        initial={{ opacity: 0 }}
+        animate={flash}
+        className="pointer-events-none absolute inset-0 bg-emergency/15"
+      />
+      <h3 className="text-sm font-semibold">
+        {title} <span className="font-mono text-ink-dim">({score})</span>
+      </h3>
+      <p
+        className={cn(
+          'mt-1 flex items-center gap-1.5 text-sm font-semibold',
+          !state.active ? 'text-ink-dim' : alarm ? 'text-emergency' : 'text-verify',
+        )}
+      >
+        {!state.active ? (
+          <ShieldOff aria-hidden="true" className="size-4" />
+        ) : alarm ? (
+          <AlertOctagon aria-hidden="true" className="size-4" />
+        ) : (
+          <ShieldCheck aria-hidden="true" className="size-4" />
+        )}
+        {!state.active ? `Not active at α ${formatAlpha(state.alpha)}` : alarm ? 'Alarm' : 'Guarantee holds'}
+      </p>
+      {!state.active && reason && <p className="mt-1 text-xs text-ink-dim">{reason}</p>}
+      {alarm && (
+        <p className="mt-1 text-xs text-ink">
+          The running miss rate&apos;s lower bound ({formatPercent(state.fnr_lcb)}) is above α ({formatAlpha(state.alpha)}): there
+          is evidence this run misses more urgent messages than the limit allows.
+        </p>
+      )}
+      {state.active && !alarm && (
+        <p className="mt-1 text-xs text-ink-dim">
+          At most {formatAlpha(state.alpha)} of these missed, with {formatPercent(1 - state.delta * 2, 0)} confidence
+          for both bounds together.
+        </p>
+      )}
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+        <Stat label="α" value={formatAlpha(state.alpha)} />
+        <Stat label="δ" value={formatScore(state.delta, 3)} />
+        <Stat label="n calibration" value={state.n.toLocaleString('en-US')} />
+        <Stat label="k missed in calibration" value={state.k === null ? '–' : String(state.k)} />
+        <Stat label="τ" value={state.tau === null ? '–' : formatScore(state.tau, 4)} />
+        <Stat label="Upper bound (calibration)" value={formatPercent(state.ucb, 2)} />
+        <Stat label={`Running, ${labels}`} value={`${state.running_missed}/${state.running_n} missed`} />
+        <Stat label="Running miss rate" value={formatPercent(state.fnr_running)} />
+        <Stat label="Lower bound" value={formatPercent(state.fnr_lcb)} />
+        <Stat label="Upper bound" value={formatPercent(state.fnr_ucb)} />
+      </dl>
+    </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-ink-dim">{label}</dt>
+      <dd className="font-mono text-sm text-ink tabular-nums">{value}</dd>
+    </div>
+  )
+}
+
+/** Announces a new alarm once with role="alert". */
+function AlarmAnnouncer({ alarm }: { alarm: boolean }) {
+  const [message, setMessage] = useState('')
+  const was = useRef(alarm)
+  useEffect(() => {
+    if (alarm && !was.current) setMessage('Guarantee alarm: the running miss rate is above the limit.')
+    if (!alarm) setMessage('')
+    was.current = alarm
+  }, [alarm])
+  return (
+    <div role="alert" className="sr-only">
+      {message}
+    </div>
+  )
+}
