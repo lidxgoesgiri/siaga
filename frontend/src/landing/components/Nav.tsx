@@ -1,5 +1,4 @@
 import { Link } from 'react-router'
-import { MotionToggle } from './MotionToggle'
 
 const SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
@@ -30,7 +29,6 @@ export function Nav({ consoleHref }: { consoleHref: string }) {
           ))}
         </ul>
         <div className="ml-auto flex items-center gap-2">
-          <MotionToggle />
           <Link
             to={consoleHref}
             viewTransition

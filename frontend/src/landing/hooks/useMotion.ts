@@ -1,11 +1,6 @@
 import { useMotionPreference, type MotionPreference } from '@/shared/motion/motion-preference'
 
-const STILL: MotionPreference = {
-  reducedMotion: true,
-  paused: false,
-  setPaused: () => {},
-  animate: false,
-}
+const STILL: MotionPreference = { reducedMotion: true, animate: false }
 
 /**
  * useMotionPreference(), except that outside <MotionPreferenceProvider> (a test that renders

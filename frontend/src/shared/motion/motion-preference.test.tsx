@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MOTION_PAUSED_STORAGE_KEY, MotionPreferenceProvider, useMotionPreference } from './motion-preference'
+import { describe, expect, it, vi } from 'vitest'
+import { MotionPreferenceProvider, useMotionPreference } from './motion-preference'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -42,19 +42,11 @@ function renderPreference() {
   return renderHook(() => useMotionPreference(), { wrapper })
 }
 
-beforeEach(() => {
-  window.localStorage.clear()
-})
-
-afterEach(() => {
-  window.localStorage.clear()
-})
-
 describe('useMotionPreference', () => {
-  it('animates when reduced motion is not requested and motion is not paused', () => {
+  it('animates when reduced motion is not requested', () => {
     mockReducedMotion(false)
     const { result } = renderPreference()
-    expect(result.current).toMatchObject({ reducedMotion: false, paused: false, animate: true })
+    expect(result.current).toEqual({ reducedMotion: false, animate: true })
   })
 
   it('follows prefers-reduced-motion, including changes while the page is open', () => {
@@ -75,49 +67,6 @@ describe('useMotionPreference', () => {
     expect(media.listenerCount()).toBe(1)
     unmount()
     expect(media.listenerCount()).toBe(0)
-  })
-
-  it('pauses motion and stores the choice in localStorage', () => {
-    mockReducedMotion(false)
-    const { result } = renderPreference()
-
-    act(() => result.current.setPaused(true))
-    expect(result.current).toMatchObject({ paused: true, animate: false })
-    expect(window.localStorage.getItem(MOTION_PAUSED_STORAGE_KEY)).toBe('true')
-
-    act(() => result.current.setPaused(false))
-    expect(result.current).toMatchObject({ paused: false, animate: true })
-    expect(window.localStorage.getItem(MOTION_PAUSED_STORAGE_KEY)).toBe('false')
-  })
-
-  it('restores a stored pause on the next visit', () => {
-    mockReducedMotion(false)
-    window.localStorage.setItem(MOTION_PAUSED_STORAGE_KEY, 'true')
-    const { result } = renderPreference()
-    expect(result.current).toMatchObject({ paused: true, animate: false })
-  })
-
-  it('keeps working in memory when localStorage is unavailable', () => {
-    mockReducedMotion(false)
-    const blocked = () => {
-      throw new DOMException('Storage is blocked', 'SecurityError')
-    }
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
-
-    const { result } = renderPreference()
-    expect(result.current.paused).toBe(false)
-    act(() => result.current.setPaused(true))
-    expect(result.current).toMatchObject({ paused: true, animate: false })
-  })
-
-  it('keeps setPaused stable across renders', () => {
-    const media = mockReducedMotion(false)
-    const { result } = renderPreference()
-    const { setPaused } = result.current
-    act(() => media.setReduced(true))
-    act(() => result.current.setPaused(true))
-    expect(result.current.setPaused).toBe(setPaused)
   })
 
   it('throws outside MotionPreferenceProvider', () => {

@@ -5,8 +5,8 @@
 
   Rewritten for Siaga: the items are rendered twice in markup (the copy is aria-hidden) instead
   of cloned through the DOM; motion is a CSS animation (.landing-strip in landing.css) that
-  pauses on hover, on focus, for the global "Pause motion" toggle and for reduced motion, when
-  the strip becomes a plain horizontal scroller. Siaga colours, no demo content.
+  pauses on hover and on focus, and stops for reduced motion, when the strip becomes a plain
+  horizontal scroller. Siaga colours, no demo content.
 */
 import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils'

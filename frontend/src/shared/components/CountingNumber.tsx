@@ -18,7 +18,7 @@ const defaultFormat = (n: number) => Math.round(n).toLocaleString('en-US')
 
 /**
  * A number that counts to its new value, in mono with tabular figures. Updates at most four
- * times a second; with reduced motion (or paused motion) the number swaps at once.
+ * times a second; with reduced motion the number swaps at once.
  */
 export function CountingNumber({ value, format = defaultFormat, durationMs = 300, className }: CountingNumberProps) {
   const { animate: canAnimate } = useMotionPreference()

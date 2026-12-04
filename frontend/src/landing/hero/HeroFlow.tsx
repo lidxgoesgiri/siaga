@@ -27,10 +27,8 @@ const COLORS = {
 
 export interface HeroFlowProps {
   messages: readonly HeroMessage[]
-  /** Automatic motion may run (no reduced motion, not paused globally). */
+  /** Automatic motion may run (reduced motion is not requested). */
   animate: boolean
-  /** The hero's own Pause button. */
-  paused: boolean
   reducedMotion: boolean
   onCounts: (counts: FlowCounts) => void
   /** Reports the y of g = 1 in CSS pixels, where the DOM threshold line goes. */
@@ -44,7 +42,7 @@ interface Hover {
 }
 
 /** Canvas of the hero. One requestAnimationFrame loop, stopped off screen and in hidden tabs. */
-export function HeroFlow({ messages, animate, paused, reducedMotion, onCounts, onLineY }: HeroFlowProps) {
+export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }: HeroFlowProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dots = useMemo(() => buildDots(messages), [messages])
@@ -67,7 +65,7 @@ export function HeroFlow({ messages, animate, paused, reducedMotion, onCounts, o
     lineRef.current = onLineY
   })
 
-  const running = animate && !paused && onScreen && pageVisible && hover === null
+  const running = animate && onScreen && pageVisible && hover === null
 
   // Size: follow the wrapper, at most DPR 2.
   useEffect(() => {
