@@ -34,6 +34,8 @@ pub struct RateLimits {
     max_streams_per_ip: usize,
     max_streams: usize,
     trusted_proxies: usize,
+    /// Set once `X-Forwarded-For` was seen with no trusted proxy, so the warning is logged once.
+    untrusted_forward_seen: std::sync::atomic::AtomicBool,
 }
 
 fn per_minute(n: u32) -> Quota {
@@ -57,6 +59,7 @@ impl RateLimits {
             max_streams_per_ip: config.max_streams_per_ip,
             max_streams: config.max_streams,
             trusted_proxies: config.trusted_proxies,
+            untrusted_forward_seen: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -130,6 +133,17 @@ impl RateLimits {
             {
                 return Some(*ip);
             }
+        } else if headers.contains_key("x-forwarded-for")
+            && !self
+                .untrusted_forward_seen
+                .swap(true, std::sync::atomic::Ordering::Relaxed)
+        {
+            // Behind a proxy with SIAGA_TRUSTED_PROXIES=0 every client shares the proxy's address,
+            // so they share one per-IP limit. Said once, not per request.
+            tracing::warn!(
+                "X-Forwarded-For received but SIAGA_TRUSTED_PROXIES is 0: per-IP limits use the peer address \
+                 (set it to the number of proxies in front of the server, 1 on Render)"
+            );
         }
         peer.map(|p| p.ip())
     }
