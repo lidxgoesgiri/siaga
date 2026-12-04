@@ -387,7 +387,7 @@ pub async fn set_alpha(
     let snapshot = view::snapshot(&state, &updated).await?;
     let guarantee = view::guarantee(&state, &updated).await?;
     let mut tx = state.pool.begin().await?;
-    hub::append(
+    let last = hub::append(
         &mut tx,
         id,
         &[
@@ -396,6 +396,14 @@ pub async fn set_alpha(
         ],
     )
     .await?;
+    // A snapshot replaces the client's whole queue, so only the newest one is needed: a client
+    // resuming before an older one still ends on the newest. Without this, toggling alpha would
+    // add a full copy of the queue to the log every time.
+    sqlx::query("DELETE FROM run_events WHERE run_id = $1 AND kind = 'queue.snapshot' AND seq < $2")
+        .bind(id)
+        .bind(last - 1)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     state.hub.notify(id);
     metrics::counter!("siaga_alpha_changes_total").increment(1);

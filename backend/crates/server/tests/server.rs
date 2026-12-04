@@ -552,6 +552,25 @@ async fn alpha_changes_regate_from_stored_scores() {
     assert_eq!(g.queued, after.cards.len() as u64);
     assert_eq!(g.guarantees[0].alpha.value(), 0.1);
     assert!(g.guarantees[0].active);
+
+    // Changing alpha again keeps one snapshot in the log: the newest replaces the queue.
+    let back = send(
+        r.clone(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.05 }),
+        ),
+    )
+    .await;
+    assert_eq!(back.status, StatusCode::OK, "{}", back.body);
+    let snapshots = count(
+        &app.state,
+        "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'queue.snapshot'",
+        run,
+    )
+    .await;
+    assert_eq!(snapshots, 1);
 }
 
 #[tokio::test]
