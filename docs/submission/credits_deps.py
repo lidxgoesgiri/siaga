@@ -1,0 +1,149 @@
+"""Write the dependency lists of CREDITS.md from the three lockfiles.
+
+    python3 docs/submission/credits_deps.py            # rewrite the block in CREDITS.md
+    python3 docs/submission/credits_deps.py --stdout   # print it instead
+
+Sources, so nothing is typed by hand:
+- Rust: `cargo metadata --locked` in backend/ (every package in Cargo.lock, all targets).
+- npm: `pnpm licenses list --json` in frontend/ (every package in pnpm-lock.yaml, dev included).
+- Python: package names and versions from ml/uv.lock, licences from the installed metadata
+  (`uv run` in ml/, so run `uv sync` there first).
+
+The block sits between `<!-- deps:begin -->` and `<!-- deps:end -->`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CREDITS = ROOT / "CREDITS.md"
+BLOCK = re.compile(r"(<!-- deps:begin -->\n).*?(<!-- deps:end -->)", re.S)
+WORKSPACE_PREFIX = "siaga"
+
+
+def run(cmd: list[str], cwd: Path) -> str:
+    return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+def rust() -> dict[str, list[str]]:
+    meta = json.loads(run(["cargo", "metadata", "--format-version", "1", "--locked"], ROOT / "backend"))
+    out: dict[str, list[str]] = defaultdict(list)
+    for p in meta["packages"]:
+        if p["source"] is None:  # the workspace's own crates
+            continue
+        lic = p["license"] or ("see the crate's licence file" if p.get("license_file") else "not declared")
+        out[norm(lic)].append(f"{p['name']} {p['version']}")
+    return out
+
+
+def npm() -> dict[str, list[str]]:
+    data = json.loads(run(["pnpm", "licenses", "list", "--json"], ROOT / "frontend"))
+    out: dict[str, list[str]] = defaultdict(list)
+    for lic, pkgs in data.items():
+        for p in pkgs:
+            for v in p["versions"]:
+                out[norm(lic)].append(f"{p['name']} {v}")
+    return out
+
+
+PY_LICENCE = """
+import json, sys
+from importlib import metadata
+out = {}
+for name in json.loads(sys.argv[1]):
+    try:
+        m = metadata.metadata(name)
+    except metadata.PackageNotFoundError:
+        out[name] = None
+        continue
+    lic = m.get("License-Expression") or ""
+    if not lic:
+        classifiers = [c.split(" :: ")[-1] for c in m.get_all("Classifier") or [] if c.startswith("License ::")]
+        lic = " / ".join(c for c in classifiers if c != "OSI Approved") or (m.get("License") or "").split("\\n")[0]
+    out[name] = lic[:80] or None
+print(json.dumps(out))
+"""
+
+
+def python() -> dict[str, list[str]]:
+    lock = tomllib.loads((ROOT / "ml" / "uv.lock").read_text(encoding="utf-8"))
+    pkgs = [(p["name"], p["version"]) for p in lock["package"] if p["name"] != "siaga-ml"]
+    lic = json.loads(run(["uv", "run", "python", "-c", PY_LICENCE, json.dumps([n for n, _ in pkgs])], ROOT / "ml"))
+    out: dict[str, list[str]] = defaultdict(list)
+    for name, version in pkgs:
+        out[norm(lic.get(name) or "not installed here (platform-specific)")].append(f"{name} {version}")
+    return out
+
+
+CLASSIFIER = {
+    "MIT License": "MIT",
+    "Apache Software License": "Apache-2.0",
+    "BSD License": "BSD (variant not declared)",
+    "3-Clause BSD License": "BSD-3-Clause",
+    "ISC License (ISCL)": "ISC",
+    "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
+}
+
+
+def norm(lic: str) -> str:
+    lic = lic.strip()
+    if "gsap.com/standard-license" in lic:
+        return "GSAP Standard 'no charge' license"
+    lic = CLASSIFIER.get(lic, lic)
+    if lic.startswith("(") and lic.endswith(")") and lic.count("(") == 1:
+        lic = lic[1:-1]
+    lic = re.sub(r"\s*/\s*", " OR ", lic)
+    parts = lic.split(" OR ")
+    if len(parts) > 1 and all(re.fullmatch(r"[A-Za-z0-9.\-]+( WITH [A-Za-z0-9.\-]+)?", x) for x in parts):
+        lic = " OR ".join(sorted(set(parts)))  # same choice, one spelling
+    return lic
+
+
+def section(title: str, source: str, groups: dict[str, list[str]]) -> list[str]:
+    total = sum(len(v) for v in groups.values())
+    lines = [f"### {title} ({total} packages, from {source})", "", "| Licence | Packages |", "|---|---|"]
+    for lic, names in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0].lower())):
+        lines.append(f"| {lic} | {len(names)} |")
+    lines += ["", "<details><summary>Every package, by licence</summary>", ""]
+    for lic, names in sorted(groups.items(), key=lambda kv: kv[0].lower()):
+        lines.append(f"- **{lic}**: {', '.join(sorted(set(names), key=str.lower))}")
+    lines += ["", "</details>"]
+    return lines
+
+
+def render() -> str:
+    parts = [
+        section("Rust crates", "`backend/Cargo.lock`", rust()),
+        section("npm packages", "`frontend/pnpm-lock.yaml`", npm()),
+        section("Python packages", "`ml/uv.lock`", python()),
+    ]
+    note = (
+        "_Generated by `python3 docs/submission/credits_deps.py` from the lockfiles and the licences the "
+        "packages declare in their metadata. Development and test tools are included._"
+    )
+    return "\n\n".join([note] + ["\n".join(p) for p in parts]) + "\n"
+
+
+def main() -> int:
+    text = render()
+    if "--stdout" in sys.argv:
+        sys.stdout.write(text)
+        return 0
+    old = CREDITS.read_text(encoding="utf-8")
+    new, n = BLOCK.subn(lambda m: m.group(1) + text + m.group(2), old)
+    if n != 1:
+        print("CREDITS.md needs one <!-- deps:begin --> ... <!-- deps:end --> block", file=sys.stderr)
+        return 1
+    CREDITS.write_text(new, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

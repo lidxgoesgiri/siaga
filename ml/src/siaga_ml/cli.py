@@ -3,7 +3,8 @@
     uv run siaga-eval download        # HumAID into data/raw/humaid (not committed)
     uv run siaga-eval stats           # data/events.json and data/stats/<event>.json
     uv run siaga-eval run             # models, calibration, leave-one-event-out, hero, parity
-    uv run siaga-eval tables          # eval/results/README_TABLES.md from the result files
+    uv run siaga-eval tables          # eval/results/README_TABLES.md and README.md's tables
+    uv run siaga-eval tables --check  # fail when either differs from the result files
     uv run siaga-eval check           # recompute every tau from the committed calibration scores
     uv run siaga-eval compact         # one-line JSON for replay corpora and calibration scores
     uv run siaga-eval b2              # LLM-only baseline (needs OPENROUTER_API_KEY, SIAGA_B2_MODEL)
@@ -27,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("stats")
     run = sub.add_parser("run")
     run.add_argument("--allow-unregistered", action="store_true", help="development only")
-    sub.add_parser("tables")
+    tab = sub.add_parser("tables")
+    tab.add_argument("--check", action="store_true", help="compare instead of writing")
     sub.add_parser("check")
     sub.add_parser("b2")
     lock = sub.add_parser("lockbox")
@@ -46,6 +48,11 @@ def main(argv: list[str] | None = None) -> int:
         pipeline.write_stats(Provenance.capture(repo=pipeline.paths.REPO_ROOT))
     if command in ("run", "all"):
         pipeline.run(allow_unregistered=getattr(args, "allow_unregistered", False))
+    if command == "tables" and args.check:
+        problems = tables.check()
+        for p in problems:
+            print(p, file=sys.stderr)
+        return 1 if problems else 0
     if command in ("tables", "all"):
         tables.write()
     if command == "check":

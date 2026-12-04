@@ -1,6 +1,6 @@
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: db api web test lint contracts eval load image smoke parity tau ops
+.PHONY: db api api-release web test lint contracts eval load image smoke parity tau ops
 
 # Postgres on :5432 (infra/docker-compose.yml).
 db:
@@ -9,6 +9,10 @@ db:
 # API on :8080. Reads backend/.env when it exists; start from backend/.env.example.
 api:
 	cd backend && set -a && { [ ! -f .env ] || . ./.env; } && set +a && cargo run -p siaga-server
+
+# The same, optimised: use it for make load (a debug build measures the debug build).
+api-release:
+	cd backend && set -a && { [ ! -f .env ] || . ./.env; } && set +a && cargo run --release -p siaga-server
 
 # Frontend dev server; /v1, /healthz and /readyz are proxied to the API.
 web:

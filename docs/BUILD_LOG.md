@@ -2,7 +2,7 @@
 
 Siaga was built December 1–7, 2026. Work ran in sessions: a bootstrap that froze the contracts (S0),
 six parallel sessions (S1 server, S2 core logic, S3 ML and evaluation, S4 console, S5 landing,
-S6 build, CI and deploy) and an integration session (S7). This file joins their logs, which stay
+S6 build, CI and deploy) an integration session (S7), and a docs and submission session (S8). This file joins their logs, which stay
 in `docs/build-log/` as written; each lists what was done, what was not, requests and decisions.
 
 | Session | Log |
@@ -15,6 +15,7 @@ in `docs/build-log/` as written; each lists what was done, what was not, request
 | S5: animated landing page | [`docs/build-log/s5.md`](build-log/s5.md) |
 | S6: build, CI and deploy | [`docs/build-log/s6.md`](build-log/s6.md) |
 | S7: integration | [`docs/build-log/s7.md`](build-log/s7.md) |
+| S8: docs and submission | [`docs/build-log/s8.md`](build-log/s8.md) |
 
 ## S0: bootstrap and contracts
 
@@ -771,3 +772,61 @@ Left, with reasons:
 - **Recorded run of `ecuador_earthquake_2016`**, not the hero's Harvey: Harvey takes 19 minutes at 600×, too long for a fallback a judge watches in real time; Ecuador takes 4.3 minutes with 646 urgent posts.
 - **Load test with `SIAGA_RATE_PER_IP` raised** on the local server: the default per-IP limit (600 a minute) would have measured the limiter, not the pipeline. The per-IP limit stays at its default in `render.yaml`. These are ingest latencies; the gate's own per-message latency is in `/metrics` (`siaga_stage_seconds`).
 - **Fonts `optional` for the body face too**: on a slow first visit the page may stay in the fallback font for that view, instead of shifting; the UI spec's CLS target requires it.
+
+## S8: docs and submission
+
+Dec 4, 2026 (WIB). Branch `s8-docs`, from `main` at f099670. Pull request #5 (draft).
+
+### Done
+
+- **README.md**: live URL and video placeholders on line 3; what Siaga does; the guarantee in plain words with its assumption; three generated claims (`headline` block); a "real vs simulated" table checked against the logs and files; evaluation (generated `eval` block); scale (generated `load` block, labelled "measured on the build machine, not on the hosted instance", with the machine from the result files); a Mermaid architecture diagram and component table; demo walk-through; reproduce steps as run from a clean clone; limits; layout and development; licence placeholder.
+- **Table generator** (`ml/src/siaga_ml/tables.py`): `siaga-eval tables` still writes `eval/results/README_TABLES.md` unchanged, and now also fills `<!-- tables:begin NAME -->` blocks in `README.md` (`headline`, `eval`, `load`). The "not run" lines under the LOEO table name their method in table order ("B2 (llm_only): not run. <reason>"). `siaga-eval tables --check` exits 1 when either file differs from what the result files produce. `ml/tests/test_tables.py` (7 tests) runs the check on the committed files, so CI's `ml` workflow fails on drift.
+- **CREDITS.md**: HumAID (CC BY-NC-SA 4.0, revision, derived files), GeoNames (CC BY 4.0), OpenStreetMap (ODbL), all-MiniLM-L6-v2 and the pinned ONNX export, OpenRouter, OpenFreeMap, OpenMapTiles, hosting services, the three fonts with designers and OFL, DESIGN.md's source, the Animate UI notice, the four Aceternity components, technique credits for the seven references the UI spec marks as used, methods (Clopper–Pearson, Learn then Test, RCPS, KnowNo), the "built from December 1 to 7, 2026" statement, and the full dependency lists generated from the three lockfiles by `docs/submission/credits_deps.py` (428 crates, 168 npm packages, 59 Python packages).
+- **docs/submission/**: `devpost.md` (Devpost sections, English), `video-script.md` (3:30, six scenes per the storyboard, works without the LLM and without a live URL), `thumbnail.png` (1800×1200, 3:2, 488 KB) with `thumbnail.html` and `render-thumbnail.mjs` (DESIGN.md tokens, self-hosted fonts, the 400 real hero-sample posts and the console screenshot), `CHECKLIST.md` (the PRD checklist item by item, and the owner's steps in order).
+- **scripts/submission-check.sh**: fails on any `OWNER-TODO(` left in tracked files, `LINKS.video` null, the footer's "Team Siaga"; runs `validate.py --production`, the README tables check and a check that every percentage, "N of 18" and millisecond figure in the Devpost text and video script is in the README; with `SIAGA_API_URL` and `SIAGA_WEB_URL`, checks `/healthz` (waiting up to 3 minutes) and the landing. shellcheck clean. Today it fails on the placeholders, the video link and the team names, as it should.
+- **Makefile**: `make api-release` (the server optimised), used for `make load`.
+- **Clean clone** (fresh `git clone` of `main` f099670 into an empty directory, Makefile patched with `api-release` only; nothing it produced is committed):
+  - `make load`: passed. Postgres 16 from `/usr/lib/postgresql/16/bin` (no Docker), `oha` 1.17.0 by `cargo install` (about 6 min), server release build 7 min 12 s (cold, crates already fetched), the run itself 12 min 29 s; 0 errors and 0 lost in all three scenarios. Its latencies are higher than the committed ones (p95 9.8 / 42.3 / 71.9 ms) because `make eval` was training on the same four vCPUs at the time.
+  - `make eval`: passed, 72 min 37 s wall time on 4 vCPUs (246 min CPU), exit 0. Downloads: HumAID 220 MB into `data/raw/` (plus the embedding model), Python environment about 400 MB in the uv cache. Every table in `README_TABLES.md`, and `data/models/final.json`, `data/calibration/final.json`, `data/parity/final.json` and `eval/results/loeo.json` came out identical apart from `commit` and `generated_at`. It rewrites 100-odd committed files (stats, models, calibration, replays, results), which `git diff` shows; the stats step warns that the tree is dirty from then on, as expected.
+- **Checks**: `uv run pytest` in `ml/` (51 pass), ruff check and format, `siaga-eval tables --check`, `validate.py --production`, shellcheck on the new script; CI on the pull request: `ml`, `contracts`, `regression`, `ops` green.
+
+### Where each number comes from
+
+| Number (README, Devpost, video) | File | Field |
+|---|---|---|
+| 1.8% [1.3%, 2.5%] missed P0 at α 5%, in-distribution | `eval/results/in_distribution.json` | `results[method=siaga, alpha=0.05, target=p0].fnr`, `fnr_ci_low`, `fnr_ci_high` |
+| 3.5% [2.1%, 5.5%] missed requests at α 5% | same | `target=requests` |
+| 56.6% read, 43.4% fewer | same | `read_share` (and 1 − it) |
+| 6.7% keyword, 25.2% threshold 0.5 | same | `method=keyword` / `threshold_0_5`, `fnr` |
+| 16 of 18 events within α 5%; two over | `eval/results/loeo.json` | `results[siaga, 0.05, p0].n_events − violations` |
+| 1.8% [1.5%, 2.1%] pooled, 65.3% read (LOEO) | same | `fnr`, CI, `read_share` |
+| 76,484 tweets, 19 disasters | `eval/results/loeo.json` + `lockbox.json` | generated in the README's headline block: `results[siaga, 0.05, p0].n_messages` of loeo (74,604, 18 events) + lockbox `results[0].n_messages` (1,880, 1 event) |
+| 1e-5 parity on 2,000 messages | `data/parity/final.json` | tolerance and message count (S3 log) |
+| 500/s for 60 s, p95 8.6 ms, 0 errors, all decided | `loadtest/results/spike_10x.json` | `requested_rps`, `duration_s`, `p95_ms`, `n_errors`, `decisions_stored` = `messages_sent` |
+| Build machine specs | `loadtest/results/*.json` | `machine` |
+| 400 Hurricane Harvey posts (thumbnail) | `frontend/public/data/hero-sample.json` | `messages` |
+| 3% audit sample | `backend/crates/server/README.md` | `SIAGA_AUDIT_RATE` default 0.03 |
+
+### Not done
+
+- **Live URL, video, team names, code licence, 21st.dev URLs, 8B copyright lines**: owner only; placeholders `OWNER-TODO(live-url)`, `OWNER-TODO(video-url)`, `OWNER-TODO(license)`, `OWNER-TODO(21st-urls)`, `OWNER-TODO(8b-license)`, and the footer's "Team Siaga". `scripts/submission-check.sh` lists them.
+- **Thumbnail uses the console screenshot from pull request #3** (`frontend/src/landing/assets/console-preview.webp`, not yet on `main`): `thumbnail.png` is committed; `thumbnail.html` renders it again once #3 is merged.
+- **No numbers for LLM results or cost per 1,000 messages**: not measured; the README, Devpost text and video say so.
+- **`docs/BUILD_LOG.md` S8 section**: added at the end, after merging `origin/main`.
+- **Tag `v1.0-submission`**: not created (the orchestrator sets it on the owner's word).
+
+### Requests
+
+- **Owner**: the steps in `docs/submission/CHECKLIST.md`, in order. Also: the repository is private today; it must be public before the Devpost draft. Secrets and variables to set (never in the repo): Render `DATABASE_URL`, `SIAGA_INGEST_TOKEN`, `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`; GitHub secret `RENDER_DEPLOY_HOOK_URL`; GitHub variables `SIAGA_API_URL`, `SIAGA_WEB_URL`; for B2, `OPENROUTER_API_KEY` and `SIAGA_B2_MODEL` on the evaluation machine.
+- **S7 / orchestrator, frontend**: `LINKS.preregistration` in `frontend/src/landing/links.ts` points at `blob/main/PREREGISTRATION.md`, which does not exist; the file is `eval/PREREGISTRATION.md`.
+- **S7 / orchestrator, CI**: add `README.md` to the `paths` of `.github/workflows/ml.yml` (push and pull_request), so a README-only edit runs `ml/tests/test_tables.py`; optionally a step `uv run siaga-eval tables --check`.
+
+### Decisions
+
+- **Generated claims, not typed ones.** The headline bullets (now including the data count) are generated at α = 5% (the default α) from the in-distribution and LOEO files, so they change with the results. The Devpost text and video script cannot be generated; the submission check compares their numbers with the README instead.
+- **"Within α" means FNR ≤ α**, the complement of `violations` (FNR > α) in `loeo.json`.
+- **Load-test table** shows "Requests" and "Distinct messages stored" separately (oha repeats bodies; the server deduplicates), and says the "LLM on" runs had no key, so no LLM requests were sent.
+- **`make api-release`** added instead of changing `make api`: `make api` stays the fast-compiling dev server; a debug build would measure the debug build.
+- **Code licence left to the owner**, with `OWNER-TODO(license)` so the submission check catches it. CREDITS.md states the HumAID-derived files stay CC BY-NC-SA 4.0 whatever the code licence.
+- **Technique credits**: the 21st.dev author is named only where it is known from the UI spec (Peak Chart, Louis Studios); the others wait for the owner's URLs.
+- **Thumbnail** carries no numbers, so it cannot go stale; its source line names the real data.
