@@ -1,7 +1,8 @@
 /*
-  Landing-only styles: the threshold view transition, Lenis, and keyframes for the CSS-driven
-  motion (moving strip, architecture packets). Everything here stops for reduced motion through
-  the safety net in src/app/styles/index.css, and for the global pause through [data-paused].
+  Landing-only styles: the threshold view transition, Lenis, keyframes for the CSS-driven motion
+  (moving strip, architecture packets, the backdrop fading in) and the scroll-driven parts of the
+  first chunk (reading progress, the hero moving off). Everything here stops for reduced motion
+  through the safety net in src/app/styles/index.css or its own media query.
 */
 
 /* The hero's threshold line morphs into the console's queue divider (same name there). */
@@ -45,8 +46,7 @@ html.lenis body {
 }
 
 .landing-strip-host:hover .landing-strip,
-.landing-strip-host:focus-within .landing-strip,
-[data-paused] .landing-strip {
+.landing-strip-host:focus-within .landing-strip {
   animation-play-state: paused;
 }
 
@@ -62,13 +62,77 @@ html.lenis body {
   animation: landing-packet 2.4s linear infinite;
 }
 
-[data-paused] .landing-packet {
-  animation-play-state: paused;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .landing-strip,
   .landing-packet {
     animation: none;
+  }
+}
+
+/* The glyph backdrop fades in once its chunk arrives. */
+@keyframes landing-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.landing-backdrop {
+  animation: landing-fade-in 1.6s var(--ease-out) both;
+}
+
+/*
+  Scroll-driven, without JavaScript: the reading progress under the nav follows the page scroll,
+  and the hero moves off as it leaves the screen. Browsers without scroll-driven animations show
+  neither; with reduced motion the hero stays put.
+*/
+.landing-progress {
+  display: none;
+}
+
+@keyframes landing-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes landing-hero-copy {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -14vh, 0);
+  }
+}
+
+@keyframes landing-hero-figure {
+  to {
+    opacity: 0.25;
+    transform: translate3d(0, -6vh, 0) scale(0.94);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .landing-progress {
+    display: block;
+    transform-origin: left;
+    animation: landing-progress linear both;
+    animation-duration: auto;
+    animation-timeline: scroll(root block);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-hero-copy,
+    .landing-hero-figure {
+      animation: landing-hero-copy linear both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+
+    .landing-hero-figure {
+      animation-name: landing-hero-figure;
+      transform-origin: 50% 0;
+    }
   }
 }

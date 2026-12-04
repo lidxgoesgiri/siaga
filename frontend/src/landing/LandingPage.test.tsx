@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import sample from '@fixtures/data/hero-sample.json'
 import { LandingPage } from './LandingPage'
@@ -43,10 +43,6 @@ function renderLanding() {
   )
 }
 
-beforeEach(() => {
-  window.localStorage.clear()
-})
-
 describe('LandingPage', () => {
   it('puts the title and the console link on the first screen', async () => {
     stubBrowser(false)
@@ -67,24 +63,18 @@ describe('LandingPage', () => {
     expect(figure.textContent).toContain(`${missed} of`)
   })
 
-  it('shows the hero in its final state for reduced motion, without a pause button', async () => {
+  it('shows the hero in its final state for reduced motion', async () => {
     stubBrowser(true)
     renderLanding()
     const counters = await screen.findByText('Scanned')
     const list = counters.closest('dl') as HTMLElement
     expect(within(list).getByText(String(sample.messages.length))).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Pause motion/ })).toBeNull()
   })
 
-  it('has a global Pause motion toggle that is remembered', async () => {
+  it('has no pause buttons: motion follows the system reduced-motion setting', async () => {
     stubBrowser(false)
     renderLanding()
-    const toggle = screen.getByRole('button', { name: 'Pause motion' })
-    expect(toggle.getAttribute('aria-pressed')).toBe('false')
-    toggle.click()
-    const pressed = await screen.findByRole('button', { name: 'Play motion' })
-    expect(pressed.getAttribute('aria-pressed')).toBe('true')
-    expect(window.localStorage.getItem('siaga:motion-paused')).toBe('true')
+    await screen.findByText('Scanned')
+    expect(screen.queryByRole('button', { name: /pause|play/i })).toBeNull()
   })
 })

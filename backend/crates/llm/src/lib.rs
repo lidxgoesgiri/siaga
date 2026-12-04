@@ -66,6 +66,17 @@ impl Default for Limits {
     }
 }
 
+/// Whether requests ask the model not to reason before answering (`SIAGA_LLM_REASONING`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reasoning {
+    /// Sends `"reasoning": {"enabled": false}`. The free models with structured outputs reason by
+    /// default and can spend all of `max_tokens` on it, which leaves the answer empty.
+    Off,
+    /// Sends no `reasoning` field, so the model's default applies. For models without the
+    /// `reasoning` parameter: with `provider.require_parameters` they would find no endpoint.
+    Model,
+}
+
 /// Settings for [`OpenRouterExtractor`]. `Debug` prints `<set>` instead of the key.
 #[derive(Clone, PartialEq)]
 pub struct OpenRouterConfig {
@@ -86,6 +97,7 @@ pub struct OpenRouterConfig {
     pub breaker: BreakerConfig,
     /// First delay between retries; doubles each time, plus jitter.
     pub backoff: Duration,
+    pub reasoning: Reasoning,
 }
 
 impl std::fmt::Debug for OpenRouterConfig {
@@ -101,6 +113,7 @@ impl std::fmt::Debug for OpenRouterConfig {
             .field("title", &self.title)
             .field("breaker", &self.breaker)
             .field("backoff", &self.backoff)
+            .field("reasoning", &self.reasoning)
             .finish()
     }
 }
@@ -119,13 +132,15 @@ impl OpenRouterConfig {
             title: Some("Siaga".to_string()),
             breaker: BreakerConfig::default(),
             backoff: Duration::from_millis(500),
+            reasoning: Reasoning::Off,
         }
     }
 
     /// From the environment: `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`, `SIAGA_LLM_FALLBACK_MODELS`
     /// (comma-separated), `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_PER_DAY`, `SIAGA_LLM_PER_RUN`,
-    /// `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`, `SIAGA_LLM_REFERER`. Unset or unparsable
-    /// values keep the defaults; an empty key counts as no key.
+    /// `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`, `SIAGA_LLM_REFERER`, `SIAGA_LLM_REASONING`
+    /// (`off` or `model`). Unset or unparsable values keep the defaults; an empty key counts as no
+    /// key.
     pub fn from_env() -> Self {
         let var = |name: &str| {
             std::env::var(name)
@@ -154,6 +169,14 @@ impl OpenRouterConfig {
         c.limits.per_minute = num("SIAGA_LLM_PER_MINUTE", c.limits.per_minute);
         c.limits.concurrent = num("SIAGA_LLM_CONCURRENT", c.limits.concurrent);
         c.referer = var("SIAGA_LLM_REFERER");
+        c.reasoning = match var("SIAGA_LLM_REASONING")
+            .map(|v| v.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("model") => Reasoning::Model,
+            Some("off") => Reasoning::Off,
+            _ => c.reasoning,
+        };
         c
     }
 

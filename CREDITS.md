@@ -52,18 +52,18 @@ The team collected references for the landing page. Seven of them were used for 
 
 | Reference | Author | What Siaga took | Where in Siaga |
 |---|---|---|---|
-| Peak Chart (21st.dev) | Louis Studios | The technique: a line that draws up to its peak, a dot on the peak, a counting peak value, an event switcher | Section 2 chart of labelled tweets per hour, `frontend/src/landing/sections/PeakChart.tsx` |
-| Halftone wordmark footer (21st.dev) | OWNER-TODO(21st-urls) | The technique: a word drawn as halftone dots that step aside from the pointer | Footer wordmark, `frontend/src/landing/sections/Footer.tsx` |
-| Animated underline (21st.dev) | OWNER-TODO(21st-urls) | The technique: a key phrase underlined once as it enters the screen | `frontend/src/landing/components/Underline.tsx` |
-| Particle drift background (21st.dev) | OWNER-TODO(21st-urls) | The idea only: a thin line from the pointer to the nearest point, here a real message | Hero flow, `frontend/src/landing/hero/HeroFlow.tsx` |
-| Author hero (21st.dev) | OWNER-TODO(21st-urls) | The pattern only: motion's `LazyMotion` with `m` components to keep the bundle small | `frontend/src/landing/sections/Sections.tsx` |
-| Language school, self-storage and architecture templates | 8B | Layout patterns only: per-line title reveal (GSAP SplitText), a pinned "how it works" chapter, a calm grid | `frontend/src/landing/components/SectionHeading.tsx`, the "How it works" section |
+| [Peak Chart](https://21st.dev/@louisstudios/components/peak-chart) (21st.dev) | Louis Studios | The technique: a line that draws up to its peak, a dot on the peak, a counting peak value, an event switcher | Section 2 chart of labelled tweets per hour, `frontend/src/landing/sections/PeakChart.tsx` |
+| [Halftone wordmark footer](https://21st.dev/@kedhareswer/components/halftone-wordmark-footer) (21st.dev) | Kedhareswer Naidu | The technique: a word drawn as halftone dots that step aside from the pointer | Footer wordmark, `frontend/src/landing/sections/Footer.tsx` |
+| [Animated underline](https://21st.dev/@preetsuthar17/components/animated-underline) (21st.dev) | Preet Suthar | The technique: a key phrase underlined once as it enters the screen | `frontend/src/landing/components/Underline.tsx` |
+| [Particle drift](https://21st.dev/@mengto/components/particle-drift) background (21st.dev) | Meng To | The idea only: a thin line from the pointer to the nearest point, here a real message | Hero flow, `frontend/src/landing/hero/HeroFlow.tsx` |
+| Author hero: [Portfolio Hero](https://21st.dev/@clevision/components/elias-author-hero) (21st.dev) | Clevision | The pattern only: motion's `LazyMotion` with `m` components to keep the bundle small | `frontend/src/landing/sections/Sections.tsx` |
+| Language school, self-storage and architecture templates | 8B | Layout patterns only: a title revealed piece by piece with GSAP SplitText, here word by word with the scroll; a pinned "how it works" chapter; a calm grid | `frontend/src/landing/components/SectionHeading.tsx`, the "How it works" section |
 
-21st.dev component pages (links back, as the [21st.dev terms](https://21st.dev/terms) ask): OWNER-TODO(21st-urls).
+21st.dev component pages (links back, as the [21st.dev terms](https://21st.dev/terms) ask): the links in the table above. The team's own links to these pages were lost. On Dec 4, 2026 they were found again on 21st.dev: the Peak Chart under its author, the halftone footer, the underline and the particle drift by their titles, and the author hero by its page address (`elias-author-hero`) and the portrait and book carousel the team had noted.
 
 The Peak Chart is offered under the [Louis Studios free licence](https://studios.lou15.com/license), for non-commercial use, which Siaga is.
 
-The 8B templates are under the MIT License: OWNER-TODO(8b-license).
+The 8B templates each carry an MIT License file, read on Dec 4, 2026. Siaga took layout patterns from them and no code, so no 8B file or notice is in this repository.
 
 The landing also uses the [GSAP](https://gsap.com/) library under its [Standard "no charge" license](https://gsap.com/community/standard-license/), and [Lenis](https://github.com/darkroomengineering/lenis) (MIT) for smooth scrolling.
 

@@ -12,7 +12,7 @@ import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import type { HeroState } from '../data/useHeroSample'
 import { InfiniteMovingCards } from '../vendor/aceternity/infinite-moving-cards/infinite-moving-cards'
-import { GlyphBackground, type GlyphHandle } from '../vendor/animate-ui/glyph'
+import { backdropControl } from '../backdrop/control'
 import { PeakChart } from './PeakChart'
 import { decodeEntities } from '@/shared/lib/entities'
 
@@ -124,13 +124,14 @@ function HourTable({ stats }: { stats: EventStats }) {
 }
 
 /**
- * The glyph sea behind the section. One red ring starts for each real P0 post, at the post's
- * time in the event, sped up so the whole event takes a minute. Stops for the global pause and
- * off screen; with reduced motion the sea is still and there are no rings.
+ * Red rings in the page's glyph backdrop, one for each real P0 post, at the post's time in the
+ * event, sped up so the whole event takes a minute. Each post has a fixed spot behind the top of
+ * this section, and its ring starts only while that spot is on screen. With reduced motion there
+ * are no rings.
  */
 function P0Rings({ stats }: { stats: EventStats }) {
-  const { animate, reducedMotion } = useMotion()
-  const control = useRef<GlyphHandle>(null)
+  const { animate } = useMotion()
+  const area = useRef<HTMLDivElement>(null)
   const span = useMemo(() => {
     const start = Date.parse(stats.start_at)
     const end = Date.parse(stats.end_at)
@@ -146,16 +147,19 @@ function P0Rings({ stats }: { stats: EventStats }) {
       clock = (clock + step / 1000) % RING_REPLAY_S
       if (clock < step / 1000) next = 0
       const eventSeconds = (clock / RING_REPLAY_S) * span
-      const handle = control.current
+      let rect: DOMRect | undefined
       while (next < stats.p0_t.length && stats.p0_t[next] <= eventSeconds) {
-        if (handle) {
-          const { width, height } = handle.size()
+        const handle = backdropControl.current
+        rect ??= area.current?.getBoundingClientRect()
+        if (handle && rect) {
           // A stable spot for each post: the same ring appears in the same place every replay.
           const h = Math.sin((next + 1) * 12.9898) * 43758.5453
           const fx = h - Math.floor(h)
           const h2 = Math.sin((next + 1) * 78.233) * 12345.6789
           const fy = h2 - Math.floor(h2)
-          handle.spawn(fx * width, fy * height)
+          const x = rect.left + fx * rect.width
+          const y = rect.top + fy * rect.height
+          if (y > 0 && y < window.innerHeight) handle.spawn(x, y)
         }
         next += 1
       }
@@ -163,20 +167,7 @@ function P0Rings({ stats }: { stats: EventStats }) {
     return () => window.clearInterval(id)
   }, [animate, stats, span])
 
-  return (
-    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[min(100%,46rem)] text-[#2F3640]">
-      <GlyphBackground
-        controlRef={control}
-        paused={!animate}
-        interactive={false}
-        fontSize={12}
-        glowColor="#3A414C"
-        shapeColor="#FF5B3A"
-        className={reducedMotion ? 'opacity-60' : undefined}
-      />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(11,13,16,0.35),rgba(11,13,16,0.92)_75%)]" />
-    </div>
-  )
+  return <div ref={area} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[min(100%,46rem)]" />
 }
 
 function PostStrip({ messages }: { messages: readonly HeroMessage[] }) {

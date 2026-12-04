@@ -2,8 +2,8 @@
 
 use serde_json::{Value, json};
 
-use crate::OpenRouterConfig;
 use crate::schema::{SYSTEM_PROMPT, answer_schema, json_mode_hint, repair_prompt, user_prompt};
+use crate::{OpenRouterConfig, Reasoning};
 
 /// Strict structured outputs, or plain JSON mode for models without them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,10 +66,11 @@ impl std::fmt::Display for CallError {
 
 impl std::error::Error for CallError {}
 
-/// The request body. `max_tokens` 512, temperature 0, and
+/// The request body. `max_tokens` 512, temperature 0,
 /// `provider.require_parameters` so OpenRouter only routes to providers that honour
-/// `response_format`.
-pub(crate) fn body(request: &ChatRequest<'_>) -> Value {
+/// `response_format`, and with [`Reasoning::Off`] `reasoning.enabled` false, so a reasoning
+/// model spends the tokens on the answer.
+pub(crate) fn body(request: &ChatRequest<'_>, reasoning: Reasoning) -> Value {
     let mut system = SYSTEM_PROMPT.to_string();
     if request.mode == Mode::Json {
         system.push('\n');
@@ -90,14 +91,18 @@ pub(crate) fn body(request: &ChatRequest<'_>) -> Value {
         }),
         Mode::Json => json!({ "type": "json_object" }),
     };
-    json!({
+    let mut body = json!({
         "model": request.model,
         "messages": messages,
         "max_tokens": 512,
         "temperature": 0,
         "response_format": response_format,
         "provider": { "require_parameters": true }
-    })
+    });
+    if reasoning == Reasoning::Off {
+        body["reasoning"] = json!({ "enabled": false });
+    }
+    body
 }
 
 pub(crate) async fn call(
@@ -106,7 +111,7 @@ pub(crate) async fn call(
     request: &ChatRequest<'_>,
 ) -> Result<ChatAnswer, CallError> {
     let url = format!("{}/chat/completions", config.base_url.trim_end_matches('/'));
-    let mut builder = http.post(url).json(&body(request));
+    let mut builder = http.post(url).json(&body(request, config.reasoning));
     if let Some(key) = &config.api_key {
         builder = builder.bearer_auth(key);
     }
@@ -238,24 +243,46 @@ mod tests {
 
     #[test]
     fn strict_body_has_the_schema_and_routing() {
-        let b = body(&ChatRequest {
-            model: "m:free",
-            mode: Mode::Strict,
-            text: "help",
-            repair: None,
-        });
+        let b = body(
+            &ChatRequest {
+                model: "m:free",
+                mode: Mode::Strict,
+                text: "help",
+                repair: None,
+            },
+            Reasoning::Off,
+        );
         assert_eq!(b["response_format"]["type"], "json_schema");
         assert_eq!(b["response_format"]["json_schema"]["strict"], true);
         assert_eq!(b["provider"]["require_parameters"], true);
         assert_eq!(b["max_tokens"], 512);
+        assert_eq!(b["reasoning"]["enabled"], false);
         assert_eq!(b["messages"].as_array().map(Vec::len), Some(2));
-        let j = body(&ChatRequest {
-            model: "m",
-            mode: Mode::Json,
-            text: "help",
-            repair: Some(("{", "eof")),
-        });
+        let j = body(
+            &ChatRequest {
+                model: "m",
+                mode: Mode::Json,
+                text: "help",
+                repair: Some(("{", "eof")),
+            },
+            Reasoning::Off,
+        );
         assert_eq!(j["response_format"]["type"], "json_object");
+        assert_eq!(j["reasoning"]["enabled"], false);
         assert_eq!(j["messages"].as_array().map(Vec::len), Some(4));
+    }
+
+    #[test]
+    fn model_reasoning_sends_no_reasoning_field() {
+        let b = body(
+            &ChatRequest {
+                model: "m",
+                mode: Mode::Strict,
+                text: "help",
+                repair: None,
+            },
+            Reasoning::Model,
+        );
+        assert!(b.get("reasoning").is_none());
     }
 }

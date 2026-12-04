@@ -51,7 +51,7 @@ The basemap is OpenFreeMap's dark style (no API key, OpenStreetMap attribution).
 
 Never import the console statically. Load it with `loadConsolePage()` from `@/console`, so the console and MapLibre stay out of the landing page's JavaScript.
 
-Anything that moves on its own runs only while `useMotionPreference().animate` is true. That covers `prefers-reduced-motion` and the global "Pause motion" toggle, which is saved in `localStorage`.
+Anything that moves on its own runs only while `useMotionPreference().animate` is true, that is, while the system does not ask for reduced motion (`prefers-reduced-motion`).
 
 Import aliases, set in both `vite.config.ts` and `tsconfig.app.json`:
 
