@@ -673,6 +673,9 @@ Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request
 - **Load test** (`loadtest/results/`, from `make load` against the integrated server here, 4 vCPU Xeon 2.3 GHz, 15.7 GB): steady 50/s for 5 min, p95 2.2 ms, no errors; spikes 500/s for 60 s, p95 8.6 ms (LLM on) and 4.4 ms (LLM down), the gate queue peaked near 12,000 and drained in 83 s and 78 s. No stored message went undecided in any scenario.
 - **Landing says "not run"** for B2 (LLM only) and Siaga with LLM promotion, with the reason from `eval/results/baselines_status.json`; before, the chart dropped them silently and the fail-safe section claimed `loeo.json` was missing.
 
+- **HTML entities decoded for display** (after #2, at the owner's request): `shared/lib/entities.ts` decodes named, decimal and hex references one level, leaves unknown names and invalid code points as written, and returns plain text that React renders as text. It is applied where people read tweets: queue cards, the summary, the map's incident panel, the landing hero's post note and the problem section's strip; the console's local summary search matches the decoded text. The API, the stream, recordings, the committed corpora and the LLM keep the raw text. The console screenshot and the landing screenshots were re-taken (no entity left on the page); Lighthouse is unaffected and was not re-run.
+- **LLM counters in Postgres** (after #2): `siaga-llm` gains a `QuotaLedger` trait; the server's `PgQuotaLedger` (`runs.llm_used`, `llm_daily`, migration `20261204000002`) takes one request per transaction (run row locked, day row upserted only below the limit, a refusal rolls back). The OpenRouter extractor counts through it and mirrors the counts for `llm.state`; an extractor built without a ledger counts in memory as before (the crate's tests), and `SIAGA_DEV_DOUBLES` uses S1's `OffExtractor`, which sends nothing. If the database cannot be reached, no request is sent and the message shows "failed". Tests: fake ledgers in `siaga-llm` (grant mirrored, run and day refusals, unreachable ledger) and 40 concurrent requests against Postgres with a daily limit of 10.
+
 ### Fixes across folders
 
 - **Router test (frontend).** S4 wrapped the router test in the motion provider at S5's request; S5's `Underline` and hero flow then create an `IntersectionObserver`, which jsdom lacks. The test now stubs the observers the way S5's landing test does.
@@ -700,7 +703,7 @@ Fixed: the run log grew by a full queue copy on every α change (only the newest
 Left, with reasons:
 - `/metrics` stays public: load counters and costs only, no message text, and the PRD lists it as an observability surface for the demo.
 - serde messages in 400 bodies can quote the client's own input: JSON responses to the sender only.
-- LLM quotas live in process memory and reset with the instance; per-IP LLM caps don't exist. The LLM is off until the owner adds a key, the per-run cap (20) and the daily cap still bound one process; moving the counters to Postgres is listed under Not done.
+- Per-IP LLM caps don't exist; the per-run cap (20) and the daily cap bound the spend, and both are kept in Postgres since #3, so a restart no longer resets them.
 - A few addresses can hold all five run slots for up to an hour; the per-client caps (2 active, 10 per hour), idle stop and the new stop-on-leave limit it. Judges get "Watch a recorded run" when slots are full.
 - The console does not fetch an unseen promoted message, an action on an audit card stays in the audit lane until the next snapshot, an `Idempotency-Key` is new per click, and a stopped run's stream reconnects every few seconds while the tab stays open. All are S4's known edges or minor; none breaks the demo flow.
 - The ingest token is visible in `ps` during `make load` (single-user machine); images and actions are pinned by tag, not digest.
@@ -710,8 +713,9 @@ Left, with reasons:
 - **Re-record the run with the LLM on**, once the OpenRouter key exists (`scripts/record_run.py`, same event).
 - **Deployed checks**: Render URLs, the smoke workflow, a replay in a private window on a laptop and a phone. Only the owner can deploy; the same checks ran locally against the production build and a local server (above).
 - **Load test on Render** (`LOADTEST_TARGET=render`, `render_<scenario>.json`) after the deploy.
-- **LLM counters in Postgres** (see Reviews); B2 and Siaga with LLM promotion (S3's request to the owner).
-- **Tweet text shows HTML entities** (`&amp;`) as HumAID stores them; unescaping belongs in S3's corpus build and would change the committed replay files, so it is left.
+- **B2 and Siaga with LLM promotion** (S3's request to the owner; needs the OpenRouter key).
+- **`llm.state` after a restart** shows the full quota until the first request of the day refreshes the mirrored counts from Postgres; the counts themselves are enforced from the database.
+- **The server's summary search** (`GET /v1/runs/{id}/summary?q=`) matches the raw text, so "&" also finds "&amp;" but "<" does not find "&lt;"; the console's local search matches the decoded text.
 
 ### Requests
 
