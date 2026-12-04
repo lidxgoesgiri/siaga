@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run.schema.json",
+  "title": "Run",
+  "description": "A replay run: the unit of isolation. Each visitor who presses replay gets a run with its own dial, queue and actions. At most 5 runs exist at once; runs are deleted 24 hours after creation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "event", "event_name", "status", "speed", "progress", "alpha", "alpha_options", "llm", "model_id", "model_version", "calibration_version", "audit_rate", "audit_seed", "created_at", "expires_at"],
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+    "event_name": { "type": "string", "minLength": 1 },
+    "status": { "$ref": "../sse/run-state.schema.json#/$defs/RunStatus" },
+    "speed": { "type": "number", "minimum": 1, "maximum": 600 },
+    "progress": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "alpha_options": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "../shared/alpha-option.schema.json" }
+    },
+    "llm": { "$ref": "../sse/llm-state.schema.json" },
+    "model_id": { "type": "string", "minLength": 1 },
+    "model_version": { "type": "string", "minLength": 1 },
+    "calibration_version": { "type": "string", "minLength": 1 },
+    "audit_rate": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "audit_seed": { "type": "integer", "minimum": 0 },
+    "created_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "expires_at": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+  }
+}

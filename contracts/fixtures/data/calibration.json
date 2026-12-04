@@ -1,0 +1,97 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "model_id": "loeo-synthetic_hurricane_2017",
+  "version": "fixture",
+  "delta": 0.05,
+  "alphas": [0.02, 0.05, 0.1],
+  "calibrated_on": ["synthetic_earthquake_2016", "synthetic_flood_2018", "synthetic_cyclone_2019"],
+  "n_calibration": 3600,
+  "entries": [
+    {
+      "score": "s0",
+      "alpha": 0.02,
+      "delta": 0.025,
+      "n": 603,
+      "k": 5,
+      "tau": 0.012848,
+      "ucb": 0.019244,
+      "certifiable": true,
+      "reason": null,
+      "read_share": 0.550278
+    },
+    {
+      "score": "s1",
+      "alpha": 0.02,
+      "delta": 0.025,
+      "n": 201,
+      "k": 0,
+      "tau": 0.007914,
+      "ucb": 0.018185,
+      "certifiable": true,
+      "reason": null,
+      "read_share": 0.226389
+    },
+    {
+      "score": "s0",
+      "alpha": 0.05,
+      "delta": 0.025,
+      "n": 603,
+      "k": 19,
+      "tau": 0.07847,
+      "ucb": 0.048769,
+      "certifiable": true,
+      "reason": null,
+      "read_share": 0.305556
+    },
+    {
+      "score": "s1",
+      "alpha": 0.05,
+      "delta": 0.025,
+      "n": 201,
+      "k": 3,
+      "tau": 0.039545,
+      "ucb": 0.042996,
+      "certifiable": true,
+      "reason": null,
+      "read_share": 0.143333
+    },
+    {
+      "score": "s0",
+      "alpha": 0.1,
+      "delta": 0.025,
+      "n": 603,
+      "k": 45,
+      "tau": 0.216568,
+      "ucb": 0.098584,
+      "certifiable": true,
+      "reason": null,
+      "read_share": 0.22
+    },
+    {
+      "score": "s1",
+      "alpha": 0.1,
+      "delta": 0.025,
+      "n": 201,
+      "k": 11,
+      "tau": 0.271319,
+      "ucb": 0.095809,
+      "certifiable": true,
+      "reason": null,
+      "read_share": 0.076389
+    }
+  ],
+  "histograms": {
+    "s0": {
+      "bin_edges": [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0],
+      "positive": [14, 12, 8, 8, 7, 11, 10, 10, 9, 9, 11, 6, 9, 21, 19, 32, 33, 41, 74, 259],
+      "negative": [2291, 267, 113, 75, 40, 34, 27, 22, 21, 24, 16, 9, 8, 12, 9, 3, 7, 7, 8, 4]
+    },
+    "s1": {
+      "bin_edges": [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0],
+      "positive": [5, 0, 2, 2, 2, 5, 3, 4, 2, 4, 4, 2, 6, 6, 8, 8, 11, 19, 32, 76],
+      "negative": [3121, 85, 56, 27, 18, 13, 11, 7, 11, 11, 4, 5, 5, 2, 5, 2, 4, 2, 5, 5]
+    }
+  }
+}

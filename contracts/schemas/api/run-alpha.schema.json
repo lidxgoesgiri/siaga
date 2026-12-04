@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run-alpha.schema.json",
+  "title": "SetAlpha",
+  "description": "PUT /v1/runs/{id}/alpha body. Takes effect within a second, is written to the audit log, and is followed by a queue.snapshot. An alpha whose option is not selectable is refused with 422.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["alpha"],
+  "properties": {
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" }
+  }
+}

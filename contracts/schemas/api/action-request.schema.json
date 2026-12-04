@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/action-request.schema.json",
+  "title": "ActionRequest",
+  "description": "POST /v1/messages/{id}/actions body; the Idempotency-Key header is required. Replaying a key with the same body returns the stored action; the same key with a different body is a 409.",
+  "oneOf": [
+    {
+      "title": "AcknowledgeAction",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action"],
+      "properties": {
+        "action": { "type": "string", "const": "acknowledge" }
+      }
+    },
+    {
+      "title": "AssignAction",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "role"],
+      "properties": {
+        "action": { "type": "string", "const": "assign" },
+        "role": { "$ref": "../sse/action-applied.schema.json#/$defs/DemoRole" }
+      }
+    },
+    {
+      "title": "WrongClassAction",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "class"],
+      "properties": {
+        "action": { "type": "string", "const": "wrong_class" },
+        "class": { "$ref": "../common.schema.json#/$defs/HumaidClass" }
+      }
+    }
+  ]
+}

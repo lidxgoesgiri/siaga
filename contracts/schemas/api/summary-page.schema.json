@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/summary-page.schema.json",
+  "title": "SummaryPage",
+  "description": "GET /v1/runs/{id}/summary: one page of below-line messages matching the search, newest first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "total", "next_cursor"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": { "$ref": "../shared/card.schema.json" }
+    },
+    "total": { "description": "Matches across all pages.", "type": "integer", "minimum": 0 },
+    "next_cursor": { "description": "Opaque cursor for the next page; null on the last page.", "type": ["string", "null"], "minLength": 1 }
+  }
+}

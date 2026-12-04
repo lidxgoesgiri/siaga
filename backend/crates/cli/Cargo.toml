@@ -1,0 +1,18 @@
+[package]
+name = "siaga-cli"
+description = "Siaga command line: embed texts and score them with the same code the server uses."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "siaga-cli"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+siaga-core.workspace = true
+
+[lints]
+workspace = true

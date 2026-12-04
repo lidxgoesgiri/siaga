@@ -1,0 +1,56 @@
+//! LLM extraction and promotion. Outside the guarantee: the gate never waits on it.
+
+use async_trait::async_trait;
+use siaga_contract::{Extraction, LlmMode, LlmState};
+use uuid::Uuid;
+
+/// Why a message goes to the LLM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExtractPurpose {
+    /// Fill the structured fields of a card in the queue.
+    Queue,
+    /// A message in the doubt band below the line: fill the fields and judge whether it is urgent
+    /// enough to promote into the queue.
+    Promotion,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExtractRequest {
+    pub run_id: Uuid,
+    pub message_id: Uuid,
+    pub text: String,
+    pub purpose: ExtractPurpose,
+}
+
+/// Tokens and time one LLM call used, for the extractions table.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LlmUsage {
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+    pub cost_usd: f64,
+    pub latency_ms: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExtractOutcome {
+    /// Status `ok` with the fields, or `failed`, `quota` or `breaker` with the fields empty.
+    pub extraction: Extraction,
+    /// Promote the message into the queue. Only ever true for [`ExtractPurpose::Promotion`]; an
+    /// extraction never removes a message from the queue.
+    pub promote: bool,
+    /// `None` when no model was called (cache hit, open breaker, quota exhausted).
+    pub usage: Option<LlmUsage>,
+}
+
+/// Asks an LLM for structured fields. Calls never fail: every problem (timeout, invalid JSON,
+/// open breaker, exhausted quota, simulated outage) comes back as an extraction status.
+#[async_trait]
+pub trait Extractor: Send + Sync {
+    async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome;
+
+    /// The LLM state a run sees: its mode, the breaker and the quota left.
+    fn state(&self, run_id: Uuid) -> LlmState;
+
+    /// Turns the LLM on for a run or simulates an outage; returns the new state.
+    fn set_mode(&self, run_id: Uuid, mode: LlmMode) -> LlmState;
+}

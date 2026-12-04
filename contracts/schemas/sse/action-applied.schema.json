@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/action-applied.schema.json",
+  "title": "ActionApplied",
+  "description": "Payload of action.applied and the response of POST /v1/messages/{id}/actions: a dispatcher action as stored. role is set for assign; class for wrong_class (stored as an audit label).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "message_id", "action", "role", "class", "at"],
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "message_id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "action": { "$ref": "#/$defs/ActionKind" },
+    "role": { "oneOf": [{ "$ref": "#/$defs/DemoRole" }, { "type": "null" }] },
+    "class": { "oneOf": [{ "$ref": "../common.schema.json#/$defs/HumaidClass" }, { "type": "null" }] },
+    "at": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+  },
+  "$defs": {
+    "ActionKind": {
+      "title": "ActionKind",
+      "type": "string",
+      "enum": ["acknowledge", "assign", "wrong_class"]
+    },
+    "DemoRole": {
+      "title": "DemoRole",
+      "description": "Demo roles from the server config, labeled \"demo roles\" in the UI.",
+      "type": "string",
+      "enum": ["sar", "medical", "logistics"]
+    }
+  }
+}

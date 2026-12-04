@@ -1,0 +1,20 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/action-request.schema.json",
+  "description": "POST /v1/messages/{message_id}/actions bodies.",
+  "examples": [
+    {
+      "action": "acknowledge"
+    },
+    {
+      "action": "assign",
+      "role": "sar"
+    },
+    {
+      "action": "wrong_class",
+      "class": "not_humanitarian"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/ready.schema.json",
+  "title": "Ready",
+  "description": "GET /readyz: 200 when every dependency is usable, 503 otherwise, with the same body.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "checks"],
+  "properties": {
+    "status": { "type": "string", "enum": ["ready", "not_ready"] },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["database", "model"],
+      "properties": {
+        "database": { "$ref": "#/$defs/CheckStatus" },
+        "model": { "$ref": "#/$defs/CheckStatus" }
+      }
+    }
+  },
+  "$defs": {
+    "CheckStatus": {
+      "title": "CheckStatus",
+      "type": "string",
+      "enum": ["ok", "fail"]
+    }
+  }
+}

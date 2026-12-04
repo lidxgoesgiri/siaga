@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/run-state.schema.json",
+  "title": "RunState",
+  "description": "Payload of run.state, sent when the run's status, speed or progress changes. A replay that reaches its end is stopped with progress 1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "speed", "progress"],
+  "properties": {
+    "status": { "$ref": "#/$defs/RunStatus" },
+    "speed": { "description": "Replay speed-up over the original timing.", "type": "number", "minimum": 1, "maximum": 600 },
+    "progress": { "description": "Share of the event's messages sent so far.", "$ref": "../common.schema.json#/$defs/Probability" }
+  },
+  "$defs": {
+    "RunStatus": {
+      "title": "RunStatus",
+      "type": "string",
+      "enum": ["playing", "paused", "stopped"]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/fixture-collection.schema.json",
+  "title": "FixtureCollection",
+  "description": "Wrapper for API payload fixtures in contracts/fixtures/api/. Each example must validate against `schema` (a path relative to contracts/schemas/). The Rust and TypeScript contract tests load the same files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "schema", "description", "examples"],
+  "properties": {
+    "commit": { "$ref": "common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean", "const": true },
+    "schema": { "type": "string", "pattern": "^(api|sse|shared)/[a-z0-9-]+\\.schema\\.json$" },
+    "description": { "type": "string", "minLength": 1 },
+    "examples": { "type": "array", "minItems": 1 }
+  }
+}

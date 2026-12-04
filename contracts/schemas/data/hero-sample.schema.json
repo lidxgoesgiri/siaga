@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/hero-sample.schema.json",
+  "title": "HeroSample",
+  "description": "frontend/public/data/hero-sample.json: about 400 real messages of one event with leave-one-event-out scores, drawn on the landing hero. Written by the eval scripts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "event", "event_name", "model_id", "alpha", "tau0", "tau1", "messages"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+    "event_name": { "type": "string", "minLength": 1 },
+    "model_id": {
+      "description": "Model that scored the messages; it was trained without this event.",
+      "type": "string",
+      "minLength": 1
+    },
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "tau0": {
+      "description": "Threshold on s0 at alpha; null when the combined guarantee is not certifiable at alpha.",
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "tau1": {
+      "description": "Threshold on s1 at alpha; null when the requests guarantee is not certifiable at alpha.",
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/HeroMessage" }
+    }
+  },
+  "$defs": {
+    "HeroMessage": {
+      "title": "HeroMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "s0", "s1", "g", "passed", "is_p0", "label", "t"],
+      "properties": {
+        "id": { "$ref": "../common.schema.json#/$defs/TweetId" },
+        "text": {
+          "description": "Message text with phone numbers replaced by [phone].",
+          "type": "string",
+          "minLength": 1
+        },
+        "s0": { "$ref": "../common.schema.json#/$defs/Probability" },
+        "s1": { "$ref": "../common.schema.json#/$defs/Probability" },
+        "g": {
+          "description": "Gate value max(s0/tau0, s1/tau1) over the active guarantees; at least 1 means the message is read by people.",
+          "type": "number",
+          "minimum": 0
+        },
+        "passed": { "description": "Gate decision: g >= 1.", "type": "boolean" },
+        "is_p0": { "description": "Dataset label is one of the P0 classes.", "type": "boolean" },
+        "label": { "$ref": "../common.schema.json#/$defs/HumaidClass" },
+        "t": { "description": "Seconds since the event's first message, from the tweet id timestamp.", "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

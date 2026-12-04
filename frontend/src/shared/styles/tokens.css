@@ -1,0 +1,50 @@
+/*
+  Siaga design tokens: palette, shadcn semantic colors and motion.
+  Tailwind exposes them through the @theme inline block in src/app/styles/index.css.
+  src/shared/motion/tokens.ts mirrors the motion values; a test keeps the two equal.
+
+  Contrast, WCAG 2.x relative luminance, rounded down:
+    --input  #646B77  3.62:1 on #0B0D10, 3.40:1 on #12151A, 3.14:1 on #191D24
+                      (control borders need at least 3:1 against their background)
+    --border #2A3039  1.46:1 on #0B0D10, 1.37:1 on #12151A (dividers only, no minimum)
+*/
+
+:root {
+  /* Palette, dark only */
+  --canvas: #0B0D10; /* page background */
+  --surface: #12151A; /* cards and panels */
+  --surface-raised: #191D24; /* raised panels and popovers */
+  --ink: #ECEEF1; /* body text */
+  --ink-dim: #9AA3AF; /* labels and captions */
+  --signal: #FFD23F; /* threshold line, primary action, focus ring */
+  --emergency: #FF5B3A; /* P0 posts and guarantee alarms */
+  --verify: #5CC8E0; /* audit samples, guarantee status, data source labels */
+
+  /* shadcn semantic colors */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--signal);
+  --primary-foreground: var(--canvas);
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface);
+  --muted-foreground: var(--ink-dim);
+  --accent: var(--surface-raised);
+  --accent-foreground: var(--ink);
+  --destructive: var(--emergency);
+  --border: #2A3039;
+  --input: #646B77;
+  --ring: var(--signal);
+  --radius: 0.5rem;
+
+  /* Motion */
+  --dur-micro: 120ms; /* hover and press */
+  --dur-ui: 220ms; /* cards, panels, banners */
+  --dur-emph: 360ms; /* alpha change, new P0 card */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* elements entering */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* elements moving */
+}

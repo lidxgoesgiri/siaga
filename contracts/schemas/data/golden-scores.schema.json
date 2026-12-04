@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/golden-scores.schema.json",
+  "title": "GoldenScores",
+  "description": "data/parity/<name>.json: scores computed in Python for a fixed message set (2,000 messages in production). The Rust parity test recomputes them and allows at most `tolerance` difference.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "model_id", "model_version", "tolerance", "messages"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "model_id": { "type": "string", "minLength": 1 },
+    "model_version": { "type": "string", "minLength": 1 },
+    "tolerance": { "type": "number", "exclusiveMinimum": 0 },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/GoldenMessage" }
+    }
+  },
+  "$defs": {
+    "GoldenMessage": {
+      "title": "GoldenMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "s0", "s1", "probs", "embedding_head"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "s0": { "$ref": "../common.schema.json#/$defs/Probability" },
+        "s1": { "$ref": "../common.schema.json#/$defs/Probability" },
+        "probs": {
+          "description": "Class probabilities in the model's class order.",
+          "type": "array",
+          "minItems": 10,
+          "maxItems": 10,
+          "items": { "$ref": "../common.schema.json#/$defs/Probability" }
+        },
+        "embedding_head": {
+          "description": "First 8 embedding dimensions, to localise a mismatch; null when not recorded.",
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "minItems": 8, "maxItems": 8, "items": { "type": "number" } }
+          ]
+        }
+      }
+    }
+  }
+}

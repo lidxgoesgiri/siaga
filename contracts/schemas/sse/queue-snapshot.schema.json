@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/queue-snapshot.schema.json",
+  "title": "QueueSnapshot",
+  "description": "Payload of queue.snapshot (sent on connect, after an alpha change, and when a client is more than 1,000 events behind) and the response of GET /v1/runs/{id}/queue. After an alpha change the server recomputes g from stored scores for unactioned messages; actioned cards stay in the queue.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["alpha", "cards", "audit", "summary", "decided"],
+  "properties": {
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "cards": {
+      "description": "Above the line (passed or promoted), ordered by g descending then received_at ascending.",
+      "type": "array",
+      "items": { "$ref": "../shared/card.schema.json" }
+    },
+    "audit": {
+      "description": "Audit samples below the line, newest first.",
+      "type": "array",
+      "items": { "$ref": "../shared/card.schema.json" }
+    },
+    "summary": {
+      "description": "Messages below the line, counted per class.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "by_class"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "by_class": { "$ref": "../common.schema.json#/$defs/ClassCounts" }
+      }
+    },
+    "decided": { "description": "Messages decided in this run so far.", "type": "integer", "minimum": 0 }
+  }
+}

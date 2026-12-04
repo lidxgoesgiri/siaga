@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/common.schema.json",
+  "title": "Common",
+  "description": "Definitions shared by the data, API and SSE contracts.",
+  "$defs": {
+    "CommitSha": {
+      "title": "CommitSha",
+      "description": "Git commit of the code that produced a file. A -dirty suffix means the working tree had uncommitted changes; the production guard rejects it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}(-dirty)?$"
+    },
+    "Timestamp": {
+      "title": "Timestamp",
+      "description": "RFC 3339 date-time in UTC.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "Uuid": {
+      "title": "Uuid",
+      "description": "UUID (version 7 for ids minted by the server).",
+      "type": "string",
+      "format": "uuid"
+    },
+    "EventId": {
+      "title": "EventId",
+      "description": "HumAID event identifier in snake_case, e.g. hurricane_harvey_2017.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "TweetId": {
+      "title": "TweetId",
+      "description": "Tweet id as a decimal string (ids exceed 2^53, so never a JSON number).",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    },
+    "HumaidClass": {
+      "title": "HumaidClass",
+      "description": "The 10 HumAID humanitarian classes. P0 = requests_or_urgent_needs, injured_or_dead_people, missing_or_found_people.",
+      "type": "string",
+      "enum": [
+        "caution_and_advice",
+        "displaced_people_and_evacuations",
+        "infrastructure_and_utility_damage",
+        "injured_or_dead_people",
+        "missing_or_found_people",
+        "not_humanitarian",
+        "other_relevant_information",
+        "requests_or_urgent_needs",
+        "rescue_volunteering_or_donation_effort",
+        "sympathy_and_support"
+      ]
+    },
+    "ClassCounts": {
+      "title": "ClassCounts",
+      "description": "A count for every HumAID class.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caution_and_advice",
+        "displaced_people_and_evacuations",
+        "infrastructure_and_utility_damage",
+        "injured_or_dead_people",
+        "missing_or_found_people",
+        "not_humanitarian",
+        "other_relevant_information",
+        "requests_or_urgent_needs",
+        "rescue_volunteering_or_donation_effort",
+        "sympathy_and_support"
+      ],
+      "properties": {
+        "caution_and_advice": { "type": "integer", "minimum": 0 },
+        "displaced_people_and_evacuations": { "type": "integer", "minimum": 0 },
+        "infrastructure_and_utility_damage": { "type": "integer", "minimum": 0 },
+        "injured_or_dead_people": { "type": "integer", "minimum": 0 },
+        "missing_or_found_people": { "type": "integer", "minimum": 0 },
+        "not_humanitarian": { "type": "integer", "minimum": 0 },
+        "other_relevant_information": { "type": "integer", "minimum": 0 },
+        "requests_or_urgent_needs": { "type": "integer", "minimum": 0 },
+        "rescue_volunteering_or_donation_effort": { "type": "integer", "minimum": 0 },
+        "sympathy_and_support": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ClassProbabilities": {
+      "title": "ClassProbabilities",
+      "description": "Classifier probability for every HumAID class; they sum to 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caution_and_advice",
+        "displaced_people_and_evacuations",
+        "infrastructure_and_utility_damage",
+        "injured_or_dead_people",
+        "missing_or_found_people",
+        "not_humanitarian",
+        "other_relevant_information",
+        "requests_or_urgent_needs",
+        "rescue_volunteering_or_donation_effort",
+        "sympathy_and_support"
+      ],
+      "properties": {
+        "caution_and_advice": { "$ref": "#/$defs/Probability" },
+        "displaced_people_and_evacuations": { "$ref": "#/$defs/Probability" },
+        "infrastructure_and_utility_damage": { "$ref": "#/$defs/Probability" },
+        "injured_or_dead_people": { "$ref": "#/$defs/Probability" },
+        "missing_or_found_people": { "$ref": "#/$defs/Probability" },
+        "not_humanitarian": { "$ref": "#/$defs/Probability" },
+        "other_relevant_information": { "$ref": "#/$defs/Probability" },
+        "requests_or_urgent_needs": { "$ref": "#/$defs/Probability" },
+        "rescue_volunteering_or_donation_effort": { "$ref": "#/$defs/Probability" },
+        "sympathy_and_support": { "$ref": "#/$defs/Probability" }
+      }
+    },
+    "EventKind": {
+      "title": "EventKind",
+      "type": "string",
+      "enum": ["earthquake", "hurricane", "cyclone", "flood", "wildfire"]
+    },
+    "ScoreName": {
+      "title": "ScoreName",
+      "description": "s0 = sum of the three P0 class probabilities (combined guarantee); s1 = probability of requests_or_urgent_needs (requests guarantee).",
+      "type": "string",
+      "enum": ["s0", "s1"]
+    },
+    "Alpha": {
+      "title": "Alpha",
+      "description": "Target miss rate on the dial: 2%, 5% or 10%.",
+      "type": "number",
+      "enum": [0.02, 0.05, 0.1]
+    },
+    "Probability": {
+      "title": "Probability",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "Origin": {
+      "title": "Origin",
+      "description": "Where shown data came from (FR8): live = computed now, replay = a replayed dataset message, cache = precomputed during the build, fallback = recorded run played back by the client.",
+      "type": "string",
+      "enum": ["live", "replay", "cache", "fallback"]
+    },
+    "BoundingBox": {
+      "title": "BoundingBox",
+      "description": "Geographic box in WGS84 degrees; min values are strictly below max values.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_lat", "min_lon", "max_lat", "max_lon"],
+      "properties": {
+        "min_lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "min_lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "max_lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "max_lon": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    }
+  }
+}

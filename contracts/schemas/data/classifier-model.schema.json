@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/classifier-model.schema.json",
+  "title": "ClassifierModel",
+  "description": "data/models/<model_id>.json: multinomial logistic regression over 384-dimensional sentence embeddings. Probabilities are softmax(coef . x + intercept), where x is the embedding (after the scaler, when there is one). Written by ml/, loaded by the Rust gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "model_id", "version", "kind", "embedding", "classes", "p0_classes", "requests_class", "coef", "intercept", "scaler", "trained_on", "held_out", "hyperparameters"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "model_id": {
+      "description": "final for the model trained on every non-lockbox event; loeo-<event> for the model trained without <event>.",
+      "type": "string",
+      "pattern": "^(final|loeo-[a-z0-9]+(_[a-z0-9]+)*)$"
+    },
+    "version": { "description": "Model version written into every decision receipt.", "type": "string", "minLength": 1 },
+    "kind": { "type": "string", "const": "multinomial_logistic_regression" },
+    "embedding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "runtime", "dim", "normalized"],
+      "properties": {
+        "model": { "description": "Embedding model, e.g. sentence-transformers/all-MiniLM-L6-v2.", "type": "string", "minLength": 1 },
+        "runtime": { "description": "Library that computed the training embeddings.", "type": "string", "minLength": 1 },
+        "dim": { "type": "integer", "minimum": 1 },
+        "normalized": { "description": "Embeddings are L2-normalised before the scaler.", "type": "boolean" }
+      }
+    },
+    "classes": {
+      "description": "Row order of coef and intercept.",
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/HumaidClass" }
+    },
+    "p0_classes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/HumaidClass" }
+    },
+    "requests_class": { "$ref": "../common.schema.json#/$defs/HumaidClass" },
+    "coef": {
+      "description": "One row of dim weights per class.",
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": { "type": "array", "minItems": 1, "items": { "type": "number" } }
+    },
+    "intercept": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": { "type": "number" }
+    },
+    "scaler": {
+      "description": "Standardisation applied after normalisation: (x - mean) / scale; null when none.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mean", "scale"],
+          "properties": {
+            "mean": { "type": "array", "minItems": 1, "items": { "type": "number" } },
+            "scale": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 } }
+          }
+        }
+      ]
+    },
+    "trained_on": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/EventId" }
+    },
+    "held_out": {
+      "description": "Event excluded from training (loeo models); null for the final model.",
+      "oneOf": [{ "$ref": "../common.schema.json#/$defs/EventId" }, { "type": "null" }]
+    },
+    "hyperparameters": {
+      "description": "Free-form training settings recorded for reproducibility (solver, C, class weights, seed).",
+      "type": "object"
+    }
+  }
+}

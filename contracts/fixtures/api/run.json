@@ -1,0 +1,245 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/run.schema.json",
+  "description": "POST /v1/runs (201), GET /v1/runs/{run_id}, and the pause, resume, stop, speed and alpha responses.",
+  "examples": [
+    {
+      "id": "01a2456e-824e-7000-8000-000000000001",
+      "event": "synthetic_hurricane_2017",
+      "event_name": "Synthetic Hurricane",
+      "status": "playing",
+      "speed": 300,
+      "progress": 0.0,
+      "alpha": 0.05,
+      "alpha_options": [
+        {
+          "alpha": 0.02,
+          "selectable": true,
+          "reason": null,
+          "entries": [
+            {
+              "score": "s0",
+              "alpha": 0.02,
+              "delta": 0.025,
+              "n": 603,
+              "k": 5,
+              "tau": 0.012848,
+              "ucb": 0.019244,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.550278
+            },
+            {
+              "score": "s1",
+              "alpha": 0.02,
+              "delta": 0.025,
+              "n": 201,
+              "k": 0,
+              "tau": 0.007914,
+              "ucb": 0.018185,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.226389
+            }
+          ]
+        },
+        {
+          "alpha": 0.05,
+          "selectable": true,
+          "reason": null,
+          "entries": [
+            {
+              "score": "s0",
+              "alpha": 0.05,
+              "delta": 0.025,
+              "n": 603,
+              "k": 19,
+              "tau": 0.07847,
+              "ucb": 0.048769,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.305556
+            },
+            {
+              "score": "s1",
+              "alpha": 0.05,
+              "delta": 0.025,
+              "n": 201,
+              "k": 3,
+              "tau": 0.039545,
+              "ucb": 0.042996,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.143333
+            }
+          ]
+        },
+        {
+          "alpha": 0.1,
+          "selectable": true,
+          "reason": null,
+          "entries": [
+            {
+              "score": "s0",
+              "alpha": 0.1,
+              "delta": 0.025,
+              "n": 603,
+              "k": 45,
+              "tau": 0.216568,
+              "ucb": 0.098584,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.22
+            },
+            {
+              "score": "s1",
+              "alpha": 0.1,
+              "delta": 0.025,
+              "n": 201,
+              "k": 11,
+              "tau": 0.271319,
+              "ucb": 0.095809,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.076389
+            }
+          ]
+        }
+      ],
+      "llm": {
+        "mode": "on",
+        "breaker": "closed",
+        "reason": null,
+        "quota_left": 20,
+        "resets_at": "2026-12-06T00:00:00.000Z"
+      },
+      "model_id": "loeo-synthetic_hurricane_2017",
+      "model_version": "fixture",
+      "calibration_version": "fixture",
+      "audit_rate": 0.03,
+      "audit_seed": 7231205,
+      "created_at": "2026-12-05T08:59:59.950Z",
+      "expires_at": "2026-12-06T08:59:59.950Z"
+    },
+    {
+      "id": "01a2456e-824e-7000-8000-000000000001",
+      "event": "synthetic_hurricane_2017",
+      "event_name": "Synthetic Hurricane",
+      "status": "stopped",
+      "speed": 300,
+      "progress": 0.211667,
+      "alpha": 0.1,
+      "alpha_options": [
+        {
+          "alpha": 0.02,
+          "selectable": true,
+          "reason": null,
+          "entries": [
+            {
+              "score": "s0",
+              "alpha": 0.02,
+              "delta": 0.025,
+              "n": 603,
+              "k": 5,
+              "tau": 0.012848,
+              "ucb": 0.019244,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.550278
+            },
+            {
+              "score": "s1",
+              "alpha": 0.02,
+              "delta": 0.025,
+              "n": 201,
+              "k": 0,
+              "tau": 0.007914,
+              "ucb": 0.018185,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.226389
+            }
+          ]
+        },
+        {
+          "alpha": 0.05,
+          "selectable": true,
+          "reason": null,
+          "entries": [
+            {
+              "score": "s0",
+              "alpha": 0.05,
+              "delta": 0.025,
+              "n": 603,
+              "k": 19,
+              "tau": 0.07847,
+              "ucb": 0.048769,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.305556
+            },
+            {
+              "score": "s1",
+              "alpha": 0.05,
+              "delta": 0.025,
+              "n": 201,
+              "k": 3,
+              "tau": 0.039545,
+              "ucb": 0.042996,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.143333
+            }
+          ]
+        },
+        {
+          "alpha": 0.1,
+          "selectable": true,
+          "reason": null,
+          "entries": [
+            {
+              "score": "s0",
+              "alpha": 0.1,
+              "delta": 0.025,
+              "n": 603,
+              "k": 45,
+              "tau": 0.216568,
+              "ucb": 0.098584,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.22
+            },
+            {
+              "score": "s1",
+              "alpha": 0.1,
+              "delta": 0.025,
+              "n": 201,
+              "k": 11,
+              "tau": 0.271319,
+              "ucb": 0.095809,
+              "certifiable": true,
+              "reason": null,
+              "read_share": 0.076389
+            }
+          ]
+        }
+      ],
+      "llm": {
+        "mode": "simulated_down",
+        "breaker": "open",
+        "reason": "simulated",
+        "quota_left": 0,
+        "resets_at": "2026-12-06T00:00:00.000Z"
+      },
+      "model_id": "loeo-synthetic_hurricane_2017",
+      "model_version": "fixture",
+      "calibration_version": "fixture",
+      "audit_rate": 0.03,
+      "audit_seed": 7231205,
+      "created_at": "2026-12-05T08:59:59.950Z",
+      "expires_at": "2026-12-06T08:59:59.950Z"
+    }
+  ]
+}

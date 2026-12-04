@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/shared/card.schema.json",
+  "title": "Card",
+  "description": "A message as the console shows it. Above the threshold line when passed or promoted; audit samples are shown below it. The client never recomputes the gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text", "t", "received_at", "s0", "s1", "g", "passed", "promoted", "class", "origin", "audit", "extraction", "incident_id", "action"],
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "text": { "description": "Text with phone numbers replaced by [phone].", "type": "string", "minLength": 1 },
+    "t": {
+      "description": "Seconds since the start of the replayed event for replayed messages, or since the run was created for other messages.",
+      "type": "number",
+      "minimum": 0
+    },
+    "received_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "s0": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "s1": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "g": { "description": "Gate value at the run's current alpha; the threshold line is g = 1.", "type": "number", "minimum": 0 },
+    "passed": { "description": "Gate decision at the run's current alpha (g >= 1).", "type": "boolean" },
+    "promoted": { "description": "The LLM moved this message from the summary into the queue. Promotion never changes g.", "type": "boolean" },
+    "class": { "description": "Most probable HumAID class.", "$ref": "../common.schema.json#/$defs/HumaidClass" },
+    "origin": { "$ref": "../common.schema.json#/$defs/Origin" },
+    "audit": { "description": "Sampled for the audit lane (shown in cyan below the line).", "type": "boolean" },
+    "extraction": { "oneOf": [{ "$ref": "extraction.schema.json" }, { "type": "null" }] },
+    "incident_id": { "oneOf": [{ "$ref": "../common.schema.json#/$defs/Uuid" }, { "type": "null" }] },
+    "action": {
+      "description": "Latest dispatcher action; null while unactioned.",
+      "oneOf": [{ "$ref": "../sse/action-applied.schema.json" }, { "type": "null" }]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/event-list.schema.json",
+  "title": "EventList",
+  "description": "GET /v1/events: events that can be replayed, each with the alpha stops its model supports.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/EventSummary" }
+    }
+  },
+  "$defs": {
+    "EventSummary": {
+      "title": "EventSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "year", "kind", "n_messages", "n_p0", "duration_s", "model_id", "alpha_options"],
+      "properties": {
+        "id": { "$ref": "../common.schema.json#/$defs/EventId" },
+        "name": { "type": "string", "minLength": 1 },
+        "year": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+        "kind": { "$ref": "../common.schema.json#/$defs/EventKind" },
+        "n_messages": { "description": "Labeled tweets the replay sends.", "type": "integer", "minimum": 1 },
+        "n_p0": { "type": "integer", "minimum": 0 },
+        "duration_s": { "description": "Original span from the first to the last message.", "type": "number", "minimum": 0 },
+        "model_id": { "description": "Model the replay uses; it was trained without this event.", "type": "string", "minLength": 1 },
+        "alpha_options": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "../shared/alpha-option.schema.json" }
+        }
+      }
+    }
+  }
+}

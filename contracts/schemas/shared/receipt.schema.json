@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/shared/receipt.schema.json",
+  "title": "Receipt",
+  "description": "Decision receipt stored with every gate decision and never changed afterwards: which model and thresholds decided, at which alpha, with which scores.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["model_id", "model_version", "calibration_version", "alpha", "tau0", "tau1", "s0", "s1", "g", "passed", "decided_at", "latency_ms", "audit_rate", "audit_seed"],
+  "properties": {
+    "model_id": { "type": "string", "minLength": 1 },
+    "model_version": { "type": "string", "minLength": 1 },
+    "calibration_version": { "type": "string", "minLength": 1 },
+    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
+    "tau0": { "description": "null when the combined guarantee is inactive at alpha.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "tau1": { "description": "null when the requests guarantee is inactive at alpha.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "s0": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "s1": { "$ref": "../common.schema.json#/$defs/Probability" },
+    "g": { "type": "number", "minimum": 0 },
+    "passed": { "type": "boolean" },
+    "decided_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "latency_ms": { "description": "Embedding plus gate time for this message.", "type": "number", "minimum": 0 },
+    "audit_rate": { "description": "Share of below-line messages sampled for audit (0.03 by default).", "$ref": "../common.schema.json#/$defs/Probability" },
+    "audit_seed": { "description": "Seed of the run's audit sampler, recorded so the sample can be redrawn.", "type": "integer", "minimum": 0 }
+  }
+}

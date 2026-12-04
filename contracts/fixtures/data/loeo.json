@@ -1,0 +1,916 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "preregistration_commit": "0000000",
+  "delta": 0.05,
+  "alphas": [0.02, 0.05, 0.1],
+  "lockbox_event": "synthetic_wildfire_2018",
+  "events": ["synthetic_hurricane_2017", "synthetic_earthquake_2016", "synthetic_flood_2018", "synthetic_cyclone_2019"],
+  "results": [
+    {
+      "method": "keyword",
+      "label": "B1 keyword rules",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.133967,
+      "fnr_ci_low": 0.125518,
+      "fnr_ci_high": 0.142767,
+      "read_share": 0.189454,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 6106,
+      "n_missed": 818,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 11,
+          "fnr": 0.144737,
+          "fnr_ci_low": 0.074529,
+          "fnr_ci_high": 0.244234,
+          "read_share": 0.148333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 183,
+          "fnr": 0.135556,
+          "fnr_ci_low": 0.117733,
+          "fnr_ci_high": 0.15498,
+          "read_share": 0.182444
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 4320,
+          "n_missed": 579,
+          "fnr": 0.134028,
+          "fnr_ci_low": 0.124003,
+          "fnr_ci_high": 0.14455,
+          "read_share": 0.1985
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 45,
+          "fnr": 0.125,
+          "fnr_ci_low": 0.092656,
+          "fnr_ci_high": 0.163665,
+          "read_share": 0.146333
+        }
+      ]
+    },
+    {
+      "method": "threshold_0_5",
+      "label": "B3 classifier, threshold 0.5",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.132329,
+      "fnr_ci_low": 0.123925,
+      "fnr_ci_high": 0.141086,
+      "read_share": 0.169645,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 6106,
+      "n_missed": 808,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 8,
+          "fnr": 0.105263,
+          "fnr_ci_low": 0.046554,
+          "fnr_ci_high": 0.196917,
+          "read_share": 0.14
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 146,
+          "fnr": 0.108148,
+          "fnr_ci_low": 0.092078,
+          "fnr_ci_high": 0.125946,
+          "read_share": 0.150889
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 4320,
+          "n_missed": 601,
+          "fnr": 0.13912,
+          "fnr_ci_low": 0.128931,
+          "fnr_ci_high": 0.1498,
+          "read_share": 0.181833
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 53,
+          "fnr": 0.147222,
+          "fnr_ci_low": 0.112264,
+          "fnr_ci_high": 0.188107,
+          "read_share": 0.134333
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "B4 Siaga",
+      "alpha": 0.02,
+      "target": "p0",
+      "fnr": 0.003919,
+      "fnr_ci_low": 0.001577,
+      "fnr_ci_high": 0.008059,
+      "read_share": 0.57127,
+      "n_events": 3,
+      "n_messages": 12600,
+      "n_positive": 1786,
+      "n_missed": 7,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.047379,
+          "read_share": 0.508333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 5,
+          "fnr": 0.003704,
+          "fnr_ci_low": 0.001204,
+          "fnr_ci_high": 0.008622,
+          "read_share": 0.580222
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 2,
+          "fnr": 0.005556,
+          "fnr_ci_low": 0.000674,
+          "fnr_ci_high": 0.019923,
+          "read_share": 0.557
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "B4 Siaga",
+      "alpha": 0.05,
+      "target": "p0",
+      "fnr": 0.023911,
+      "fnr_ci_low": 0.020226,
+      "fnr_ci_high": 0.02806,
+      "read_share": 0.325055,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 6106,
+      "n_missed": 146,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 1,
+          "fnr": 0.013158,
+          "fnr_ci_low": 0.000333,
+          "fnr_ci_high": 0.071144,
+          "read_share": 0.296667
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 11,
+          "fnr": 0.008148,
+          "fnr_ci_low": 0.004074,
+          "fnr_ci_high": 0.014532,
+          "read_share": 0.338556
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 4320,
+          "n_missed": 122,
+          "fnr": 0.028241,
+          "fnr_ci_low": 0.023506,
+          "fnr_ci_high": 0.033627,
+          "read_share": 0.323125
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 12,
+          "fnr": 0.033333,
+          "fnr_ci_low": 0.01734,
+          "fnr_ci_high": 0.057502,
+          "read_share": 0.305667
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "B4 Siaga",
+      "alpha": 0.1,
+      "target": "p0",
+      "fnr": 0.056993,
+      "fnr_ci_low": 0.051309,
+      "fnr_ci_high": 0.063105,
+      "read_share": 0.225137,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 6106,
+      "n_missed": 348,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 5,
+          "fnr": 0.065789,
+          "fnr_ci_low": 0.021705,
+          "fnr_ci_high": 0.14689,
+          "read_share": 0.196667
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 52,
+          "fnr": 0.038519,
+          "fnr_ci_low": 0.028899,
+          "fnr_ci_high": 0.050207,
+          "read_share": 0.203778
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 4320,
+          "n_missed": 263,
+          "fnr": 0.06088,
+          "fnr_ci_low": 0.053933,
+          "fnr_ci_high": 0.068428,
+          "read_share": 0.238708
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 28,
+          "fnr": 0.077778,
+          "fnr_ci_low": 0.052303,
+          "fnr_ci_high": 0.11045,
+          "read_share": 0.186333
+        }
+      ]
+    },
+    {
+      "method": "siaga_llm",
+      "label": "B4 Siaga + LLM promotion",
+      "alpha": 0.02,
+      "target": "p0",
+      "fnr": 0.0028,
+      "fnr_ci_low": 0.00091,
+      "fnr_ci_high": 0.006521,
+      "read_share": 0.578651,
+      "n_events": 3,
+      "n_messages": 12600,
+      "n_positive": 1786,
+      "n_missed": 5,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.047379,
+          "read_share": 0.518333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 4,
+          "fnr": 0.002963,
+          "fnr_ci_low": 0.000808,
+          "fnr_ci_high": 0.007569,
+          "read_share": 0.588
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 1,
+          "fnr": 0.002778,
+          "fnr_ci_low": 7e-05,
+          "fnr_ci_high": 0.015379,
+          "read_share": 0.562667
+        }
+      ]
+    },
+    {
+      "method": "siaga_llm",
+      "label": "B4 Siaga + LLM promotion",
+      "alpha": 0.05,
+      "target": "p0",
+      "fnr": 0.018834,
+      "fnr_ci_low": 0.015574,
+      "fnr_ci_high": 0.022564,
+      "read_share": 0.331448,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 6106,
+      "n_missed": 115,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.047379,
+          "read_share": 0.303333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 10,
+          "fnr": 0.007407,
+          "fnr_ci_low": 0.003558,
+          "fnr_ci_high": 0.01358,
+          "read_share": 0.344667
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 4320,
+          "n_missed": 95,
+          "fnr": 0.021991,
+          "fnr_ci_low": 0.017827,
+          "fnr_ci_high": 0.026817,
+          "read_share": 0.329542
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 10,
+          "fnr": 0.027778,
+          "fnr_ci_low": 0.013399,
+          "fnr_ci_high": 0.05049,
+          "read_share": 0.312667
+        }
+      ]
+    },
+    {
+      "method": "siaga_llm",
+      "label": "B4 Siaga + LLM promotion",
+      "alpha": 0.1,
+      "target": "p0",
+      "fnr": 0.043564,
+      "fnr_ci_low": 0.038581,
+      "fnr_ci_high": 0.048988,
+      "read_share": 0.231011,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 6106,
+      "n_missed": 266,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 76,
+          "n_missed": 4,
+          "fnr": 0.052632,
+          "fnr_ci_low": 0.014525,
+          "fnr_ci_high": 0.129309,
+          "read_share": 0.201667
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 1350,
+          "n_missed": 40,
+          "fnr": 0.02963,
+          "fnr_ci_low": 0.02125,
+          "fnr_ci_high": 0.04013,
+          "read_share": 0.208222
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 4320,
+          "n_missed": 201,
+          "fnr": 0.046528,
+          "fnr_ci_low": 0.04044,
+          "fnr_ci_high": 0.053238,
+          "read_share": 0.24525
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 360,
+          "n_missed": 21,
+          "fnr": 0.058333,
+          "fnr_ci_low": 0.036468,
+          "fnr_ci_high": 0.087789,
+          "read_share": 0.191333
+        }
+      ]
+    },
+    {
+      "method": "keyword",
+      "label": "B1 keyword rules",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.132454,
+      "fnr_ci_low": 0.118055,
+      "fnr_ci_high": 0.147914,
+      "read_share": 0.189454,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 2046,
+      "n_missed": 271,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 7,
+          "fnr": 0.194444,
+          "fnr_ci_low": 0.081944,
+          "fnr_ci_high": 0.360248,
+          "read_share": 0.148333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 58,
+          "fnr": 0.128889,
+          "fnr_ci_low": 0.099345,
+          "fnr_ci_high": 0.163413,
+          "read_share": 0.182444
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 1440,
+          "n_missed": 190,
+          "fnr": 0.131944,
+          "fnr_ci_low": 0.114882,
+          "fnr_ci_high": 0.150524,
+          "read_share": 0.1985
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 16,
+          "fnr": 0.133333,
+          "fnr_ci_low": 0.078173,
+          "fnr_ci_high": 0.207478,
+          "read_share": 0.146333
+        }
+      ]
+    },
+    {
+      "method": "threshold_0_5",
+      "label": "B3 classifier, threshold 0.5",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.087977,
+      "fnr_ci_low": 0.076055,
+      "fnr_ci_high": 0.101093,
+      "read_share": 0.169645,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 2046,
+      "n_missed": 180,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 1,
+          "fnr": 0.027778,
+          "fnr_ci_low": 0.000703,
+          "fnr_ci_high": 0.145289,
+          "read_share": 0.14
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 32,
+          "fnr": 0.071111,
+          "fnr_ci_low": 0.049145,
+          "fnr_ci_high": 0.098907,
+          "read_share": 0.150889
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 1440,
+          "n_missed": 134,
+          "fnr": 0.093056,
+          "fnr_ci_low": 0.078546,
+          "fnr_ci_high": 0.109249,
+          "read_share": 0.181833
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 13,
+          "fnr": 0.108333,
+          "fnr_ci_low": 0.058958,
+          "fnr_ci_high": 0.178127,
+          "read_share": 0.134333
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "B4 Siaga",
+      "alpha": 0.02,
+      "target": "requests",
+      "fnr": 0.0033,
+      "fnr_ci_low": 0.0004,
+      "fnr_ci_high": 0.011871,
+      "read_share": 0.57127,
+      "n_events": 3,
+      "n_messages": 12600,
+      "n_positive": 606,
+      "n_missed": 2,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.097394,
+          "read_share": 0.508333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 2,
+          "fnr": 0.004444,
+          "fnr_ci_low": 0.000539,
+          "fnr_ci_high": 0.015962,
+          "read_share": 0.580222
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.030273,
+          "read_share": 0.557
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "B4 Siaga",
+      "alpha": 0.05,
+      "target": "requests",
+      "fnr": 0.013685,
+      "fnr_ci_low": 0.009112,
+      "fnr_ci_high": 0.019719,
+      "read_share": 0.325055,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 2046,
+      "n_missed": 28,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 1,
+          "fnr": 0.027778,
+          "fnr_ci_low": 0.000703,
+          "fnr_ci_high": 0.145289,
+          "read_share": 0.296667
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 2,
+          "fnr": 0.004444,
+          "fnr_ci_low": 0.000539,
+          "fnr_ci_high": 0.015962,
+          "read_share": 0.338556
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 1440,
+          "n_missed": 24,
+          "fnr": 0.016667,
+          "fnr_ci_low": 0.010707,
+          "fnr_ci_high": 0.024698,
+          "read_share": 0.323125
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 1,
+          "fnr": 0.008333,
+          "fnr_ci_low": 0.000211,
+          "fnr_ci_high": 0.045556,
+          "read_share": 0.305667
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "B4 Siaga",
+      "alpha": 0.1,
+      "target": "requests",
+      "fnr": 0.040078,
+      "fnr_ci_low": 0.032,
+      "fnr_ci_high": 0.049506,
+      "read_share": 0.225137,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 2046,
+      "n_missed": 82,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 1,
+          "fnr": 0.027778,
+          "fnr_ci_low": 0.000703,
+          "fnr_ci_high": 0.145289,
+          "read_share": 0.196667
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 12,
+          "fnr": 0.026667,
+          "fnr_ci_low": 0.013853,
+          "fnr_ci_high": 0.046118,
+          "read_share": 0.203778
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 1440,
+          "n_missed": 63,
+          "fnr": 0.04375,
+          "fnr_ci_low": 0.03378,
+          "fnr_ci_high": 0.055631,
+          "read_share": 0.238708
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 6,
+          "fnr": 0.05,
+          "fnr_ci_low": 0.018568,
+          "fnr_ci_high": 0.105654,
+          "read_share": 0.186333
+        }
+      ]
+    },
+    {
+      "method": "siaga_llm",
+      "label": "B4 Siaga + LLM promotion",
+      "alpha": 0.02,
+      "target": "requests",
+      "fnr": 0.0033,
+      "fnr_ci_low": 0.0004,
+      "fnr_ci_high": 0.011871,
+      "read_share": 0.578651,
+      "n_events": 3,
+      "n_messages": 12600,
+      "n_positive": 606,
+      "n_missed": 2,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.097394,
+          "read_share": 0.518333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 2,
+          "fnr": 0.004444,
+          "fnr_ci_low": 0.000539,
+          "fnr_ci_high": 0.015962,
+          "read_share": 0.588
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.030273,
+          "read_share": 0.562667
+        }
+      ]
+    },
+    {
+      "method": "siaga_llm",
+      "label": "B4 Siaga + LLM promotion",
+      "alpha": 0.05,
+      "target": "requests",
+      "fnr": 0.008309,
+      "fnr_ci_low": 0.004847,
+      "fnr_ci_high": 0.01327,
+      "read_share": 0.331448,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 2046,
+      "n_missed": 17,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.097394,
+          "read_share": 0.303333
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 2,
+          "fnr": 0.004444,
+          "fnr_ci_low": 0.000539,
+          "fnr_ci_high": 0.015962,
+          "read_share": 0.344667
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 1440,
+          "n_missed": 14,
+          "fnr": 0.009722,
+          "fnr_ci_low": 0.005325,
+          "fnr_ci_high": 0.016258,
+          "read_share": 0.329542
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 1,
+          "fnr": 0.008333,
+          "fnr_ci_low": 0.000211,
+          "fnr_ci_high": 0.045556,
+          "read_share": 0.312667
+        }
+      ]
+    },
+    {
+      "method": "siaga_llm",
+      "label": "B4 Siaga + LLM promotion",
+      "alpha": 0.1,
+      "target": "requests",
+      "fnr": 0.029814,
+      "fnr_ci_low": 0.022881,
+      "fnr_ci_high": 0.038135,
+      "read_share": 0.231011,
+      "n_events": 4,
+      "n_messages": 36600,
+      "n_positive": 2046,
+      "n_missed": 61,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "synthetic_hurricane_2017",
+          "n_messages": 600,
+          "n_positive": 36,
+          "n_missed": 1,
+          "fnr": 0.027778,
+          "fnr_ci_low": 0.000703,
+          "fnr_ci_high": 0.145289,
+          "read_share": 0.201667
+        },
+        {
+          "event": "synthetic_earthquake_2016",
+          "n_messages": 9000,
+          "n_positive": 450,
+          "n_missed": 10,
+          "fnr": 0.022222,
+          "fnr_ci_low": 0.010707,
+          "fnr_ci_high": 0.040487,
+          "read_share": 0.208222
+        },
+        {
+          "event": "synthetic_flood_2018",
+          "n_messages": 24000,
+          "n_positive": 1440,
+          "n_missed": 46,
+          "fnr": 0.031944,
+          "fnr_ci_low": 0.02348,
+          "fnr_ci_high": 0.042381,
+          "read_share": 0.24525
+        },
+        {
+          "event": "synthetic_cyclone_2019",
+          "n_messages": 3000,
+          "n_positive": 120,
+          "n_missed": 4,
+          "fnr": 0.033333,
+          "fnr_ci_low": 0.009156,
+          "fnr_ci_high": 0.083149,
+          "read_share": 0.191333
+        }
+      ]
+    },
+    {
+      "method": "llm_only",
+      "label": "B2 LLM only (500-message sample)",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.060241,
+      "fnr_ci_low": 0.019847,
+      "fnr_ci_high": 0.135008,
+      "read_share": 0.196,
+      "n_events": 4,
+      "n_messages": 500,
+      "n_positive": 83,
+      "n_missed": 5,
+      "violations": null,
+      "per_event": []
+    },
+    {
+      "method": "llm_only",
+      "label": "B2 LLM only (500-message sample)",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.09375,
+      "fnr_ci_low": 0.019767,
+      "fnr_ci_high": 0.250227,
+      "read_share": 0.196,
+      "n_events": 4,
+      "n_messages": 500,
+      "n_positive": 32,
+      "n_missed": 3,
+      "violations": null,
+      "per_event": []
+    }
+  ]
+}

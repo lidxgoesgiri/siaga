@@ -1,0 +1,12 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/try-message-accepted.schema.json",
+  "description": "POST /v1/runs/{run_id}/messages 202 responses.",
+  "examples": [
+    {
+      "id": "01a2456e-8285-7000-8000-00000000232a"
+    }
+  ]
+}

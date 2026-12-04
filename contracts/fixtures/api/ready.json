@@ -1,0 +1,23 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/ready.schema.json",
+  "description": "GET /readyz responses (200 and 503).",
+  "examples": [
+    {
+      "status": "ready",
+      "checks": {
+        "database": "ok",
+        "model": "ok"
+      }
+    },
+    {
+      "status": "not_ready",
+      "checks": {
+        "database": "fail",
+        "model": "ok"
+      }
+    }
+  ]
+}

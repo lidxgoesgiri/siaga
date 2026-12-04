@@ -1,0 +1,34 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/ingest-request.schema.json",
+  "description": "POST /v1/messages bodies.",
+  "examples": [
+    {
+      "run_id": "01a2456e-824e-7000-8000-000000000001",
+      "source": "webhook",
+      "external_id": "msg-0001",
+      "text": "Water rising fast on Elm St, Dickinson. 3 people on the roof",
+      "sent_at": "2026-12-05T09:00:00.000Z"
+    },
+    {
+      "messages": [
+        {
+          "run_id": "01a2456e-824e-7000-8000-000000000001",
+          "source": "webhook",
+          "external_id": "msg-0001",
+          "text": "Water rising fast on Elm St, Dickinson. 3 people on the roof",
+          "sent_at": "2026-12-05T09:00:00.000Z"
+        },
+        {
+          "run_id": "01a2456e-824e-7000-8000-000000000001",
+          "source": "webhook",
+          "external_id": "msg-0002",
+          "text": "Shelter at the Katy high school is full",
+          "sent_at": "2026-12-05T09:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}

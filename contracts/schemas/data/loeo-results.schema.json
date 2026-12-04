@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/data/loeo-results.schema.json",
+  "title": "LoeoResults",
+  "description": "eval/results/loeo.json: leave-one-event-out results over the non-lockbox events for every method, with 95% Clopper-Pearson intervals. Written by the eval scripts; the landing and the README tables read it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commit", "generated_at", "fixture", "preregistration_commit", "delta", "alphas", "lockbox_event", "events", "results"],
+  "properties": {
+    "commit": { "$ref": "../common.schema.json#/$defs/CommitSha" },
+    "generated_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "fixture": { "type": "boolean" },
+    "preregistration_commit": {
+      "description": "Commit that added eval/PREREGISTRATION.md; it must precede the first full evaluation run.",
+      "$ref": "../common.schema.json#/$defs/CommitSha"
+    },
+    "delta": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+    "alphas": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/Alpha" }
+    },
+    "lockbox_event": {
+      "description": "Held out of every run here; opened once at the end.",
+      "$ref": "../common.schema.json#/$defs/EventId"
+    },
+    "events": {
+      "description": "The events evaluated, each held out once.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/EventId" }
+    },
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/LoeoResult" }
+    }
+  },
+  "$defs": {
+    "LoeoResult": {
+      "title": "LoeoResult",
+      "description": "One method at one alpha (alpha is null for methods without one) for one target set of positives, pooled over the held-out events.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "label", "alpha", "target", "fnr", "fnr_ci_low", "fnr_ci_high", "read_share", "n_events", "n_messages", "n_positive", "n_missed", "violations", "per_event"],
+      "properties": {
+        "method": {
+          "description": "Machine name. Known values: keyword (B1), llm_only (B2), threshold_0_5 (B3), siaga (B4 without LLM promotion), siaga_llm (B4 with promotion).",
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "label": { "description": "Display name.", "type": "string", "minLength": 1 },
+        "alpha": { "oneOf": [{ "$ref": "../common.schema.json#/$defs/Alpha" }, { "type": "null" }] },
+        "target": {
+          "description": "Positives the miss rate is measured on: p0 = the three P0 classes, requests = requests_or_urgent_needs.",
+          "type": "string",
+          "enum": ["p0", "requests"]
+        },
+        "fnr": { "$ref": "#/$defs/NullableRate" },
+        "fnr_ci_low": { "$ref": "#/$defs/NullableRate" },
+        "fnr_ci_high": { "$ref": "#/$defs/NullableRate" },
+        "read_share": { "description": "Share of messages sent to people.", "$ref": "../common.schema.json#/$defs/Probability" },
+        "n_events": { "type": "integer", "minimum": 1 },
+        "n_messages": { "type": "integer", "minimum": 1 },
+        "n_positive": { "type": "integer", "minimum": 0 },
+        "n_missed": { "type": "integer", "minimum": 0 },
+        "violations": {
+          "description": "Events whose own miss rate exceeds alpha; null when alpha is null.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "per_event": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/LoeoEventResult" }
+        }
+      }
+    },
+    "LoeoEventResult": {
+      "title": "LoeoEventResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "n_messages", "n_positive", "n_missed", "fnr", "fnr_ci_low", "fnr_ci_high", "read_share"],
+      "properties": {
+        "event": { "$ref": "../common.schema.json#/$defs/EventId" },
+        "n_messages": { "type": "integer", "minimum": 1 },
+        "n_positive": { "type": "integer", "minimum": 0 },
+        "n_missed": { "type": "integer", "minimum": 0 },
+        "fnr": { "$ref": "#/$defs/NullableRate" },
+        "fnr_ci_low": { "$ref": "#/$defs/NullableRate" },
+        "fnr_ci_high": { "$ref": "#/$defs/NullableRate" },
+        "read_share": { "$ref": "../common.schema.json#/$defs/Probability" }
+      }
+    },
+    "NullableRate": {
+      "title": "NullableRate",
+      "description": "A rate in [0, 1], or null when there are no positives to measure it on.",
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

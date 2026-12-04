@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/error.schema.json",
+  "title": "ApiError",
+  "description": "The one error format of the API. 429 and 503 responses also send a Retry-After header; retry_after_s repeats it in the body so a cross-origin client can read it without exposed headers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "request_id", "retry_after_s"],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "bad_request",
+        "unauthorized",
+        "not_found",
+        "conflict",
+        "payload_too_large",
+        "unprocessable",
+        "rate_limited",
+        "too_many_runs",
+        "unavailable",
+        "internal"
+      ]
+    },
+    "message": { "description": "Plain-English explanation; never contains secrets or stack traces.", "type": "string", "minLength": 1 },
+    "request_id": { "description": "Also sent as the x-request-id header and written to the logs.", "type": "string", "minLength": 1 },
+    "retry_after_s": { "type": ["integer", "null"], "minimum": 0 }
+  }
+}

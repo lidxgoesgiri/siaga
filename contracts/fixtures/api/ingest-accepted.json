@@ -1,0 +1,19 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/ingest-accepted.schema.json",
+  "description": "POST /v1/messages 202 responses.",
+  "examples": [
+    {
+      "accepted": 1,
+      "duplicates": 0,
+      "ids": ["01a2456e-8285-7000-8000-000000002328"]
+    },
+    {
+      "accepted": 1,
+      "duplicates": 1,
+      "ids": ["01a2456e-8285-7000-8000-000000002329", "01a2456e-8285-7000-8000-000000002329"]
+    }
+  ]
+}

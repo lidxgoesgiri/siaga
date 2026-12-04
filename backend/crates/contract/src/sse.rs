@@ -1,0 +1,363 @@
+//! `contracts/schemas/sse/`: the events of `GET /v1/runs/{run_id}/stream` (see `contracts/asyncapi.yaml`).
+//!
+//! On the wire each event is an SSE frame `id: <n>`, `event: <name>`, `data: <payload JSON>`. A recorded
+//! run (`*.ndjson`) stores the same frame as one JSON line: [`SseEnvelope`].
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::common::{Alpha, ClassCounts, HumaidClass, Origin, Probability, Timestamp};
+use crate::shared::{Card, Extraction, ExtractionStatus, GuaranteeState, Need, Receipt, Urgency};
+
+/// `action.applied`: an operator acted on a card.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActionApplied {
+    pub id: Uuid,
+    pub message_id: Uuid,
+    pub action: ActionKind,
+    /// Set for `assign`, null otherwise.
+    pub role: Option<DemoRole>,
+    /// Set for `wrong_class` (the class the operator chose), null otherwise.
+    pub class: Option<HumaidClass>,
+    pub at: Timestamp,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionKind {
+    Acknowledge,
+    Assign,
+    WrongClass,
+}
+
+/// Demo teams a card can be assigned to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DemoRole {
+    Sar,
+    Medical,
+    Logistics,
+}
+
+/// `run.state`: playback status changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunState {
+    pub status: RunStatus,
+    /// Replay speed as a multiple of event time, 1 to 600.
+    pub speed: f64,
+    pub progress: Probability,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunStatus {
+    Playing,
+    Paused,
+    Stopped,
+}
+
+/// `queue.snapshot`: the full queue, sent on connect and after an alpha change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueSnapshot {
+    pub alpha: Alpha,
+    /// Cards above the line plus promoted cards, highest g first.
+    pub cards: Vec<Card>,
+    /// Cards drawn for the audit sample from below the line.
+    pub audit: Vec<Card>,
+    /// Counts of everything below the line.
+    pub summary: QueueSummary,
+    pub decided: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueSummary {
+    pub total: u64,
+    pub by_class: ClassCounts,
+}
+
+/// `message.decided`: the gate scored a message.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessageDecided {
+    pub id: Uuid,
+    pub text: String,
+    pub t: f64,
+    pub received_at: Timestamp,
+    pub s0: Probability,
+    pub s1: Probability,
+    pub g: f64,
+    pub passed: bool,
+    pub class: HumaidClass,
+    pub origin: Origin,
+    pub audit: bool,
+    pub receipt: Receipt,
+}
+
+/// `extraction.done`: the LLM extraction for a message finished (or failed).
+///
+/// The schema repeats the [`Extraction`] fields next to `id` and `promoted`;
+/// [`ExtractionDone::new`] and [`ExtractionDone::extraction`] convert between the two.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtractionDone {
+    pub id: Uuid,
+    pub status: ExtractionStatus,
+    pub needs: Vec<Need>,
+    pub location: Option<String>,
+    pub people: Option<u64>,
+    pub urgency: Option<Urgency>,
+    pub contact: Option<bool>,
+    pub summary: Option<String>,
+    pub origin: Origin,
+    pub model: Option<String>,
+    /// The extraction moved this message from below the line into the queue.
+    pub promoted: bool,
+}
+
+impl ExtractionDone {
+    pub fn new(id: Uuid, extraction: Extraction, promoted: bool) -> Self {
+        let Extraction {
+            status,
+            needs,
+            location,
+            people,
+            urgency,
+            contact,
+            summary,
+            origin,
+            model,
+        } = extraction;
+        Self {
+            id,
+            status,
+            needs,
+            location,
+            people,
+            urgency,
+            contact,
+            summary,
+            origin,
+            model,
+            promoted,
+        }
+    }
+
+    pub fn extraction(&self) -> Extraction {
+        Extraction {
+            status: self.status,
+            needs: self.needs.clone(),
+            location: self.location.clone(),
+            people: self.people,
+            urgency: self.urgency,
+            contact: self.contact,
+            summary: self.summary.clone(),
+            origin: self.origin,
+            model: self.model.clone(),
+        }
+    }
+}
+
+/// `incident.upserted`: a cluster of nearby urgent messages was created or grew.
+/// Also the item type of `GET /v1/runs/{run_id}/incidents`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Incident {
+    pub id: Uuid,
+    pub lat: f64,
+    pub lon: f64,
+    pub place: Option<String>,
+    pub count: u64,
+    pub priority: IncidentPriority,
+    pub open_urgent: u64,
+    pub message_ids: Vec<Uuid>,
+    pub first_at: Timestamp,
+    pub last_at: Timestamp,
+}
+
+/// Payload of `incident.upserted`.
+pub type IncidentUpserted = Incident;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IncidentPriority {
+    Urgent,
+    Normal,
+}
+
+/// `guarantee.updated`: the guarantee panel changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuaranteeUpdated {
+    pub alpha: Alpha,
+    pub delta: f64,
+    /// The s0 guarantee, then the s1 guarantee.
+    pub guarantees: [GuaranteeState; 2],
+    pub decided: u64,
+    pub queued: u64,
+    pub promoted: u64,
+    pub audited: u64,
+    /// Share of decided messages in the queue; null before the first decision.
+    pub read_share: Option<f64>,
+}
+
+/// `llm.state`: the extraction LLM went up or down.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LlmState {
+    pub mode: LlmMode,
+    pub breaker: Breaker,
+    /// Why the breaker is open; null while it is closed.
+    pub reason: Option<BreakerReason>,
+    pub quota_left: Option<u64>,
+    pub resets_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LlmMode {
+    On,
+    SimulatedDown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Breaker {
+    Closed,
+    Open,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BreakerReason {
+    Simulated,
+    Quota,
+    Errors,
+    Auth,
+}
+
+/// One stream event: its SSE `event` name and its `data` payload.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "event", content = "data")]
+pub enum SseEvent {
+    #[serde(rename = "run.state")]
+    RunState(RunState),
+    #[serde(rename = "queue.snapshot")]
+    QueueSnapshot(QueueSnapshot),
+    #[serde(rename = "message.decided")]
+    MessageDecided(MessageDecided),
+    #[serde(rename = "extraction.done")]
+    ExtractionDone(ExtractionDone),
+    #[serde(rename = "incident.upserted")]
+    IncidentUpserted(Incident),
+    #[serde(rename = "guarantee.updated")]
+    GuaranteeUpdated(GuaranteeUpdated),
+    #[serde(rename = "llm.state")]
+    LlmState(LlmState),
+    #[serde(rename = "action.applied")]
+    ActionApplied(ActionApplied),
+}
+
+impl SseEvent {
+    /// Every event name, in the order of `sse/envelope.schema.json`.
+    pub const NAMES: [&'static str; 8] = [
+        "run.state",
+        "queue.snapshot",
+        "message.decided",
+        "extraction.done",
+        "incident.upserted",
+        "guarantee.updated",
+        "llm.state",
+        "action.applied",
+    ];
+
+    /// The SSE `event:` field.
+    pub fn name(&self) -> &'static str {
+        match self {
+            SseEvent::RunState(_) => "run.state",
+            SseEvent::QueueSnapshot(_) => "queue.snapshot",
+            SseEvent::MessageDecided(_) => "message.decided",
+            SseEvent::ExtractionDone(_) => "extraction.done",
+            SseEvent::IncidentUpserted(_) => "incident.upserted",
+            SseEvent::GuaranteeUpdated(_) => "guarantee.updated",
+            SseEvent::LlmState(_) => "llm.state",
+            SseEvent::ActionApplied(_) => "action.applied",
+        }
+    }
+
+    /// The SSE `data:` field: the payload as one line of JSON.
+    pub fn data_json(&self) -> serde_json::Result<String> {
+        match self {
+            SseEvent::RunState(p) => serde_json::to_string(p),
+            SseEvent::QueueSnapshot(p) => serde_json::to_string(p),
+            SseEvent::MessageDecided(p) => serde_json::to_string(p),
+            SseEvent::ExtractionDone(p) => serde_json::to_string(p),
+            SseEvent::IncidentUpserted(p) => serde_json::to_string(p),
+            SseEvent::GuaranteeUpdated(p) => serde_json::to_string(p),
+            SseEvent::LlmState(p) => serde_json::to_string(p),
+            SseEvent::ActionApplied(p) => serde_json::to_string(p),
+        }
+    }
+}
+
+/// One stream event with its sequence number: a line of a recorded run (`sse/envelope`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SseEnvelope {
+    /// The SSE `id:` field; increases by one per event within a run.
+    pub id: u64,
+    #[serde(flatten)]
+    pub event: SseEvent,
+    /// Milliseconds since the recording started; only present in recordings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_ms: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn envelope_round_trips_with_flattened_event() {
+        let line = r#"{"id":3,"event":"run.state","data":{"status":"paused","speed":60,"progress":0.25},"at_ms":1500}"#;
+        let envelope: SseEnvelope = serde_json::from_str(line).expect("parse envelope");
+        assert_eq!(envelope.id, 3);
+        assert_eq!(envelope.event.name(), "run.state");
+        assert_eq!(envelope.at_ms, Some(1500.0));
+        let SseEvent::RunState(state) = &envelope.event else {
+            panic!("expected run.state, got {}", envelope.event.name());
+        };
+        assert_eq!(state.status, RunStatus::Paused);
+        assert_eq!(
+            envelope.event.data_json().expect("data"),
+            r#"{"status":"paused","speed":60.0,"progress":0.25}"#
+        );
+
+        let back: serde_json::Value = serde_json::to_value(&envelope).expect("serialise");
+        let original: serde_json::Value = serde_json::from_str(line).expect("parse value");
+        assert_eq!(back["event"], original["event"]);
+        assert_eq!(back["data"]["status"], original["data"]["status"]);
+    }
+
+    #[test]
+    fn envelope_rejects_a_payload_of_the_wrong_event() {
+        let line = r#"{"id":1,"event":"llm.state","data":{"status":"paused","speed":60,"progress":0.25}}"#;
+        assert!(serde_json::from_str::<SseEnvelope>(line).is_err());
+    }
+
+    #[test]
+    fn names_match_serde() {
+        let state = SseEvent::LlmState(LlmState {
+            mode: LlmMode::SimulatedDown,
+            breaker: Breaker::Open,
+            reason: Some(BreakerReason::Simulated),
+            quota_left: None,
+            resets_at: None,
+        });
+        let value = serde_json::to_value(&state).expect("serialise");
+        assert_eq!(value["event"], state.name());
+        assert!(SseEvent::NAMES.contains(&state.name()));
+    }
+}

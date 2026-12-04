@@ -1,0 +1,4811 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "event": "synthetic_hurricane_2017",
+  "event_name": "Synthetic Hurricane",
+  "model_id": "loeo-synthetic_hurricane_2017",
+  "start_at": "2017-09-01T02:00:45.553Z",
+  "messages": [
+    {
+      "id": "903437440604607302",
+      "text": "Boil water notice issued for Beaumont until further notice",
+      "t": 0.0,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903438395421841216",
+      "text": "Radar shows another band moving into Rockport tonight",
+      "t": 227.646,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903438772664526251",
+      "text": "Boil water notice issued for Pearland until further notice",
+      "t": 317.587,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903438997205731544",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 371.122,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903439221998598280",
+      "text": "Do not drive through flooded roads in Rockport. Turn around",
+      "t": 424.717,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903439235477041962",
+      "text": "The bridge on Bayou Dr in Baytown washed out",
+      "t": 427.931,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903439731788180682",
+      "text": "Stay safe Rockport, we are with you",
+      "t": 546.26,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903440117588309625",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 638.242,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903440137836294042",
+      "text": "Do not drive through flooded roads in Victoria. Turn around",
+      "t": 643.07,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903440151338613827",
+      "text": "Mandatory evacuation ordered for League City south of Pine Rd",
+      "t": 646.289,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903440330249868739",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 688.945,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903441546975318645",
+      "text": "Schools in Galveston closed until Monday",
+      "t": 979.035,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903441995686885337",
+      "text": "Hundreds of people sleeping in shelters across League City tonight",
+      "t": 1086.016,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903442115798335733",
+      "text": "Live updates on the storm from League City",
+      "t": 1114.653,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903442498776923830",
+      "text": "Radar shows another band moving into Conroe tonight",
+      "t": 1205.962,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903442573528098301",
+      "text": "Schools in Victoria closed until Monday",
+      "t": 1223.784,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903442759376407140",
+      "text": "Do not drive through flooded roads in Baytown. Turn around",
+      "t": 1268.094,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903442946452086472",
+      "text": "Radar shows another band moving into Dickinson tonight",
+      "t": 1312.696,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903443529970984944",
+      "text": "Rockport water plant offline after the storm",
+      "t": 1451.818,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903443920199674208",
+      "text": "The bridge on Elm St in Friendswood washed out",
+      "t": 1544.855,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903445653174887339",
+      "text": "Praying for everyone in Beaumont tonight",
+      "t": 1958.029,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903446314765461929",
+      "text": "Praying for everyone in Rockport tonight",
+      "t": 2115.764,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903446538429494355",
+      "text": "3 people injured after a wall collapsed on Oak Ave in Galveston",
+      "t": 2169.09,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903446983221138801",
+      "text": "Boil water notice issued for Rockport until further notice",
+      "t": 2275.137,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903446996523514779",
+      "text": "This weather is wild lol",
+      "t": 2278.308,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903447595893532995",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 2421.209,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903448422526810657",
+      "text": "Schools in Pearland closed until Monday",
+      "t": 2618.294,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903448437051514201",
+      "text": "This weather is wild lol",
+      "t": 2621.757,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903449144952640937",
+      "text": "The bridge on Harbor Blvd in Baytown washed out",
+      "t": 2790.534,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903449414161661210",
+      "text": "Boil water notice issued for Baytown until further notice",
+      "t": 2854.718,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903449752890691909",
+      "text": "Radar shows another band moving into League City tonight",
+      "t": 2935.477,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903450295981389899",
+      "text": "Stay indoors in Pearland, more storm warnings tonight",
+      "t": 3064.96,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903452169024635610",
+      "text": "Volunteers with boats meeting at Cedar Ln in Katy at 7 AM",
+      "t": 3511.529,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903453163720649220",
+      "text": "Stay safe Beaumont, we are with you",
+      "t": 3748.683,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903453432219235451",
+      "text": "Stay indoors in Conroe, more storm warnings tonight",
+      "t": 3812.698,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903453915835453911",
+      "text": "Stay indoors in Galveston, more storm warnings tonight",
+      "t": 3928.001,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903454001919321975",
+      "text": "Heartbreaking images from Baytown. Sending love",
+      "t": 3948.525,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903454139347824834",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 3981.29,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903454485996312732",
+      "text": "This weather is wild lol",
+      "t": 4063.938,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903455009999516967",
+      "text": "Donate to the Rockport food bank, they need help",
+      "t": 4188.87,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903455113322087860",
+      "text": "Volunteers with boats meeting at Market St in Katy at 7 AM",
+      "t": 4213.504,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903455151459954827",
+      "text": "Please send a boat to Pine Rd, Beaumont. Elderly couple trapped, call [phone]",
+      "t": 4222.597,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903455344821492524",
+      "text": "Officials confirm 2 deaths in Friendswood after the storm",
+      "t": 4268.698,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903455755548028761",
+      "text": "Looking for my brother, last seen near Market St in Beaumont. Please share",
+      "t": 4366.622,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903455974271628342",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 4418.77,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903456477852878247",
+      "text": "Donate to the Beaumont food bank, they need help",
+      "t": 4538.833,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903456581288108264",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 4563.494,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903456596730385743",
+      "text": "Stay indoors in League City, more storm warnings tonight",
+      "t": 4567.176,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903456710169938162",
+      "text": "Our church in Rockport is collecting blankets and diapers",
+      "t": 4594.222,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903457346789075093",
+      "text": "Our church in Baytown is collecting blankets and diapers",
+      "t": 4746.004,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903458268004979618",
+      "text": "Donate to the Rockport food bank, they need help",
+      "t": 4965.639,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903458525367411444",
+      "text": "The bridge on 5th St in Galveston washed out",
+      "t": 5026.999,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903458949532894599",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 5128.128,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903459151296021787",
+      "text": "This weather is wild lol",
+      "t": 5176.232,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903459343937850476",
+      "text": "The bridge on Elm St in League City washed out",
+      "t": 5222.161,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903459513773130571",
+      "text": "Volunteers with boats meeting at Lakeview Dr in Rockport at 7 AM",
+      "t": 5262.653,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903460572130127068",
+      "text": "4 people injured after a wall collapsed on Park Pl in Victoria",
+      "t": 5514.985,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903461219765095215",
+      "text": "Need rescue at Main St in Galveston, water is up to the second floor. 7 people including kids",
+      "t": 5669.393,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903461565776975498",
+      "text": "Radar shows another band moving into Port Arthur tonight",
+      "t": 5751.889,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903461650840928743",
+      "text": "Missing: 72-year-old woman from Katy, contact [phone]",
+      "t": 5772.17,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903462374220524476",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 5944.637,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903462773095366798",
+      "text": "My neighbor was hurt by falling debris on Park Pl, ambulances cannot reach Pasadena",
+      "t": 6039.736,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903463751473863023",
+      "text": "Stay safe Houston, we are with you",
+      "t": 6273.0,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903464033348808470",
+      "text": "7 people injured after a wall collapsed on Main St in Houston",
+      "t": 6340.204,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903464956758995436",
+      "text": "Our church in Conroe is collecting blankets and diapers",
+      "t": 6560.362,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903465961903576540",
+      "text": "Families from Beaumont moved to the convention center shelter",
+      "t": 6800.007,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903466245551451241",
+      "text": "Missing: 72-year-old woman from Baytown, contact [phone]",
+      "t": 6867.634,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903467149921056009",
+      "text": "Stay safe Beaumont, we are with you",
+      "t": 7083.253,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903467643227218170",
+      "text": "Volunteers with boats meeting at Bayou Dr in Conroe at 7 AM",
+      "t": 7200.866,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903467923095082207",
+      "text": "Power out across Victoria, thousands without electricity",
+      "t": 7267.592,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903468729340196910",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 7459.815,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903468996558477443",
+      "text": "Do not drive through flooded roads in Beaumont. Turn around",
+      "t": 7523.525,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903469007153600036",
+      "text": "Heartbreaking images from Galveston. Sending love",
+      "t": 7526.051,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903469042105288382",
+      "text": "Stay indoors in Katy, more storm warnings tonight",
+      "t": 7534.384,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903469461552236496",
+      "text": "Our church in Galveston is collecting blankets and diapers",
+      "t": 7634.388,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903469855981885948",
+      "text": "Live updates on the storm from Friendswood",
+      "t": 7728.428,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903470278190533762",
+      "text": "Stuck on the roof at Cedar Ln League City, 4 of us, please help",
+      "t": 7829.09,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903470393498049360",
+      "text": "The bridge on 5th St in Pasadena washed out",
+      "t": 7856.582,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903470725544991212",
+      "text": "Schools in Port Arthur closed until Monday",
+      "t": 7935.748,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903470984936760535",
+      "text": "Families from Pasadena moved to the convention center shelter",
+      "t": 7997.592,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903472293931273466",
+      "text": "Stay indoors in Beaumont, more storm warnings tonight",
+      "t": 8309.68,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903472586953315489",
+      "text": "Missing: 72-year-old woman from Conroe, contact [phone]",
+      "t": 8379.542,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903472734316571441",
+      "text": "Boil water notice issued for Port Arthur until further notice",
+      "t": 8414.676,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903472766441626279",
+      "text": "Stay safe Conroe, we are with you",
+      "t": 8422.335,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903473039321892194",
+      "text": "Volunteers with boats meeting at Mill Rd in Katy at 7 AM",
+      "t": 8487.395,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903473093517645655",
+      "text": "Heartbreaking images from Pasadena. Sending love",
+      "t": 8500.316,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903473450950242955",
+      "text": "Radar shows another band moving into Port Arthur tonight",
+      "t": 8585.535,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903473785616727518",
+      "text": "Heartbreaking images from Rockport. Sending love",
+      "t": 8665.326,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903474778843966269",
+      "text": "Need rescue at Harbor Blvd in Friendswood, water is up to the second floor. 5 people including kids",
+      "t": 8902.13,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903475330852482135",
+      "text": "Power out across Beaumont, thousands without electricity",
+      "t": 9033.739,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903475463604458814",
+      "text": "Do not drive through flooded roads in Pasadena. Turn around",
+      "t": 9065.389,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903475648654726453",
+      "text": "Schools in Rockport closed until Monday",
+      "t": 9109.509,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903476299533675325",
+      "text": "Volunteers with boats meeting at Market St in Katy at 7 AM",
+      "t": 9264.69,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903476593174137681",
+      "text": "Any boats near Pine Rd? Family of 7 trapped in the attic in Victoria",
+      "t": 9334.7,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903476796668437575",
+      "text": "Volunteers with boats meeting at Pine Rd in Galveston at 7 AM",
+      "t": 9383.216,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903477196519743838",
+      "text": "Houston water plant offline after the storm",
+      "t": 9478.548,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903477458029272235",
+      "text": "Live updates on the storm from Katy",
+      "t": 9540.897,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903477561259038149",
+      "text": "Volunteers with boats meeting at Park Pl in Port Arthur at 7 AM",
+      "t": 9565.509,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903478544391550243",
+      "text": "Stay indoors in League City, more storm warnings tonight",
+      "t": 9799.906,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903478883488299127",
+      "text": "Stay safe League City, we are with you",
+      "t": 9880.753,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903478955171157766",
+      "text": "Radar shows another band moving into Rockport tonight",
+      "t": 9897.844,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903478963915239084",
+      "text": "Schools in League City closed until Monday",
+      "t": 9899.928,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903479235787487478",
+      "text": "Stay indoors in Houston, more storm warnings tonight",
+      "t": 9964.748,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903480037600242237",
+      "text": "Do not drive through flooded roads in Victoria. Turn around",
+      "t": 10155.915,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903480224825344941",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 10200.553,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903480647686547489",
+      "text": "Conroe water plant offline after the storm",
+      "t": 10301.371,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903480831468163703",
+      "text": "This weather is wild lol",
+      "t": 10345.188,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903480879963431439",
+      "text": "Live updates on the storm from Pearland",
+      "t": 10356.75,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903481139968760417",
+      "text": "Donate to the Friendswood food bank, they need help",
+      "t": 10418.74,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903481802630860747",
+      "text": "This weather is wild lol",
+      "t": 10576.731,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903481862424351903",
+      "text": "Volunteers with boats meeting at Main St in Conroe at 7 AM",
+      "t": 10590.987,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903482038046059030",
+      "text": "My neighbor was hurt by falling debris on Bayou Dr, ambulances cannot reach Conroe",
+      "t": 10632.858,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903483204720246961",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 10911.015,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903483880941082978",
+      "text": "Live updates on the storm from Rockport",
+      "t": 11072.239,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903484273092416414",
+      "text": "The bridge on Oak Ave in Galveston washed out",
+      "t": 11165.735,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903484707404019172",
+      "text": "Boil water notice issued for Dickinson until further notice",
+      "t": 11269.283,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903485343356000524",
+      "text": "This weather is wild lol",
+      "t": 11420.906,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903485681725179004",
+      "text": "Volunteers with boats meeting at Lakeview Dr in Friendswood at 7 AM",
+      "t": 11501.579,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903486764510953370",
+      "text": "Any boats near Harbor Blvd? Family of 4 trapped in the attic in Friendswood",
+      "t": 11759.735,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903486931551328812",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 11799.561,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903486997290778532",
+      "text": "The bridge on Harbor Blvd in Beaumont washed out",
+      "t": 11815.234,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903487592271410195",
+      "text": "Our church in Beaumont is collecting blankets and diapers",
+      "t": 11957.089,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903487890582081497",
+      "text": "Do not drive through flooded roads in Friendswood. Turn around",
+      "t": 12028.212,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903488032560900953",
+      "text": "3 people injured after a wall collapsed on Oak Ave in Katy",
+      "t": 12062.062,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903488047091316575",
+      "text": "Mandatory evacuation ordered for Baytown south of Oak Ave",
+      "t": 12065.526,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903488111675239561",
+      "text": "Schools in Baytown closed until Monday",
+      "t": 12080.924,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903488303119806583",
+      "text": "Live updates on the storm from Dickinson",
+      "t": 12126.568,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903488686514928729",
+      "text": "Power out across Houston, thousands without electricity",
+      "t": 12217.977,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903488856488796536",
+      "text": "Oxygen running low for my mother at Cedar Ln, Pearland, power is out. Please help [phone]",
+      "t": 12258.502,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903488958332630168",
+      "text": "The bridge on Lakeview Dr in Pasadena washed out",
+      "t": 12282.783,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903488973429777117",
+      "text": "Stay indoors in Beaumont, more storm warnings tonight",
+      "t": 12286.383,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903489099747307120",
+      "text": "Boil water notice issued for Victoria until further notice",
+      "t": 12316.499,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903489346023815227",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 12375.216,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903489395186963255",
+      "text": "Do not drive through flooded roads in Beaumont. Turn around",
+      "t": 12386.937,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903490184124790915",
+      "text": "Donate to the Port Arthur food bank, they need help",
+      "t": 12575.035,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903490306705662262",
+      "text": "Stay indoors in League City, more storm warnings tonight",
+      "t": 12604.26,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903491872744103735",
+      "text": "Any boats near Park Pl? Family of 7 trapped in the attic in League City",
+      "t": 12977.633,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903492211207870771",
+      "text": "Power out across League City, thousands without electricity",
+      "t": 13058.329,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903492903944259991",
+      "text": "This weather is wild lol",
+      "t": 13223.49,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903492966115194996",
+      "text": "Live updates on the storm from Pearland",
+      "t": 13238.313,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903493060433263941",
+      "text": "Families from Galveston moved to the convention center shelter",
+      "t": 13260.8,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903493360521690610",
+      "text": "The bridge on Park Pl in Conroe washed out",
+      "t": 13332.347,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903493362028450774",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 13332.706,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903493661525293716",
+      "text": "Donate to the Houston food bank, they need help",
+      "t": 13404.112,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903494084658975718",
+      "text": "Schools in Victoria closed until Monday",
+      "t": 13504.995,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903494265865739833",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 13548.198,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903494526479966812",
+      "text": "Volunteers with boats meeting at Bayou Dr in Pearland at 7 AM",
+      "t": 13610.333,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903494708093128744",
+      "text": "Mandatory evacuation ordered for Port Arthur south of Park Pl",
+      "t": 13653.633,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903494835079712380",
+      "text": "Praying for everyone in Victoria tonight",
+      "t": 13683.909,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903494969858907936",
+      "text": "Power out across Port Arthur, thousands without electricity",
+      "t": 13716.043,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903495270396924914",
+      "text": "Heartbreaking images from Katy. Sending love",
+      "t": 13787.697,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903495867345876424",
+      "text": "Victoria water plant offline after the storm",
+      "t": 13930.02,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903495911627574984",
+      "text": "Radar shows another band moving into Port Arthur tonight",
+      "t": 13940.578,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903495969700482725",
+      "text": "Families from Friendswood moved to the convention center shelter",
+      "t": 13954.423,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903496035445218463",
+      "text": "Stay indoors in Conroe, more storm warnings tonight",
+      "t": 13970.098,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903497466573284617",
+      "text": "Our church in Friendswood is collecting blankets and diapers",
+      "t": 14311.306,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903497842934580927",
+      "text": "Volunteers with boats meeting at Cedar Ln in Conroe at 7 AM",
+      "t": 14401.037,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903497846219582245",
+      "text": "Heartbreaking images from Pasadena. Sending love",
+      "t": 14401.82,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903498168860863900",
+      "text": "Stay indoors in Victoria, more storm warnings tonight",
+      "t": 14478.744,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903498781799035535",
+      "text": "Our church in Pasadena is collecting blankets and diapers",
+      "t": 14624.88,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903499402491745570",
+      "text": "Power out across Houston, thousands without electricity",
+      "t": 14772.865,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903500048247307947",
+      "text": "Volunteers with boats meeting at Pine Rd in Dickinson at 7 AM",
+      "t": 14926.825,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903500288424039293",
+      "text": "Stuck on the roof at 5th St Victoria, 5 of us, please help",
+      "t": 14984.087,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903500359576390670",
+      "text": "Stay safe League City, we are with you",
+      "t": 15001.051,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903500415877717764",
+      "text": "Hundreds of people sleeping in shelters across Galveston tonight",
+      "t": 15014.475,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903500612264749901",
+      "text": "Hundreds of people sleeping in shelters across Houston tonight",
+      "t": 15061.297,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903503351139594132",
+      "text": "Hundreds of people sleeping in shelters across Galveston tonight",
+      "t": 15714.296,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903504261167171934",
+      "text": "Stuck on the roof at Elm St Katy, 5 of us, please help",
+      "t": 15931.263,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903504280754075814",
+      "text": "Praying for everyone in Galveston tonight",
+      "t": 15935.933,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903504323347213868",
+      "text": "Live updates on the storm from Beaumont",
+      "t": 15946.088,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903505093230445188",
+      "text": "Mandatory evacuation ordered for Conroe south of Harbor Blvd",
+      "t": 16129.643,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903505154729140433",
+      "text": "Looking for my brother, last seen near Market St in Baytown. Please share",
+      "t": 16144.305,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903505683909178409",
+      "text": "Donate to the Beaumont food bank, they need help",
+      "t": 16270.471,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903506112477706597",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 16372.65,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903506343873623188",
+      "text": "Power out across Pasadena, thousands without electricity",
+      "t": 16427.819,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903506757726256593",
+      "text": "Radar shows another band moving into Galveston tonight",
+      "t": 16526.489,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903506926992414836",
+      "text": "Donate to the Port Arthur food bank, they need help",
+      "t": 16566.845,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903507034475674728",
+      "text": "Live updates on the storm from Baytown",
+      "t": 16592.471,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903507929800793534",
+      "text": "Donate to the Pasadena food bank, they need help",
+      "t": 16805.934,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903508027742076656",
+      "text": "Families from Katy moved to the convention center shelter",
+      "t": 16829.285,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903508957742935378",
+      "text": "Volunteers with boats meeting at Main St in Conroe at 7 AM",
+      "t": 17051.014,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903509433275743147",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 17164.39,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903509836921001471",
+      "text": "Stay indoors in Dickinson, more storm warnings tonight",
+      "t": 17260.626,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903510242773004686",
+      "text": "Live updates on the storm from Rockport",
+      "t": 17357.389,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903510608182370453",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 17444.51,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903510851888229958",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 17502.614,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903510891547737225",
+      "text": "Any boats near Elm St? Family of 6 trapped in the attic in Victoria",
+      "t": 17512.069,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903511357254702936",
+      "text": "Pasadena water plant offline after the storm",
+      "t": 17623.102,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903511834989559262",
+      "text": "Schools in Pasadena closed until Monday",
+      "t": 17737.003,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903512067105566269",
+      "text": "Families from Conroe moved to the convention center shelter",
+      "t": 17792.344,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903512329584467813",
+      "text": "Schools in Friendswood closed until Monday",
+      "t": 17854.924,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903513054429227996",
+      "text": "Our church in Dickinson is collecting blankets and diapers",
+      "t": 18027.74,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903513731259595159",
+      "text": "Praying for everyone in Port Arthur tonight",
+      "t": 18189.109,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903515075068926806",
+      "text": "Radar shows another band moving into Katy tonight",
+      "t": 18509.498,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903515360109810558",
+      "text": "Praying for everyone in Conroe tonight",
+      "t": 18577.457,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903515963095185998",
+      "text": "Beaumont water plant offline after the storm",
+      "t": 18721.22,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903516078133622481",
+      "text": "Hundreds of people sleeping in shelters across Houston tonight",
+      "t": 18748.648,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903516484716490388",
+      "text": "Volunteers with boats meeting at Lakeview Dr in Conroe at 7 AM",
+      "t": 18845.584,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903517113565075434",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 18995.514,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903517791095081245",
+      "text": "Donate to the Friendswood food bank, they need help",
+      "t": 19157.049,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903517877463437311",
+      "text": "Stay indoors in Conroe, more storm warnings tonight",
+      "t": 19177.641,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903518615451163729",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 19353.591,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903519050557076375",
+      "text": "Families from Pasadena moved to the convention center shelter",
+      "t": 19457.329,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903519514991989043",
+      "text": "6 people injured after a wall collapsed on Main St in Friendswood",
+      "t": 19568.058,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903519674662709572",
+      "text": "Stay safe Dickinson, we are with you",
+      "t": 19606.127,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903519823949258465",
+      "text": "Stay indoors in Baytown, more storm warnings tonight",
+      "t": 19641.72,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903519837383361245",
+      "text": "Stay safe Baytown, we are with you",
+      "t": 19644.923,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903519948897054955",
+      "text": "Stay safe Port Arthur, we are with you",
+      "t": 19671.509,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903520251985894168",
+      "text": "This weather is wild lol",
+      "t": 19743.771,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903520265991321039",
+      "text": "Schools in Port Arthur closed until Monday",
+      "t": 19747.111,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903520373581685071",
+      "text": "Mandatory evacuation ordered for Beaumont south of Main St",
+      "t": 19772.762,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903520719047921734",
+      "text": "Mandatory evacuation ordered for Beaumont south of Park Pl",
+      "t": 19855.128,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903520730227802178",
+      "text": "Missing: 72-year-old woman from Friendswood, contact [phone]",
+      "t": 19857.793,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903521127640277856",
+      "text": "Schools in Friendswood closed until Monday",
+      "t": 19952.544,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903521316573907533",
+      "text": "Stay safe Baytown, we are with you",
+      "t": 19997.589,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903521841074056094",
+      "text": "Hundreds of people sleeping in shelters across Houston tonight",
+      "t": 20122.64,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903521924453147654",
+      "text": "The bridge on Lakeview Dr in Rockport washed out",
+      "t": 20142.519,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903522214760080039",
+      "text": "This weather is wild lol",
+      "t": 20211.733,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903522593446529433",
+      "text": "Missing: 72-year-old woman from Houston, contact [phone]",
+      "t": 20302.019,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903522621549742223",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 20308.72,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903522831539162392",
+      "text": "Stuck on the roof at Main St Port Arthur, 6 of us, please help",
+      "t": 20358.785,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903523032293543887",
+      "text": "Officials confirm 6 deaths in Pasadena after the storm",
+      "t": 20406.648,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903523088281679860",
+      "text": "Heartbreaking images from Houston. Sending love",
+      "t": 20419.997,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903523671899512353",
+      "text": "Donate to the Rockport food bank, they need help",
+      "t": 20559.142,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903523805800936415",
+      "text": "Please send a boat to 5th St, League City. Elderly couple trapped, call [phone]",
+      "t": 20591.067,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903524645668322018",
+      "text": "Radar shows another band moving into Galveston tonight",
+      "t": 20791.307,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903524994000374749",
+      "text": "Radar shows another band moving into Katy tonight",
+      "t": 20874.356,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903525127735771997",
+      "text": "Live updates on the storm from Galveston",
+      "t": 20906.241,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903525467348154064",
+      "text": "Our church in Pasadena is collecting blankets and diapers",
+      "t": 20987.211,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903525529698621531",
+      "text": "This weather is wild lol",
+      "t": 21002.076,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903526170937894255",
+      "text": "The bridge on Park Pl in Houston washed out",
+      "t": 21154.96,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903526536680496995",
+      "text": "Hundreds of people sleeping in shelters across Conroe tonight",
+      "t": 21242.159,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903527617007148334",
+      "text": "The bridge on Oak Ave in Pearland washed out",
+      "t": 21499.729,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903527828698959077",
+      "text": "Donate to the Baytown food bank, they need help",
+      "t": 21550.201,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903549002312286414",
+      "text": "Power out across Dickinson, thousands without electricity",
+      "t": 26598.383,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903559892871485977",
+      "text": "Officials confirm 3 deaths in Port Arthur after the storm",
+      "t": 29194.895,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903566689123708662",
+      "text": "The bridge on Park Pl in Beaumont washed out",
+      "t": 30815.248,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903582020311161596",
+      "text": "Power out across Baytown, thousands without electricity",
+      "t": 34470.488,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903589844649158496",
+      "text": "Live updates on the storm from Pasadena",
+      "t": 36335.955,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903591897125518117",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 36825.304,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903600526573058625",
+      "text": "Live updates on the storm from Friendswood",
+      "t": 38882.724,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903601746689969789",
+      "text": "Stay safe Houston, we are with you",
+      "t": 39173.623,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903612336283182833",
+      "text": "Radar shows another band moving into Katy tonight",
+      "t": 41698.379,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903612546571803717",
+      "text": "Radar shows another band moving into Conroe tonight",
+      "t": 41748.515,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903620310478783638",
+      "text": "Stay safe Victoria, we are with you",
+      "t": 43599.575,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903625263151939879",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 44780.384,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903627630311310771",
+      "text": "This weather is wild lol",
+      "t": 45344.759,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903631953757079909",
+      "text": "Our church in Beaumont is collecting blankets and diapers",
+      "t": 46375.549,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903643516386457690",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 49132.295,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903643863565228602",
+      "text": "Praying for everyone in Katy tonight",
+      "t": 49215.069,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903646516495250986",
+      "text": "3 people injured after a wall collapsed on Park Pl in Rockport",
+      "t": 49847.576,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903648845354898319",
+      "text": "This weather is wild lol",
+      "t": 50402.82,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903651827462487210",
+      "text": "Power out across Pasadena, thousands without electricity",
+      "t": 51113.81,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903652140463102749",
+      "text": "Friendswood water plant offline after the storm",
+      "t": 51188.435,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903653275616966409",
+      "text": "This weather is wild lol",
+      "t": 51459.077,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903658695703303656",
+      "text": "Please send a boat to Oak Ave, Conroe. Elderly couple trapped, call [phone]",
+      "t": 52751.326,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903660928698143682",
+      "text": "Donate to the Houston food bank, they need help",
+      "t": 53283.713,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903663172208547443",
+      "text": "Stuck on the roof at Mill Rd Pearland, 3 of us, please help",
+      "t": 53818.608,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903669717895371318",
+      "text": "Stay safe Galveston, we are with you",
+      "t": 55379.221,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903671504175796815",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 55805.104,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903673740760352652",
+      "text": "Our church in Port Arthur is collecting blankets and diapers",
+      "t": 56338.347,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903674843708827529",
+      "text": "Donate to the Port Arthur food bank, they need help",
+      "t": 56601.31,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903676931417476634",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 57099.059,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903688018073650243",
+      "text": "Found a boy, about 8, at the Conroe shelter. Looking for his parents",
+      "t": 59742.324,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903691121195002309",
+      "text": "Donate to the Beaumont food bank, they need help",
+      "t": 60482.166,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903694323279103453",
+      "text": "Heartbreaking images from Pasadena. Sending love",
+      "t": 61245.602,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903699070304204100",
+      "text": "Volunteers with boats meeting at Elm St in Beaumont at 7 AM",
+      "t": 62377.381,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903705071863725076",
+      "text": "Volunteers with boats meeting at Park Pl in Rockport at 7 AM",
+      "t": 63808.264,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903705213479344626",
+      "text": "League City water plant offline after the storm",
+      "t": 63842.028,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903708099436604139",
+      "text": "Boil water notice issued for Houston until further notice",
+      "t": 64530.094,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903708163736446852",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 64545.424,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903708842608807752",
+      "text": "Live updates on the storm from Pasadena",
+      "t": 64707.28,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903709464400263321",
+      "text": "Families from Port Arthur moved to the convention center shelter",
+      "t": 64855.526,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903711500774348636",
+      "text": "Need rescue at Market St in Rockport, water is up to the second floor. 6 people including kids",
+      "t": 65341.036,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903713960942395236",
+      "text": "Officials confirm 3 deaths in Pearland after the storm",
+      "t": 65927.586,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903716431135584204",
+      "text": "Volunteers with boats meeting at 5th St in Pasadena at 7 AM",
+      "t": 66516.526,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903716661934767444",
+      "text": "3 people injured after a wall collapsed on Elm St in Dickinson",
+      "t": 66571.552,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903722359457783157",
+      "text": "Praying for everyone in Victoria tonight",
+      "t": 67929.948,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903724622961304884",
+      "text": "Found a boy, about 8, at the Baytown shelter. Looking for his parents",
+      "t": 68469.609,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903724968440455834",
+      "text": "This weather is wild lol",
+      "t": 68551.978,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903729548769085431",
+      "text": "Live updates on the storm from Rockport",
+      "t": 69644.013,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903730484641617481",
+      "text": "Live updates on the storm from Katy",
+      "t": 69867.143,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903730600888887946",
+      "text": "Praying for everyone in Port Arthur tonight",
+      "t": 69894.858,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903734076092986669",
+      "text": "Boil water notice issued for Beaumont until further notice",
+      "t": 70723.411,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903737216939410297",
+      "text": "Stay indoors in Galveston, more storm warnings tonight",
+      "t": 71472.247,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903737303825397177",
+      "text": "Boil water notice issued for Galveston until further notice",
+      "t": 71492.963,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903741334340038888",
+      "text": "Stuck on the roof at Harbor Blvd Pearland, 2 of us, please help",
+      "t": 72453.912,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903741541560330912",
+      "text": "Pearland water plant offline after the storm",
+      "t": 72503.317,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903742890728156501",
+      "text": "Please send a boat to Pine Rd, Conroe. Elderly couple trapped, call [phone]",
+      "t": 72824.984,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903745674834339244",
+      "text": "Dickinson water plant offline after the storm",
+      "t": 73488.767,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903751318933456000",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 74834.425,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903751926663393817",
+      "text": "Power out across Conroe, thousands without electricity",
+      "t": 74979.319,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903752289079474534",
+      "text": "Boil water notice issued for Pasadena until further notice",
+      "t": 75065.726,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903757128121730738",
+      "text": "My neighbor was hurt by falling debris on 5th St, ambulances cannot reach Dickinson",
+      "t": 76219.443,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903758825899953811",
+      "text": "Beaumont water plant offline after the storm",
+      "t": 76624.225,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903760299791143659",
+      "text": "Live updates on the storm from Dickinson",
+      "t": 76975.628,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903761151736216006",
+      "text": "Praying for everyone in Rockport tonight",
+      "t": 77178.748,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903762309477301961",
+      "text": "Live updates on the storm from Pearland",
+      "t": 77454.775,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903762935228450518",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 77603.965,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903763167332537599",
+      "text": "Our church in Friendswood is collecting blankets and diapers",
+      "t": 77659.303,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903764557668165561",
+      "text": "Radar shows another band moving into Katy tonight",
+      "t": 77990.785,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903765103587162491",
+      "text": "Do not drive through flooded roads in Friendswood. Turn around",
+      "t": 78120.942,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903765403771408843",
+      "text": "Praying for everyone in Pearland tonight",
+      "t": 78192.512,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903766074080701777",
+      "text": "Stay safe Port Arthur, we are with you",
+      "t": 78352.326,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903767709875933910",
+      "text": "Volunteers with boats meeting at Market St in Katy at 7 AM",
+      "t": 78742.33,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903771073142291377",
+      "text": "Families from Beaumont moved to the convention center shelter",
+      "t": 79544.195,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903772621038358720",
+      "text": "Boil water notice issued for Houston until further notice",
+      "t": 79913.242,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903775077532878536",
+      "text": "My dad in League City needs insulin urgently and the roads are closed",
+      "t": 80498.916,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903775132062320792",
+      "text": "Stay indoors in Galveston, more storm warnings tonight",
+      "t": 80511.917,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903775504731320881",
+      "text": "Stay indoors in Pearland, more storm warnings tonight",
+      "t": 80600.768,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903776718770653652",
+      "text": "Schools in Katy closed until Monday",
+      "t": 80890.218,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903778328257407989",
+      "text": "6 people injured after a wall collapsed on Harbor Blvd in Baytown",
+      "t": 81273.949,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903779515862718235",
+      "text": "Families from Baytown moved to the convention center shelter",
+      "t": 81557.097,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903779636260346882",
+      "text": "Radar shows another band moving into Rockport tonight",
+      "t": 81585.802,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903780239159675142",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 81729.544,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903780593383665541",
+      "text": "Our church in Beaumont is collecting blankets and diapers",
+      "t": 81813.998,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903782726482362150",
+      "text": "Our church in Rockport is collecting blankets and diapers",
+      "t": 82322.568,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903785014567545328",
+      "text": "Missing: 72-year-old woman from Pearland, contact [phone]",
+      "t": 82868.09,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903785121680469059",
+      "text": "Radar shows another band moving into Dickinson tonight",
+      "t": 82893.628,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903785594149068888",
+      "text": "Power out across Houston, thousands without electricity",
+      "t": 83006.273,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903786073192275948",
+      "text": "3 people injured after a wall collapsed on Harbor Blvd in Pasadena",
+      "t": 83120.486,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903786214872536101",
+      "text": "Radar shows another band moving into Baytown tonight",
+      "t": 83154.265,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903789141780623456",
+      "text": "Donate to the Dickinson food bank, they need help",
+      "t": 83852.094,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903789220494359928",
+      "text": "Looking for my brother, last seen near Elm St in Beaumont. Please share",
+      "t": 83870.861,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903791266087367776",
+      "text": "Boil water notice issued for League City until further notice",
+      "t": 84358.568,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903792022946822262",
+      "text": "My neighbor was hurt by falling debris on Oak Ave, ambulances cannot reach Conroe",
+      "t": 84539.018,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903792985082215993",
+      "text": "Stay indoors in Galveston, more storm warnings tonight",
+      "t": 84768.409,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903793206332827328",
+      "text": "Schools in Katy closed until Monday",
+      "t": 84821.159,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903793348249502559",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 84854.995,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903793366049913284",
+      "text": "Schools in Victoria closed until Monday",
+      "t": 84859.239,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903796792288456226",
+      "text": "Heartbreaking images from Port Arthur. Sending love",
+      "t": 85676.117,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903798828644027887",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 86161.622,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903799090611166208",
+      "text": "Need rescue at Bayou Dr in Baytown, water is up to the second floor. 6 people including kids",
+      "t": 86224.08,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903799270157951529",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 86266.888,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903799323275953250",
+      "text": "Power out across Pasadena, thousands without electricity",
+      "t": 86279.552,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903799357587233281",
+      "text": "Schools in Baytown closed until Monday",
+      "t": 86287.732,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903800983964765959",
+      "text": "The bridge on Lakeview Dr in Rockport washed out",
+      "t": 86675.491,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903801083687680933",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 86699.267,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903801515916538121",
+      "text": "Power out across Pearland, thousands without electricity",
+      "t": 86802.318,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903804361295204868",
+      "text": "Heartbreaking images from Baytown. Sending love",
+      "t": 87480.709,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903806052596965530",
+      "text": "Do not drive through flooded roads in Port Arthur. Turn around",
+      "t": 87883.947,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903807398870822736",
+      "text": "Live updates on the storm from League City",
+      "t": 88204.924,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903807537409759342",
+      "text": "This weather is wild lol",
+      "t": 88237.954,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903807818815934776",
+      "text": "This weather is wild lol",
+      "t": 88305.046,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903808433100064054",
+      "text": "Schools in Port Arthur closed until Monday",
+      "t": 88451.503,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903808499201856934",
+      "text": "Live updates on the storm from Galveston",
+      "t": 88467.263,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903808691084462039",
+      "text": "Our church in Friendswood is collecting blankets and diapers",
+      "t": 88513.012,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903809007413666147",
+      "text": "Our church in Houston is collecting blankets and diapers",
+      "t": 88588.43,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903811469627253146",
+      "text": "Boil water notice issued for Friendswood until further notice",
+      "t": 89175.468,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903811859272404497",
+      "text": "The bridge on Oak Ave in Rockport washed out",
+      "t": 89268.366,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903811934080974339",
+      "text": "Mandatory evacuation ordered for Conroe south of Cedar Ln",
+      "t": 89286.202,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903812416682285986",
+      "text": "Schools in Galveston closed until Monday",
+      "t": 89401.263,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903812739432533236",
+      "text": "Our church in Katy is collecting blankets and diapers",
+      "t": 89478.213,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903812779749030103",
+      "text": "Donate to the Dickinson food bank, they need help",
+      "t": 89487.825,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903814116851313839",
+      "text": "Families from Pearland moved to the convention center shelter",
+      "t": 89806.615,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903815046409789579",
+      "text": "Donate to the Friendswood food bank, they need help",
+      "t": 90028.239,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903815502457681833",
+      "text": "Pearland water plant offline after the storm",
+      "t": 90136.969,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903815759156558861",
+      "text": "Oxygen running low for my mother at Park Pl, Pearland, power is out. Please help [phone]",
+      "t": 90198.171,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903815939316180260",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 90241.125,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903816253654256056",
+      "text": "Mandatory evacuation ordered for League City south of Lakeview Dr",
+      "t": 90316.069,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903816377476965656",
+      "text": "Families from Pearland moved to the convention center shelter",
+      "t": 90345.59,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903816632244100065",
+      "text": "Schools in Houston closed until Monday",
+      "t": 90406.331,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903816880243900099",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 90465.459,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903817316551372826",
+      "text": "My dad in Pasadena needs insulin urgently and the roads are closed",
+      "t": 90569.483,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903820481657677051",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 91324.103,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903823265105476716",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 91987.729,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903823503906835138",
+      "text": "Our church in Pasadena is collecting blankets and diapers",
+      "t": 92044.664,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903824066758293925",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 92178.858,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903828905085984121",
+      "text": "This weather is wild lol",
+      "t": 93332.405,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903829355941619235",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 93439.897,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903829947424279895",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 93580.918,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903832040612835206",
+      "text": "Looking for my brother, last seen near Harbor Blvd in Katy. Please share",
+      "t": 94079.973,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903832126421913148",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 94100.431,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903832366020761500",
+      "text": "Boil water notice issued for League City until further notice",
+      "t": 94157.556,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903833570565259193",
+      "text": "The bridge on Park Pl in Baytown washed out",
+      "t": 94444.742,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903833766718098916",
+      "text": "Radar shows another band moving into Galveston tonight",
+      "t": 94491.508,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903834135292572244",
+      "text": "My dad in Port Arthur needs insulin urgently and the roads are closed",
+      "t": 94579.383,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903834319706969591",
+      "text": "Heartbreaking images from Houston. Sending love",
+      "t": 94623.351,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903834452449661193",
+      "text": "Boil water notice issued for Victoria until further notice",
+      "t": 94655.0,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903834776785788639",
+      "text": "Radar shows another band moving into Pasadena tonight",
+      "t": 94732.327,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903835319013957367",
+      "text": "Families from Baytown moved to the convention center shelter",
+      "t": 94861.605,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903835907329318229",
+      "text": "Stay safe Dickinson, we are with you",
+      "t": 95001.87,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903836194010240130",
+      "text": "Mandatory evacuation ordered for Port Arthur south of Market St",
+      "t": 95070.22,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903836824010209497",
+      "text": "Our church in Victoria is collecting blankets and diapers",
+      "t": 95220.424,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903837185715073976",
+      "text": "Oxygen running low for my mother at Oak Ave, Beaumont, power is out. Please help [phone]",
+      "t": 95306.661,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903837320146442999",
+      "text": "Families from Pasadena moved to the convention center shelter",
+      "t": 95338.712,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903837496451134338",
+      "text": "This weather is wild lol",
+      "t": 95380.746,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903837924736123038",
+      "text": "Stay safe Dickinson, we are with you",
+      "t": 95482.857,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903839390706107425",
+      "text": "The bridge on Elm St in League City washed out",
+      "t": 95832.372,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903840656784154308",
+      "text": "This weather is wild lol",
+      "t": 96134.228,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903842536549882654",
+      "text": "Schools in Beaumont closed until Monday",
+      "t": 96582.399,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903847867383945788",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 97853.369,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903848004588085635",
+      "text": "Families from League City moved to the convention center shelter",
+      "t": 97886.081,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903848053893347421",
+      "text": "Schools in Baytown closed until Monday",
+      "t": 97897.836,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903848220769108339",
+      "text": "6 people injured after a wall collapsed on Harbor Blvd in League City",
+      "t": 97937.623,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903849710470855435",
+      "text": "Volunteers with boats meeting at Market St in Houston at 7 AM",
+      "t": 98292.795,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903849962962529887",
+      "text": "Live updates on the storm from Port Arthur",
+      "t": 98352.994,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903851341673314449",
+      "text": "Our church in Conroe is collecting blankets and diapers",
+      "t": 98681.704,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903854365206784335",
+      "text": "The bridge on Oak Ave in Baytown washed out",
+      "t": 99402.571,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903854801337658346",
+      "text": "Praying for everyone in Dickinson tonight",
+      "t": 99506.553,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903855256962095826",
+      "text": "Families from Katy moved to the convention center shelter",
+      "t": 99615.182,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903856415657142320",
+      "text": "Heartbreaking images from Galveston. Sending love",
+      "t": 99891.436,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903857638397014864",
+      "text": "Boil water notice issued for Galveston until further notice",
+      "t": 100182.96,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903858038061591076",
+      "text": "Any boats near Harbor Blvd? Family of 4 trapped in the attic in Katy",
+      "t": 100278.248,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903858340002507693",
+      "text": "Mandatory evacuation ordered for Victoria south of Oak Ave",
+      "t": 100350.236,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903858953457227192",
+      "text": "Please send a boat to Harbor Blvd, Katy. Elderly couple trapped, call [phone]",
+      "t": 100496.495,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903860307803439090",
+      "text": "Our church in Galveston is collecting blankets and diapers",
+      "t": 100819.396,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903860678560337231",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 100907.792,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903861231000166562",
+      "text": "2 people injured after a wall collapsed on Harbor Blvd in Katy",
+      "t": 101039.504,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903863445294996897",
+      "text": "Missing: 72-year-old woman from Galveston, contact [phone]",
+      "t": 101567.433,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903864725720968676",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 101872.71,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903864733114268233",
+      "text": "Boil water notice issued for Pasadena until further notice",
+      "t": 101874.473,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903864751204422279",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 101878.786,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903867193853963262",
+      "text": "Stay safe Pearland, we are with you",
+      "t": 102461.159,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903868718667771100",
+      "text": "Our church in Dickinson is collecting blankets and diapers",
+      "t": 102824.703,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903869072378592670",
+      "text": "Volunteers with boats meeting at Bayou Dr in Katy at 7 AM",
+      "t": 102909.034,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903869464967788157",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 103002.634,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903869927766113427",
+      "text": "Praying for everyone in Beaumont tonight",
+      "t": 103112.974,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903870353632056496",
+      "text": "Radar shows another band moving into Dickinson tonight",
+      "t": 103214.508,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903871079566131052",
+      "text": "Our church in Galveston is collecting blankets and diapers",
+      "t": 103387.585,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903871715471425010",
+      "text": "Found a boy, about 8, at the Pasadena shelter. Looking for his parents",
+      "t": 103539.196,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903873380301998370",
+      "text": "Radar shows another band moving into Victoria tonight",
+      "t": 103936.123,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903873945107076691",
+      "text": "Volunteers with boats meeting at Pine Rd in League City at 7 AM",
+      "t": 104070.783,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903875375611577888",
+      "text": "This weather is wild lol",
+      "t": 104411.842,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903875644956705006",
+      "text": "Power out across Houston, thousands without electricity",
+      "t": 104476.059,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903876126696782249",
+      "text": "Donate to the Pasadena food bank, they need help",
+      "t": 104590.914,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903876677083104892",
+      "text": "Schools in Houston closed until Monday",
+      "t": 104722.137,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903877721911602757",
+      "text": "My dad in Victoria needs insulin urgently and the roads are closed",
+      "t": 104971.243,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903878050568798981",
+      "text": "Schools in Katy closed until Monday",
+      "t": 105049.601,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903878076108028572",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 105055.69,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903878605470515685",
+      "text": "This weather is wild lol",
+      "t": 105181.9,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903881442902773533",
+      "text": "Stay indoors in Victoria, more storm warnings tonight",
+      "t": 105858.397,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903887473263123693",
+      "text": "Power out across Friendswood, thousands without electricity",
+      "t": 107296.147,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903889490223367130",
+      "text": "Power out across Friendswood, thousands without electricity",
+      "t": 107777.027,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903889777531112359",
+      "text": "Officials confirm 5 deaths in Pasadena after the storm",
+      "t": 107845.527,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903891940763774916",
+      "text": "Donate to the Galveston food bank, they need help",
+      "t": 108361.282,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903895869770148391",
+      "text": "Radar shows another band moving into Baytown tonight",
+      "t": 109298.03,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903896177787861498",
+      "text": "Heartbreaking images from Conroe. Sending love",
+      "t": 109371.467,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903896976056406566",
+      "text": "Families from Conroe moved to the convention center shelter",
+      "t": 109561.789,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903897315743193684",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 109642.777,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903897425554457254",
+      "text": "Stay safe Pearland, we are with you",
+      "t": 109668.958,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903900375499812695",
+      "text": "Families from Dickinson moved to the convention center shelter",
+      "t": 110372.28,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903901711056188922",
+      "text": "Praying for everyone in Galveston tonight",
+      "t": 110690.701,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903901731673278081",
+      "text": "Radar shows another band moving into League City tonight",
+      "t": 110695.616,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903901796245393386",
+      "text": "Hundreds of people sleeping in shelters across Pasadena tonight",
+      "t": 110711.012,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903901798096567210",
+      "text": "Donate to the Galveston food bank, they need help",
+      "t": 110711.453,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903904047756011190",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 111247.814,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903904754769740652",
+      "text": "Praying for everyone in Rockport tonight",
+      "t": 111416.379,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903906111170843995",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 111739.77,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903906408980613095",
+      "text": "Our church in Houston is collecting blankets and diapers",
+      "t": 111810.773,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903906447801957128",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 111820.029,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903906684480897513",
+      "text": "The bridge on Park Pl in Baytown washed out",
+      "t": 111876.458,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903909549967280141",
+      "text": "Power out across Beaumont, thousands without electricity",
+      "t": 112559.643,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903910579426028253",
+      "text": "Please send a boat to Park Pl, Katy. Elderly couple trapped, call [phone]",
+      "t": 112805.085,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903910876635197022",
+      "text": "Mandatory evacuation ordered for Baytown south of Elm St",
+      "t": 112875.945,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903911825461416150",
+      "text": "Schools in Pasadena closed until Monday",
+      "t": 113102.163,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903912602267081416",
+      "text": "Families from Victoria moved to the convention center shelter",
+      "t": 113287.368,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903912614059803835",
+      "text": "The bridge on Cedar Ln in Port Arthur washed out",
+      "t": 113290.18,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903914634204846625",
+      "text": "The bridge on Lakeview Dr in Dickinson washed out",
+      "t": 113771.82,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903915097611162060",
+      "text": "Boil water notice issued for Port Arthur until further notice",
+      "t": 113882.304,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903916373112826357",
+      "text": "Radar shows another band moving into Beaumont tonight",
+      "t": 114186.408,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903917229844159756",
+      "text": "Stay safe Dickinson, we are with you",
+      "t": 114390.668,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903918678332922310",
+      "text": "Schools in Beaumont closed until Monday",
+      "t": 114736.015,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903919567675134014",
+      "text": "Praying for everyone in Dickinson tonight",
+      "t": 114948.051,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903920541397367726",
+      "text": "Live updates on the storm from Conroe",
+      "t": 115180.204,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903922578017013925",
+      "text": "Schools in Port Arthur closed until Monday",
+      "t": 115665.772,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903924612961373788",
+      "text": "Schools in Galveston closed until Monday",
+      "t": 116150.941,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903924912387518797",
+      "text": "The bridge on Park Pl in Conroe washed out",
+      "t": 116222.329,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903926044073550945",
+      "text": "My dad in Pearland needs insulin urgently and the roads are closed",
+      "t": 116492.144,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "dev"
+    },
+    {
+      "id": "903926284670676492",
+      "text": "Houston water plant offline after the storm",
+      "t": 116549.507,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903927108491439296",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 116745.921,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903927771458347654",
+      "text": "5 people injured after a wall collapsed on Main St in Pasadena",
+      "t": 116903.985,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903928777339346839",
+      "text": "Families from Galveston moved to the convention center shelter",
+      "t": 117143.806,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903929428111436166",
+      "text": "Hundreds of people sleeping in shelters across Friendswood tonight",
+      "t": 117298.962,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903931046795625447",
+      "text": "Power out across League City, thousands without electricity",
+      "t": 117684.886,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903932995518791808",
+      "text": "Our church in Port Arthur is collecting blankets and diapers",
+      "t": 118149.498,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903933597010652082",
+      "text": "Hundreds of people sleeping in shelters across Friendswood tonight",
+      "t": 118292.905,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903934452831533968",
+      "text": "Our church in Victoria is collecting blankets and diapers",
+      "t": 118496.949,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903935820292470207",
+      "text": "Stay indoors in Pearland, more storm warnings tonight",
+      "t": 118822.977,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903936003524575515",
+      "text": "Boil water notice issued for Pasadena until further notice",
+      "t": 118866.663,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903936495991328635",
+      "text": "Heartbreaking images from Victoria. Sending love",
+      "t": 118984.076,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903936534868874901",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 118993.345,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903937146629961069",
+      "text": "Do not drive through flooded roads in Houston. Turn around",
+      "t": 119139.2,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903937855381067199",
+      "text": "The bridge on Main St in Port Arthur washed out",
+      "t": 119308.18,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903938400154187681",
+      "text": "This weather is wild lol",
+      "t": 119438.064,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903941003408521128",
+      "text": "My dad in Rockport needs insulin urgently and the roads are closed",
+      "t": 120058.728,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903943280664545803",
+      "text": "Heartbreaking images from Pearland. Sending love",
+      "t": 120601.668,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903943559769905277",
+      "text": "Schools in Port Arthur closed until Monday",
+      "t": 120668.212,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903944045525902768",
+      "text": "Live updates on the storm from Dickinson",
+      "t": 120784.025,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903944825566554958",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 120970.001,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903947362265795162",
+      "text": "Families from Rockport moved to the convention center shelter",
+      "t": 121574.798,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903947988383620893",
+      "text": "The bridge on Pine Rd in Rockport washed out",
+      "t": 121724.076,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903948027376375841",
+      "text": "Radar shows another band moving into Pearland tonight",
+      "t": 121733.372,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903948280617551787",
+      "text": "This weather is wild lol",
+      "t": 121793.75,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903950793815585830",
+      "text": "Schools in Houston closed until Monday",
+      "t": 122392.943,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903952655047634436",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 122836.695,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903953666096739339",
+      "text": "This weather is wild lol",
+      "t": 123077.748,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903955853179788157",
+      "text": "Hundreds of people sleeping in shelters across Katy tonight",
+      "t": 123599.189,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903957700813610880",
+      "text": "Any boats near Main St? Family of 3 trapped in the attic in League City",
+      "t": 124039.699,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903958283793019056",
+      "text": "Boil water notice issued for Rockport until further notice",
+      "t": 124178.693,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903959191099596456",
+      "text": "Live updates on the storm from Baytown",
+      "t": 124395.011,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903960164377185396",
+      "text": "Volunteers with boats meeting at Oak Ave in Conroe at 7 AM",
+      "t": 124627.059,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903960714557400789",
+      "text": "Power out across Houston, thousands without electricity",
+      "t": 124758.232,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903962585329202855",
+      "text": "The bridge on Elm St in Victoria washed out",
+      "t": 125204.259,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903963807006707109",
+      "text": "Live updates on the storm from Houston",
+      "t": 125495.529,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903964072603633573",
+      "text": "The bridge on Harbor Blvd in Galveston washed out",
+      "t": 125558.853,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903964580767148882",
+      "text": "Families from League City moved to the convention center shelter",
+      "t": 125680.008,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903964752933927629",
+      "text": "Stay indoors in Conroe, more storm warnings tonight",
+      "t": 125721.056,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903966677241212247",
+      "text": "Mandatory evacuation ordered for Port Arthur south of Park Pl",
+      "t": 126179.847,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903966847549709340",
+      "text": "Radar shows another band moving into Rockport tonight",
+      "t": 126220.451,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903973554034256679",
+      "text": "Schools in League City closed until Monday",
+      "t": 127819.402,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903974404516625805",
+      "text": "We need drinking water and baby formula at the shelter on Bayou Dr, Baytown",
+      "t": 128022.173,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "903975502929092515",
+      "text": "The bridge on Bayou Dr in Pearland washed out",
+      "t": 128284.054,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "903977501009669240",
+      "text": "Volunteers with boats meeting at Harbor Blvd in Conroe at 7 AM",
+      "t": 128760.434,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903978296108599932",
+      "text": "Looking for my brother, last seen near Oak Ave in Dickinson. Please share",
+      "t": 128950.0,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "903982695765642345",
+      "text": "Power out across Houston, thousands without electricity",
+      "t": 129998.96,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "903985573559818354",
+      "text": "Schools in Dickinson closed until Monday",
+      "t": 130685.08,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903987172456475089",
+      "text": "Do not drive through flooded roads in Houston. Turn around",
+      "t": 131066.287,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903989020909285086",
+      "text": "Do not drive through flooded roads in Pasadena. Turn around",
+      "t": 131506.992,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903989248037707615",
+      "text": "Live updates on the storm from Galveston",
+      "t": 131561.144,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903990033346622191",
+      "text": "Live updates on the storm from Galveston",
+      "t": 131748.376,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903990239315277775",
+      "text": "Radar shows another band moving into Dickinson tonight",
+      "t": 131797.483,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903995749500334212",
+      "text": "Schools in Friendswood closed until Monday",
+      "t": 133111.213,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "903998291701296619",
+      "text": "Power out across Rockport, thousands without electricity",
+      "t": 133717.321,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904000171729072833",
+      "text": "Live updates on the storm from Victoria",
+      "t": 134165.555,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "904004086306647874",
+      "text": "4 people injured after a wall collapsed on Main St in Conroe",
+      "t": 135098.863,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "904004542586781902",
+      "text": "Our church in Pasadena is collecting blankets and diapers",
+      "t": 135207.648,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904008022482017395",
+      "text": "Stay safe League City, we are with you",
+      "t": 136037.32,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904008653798063072",
+      "text": "Our church in Victoria is collecting blankets and diapers",
+      "t": 136187.838,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904013039958534110",
+      "text": "Schools in Beaumont closed until Monday",
+      "t": 137233.58,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904017424776447739",
+      "text": "Volunteers with boats meeting at Bayou Dr in Friendswood at 7 AM",
+      "t": 138279.002,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904020861233364716",
+      "text": "Schools in Dickinson closed until Monday",
+      "t": 139098.317,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904023813185995150",
+      "text": "Families from Friendswood moved to the convention center shelter",
+      "t": 139802.117,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904028520641052415",
+      "text": "The bridge on Mill Rd in Baytown washed out",
+      "t": 140924.462,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904033705415292575",
+      "text": "The bridge on 5th St in Baytown washed out",
+      "t": 142160.609,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904033768874655215",
+      "text": "Houston water plant offline after the storm",
+      "t": 142175.738,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904037085470686652",
+      "text": "5 people injured after a wall collapsed on Oak Ave in Beaumont",
+      "t": 142966.477,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "904037569605963676",
+      "text": "Praying for everyone in Galveston tonight",
+      "t": 143081.903,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "904040844615931051",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 143862.727,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904048618431201691",
+      "text": "Praying for everyone in League City tonight",
+      "t": 145716.149,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904054466098546623",
+      "text": "Live updates on the storm from Rockport",
+      "t": 147110.341,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904054481642444512",
+      "text": "Donate to the Victoria food bank, they need help",
+      "t": 147114.047,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904059050270982769",
+      "text": "Any boats near Park Pl? Family of 4 trapped in the attic in Friendswood",
+      "t": 148203.293,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "904061954811202839",
+      "text": "Officials confirm 5 deaths in Dickinson after the storm",
+      "t": 148895.789,
+      "label": "injured_or_dead_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "904062885393856462",
+      "text": "Stay safe Katy, we are with you",
+      "t": 149117.658,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904073558141549217",
+      "text": "Power out across Pearland, thousands without electricity",
+      "t": 151662.239,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904082763203041883",
+      "text": "This weather is wild lol",
+      "t": 153856.897,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904085656190388191",
+      "text": "Volunteers with boats meeting at Harbor Blvd in Pearland at 7 AM",
+      "t": 154546.639,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904086209358149727",
+      "text": "Live updates on the storm from Beaumont",
+      "t": 154678.524,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904096595867340276",
+      "text": "Stay indoors in Victoria, more storm warnings tonight",
+      "t": 157154.861,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904104009035677321",
+      "text": "Our church in Galveston is collecting blankets and diapers",
+      "t": 158922.298,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904106124214244110",
+      "text": "Baytown water plant offline after the storm",
+      "t": 159426.596,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904110057305560236",
+      "text": "Do not drive through flooded roads in League City. Turn around",
+      "t": 160364.318,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904114432803985183",
+      "text": "Families from Galveston moved to the convention center shelter",
+      "t": 161407.518,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "904120211459291206",
+      "text": "Stay safe Rockport, we are with you",
+      "t": 162785.257,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904120244766091437",
+      "text": "My dad in Beaumont needs insulin urgently and the roads are closed",
+      "t": 162793.198,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "904121467970060458",
+      "text": "Volunteers with boats meeting at Main St in Pearland at 7 AM",
+      "t": 163084.832,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904123412238809419",
+      "text": "Radar shows another band moving into Galveston tonight",
+      "t": 163548.382,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904126346895208261",
+      "text": "Stay safe Port Arthur, we are with you",
+      "t": 164248.059,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904131655763098871",
+      "text": "Volunteers with boats meeting at Pine Rd in Victoria at 7 AM",
+      "t": 165513.791,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904166954103314515",
+      "text": "Schools in Conroe closed until Monday",
+      "t": 173929.571,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904187475451024811",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 178822.242,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904194269086575834",
+      "text": "Schools in Baytown closed until Monday",
+      "t": 180441.971,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904207644552081838",
+      "text": "Donate to the Beaumont food bank, they need help",
+      "t": 183630.93,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904211296482697584",
+      "text": "Volunteers with boats meeting at Pine Rd in Dickinson at 7 AM",
+      "t": 184501.618,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904214721222240139",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 185318.14,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "904249504386166447",
+      "text": "Radar shows another band moving into Dickinson tonight",
+      "t": 193611.093,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904257523984181555",
+      "text": "Stay safe League City, we are with you",
+      "t": 195523.114,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904262777159295216",
+      "text": "Live updates on the storm from Port Arthur",
+      "t": 196775.568,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904264292202089502",
+      "text": "Mandatory evacuation ordered for Baytown south of Harbor Blvd",
+      "t": 197136.783,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904279027046775490",
+      "text": "Please send a boat to Elm St, Galveston. Elderly couple trapped, call [phone]",
+      "t": 200649.843,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "test"
+    },
+    {
+      "id": "904291342655028720",
+      "text": "Found a boy, about 8, at the Galveston shelter. Looking for his parents",
+      "t": 203586.113,
+      "label": "missing_or_found_people",
+      "is_p0": true,
+      "split": "train"
+    },
+    {
+      "id": "904295255382366948",
+      "text": "Stay safe Baytown, we are with you",
+      "t": 204518.98,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904295962693934500",
+      "text": "Families from Baytown moved to the convention center shelter",
+      "t": 204687.616,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904303373743616215",
+      "text": "Our church in Beaumont is collecting blankets and diapers",
+      "t": 206454.548,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904309437346052571",
+      "text": "This weather is wild lol",
+      "t": 207900.224,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904313392482745042",
+      "text": "This weather is wild lol",
+      "t": 208843.202,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904317431740264867",
+      "text": "Port Arthur water plant offline after the storm",
+      "t": 209806.236,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904346002194430615",
+      "text": "Radar shows another band moving into Pearland tonight",
+      "t": 216617.963,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904356216866544125",
+      "text": "Praying for everyone in Rockport tonight",
+      "t": 219053.33,
+      "label": "sympathy_and_support",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904379199075705349",
+      "text": "Radar shows another band moving into Dickinson tonight",
+      "t": 224532.716,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904381321156930461",
+      "text": "This weather is wild lol",
+      "t": 225038.66,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904386781036971991",
+      "text": "Donate to the Galveston food bank, they need help",
+      "t": 226340.397,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904400711528491111",
+      "text": "Boil water notice issued for Victoria until further notice",
+      "t": 229661.685,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904403785431171429",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 230394.56,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904425802433769425",
+      "text": "Boil water notice issued for Friendswood until further notice",
+      "t": 235643.823,
+      "label": "caution_and_advice",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904428775483993466",
+      "text": "Radar shows another band moving into Port Arthur tonight",
+      "t": 236352.653,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904435997241840895",
+      "text": "New episode drops Friday, cannot wait",
+      "t": 238074.454,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "904447185790481156",
+      "text": "Mandatory evacuation ordered for Pearland south of Pine Rd",
+      "t": 240742.012,
+      "label": "displaced_people_and_evacuations",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904448282008356617",
+      "text": "This weather is wild lol",
+      "t": 241003.371,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904453151361720667",
+      "text": "Schools in Rockport closed until Monday",
+      "t": 242164.315,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904457664423239426",
+      "text": "The bridge on 5th St in Katy washed out",
+      "t": 243240.313,
+      "label": "infrastructure_and_utility_damage",
+      "is_p0": false,
+      "split": "dev"
+    },
+    {
+      "id": "904469589881815824",
+      "text": "Live updates on the storm from Rockport",
+      "t": 246083.564,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904471581748245055",
+      "text": "Volunteers with boats meeting at Cedar Ln in League City at 7 AM",
+      "t": 246558.462,
+      "label": "rescue_volunteering_or_donation_effort",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904485226315112642",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 249811.58,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904491128577581932",
+      "text": "Radar shows another band moving into Port Arthur tonight",
+      "t": 251218.789,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904502554102616734",
+      "text": "Live updates on the storm from Pasadena",
+      "t": 253942.846,
+      "label": "other_relevant_information",
+      "is_p0": false,
+      "split": "train"
+    },
+    {
+      "id": "904511689747819893",
+      "text": "Watching the game tonight, anyone else?",
+      "t": 256120.954,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904518079616461254",
+      "text": "This weather is wild lol",
+      "t": 257644.417,
+      "label": "not_humanitarian",
+      "is_p0": false,
+      "split": "test"
+    },
+    {
+      "id": "904518367842115761",
+      "text": "Oxygen running low for my mother at Oak Ave, Conroe, power is out. Please help [phone]",
+      "t": 257713.136,
+      "label": "requests_or_urgent_needs",
+      "is_p0": true,
+      "split": "train"
+    }
+  ]
+}

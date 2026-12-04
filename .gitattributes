@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.onnx binary
+*.woff2 binary
+backend/Cargo.lock linguist-generated
+frontend/pnpm-lock.yaml linguist-generated
+ml/uv.lock linguist-generated
+frontend/src/contract/generated.ts linguist-generated

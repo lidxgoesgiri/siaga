@@ -1,0 +1,433 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/event-list.schema.json",
+  "description": "GET /v1/events.",
+  "examples": [
+    {
+      "events": [
+        {
+          "id": "synthetic_hurricane_2017",
+          "name": "Synthetic Hurricane",
+          "year": 2017,
+          "kind": "hurricane",
+          "n_messages": 600,
+          "n_p0": 76,
+          "duration_s": 257713.136,
+          "model_id": "loeo-synthetic_hurricane_2017",
+          "alpha_options": [
+            {
+              "alpha": 0.02,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 603,
+                  "k": 5,
+                  "tau": 0.012848,
+                  "ucb": 0.019244,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.550278
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 201,
+                  "k": 0,
+                  "tau": 0.007914,
+                  "ucb": 0.018185,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.226389
+                }
+              ]
+            },
+            {
+              "alpha": 0.05,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 603,
+                  "k": 19,
+                  "tau": 0.07847,
+                  "ucb": 0.048769,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.305556
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 201,
+                  "k": 3,
+                  "tau": 0.039545,
+                  "ucb": 0.042996,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.143333
+                }
+              ]
+            },
+            {
+              "alpha": 0.1,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 603,
+                  "k": 45,
+                  "tau": 0.216568,
+                  "ucb": 0.098584,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.22
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 201,
+                  "k": 11,
+                  "tau": 0.271319,
+                  "ucb": 0.095809,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.076389
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "synthetic_earthquake_2016",
+          "name": "Synthetic Earthquake",
+          "year": 2016,
+          "kind": "earthquake",
+          "n_messages": 9000,
+          "n_p0": 1350,
+          "duration_s": 345457.288,
+          "model_id": "loeo-synthetic_earthquake_2016",
+          "alpha_options": [
+            {
+              "alpha": 0.02,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 476,
+                  "k": 3,
+                  "tau": 0.008547,
+                  "ucb": 0.018307,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.62029
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 160,
+                  "k": null,
+                  "tau": null,
+                  "ucb": null,
+                  "certifiable": false,
+                  "reason": "Only 160 requests messages in the calibration set: even with no misses the 97.5% upper bound on the miss rate is 2.3%, above 2%.",
+                  "read_share": null
+                }
+              ]
+            },
+            {
+              "alpha": 0.05,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 476,
+                  "k": 14,
+                  "tau": 0.051853,
+                  "ucb": 0.048856,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.370652
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 160,
+                  "k": 2,
+                  "tau": 0.020221,
+                  "ucb": 0.044423,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.179348
+                }
+              ]
+            },
+            {
+              "alpha": 0.1,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 476,
+                  "k": 34,
+                  "tau": 0.18256,
+                  "ucb": 0.098386,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.240942
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 160,
+                  "k": 8,
+                  "tau": 0.23747,
+                  "ucb": 0.096141,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.082609
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "synthetic_flood_2018",
+          "name": "Synthetic Flood",
+          "year": 2018,
+          "kind": "flood",
+          "n_messages": 24000,
+          "n_p0": 4320,
+          "duration_s": 431803.607,
+          "model_id": "loeo-synthetic_flood_2018",
+          "alpha_options": [
+            {
+              "alpha": 0.02,
+              "selectable": false,
+              "reason": "Neither guarantee can be certified at 2% with this calibration set.",
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 179,
+                  "k": null,
+                  "tau": null,
+                  "ucb": null,
+                  "certifiable": false,
+                  "reason": "Only 179 P0 messages in the calibration set: even with no misses the 97.5% upper bound on the miss rate is 2.0%, above 2%.",
+                  "read_share": null
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 61,
+                  "k": null,
+                  "tau": null,
+                  "ucb": null,
+                  "certifiable": false,
+                  "reason": "Only 61 requests messages in the calibration set: even with no misses the 97.5% upper bound on the miss rate is 5.9%, above 2%.",
+                  "read_share": null
+                }
+              ]
+            },
+            {
+              "alpha": 0.05,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 179,
+                  "k": 3,
+                  "tau": 0.07847,
+                  "ucb": 0.048196,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.269841
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 61,
+                  "k": null,
+                  "tau": null,
+                  "ucb": null,
+                  "certifiable": false,
+                  "reason": "Only 61 requests messages in the calibration set: even with no misses the 97.5% upper bound on the miss rate is 5.9%, above 5%.",
+                  "read_share": null
+                }
+              ]
+            },
+            {
+              "alpha": 0.1,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 179,
+                  "k": 9,
+                  "tau": 0.212234,
+                  "ucb": 0.093298,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.195238
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 61,
+                  "k": 1,
+                  "tau": 0.21593,
+                  "ucb": 0.087988,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.073016
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "synthetic_cyclone_2019",
+          "name": "Synthetic Cyclone",
+          "year": 2019,
+          "kind": "cyclone",
+          "n_messages": 3000,
+          "n_p0": 360,
+          "duration_s": 301942.653,
+          "model_id": "loeo-synthetic_cyclone_2019",
+          "alpha_options": [
+            {
+              "alpha": 0.02,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 575,
+                  "k": 4,
+                  "tau": 0.012848,
+                  "ucb": 0.017715,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.549107
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.02,
+                  "delta": 0.025,
+                  "n": 193,
+                  "k": 0,
+                  "tau": 0.007914,
+                  "ucb": 0.018932,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.226488
+                }
+              ]
+            },
+            {
+              "alpha": 0.05,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 575,
+                  "k": 18,
+                  "tau": 0.085716,
+                  "ucb": 0.049024,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.299107
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.05,
+                  "delta": 0.025,
+                  "n": 193,
+                  "k": 3,
+                  "tau": 0.039545,
+                  "ucb": 0.044752,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.144345
+                }
+              ]
+            },
+            {
+              "alpha": 0.1,
+              "selectable": true,
+              "reason": null,
+              "entries": [
+                {
+                  "score": "s0",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 575,
+                  "k": 43,
+                  "tau": 0.24489,
+                  "ucb": 0.099412,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.215774
+                },
+                {
+                  "score": "s1",
+                  "alpha": 0.1,
+                  "delta": 0.025,
+                  "n": 193,
+                  "k": 11,
+                  "tau": 0.27772,
+                  "ucb": 0.09969,
+                  "certifiable": true,
+                  "reason": null,
+                  "read_share": 0.077679
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

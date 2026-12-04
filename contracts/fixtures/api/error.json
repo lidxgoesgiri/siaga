@@ -1,0 +1,69 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/error.schema.json",
+  "description": "Error bodies, one per code.",
+  "examples": [
+    {
+      "code": "bad_request",
+      "message": "The request body is not valid JSON.",
+      "request_id": "req-fixture-bad_request",
+      "retry_after_s": null
+    },
+    {
+      "code": "unauthorized",
+      "message": "Missing or invalid ingest token.",
+      "request_id": "req-fixture-unauthorized",
+      "retry_after_s": null
+    },
+    {
+      "code": "not_found",
+      "message": "No run with this id.",
+      "request_id": "req-fixture-not_found",
+      "retry_after_s": null
+    },
+    {
+      "code": "conflict",
+      "message": "This Idempotency-Key was already used with a different body.",
+      "request_id": "req-fixture-conflict",
+      "retry_after_s": null
+    },
+    {
+      "code": "payload_too_large",
+      "message": "A message is larger than 4 KB or the body is larger than 1 MB.",
+      "request_id": "req-fixture-payload_too_large",
+      "retry_after_s": null
+    },
+    {
+      "code": "unprocessable",
+      "message": "Alpha 0.02 cannot be certified for this run.",
+      "request_id": "req-fixture-unprocessable",
+      "retry_after_s": null
+    },
+    {
+      "code": "rate_limited",
+      "message": "Too many requests from this address.",
+      "request_id": "req-fixture-rate_limited",
+      "retry_after_s": 30
+    },
+    {
+      "code": "too_many_runs",
+      "message": "Five runs are already active. Try again shortly.",
+      "request_id": "req-fixture-too_many_runs",
+      "retry_after_s": 60
+    },
+    {
+      "code": "unavailable",
+      "message": "The database is not reachable.",
+      "request_id": "req-fixture-unavailable",
+      "retry_after_s": 5
+    },
+    {
+      "code": "internal",
+      "message": "Something went wrong. The request id is in the logs.",
+      "request_id": "req-fixture-internal",
+      "retry_after_s": null
+    }
+  ]
+}
