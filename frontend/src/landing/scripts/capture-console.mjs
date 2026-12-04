@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /*
-  Captures the console screenshot shown in the landing's console preview, from the same build.
+  Captures the console screenshot shown in the landing's console preview, from the same build,
+  while it plays the committed recorded run.
 
   Usage, in frontend/:
     pnpm build && pnpm preview &          # serves dist/ on http://localhost:4173
@@ -21,11 +22,16 @@ const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/+$/, '')
 const here = path.dirname(fileURLToPath(import.meta.url))
 const out = path.resolve(here, '../assets/console-preview.png')
 
-const browser = await chromium.launch()
+// PW_CHROMIUM_PATH: a preinstalled Chromium when Playwright's own download is not there.
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto(`${base}/console`, { waitUntil: 'networkidle' })
+  // The real recorded run (frontend/public/data/recorded-run.ndjson), a minute in, so the queue,
+  // map and guarantees are filled. Its cards say "fallback: recorded run", as the spec asks.
+  await page.goto(`${base}/console?source=recorded`, { waitUntil: 'networkidle' })
+  await page.getByRole('list', { name: 'Above the line' }).getByRole('listitem').first().waitFor({ timeout: 60_000 })
+  await page.waitForTimeout(60_000)
   await page.evaluate(() => document.fonts.ready)
   await mkdir(path.dirname(out), { recursive: true })
   await page.screenshot({ path: out })
