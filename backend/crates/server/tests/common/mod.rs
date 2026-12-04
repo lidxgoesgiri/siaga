@@ -19,7 +19,7 @@ use http_body_util::BodyExt;
 use siaga_contract::{Calibration, ClassifierModel, EventCatalog, ReplayCorpus};
 use siaga_core::{CoreError, Embedder, Extractor, Gate};
 use siaga_server::catalog::{Catalog, EventEntry};
-use siaga_server::dev::{HashEmbedder, OffExtractor, ReferenceGate};
+use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{AppState, Config, MIGRATOR, Parts, SharedState, router};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, Connection};
@@ -52,7 +52,7 @@ pub fn catalog(compress: f64, edit_calibration: impl FnOnce(&mut Calibration)) -
     let mut calibration: Calibration = read("calibration.json");
     edit_calibration(&mut calibration);
     let event = events.events.into_iter().find(|e| e.id == corpus.event).unwrap();
-    let gate: Arc<dyn Gate> = Arc::new(ReferenceGate::new(model, calibration.clone()).unwrap());
+    let gate: Arc<dyn Gate> = Arc::new(siaga_core::ClassifierGate::new(model, calibration.clone()).unwrap());
     Catalog::from_entries(
         [EventEntry::new(event, corpus, calibration, "test".into(), gate)],
         true,

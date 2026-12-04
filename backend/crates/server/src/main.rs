@@ -6,7 +6,7 @@ use std::time::Duration;
 use metrics_exporter_prometheus::PrometheusBuilder;
 use siaga_core::{ClassifierGate, Embedder, Extractor, FastEmbedder, Gate};
 use siaga_server::catalog::{Catalog, GateFactory};
-use siaga_server::dev::{HashEmbedder, OffExtractor, ReferenceGate};
+use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{AppState, Config, MIGRATOR, Parts, Workers, router, spawn_workers};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
@@ -48,12 +48,11 @@ async fn serve() -> Result<(), String> {
         .await
         .map_err(|e| format!("migrations: {e}"))?;
 
-    let factory: Box<GateFactory> = if config.dev_doubles {
-        tracing::warn!("SIAGA_DEV_DOUBLES: hash embedder and reference gate; scores are meaningless");
-        Box::new(|model, calibration| Ok(Arc::new(ReferenceGate::new(model, calibration)?) as Arc<dyn Gate>))
-    } else {
-        Box::new(|model, calibration| Ok(Arc::new(ClassifierGate::new(model, calibration)?) as Arc<dyn Gate>))
-    };
+    // The real gate in every mode: with SIAGA_DEV_DOUBLES only the embedder is a stand-in.
+    let factory: Box<GateFactory> =
+        Box::new(
+            |model, calibration| Ok(Arc::new(ClassifierGate::new(model, calibration)?) as Arc<dyn Gate>),
+        );
     let catalog = Catalog::load(&config.data_dir, &config.fixture_dir, config.production, &factory)?;
     tracing::info!(
         events = catalog.events.len(),
@@ -62,6 +61,7 @@ async fn serve() -> Result<(), String> {
     );
 
     let embedder: Arc<dyn Embedder> = if config.dev_doubles {
+        tracing::warn!("SIAGA_DEV_DOUBLES: hash embedder and no LLM; scores are meaningless");
         let dim = catalog.events.values().next().map_or(384, |e| e.gate.dim());
         Arc::new(HashEmbedder::new(dim))
     } else {
@@ -86,11 +86,7 @@ async fn serve() -> Result<(), String> {
     let geo = match &config.geonames_path {
         Some(path) => {
             let geocoder = siaga_geo::GeoNamesGeocoder::load(path).map_err(|e| format!("geonames: {e}"))?;
-            let cluster = siaga_geo::ClusterConfig {
-                radius_km: 10.0,
-                window_s: 6.0 * 3600.0,
-                duplicate_similarity: 0.9,
-            };
+            let cluster = siaga_geo::ClusterConfig::default();
             Some((
                 Arc::new(geocoder) as Arc<dyn siaga_core::Geocoder>,
                 Box::new(move || {
