@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 /// Settings for the server and its workers. Every field has a default except the secrets.
+/// The LLM's settings (`OPENROUTER_API_KEY`, `SIAGA_LLM_*`) are read by
+/// `siaga_llm::OpenRouterConfig::from_env`.
 #[derive(Clone, PartialEq)]
 pub struct Config {
     /// TCP port to listen on (`PORT`, default 8080).
@@ -70,14 +72,6 @@ pub struct Config {
     /// Use the built-in hash embedder and reference gate instead of fastembed and the core gate
     /// (`SIAGA_DEV_DOUBLES=1`). Development only: the scores mean nothing.
     pub dev_doubles: bool,
-    /// OpenRouter settings (`OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`, `SIAGA_LLM_BASE_URL`).
-    pub openrouter_key: Option<String>,
-    pub llm_model: String,
-    pub llm_base_url: String,
-    /// LLM limits (`SIAGA_LLM_PER_MINUTE` 15, `SIAGA_LLM_PER_RUN` 20, `SIAGA_LLM_PER_DAY` 50).
-    pub llm_per_minute: u32,
-    pub llm_per_run: u32,
-    pub llm_per_day: u32,
     /// GeoNames `cities15000.txt` (`SIAGA_GEONAMES_PATH`); without it there is no clustering.
     pub geonames_path: Option<PathBuf>,
     /// fastembed model cache (`SIAGA_EMBED_CACHE`, default `.fastembed_cache`).
@@ -99,8 +93,6 @@ impl std::fmt::Debug for Config {
             .field("audit_rate", &self.audit_rate)
             .field("gate_workers", &self.gate_workers)
             .field("dev_doubles", &self.dev_doubles)
-            .field("openrouter_key", &self.openrouter_key.as_ref().map(|_| "<set>"))
-            .field("llm_model", &self.llm_model)
             .field("geonames_path", &self.geonames_path)
             .finish_non_exhaustive()
     }
@@ -141,12 +133,6 @@ impl Default for Config {
             trusted_proxies: 0,
             replay_tick: Duration::from_millis(250),
             dev_doubles: false,
-            openrouter_key: None,
-            llm_model: "meta-llama/llama-3.3-70b-instruct:free".to_owned(),
-            llm_base_url: "https://openrouter.ai/api/v1".to_owned(),
-            llm_per_minute: 15,
-            llm_per_run: 20,
-            llm_per_day: 50,
             geonames_path: None,
             model_cache: PathBuf::from(".fastembed_cache"),
         }
@@ -197,12 +183,6 @@ impl Config {
                 d.replay_tick.as_millis() as u64,
             )?),
             dev_doubles: get("SIAGA_DEV_DOUBLES").is_some_and(|v| v == "1" || v == "true"),
-            openrouter_key: get("OPENROUTER_API_KEY"),
-            llm_model: get("SIAGA_LLM_MODEL").unwrap_or(d.llm_model),
-            llm_base_url: get("SIAGA_LLM_BASE_URL").unwrap_or(d.llm_base_url),
-            llm_per_minute: parse(&get, "SIAGA_LLM_PER_MINUTE", d.llm_per_minute)?,
-            llm_per_run: parse(&get, "SIAGA_LLM_PER_RUN", d.llm_per_run)?,
-            llm_per_day: parse(&get, "SIAGA_LLM_PER_DAY", d.llm_per_day)?,
             geonames_path: get("SIAGA_GEONAMES_PATH").map(PathBuf::from),
             model_cache: get("SIAGA_EMBED_CACHE").map_or(d.model_cache, PathBuf::from),
         })

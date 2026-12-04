@@ -65,7 +65,10 @@ async fn serve() -> Result<(), String> {
         let dim = catalog.events.values().next().map_or(384, |e| e.gate.dim());
         Arc::new(HashEmbedder::new(dim))
     } else {
-        Arc::new(FastEmbedder::start(&config.model_cache, 32).map_err(|e| format!("embedder: {e}"))?)
+        Arc::new(
+            FastEmbedder::start(&config.model_cache, config.gate_batch as usize)
+                .map_err(|e| format!("embedder: {e}"))?,
+        )
     };
     let extractor: Arc<dyn Extractor> = if config.dev_doubles {
         Arc::new(OffExtractor::new())
