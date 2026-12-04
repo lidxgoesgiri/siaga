@@ -20,6 +20,22 @@ use crate::run::{self, RunRow};
 use crate::state::AppState;
 use siaga_core::stats::{cp_lower, cp_upper};
 
+/// Position above the line: g from high to low, then oldest first. An LLM urgency of "high" can
+/// only move a card up, so it sorts as if g were at least 1. The console orders cards the same way
+/// (`frontend/src/console/data/store.ts`, `sortKey`).
+fn sort_key(card: &Card) -> f64 {
+    match card.extraction.as_ref().and_then(|e| e.urgency) {
+        Some(Urgency::High) => card.g.max(1.0),
+        _ => card.g,
+    }
+}
+
+fn compare_cards(a: &Card, b: &Card) -> std::cmp::Ordering {
+    sort_key(b)
+        .total_cmp(&sort_key(a))
+        .then(a.received_at.cmp(&b.received_at))
+}
+
 pub fn parse_class(s: &str) -> Option<HumaidClass> {
     HumaidClass::ALL.into_iter().find(|c| c.as_str() == s)
 }
@@ -213,7 +229,7 @@ pub async fn snapshot(state: &AppState, run: &RunRow) -> AppResult<QueueSnapshot
             }
         }
     }
-    cards.sort_by(|a, b| b.g.total_cmp(&a.g).then(a.received_at.cmp(&b.received_at)));
+    cards.sort_by(compare_cards);
     audit.sort_by(|a, b| b.received_at.cmp(&a.received_at).then(b.id.cmp(&a.id)));
     Ok(QueueSnapshot {
         alpha: run.alpha(),
@@ -527,4 +543,53 @@ pub async fn message_detail(state: &AppState, message_id: Uuid) -> AppResult<Mes
         sent_at: m.sent_at,
         actions: actions(&state.pool, message_id).await?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(g: f64, second: i64, urgency: Option<Urgency>) -> Card {
+        Card {
+            id: Uuid::now_v7(),
+            text: String::new(),
+            t: 0.0,
+            received_at: chrono::DateTime::from_timestamp(second, 0).expect("time"),
+            s0: 0.0,
+            s1: 0.0,
+            g,
+            passed: g >= 1.0,
+            promoted: false,
+            class: HumaidClass::RequestsOrUrgentNeeds,
+            origin: Origin::Replay,
+            audit: false,
+            extraction: urgency.map(|u| Extraction {
+                status: ExtractionStatus::Ok,
+                needs: Vec::new(),
+                location: None,
+                people: None,
+                urgency: Some(u),
+                contact: None,
+                summary: None,
+                origin: Origin::Live,
+                model: None,
+            }),
+            incident_id: None,
+            action: None,
+        }
+    }
+
+    #[test]
+    fn high_urgency_sorts_as_if_g_were_at_least_one() {
+        let mut cards = [
+            card(1.5, 1, None),
+            card(0.9, 2, Some(Urgency::High)),
+            card(1.0, 3, None),
+            card(0.95, 0, Some(Urgency::Low)),
+        ];
+        cards.sort_by(compare_cards);
+        let order: Vec<f64> = cards.iter().map(|c| c.g).collect();
+        // 0.9 (high) ties with 1.0 at key 1 and is older, so it comes first.
+        assert_eq!(order, vec![1.5, 0.9, 1.0, 0.95]);
+    }
 }
