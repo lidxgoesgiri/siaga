@@ -4,12 +4,12 @@ import type { LoeoResult, LoeoResults } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE, exitDuration } from '@/shared/motion/tokens'
 import { cn } from '@/shared/lib/utils'
-import { Pending, Section } from '../components/Section'
+import { NotRun, Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { alphaLabel, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
-import { loadLoeo } from '../data/sources'
+import { loadBaselines, loadLoeo } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 
 interface Pair {
@@ -78,6 +78,8 @@ function StateCard({
 
 export function FailSafe() {
   const state = useAsyncData(loadLoeo)
+  const baselines = useAsyncData(loadBaselines)
+  const llmStatus = baselines.status === 'ready' ? baselines.value?.data.baselines.siaga_llm : undefined
   const { reducedMotion } = useMotion()
   const [llmOn, setLlmOn] = useState(true)
   const source = state.status === 'ready' ? state.value : null
@@ -91,7 +93,13 @@ export function FailSafe() {
         lead="The LLM reads queued posts for needs, places and head counts. It can move a post up into the queue, never down, so the classifier gate keeps its bound when the LLM is slow, wrong or off. Only the reading load changes."
       />
       <div className="mt-12">
-        {state.status === 'loading' ? null : !source || !pair ? (
+        {state.status === 'loading' ? null : source && !pair && llmStatus?.status === 'not_run' && baselines.status === 'ready' && baselines.value ? (
+          <NotRun
+            name={`The LLM on and off comparison (${llmStatus.id})`}
+            reason={llmStatus.reason}
+            file={baselines.value.file}
+          />
+        ) : !source || !pair ? (
           <Pending file="eval/results/loeo.json" what="The LLM on and off comparison" />
         ) : reducedMotion ? (
           <div className="grid gap-4 md:grid-cols-2">

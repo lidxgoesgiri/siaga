@@ -6,14 +6,14 @@ import { EASE, STAGGER } from '@/shared/motion/tokens'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountUp } from '../components/CountUp'
 import { Reveal } from '../components/Reveal'
-import { Pending, Section } from '../components/Section'
+import { NotRun, Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { Underline } from '../components/Underline'
 import { alphaLabel, count, fixed, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
-import { loadLoadtests, loadLoeo } from '../data/sources'
+import { loadBaselines, loadLoadtests, loadLoeo, type BaselinesStatus } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import { useElementSize } from '../hooks/useElementSize'
 
@@ -22,9 +22,13 @@ type Target = 'p0' | 'requests'
 /** The methods in the order the chart lists them: baselines first, Siaga last. */
 const ORDER = ['keyword', 'llm_only', 'threshold_0_5', 'siaga', 'siaga_llm']
 
+/** Names for methods that may have no rows yet (rows carry their own label). */
+const METHOD_NAME: Record<string, string> = { llm_only: 'LLM only', siaga_llm: 'Siaga' }
+
 export function Evidence() {
   const loeo = useAsyncData(loadLoeo)
   const loadtests = useAsyncData(loadLoadtests)
+  const baselines = useAsyncData(loadBaselines)
   return (
     <Section id="evidence" labelledBy="evidence-title">
       <div className="flex flex-col gap-12">
@@ -40,7 +44,7 @@ export function Evidence() {
           }
         />
         {loeo.status === 'loading' ? null : loeo.status === 'ready' && loeo.value ? (
-          <LoeoPanel source={loeo.value} />
+          <LoeoPanel source={loeo.value} baselines={baselines.status === 'ready' ? baselines.value : null} />
         ) : (
           <Pending file="eval/results/loeo.json" what="Leave-one-event-out results" />
         )}
@@ -54,7 +58,13 @@ export function Evidence() {
   )
 }
 
-function LoeoPanel({ source }: { source: Sourced<LoeoResults> }) {
+function LoeoPanel({
+  source,
+  baselines,
+}: {
+  source: Sourced<LoeoResults>
+  baselines: Sourced<BaselinesStatus> | null
+}) {
   const loeo = source.data
   const [target, setTarget] = useState<Target>('p0')
   // The dial's stops are the contract's alphas; the results file types its list as numbers.
@@ -65,6 +75,7 @@ function LoeoPanel({ source }: { source: Sourced<LoeoResults> }) {
   ).filter((r): r is LoeoResult => r !== undefined)
   const siaga = rows.find((r) => r.method === 'siaga')
   const title = sourceTitle(source)
+  const notRun = ORDER.filter((method) => baselines?.data.baselines[method]?.status === 'not_run')
 
   return (
     <Reveal className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-4 sm:p-6">
@@ -142,6 +153,21 @@ function LoeoPanel({ source }: { source: Sourced<LoeoResults> }) {
           />
         }
       />
+      {baselines && notRun.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          {notRun.map((method) => {
+            const status = baselines.data.baselines[method]
+            return (
+              <NotRun
+                key={method}
+                name={`${METHOD_NAME[method] ?? method} (${status?.id ?? method})`}
+                reason={status?.reason}
+                file={baselines.file}
+              />
+            )
+          })}
+        </div>
+      ) : null}
       <p className="text-sm text-ink-dim">
         Pooled over {count(loeo.events.length)} held-out events. The lockbox event stayed sealed until the protocol
         was fixed; see the timeline below.

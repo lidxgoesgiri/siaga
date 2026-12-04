@@ -18,6 +18,12 @@ const calibrationFiles = import.meta.glob<Calibration>('@data/calibration/*.json
 const statsFiles = import.meta.glob<EventStats>('@data/stats/*.json', { import: 'default' })
 const loadtestFiles = import.meta.glob<LoadtestResult>('@loadtest/results/*.json', { import: 'default' })
 const catalogFiles = import.meta.glob<EventCatalog>('@data/events.json', { import: 'default' })
+const baselineFiles = import.meta.glob<BaselinesStatus>('@eval/results/baselines_status.json', { import: 'default' })
+
+/** Which evaluation methods were run, and why the others were not (eval/results/baselines_status.json). */
+export interface BaselinesStatus extends Provenance {
+  baselines: Record<string, { id: string; status: 'run' | 'not_run'; reason?: string }>
+}
 
 async function loadAll<T extends Provenance>(files: Record<string, Loader<T>>): Promise<Sourced<T>[]> {
   const keys = Object.keys(files).sort()
@@ -27,6 +33,11 @@ async function loadAll<T extends Provenance>(files: Record<string, Loader<T>>): 
 
 function fixture<T extends Provenance>(data: unknown, file: string): Sourced<T> {
   return { data: data as T, file }
+}
+
+export async function loadBaselines(): Promise<Sourced<BaselinesStatus> | null> {
+  const [real] = await loadAll(baselineFiles)
+  return real ?? null
 }
 
 export async function loadLoeo(): Promise<Sourced<LoeoResults> | null> {
