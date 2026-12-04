@@ -67,7 +67,8 @@ jobs:
         run: |
           docker image inspect siaga-server:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
 
-      # The committed model files may not exist yet, so the smoke run mounts the fixtures.
+      # Until data/ holds a replayable event the server falls back to SIAGA_FIXTURE_DIR, so the
+      # smoke run mounts the fixtures there. /readyz proves the catalog, model and database loaded.
       - name: Start the image and check /healthz
         run: |
           docker run -d --name api --network host \
@@ -75,14 +76,14 @@ jobs:
             -e DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga \
             -e SIAGA_INGEST_TOKEN=ci-only-token \
             -e SIAGA_ALLOWED_ORIGIN=http://localhost:4173 \
-            -e SIAGA_MODEL_PATH=/fixtures/data/model.json \
-            -e SIAGA_CALIBRATION_PATH=/fixtures/data/calibration.json \
+            -e SIAGA_FIXTURE_DIR=/fixtures/data \
             -v "$PWD/contracts/fixtures:/fixtures:ro" \
             siaga-server:ci
           scripts/wait-healthz.sh http://localhost:8080 120
           body="$(curl -fsS http://localhost:8080/healthz)"
           echo "$body"
           echo "$body" | jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .commit == $sha'
+          curl -fsS http://localhost:8080/readyz | tee /dev/stderr | jq -e '.status == "ready"'
       - name: Server log
         if: always()
         run: docker logs api 2>&1 | tail -n 100 || true
