@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO run_events (run_id, seq, kind, payload)\n         SELECT $1, * FROM UNNEST($2::bigint[], $3::text[], $4::jsonb[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8Array",
+        "TextArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8989a8ed407124217fe31fcc939f5b47ad7e95a25525e06ced74b802ae03c85d"
+}

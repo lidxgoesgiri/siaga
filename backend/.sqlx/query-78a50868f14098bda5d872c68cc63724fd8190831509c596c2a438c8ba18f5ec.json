@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_labels (run_id, message_id, source, class, is_p0) VALUES ($1, $2, 'dispatcher', $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "78a50868f14098bda5d872c68cc63724fd8190831509c596c2a438c8ba18f5ec"
+}

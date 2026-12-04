@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id, m.run_id, m.text, m.text_masked, m.t, m.received_at, m.origin, m.label, m.is_p0\n             FROM messages m\n            WHERE m.id = ANY($1)\n              AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.message_id = m.id)\n            ORDER BY m.received_at, m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "text_masked",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "origin",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_p0",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "f794f718ba52bf0c125b0be0f9c26ecbffc3fe3e9778467ff824e2dc890e2128"
+}

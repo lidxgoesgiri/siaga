@@ -1,0 +1,159 @@
+//! A run as stored, and its conversion to the API's `Run`.
+
+use siaga_contract::{Alpha, LlmMode, Run, RunState, RunStatus, Timestamp};
+use siaga_core::{Gate, Thresholds};
+use sqlx::PgExecutor;
+use uuid::Uuid;
+
+use crate::catalog::EventEntry;
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+
+#[derive(Debug, Clone)]
+pub struct RunRow {
+    pub id: Uuid,
+    pub event_id: String,
+    pub status: String,
+    pub speed: f64,
+    pub alpha: f64,
+    pub llm_mode: String,
+    pub audit_rate: f64,
+    pub audit_seed: i64,
+    pub model_id: String,
+    pub model_version: String,
+    pub calibration_version: String,
+    pub replay_pos: i32,
+    pub event_t: f64,
+    pub duration_s: f64,
+    pub last_seq: i64,
+    pub created_at: Timestamp,
+    pub expires_at: Timestamp,
+}
+
+impl RunRow {
+    pub fn status(&self) -> RunStatus {
+        parse_status(&self.status)
+    }
+
+    pub fn alpha(&self) -> Alpha {
+        Alpha::from_value(self.alpha).unwrap_or(Alpha::Five)
+    }
+
+    pub fn llm_mode(&self) -> LlmMode {
+        if self.llm_mode == "simulated_down" {
+            LlmMode::SimulatedDown
+        } else {
+            LlmMode::On
+        }
+    }
+
+    pub fn progress(&self) -> f64 {
+        if self.duration_s <= 0.0 {
+            if self.status() == RunStatus::Stopped {
+                1.0
+            } else {
+                0.0
+            }
+        } else {
+            (self.event_t / self.duration_s).clamp(0.0, 1.0)
+        }
+    }
+
+    pub fn run_state(&self) -> RunState {
+        RunState {
+            status: self.status(),
+            speed: self.speed,
+            progress: self.progress(),
+        }
+    }
+}
+
+pub fn parse_status(s: &str) -> RunStatus {
+    match s {
+        "playing" => RunStatus::Playing,
+        "paused" => RunStatus::Paused,
+        _ => RunStatus::Stopped,
+    }
+}
+
+pub fn status_str(s: RunStatus) -> &'static str {
+    match s {
+        RunStatus::Playing => "playing",
+        RunStatus::Paused => "paused",
+        RunStatus::Stopped => "stopped",
+    }
+}
+
+pub fn llm_mode_str(m: LlmMode) -> &'static str {
+    match m {
+        LlmMode::On => "on",
+        LlmMode::SimulatedDown => "simulated_down",
+    }
+}
+
+/// Loads a run; `for_update` locks its row for the transaction.
+pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> AppResult<RunRow> {
+    let row = if for_update {
+        sqlx::query_as!(
+            RunRow,
+            "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
+                    model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,
+                    created_at, expires_at
+               FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
+            id
+        )
+        .fetch_optional(exec)
+        .await?
+    } else {
+        sqlx::query_as!(
+            RunRow,
+            "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
+                    model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,
+                    created_at, expires_at
+               FROM runs WHERE id = $1 AND expires_at > now()",
+            id
+        )
+        .fetch_optional(exec)
+        .await?
+    };
+    row.ok_or_else(|| AppError::not_found("run"))
+}
+
+/// The run's event and gate.
+pub fn entry<'a>(state: &'a AppState, run: &RunRow) -> AppResult<&'a EventEntry> {
+    state
+        .catalog
+        .get(&run.event_id)
+        .ok_or_else(|| AppError::internal(format!("run {} replays unknown event {}", run.id, run.event_id)))
+}
+
+/// Thresholds at the run's alpha; none certifiable means nothing passes.
+pub fn thresholds(gate: &dyn Gate, alpha: Alpha) -> Thresholds {
+    gate.thresholds(alpha).unwrap_or(Thresholds {
+        alpha,
+        tau0: None,
+        tau1: None,
+    })
+}
+
+pub fn to_api(state: &AppState, run: &RunRow) -> AppResult<Run> {
+    let entry = entry(state, run)?;
+    Ok(Run {
+        id: run.id,
+        event: run.event_id.clone(),
+        event_name: entry.event.name.clone(),
+        status: run.status(),
+        speed: run.speed,
+        progress: run.progress(),
+        alpha: run.alpha(),
+        alpha_options: entry.gate.alpha_options(),
+        llm: state.extractor.state(run.id),
+        model_id: run.model_id.clone(),
+        model_version: run.model_version.clone(),
+        calibration_version: run.calibration_version.clone(),
+        audit_rate: run.audit_rate,
+        audit_seed: run.audit_seed.max(0) as u64,
+        created_at: run.created_at,
+        expires_at: run.expires_at,
+    })
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE incidents i\n              SET open_urgent = s.open,\n                  priority = CASE WHEN s.open > 0 THEN 'urgent' ELSE 'normal' END,\n                  updated_at = now()\n             FROM (SELECT count(*)::int AS open FROM incident_messages im\n                    WHERE im.incident_id = $1\n                      AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = im.message_id)) s\n            WHERE i.id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "84978fac11b5e8947f7ec7c49026a4be7230b4b588b82b812f0b9d5ac7ad8d74"
+}

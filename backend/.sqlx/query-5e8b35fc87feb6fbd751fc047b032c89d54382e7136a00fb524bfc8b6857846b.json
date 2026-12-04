@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\",\n                  min(CASE WHEN status = 'playing' AND speed > 0\n                           THEN greatest(duration_s - event_t, 0) / speed END) AS \"soonest_s?\"\n             FROM runs WHERE status <> 'stopped' AND expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "soonest_s?",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5e8b35fc87feb6fbd751fc047b032c89d54382e7136a00fb524bfc8b6857846b"
+}

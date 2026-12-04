@@ -1,0 +1,118 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                    model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,\n                    created_at, expires_at\n               FROM runs WHERE id = $1 AND expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "event_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "speed",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "alpha",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "llm_mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "audit_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "audit_seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "model_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "model_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "calibration_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "replay_pos",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "event_t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 13,
+        "name": "duration_s",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_seq",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "76e6aa678a8458f39570679a35a70558268c68a7da1fc8a4b6c59789f40089ca"
+}

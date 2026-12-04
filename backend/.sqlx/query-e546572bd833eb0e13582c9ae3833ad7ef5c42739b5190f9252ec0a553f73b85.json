@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH ready AS (\n            SELECT id FROM jobs\n             WHERE kind = $1\n               AND ((status = 'queued' AND run_after <= now())\n                    OR (status = 'running' AND lease_until < now()))\n             ORDER BY id\n             LIMIT $2\n             FOR UPDATE SKIP LOCKED\n        )\n        UPDATE jobs j\n           SET status = 'running',\n               attempts = j.attempts + 1,\n               lease_until = now() + make_interval(secs => $3),\n               locked_by = $4\n          FROM ready r\n         WHERE j.id = r.id\n        RETURNING j.id, j.run_id, j.message_id, j.purpose, j.attempts\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "purpose",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "attempts",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Float8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "e546572bd833eb0e13582c9ae3833ad7ef5c42739b5190f9252ec0a553f73b85"
+}
