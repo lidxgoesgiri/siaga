@@ -18,7 +18,7 @@ pub mod geo;
 pub mod stats;
 
 pub use cluster::{ClusterInput, Clusterer};
-pub use embed::{Embedder, FastEmbedder};
+pub use embed::{Embedder, FastEmbedder, MINILM_DIM, MINILM_MODEL};
 pub use error::CoreError;
 pub use extract::{ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage};
 pub use gate::{ClassifierGate, Gate, GateDecision, Scores, Thresholds};
