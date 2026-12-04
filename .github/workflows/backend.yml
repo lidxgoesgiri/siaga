@@ -3,7 +3,7 @@ name: backend
 # The contract tests read contracts/, so a change there runs this workflow too.
 on:
   push:
-    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
+    branches: [main]
     paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
   pull_request:
     paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]

@@ -4,7 +4,7 @@ name: ops
 # loadtest/ and scripts/.
 on:
   push:
-    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
+    branches: [main]
     paths: [".github/**", "scripts/**", "loadtest/**", "render.yaml", "Makefile", "contracts/schemas/**"]
   pull_request:
     paths: [".github/**", "scripts/**", "loadtest/**", "render.yaml", "Makefile", "contracts/schemas/**"]

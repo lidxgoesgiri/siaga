@@ -4,7 +4,7 @@ name: image
 # GHCR (ghcr.io/<owner>/siaga-server). On main it also asks Render to deploy that exact digest.
 on:
   push:
-    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
+    branches: [main]
     paths: ["backend/**", "data/**", ".github/workflows/image.yml"]
   pull_request:
     paths: ["backend/**", "data/**", ".github/workflows/image.yml"]

@@ -6,7 +6,7 @@ name: lighthouse
 # Reports are uploaded as an artifact; committed runs live in frontend/lighthouse/ (S5).
 on:
   push:
-    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
+    branches: [main]
     paths: ["frontend/**", "data/**", "eval/**", "loadtest/results/**", ".github/lighthouse/**", ".github/workflows/lighthouse.yml"]
   pull_request:
     paths: ["frontend/**", "data/**", "eval/**", "loadtest/results/**", ".github/lighthouse/**", ".github/workflows/lighthouse.yml"]

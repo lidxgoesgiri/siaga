@@ -7,7 +7,7 @@ name: regression
 # The FNR upper bound is deliberately not checked here (too few P0 messages in a CI-sized set).
 on:
   push:
-    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
+    branches: [main]
   pull_request:
 
 permissions:
