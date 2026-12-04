@@ -51,9 +51,14 @@ export function createLiveSource(run: Run): RunSource {
         }
       }
       open()
+      // A reload or a closed tab would otherwise leave the run playing for up to an hour, holding
+      // one of the client's two run slots and one of the five shared ones.
+      const stopOnLeave = () => api.stopOnLeave(runId)
+      window.addEventListener('pagehide', stopOnLeave)
 
       return () => {
         closed = true
+        window.removeEventListener('pagehide', stopOnLeave)
         clearTimeout(retryTimer)
         source?.close()
         listener.onStatus('closed')
