@@ -38,6 +38,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+CONNECT_STATE_EVENTS = {"run.state", "llm.state", "queue.snapshot", "guarantee.updated"}
 CONTRACTS = REPO_ROOT / "contracts"
 SCHEMAS = CONTRACTS / "schemas"
 SCHEMA_MAP = CONTRACTS / "schema-map.json"
@@ -478,8 +479,10 @@ def check_ndjson(path: str, text: str, rule: Rule, registry: Registry, report: R
         for e in errors:
             report.fail(f"{path}:{n}", f"[{target}] {e}")
         if isinstance(obj, dict) and isinstance(obj.get("id"), int):
-            if obj["id"] <= last_id:
-                report.fail(f"{path}:{n}", "event ids must increase")
+            # The four state events a new connection starts with carry the run's latest id.
+            repeats_ok = obj["id"] == last_id and obj.get("event") in CONNECT_STATE_EVENTS
+            if obj["id"] < last_id or (obj["id"] == last_id and not repeats_ok):
+                report.fail(f"{path}:{n}", "event ids must increase (connect-time state events may repeat one)")
             last_id = obj["id"]
             if "at_ms" not in obj:
                 report.fail(f"{path}:{n}", "recorded events need at_ms")
