@@ -196,7 +196,7 @@ make eval          # downloads HumAID and the embedding model, trains, calibrate
 git diff --stat    # what changed against the committed results
 ```
 
-`make eval` rewrites the committed result files with a new timestamp and commit; compare with `git diff`. It refuses to run without the pre-registration, and it never opens the lockbox (`uv run siaga-eval lockbox --confirm`, which refuses once `eval/results/lockbox.json` exists).
+`make eval` took 73 minutes on a 4-vCPU machine (most of it embedding 76,484 messages on the CPU), with about 220 MB of downloads in `data/raw/` and 400 MB of Python packages. It rewrites the committed result files with a new timestamp and commit; on a clean clone of this repository every number in the tables, the models and the calibration files came out identical, and only those two fields changed. It refuses to run without the pre-registration, and it never opens the lockbox (`uv run siaga-eval lockbox --confirm`, which refuses once `eval/results/lockbox.json` exists).
 
 ```bash
 cargo install oha --locked --version 1.17.0
