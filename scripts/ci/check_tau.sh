@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Recomputed thresholds must equal the committed calibration files exactly.
+#
+# Runs `uv run siaga-tau-check` in ml/: S3's command that recomputes tau from the committed
+# calibration scores and exits non-zero on any difference from data/calibration/*.json.
+# Without calibration files there is nothing to check yet: the script says so and passes.
+# With calibration files but without the command, it fails: committed thresholds must be checked.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+
+shopt -s nullglob
+files=("$root"/data/calibration/*.json)
+if (( ${#files[@]} == 0 )); then
+  echo "::warning::no calibration files in data/calibration/; tau recomputation not checked yet"
+  exit 0
+fi
+if ! grep -q '^siaga-tau-check *=' "$root/ml/pyproject.toml"; then
+  echo "::error::data/calibration/ has ${#files[@]} file(s) but ml/ has no siaga-tau-check command"
+  exit 1
+fi
+cd "$root/ml"
+uv run siaga-tau-check

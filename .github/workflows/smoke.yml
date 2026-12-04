@@ -1,0 +1,67 @@
+name: smoke
+
+# Playwright smoke test of the live deployment (scripts/smoke-live.mjs): the API's /healthz, the
+# landing in a fresh browser context, /console opened directly, and the landing reaching the API.
+# Any failed check makes the run red.
+#
+# Runs after the image workflow deployed main (waiting until /healthz reports that commit), every
+# 6 hours, and on demand. The URLs are repository variables (Settings, Secrets and variables,
+# Actions, Variables): SIAGA_WEB_URL (static site) and SIAGA_API_URL (web service).
+on:
+  workflow_run:
+    workflows: [image]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SIAGA_WEB_URL: ${{ vars.SIAGA_WEB_URL }}
+      SIAGA_API_URL: ${{ vars.SIAGA_API_URL }}
+      SIAGA_EXPECT_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
+    steps:
+      - name: Deployment URLs
+        id: urls
+        run: |
+          if [[ -z "$SIAGA_WEB_URL" || -z "$SIAGA_API_URL" ]]; then
+            echo "::warning::SIAGA_WEB_URL or SIAGA_API_URL is not set; nothing is deployed to test yet."
+            echo "set=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "set=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.urls.outputs.set == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+        if: steps.urls.outputs.set == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v5
+        if: steps.urls.outputs.set == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install Playwright
+        if: steps.urls.outputs.set == 'true'
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Smoke test
+        if: steps.urls.outputs.set == 'true'
+        run: node scripts/smoke-live.mjs

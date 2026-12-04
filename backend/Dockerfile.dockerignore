@@ -1,0 +1,8 @@
+# Context for `docker build -f backend/Dockerfile .` (repository root): only what the image needs.
+*
+!backend/
+!data/
+backend/target/
+backend/.env
+backend/.env.*
+data/raw/

@@ -11,12 +11,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Builds read the committed query data in backend/.sqlx; tests use the Postgres service.
+  SQLX_OFFLINE: "true"
+  DATABASE_URL: postgres://siaga:siaga@localhost:5432/siaga
+  # The embedding model (fastembed's Hugging Face cache, also the parity test's default) and the
+  # ONNX Runtime binaries (ort) are cached below.
+  SIAGA_EMBED_CACHE: ${{ github.workspace }}/data/raw/fastembed
+
 jobs:
   check:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: siaga
+          POSTGRES_PASSWORD: siaga
+          POSTGRES_DB: siaga
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U siaga -d siaga"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       # Installs the toolchain pinned in backend/rust-toolchain.toml.
@@ -24,6 +48,66 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data/raw/fastembed
+            ~/.cache/ort.pyke.io
+          key: models-${{ runner.os }}-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: models-${{ runner.os }}-
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # The real all-MiniLM-L6-v2 (paraphrase and batch-padding checks), once siaga-core has it.
+      - name: Embedding model test
+        run: |
+          if [[ -f crates/core/tests/embed_model.rs ]]; then
+            cargo test --locked -p siaga-core --test embed_model -- --ignored
+          else
+            echo "::notice::crates/core/tests/embed_model.rs not present yet"
+          fi
+
+  # The committed offline query data must match the queries and the migrations. Checks once
+  # backend/.sqlx exists (S1 commits it with the first query).
+  sqlx:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: siaga
+          POSTGRES_PASSWORD: siaga
+          POSTGRES_DB: siaga
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U siaga -d siaga"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SQLX_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - id: data
+        run: |
+          if compgen -G ".sqlx/*.json" > /dev/null; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "::notice::no backend/.sqlx yet; nothing to check"; fi
+      - if: steps.data.outputs.present == 'true'
+        run: rustup toolchain install
+      - if: steps.data.outputs.present == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+          key: sqlx
+      # sqlx-cli at the version of sqlx in Cargo.lock, so the offline data format matches.
+      - name: Install sqlx-cli
+        if: steps.data.outputs.present == 'true'
+        run: |
+          version="$(awk '/^name = "sqlx"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)"
+          echo "sqlx $version"
+          cargo install sqlx-cli --version "$version" --no-default-features --features postgres,rustls --locked
+      - if: steps.data.outputs.present == 'true'
+        run: cargo sqlx migrate run --source migrations
+      - if: steps.data.outputs.present == 'true'
+        run: cargo sqlx prepare --workspace --check -- --all-targets
