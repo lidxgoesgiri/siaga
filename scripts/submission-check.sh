@@ -16,11 +16,12 @@
 #      sleeping free instance) and the landing loads.
 # Every check runs; the exit code is 1 if any failed.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 failed=0
 pass() { printf 'ok    %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1"; failed=1; }
+indent() { while IFS= read -r line; do printf '        %s\n' "$line"; done; }
 
 # 1. Placeholders.
 todo=$(git grep -n 'OWNER-TODO(' -- . \
@@ -30,7 +31,7 @@ if [[ -z "$todo" ]]; then
   pass "no OWNER-TODO placeholders"
 else
   fail "OWNER-TODO placeholders left ($(wc -l <<<"$todo") lines):"
-  sed 's/^/        /' <<<"$todo"
+  indent <<<"$todo"
 fi
 
 # 2. Video link and team names.
@@ -50,7 +51,7 @@ if out=$(uv run --quiet contracts/tools/validate.py --production 2>&1); then
   pass "contracts: validate.py --production"
 else
   fail "contracts: validate.py --production"
-  tail -n 20 <<<"$out" | sed 's/^/        /'
+  tail -n 20 <<<"$out" | indent
 fi
 
 # 4. README tables.
@@ -58,7 +59,7 @@ if out=$(cd ml && uv run --quiet siaga-eval tables --check 2>&1); then
   pass "README tables match the result files"
 else
   fail "README tables differ from the result files"
-  sed 's/^/        /' <<<"$out"
+  indent <<<"$out"
 fi
 
 # 5. Numbers in the Devpost text and the video script.
@@ -80,7 +81,7 @@ EOF
   pass "numbers in devpost.md and video-script.md are in the README"
 else
   fail "numbers in the submission text that the README does not have:"
-  sed 's/^/        /' <<<"$out"
+  indent <<<"$out"
 fi
 
 # 6. The deployment.
