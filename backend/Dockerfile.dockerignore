@@ -6,3 +6,7 @@ backend/target/
 backend/.env
 backend/.env.*
 data/raw/
+# Evaluation inputs the server never reads (siaga-eval check and the parity test use them in CI).
+data/calibration-scores/
+data/parity/
+data/stats/

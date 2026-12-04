@@ -99,7 +99,7 @@ COPY --from=builder /out/siaga-server /out/siaga-cli /usr/local/bin/
 RUN ldd /usr/local/bin/siaga-server /usr/local/bin/siaga-cli \
  && ! ldd /usr/local/bin/siaga-server /usr/local/bin/siaga-cli | grep -E 'not found|onnxruntime'
 COPY --from=model /models /opt/siaga/models
-# Committed models, calibration, replay corpora and stats (S3 fills data/), plus GeoNames.
+# Committed event catalog, models, calibration and replay corpora (S3), plus GeoNames.
 COPY data/ /app/data/
 COPY --from=geonames /geonames/cities15000.txt /app/data/geonames/cities15000.txt
 
