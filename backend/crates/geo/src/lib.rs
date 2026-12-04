@@ -1,59 +1,39 @@
 //! Offline geocoding and incident clustering.
 //!
-//! GeoNames `cities15000` (CC BY 4.0) is held in memory; lookups are limited to the event's
-//! bounding box. Incidents group geocoded messages by place, similarity and time window.
+//! GeoNames `cities15000` (CC BY 4.0, <https://www.geonames.org/>) is held in memory; lookups are
+//! limited to the event's bounding box. Incidents group geocoded messages by place, similarity and
+//! time window.
 
-use std::path::Path;
+mod cluster;
+mod geocoder;
 
-use siaga_contract::{BoundingBox, Incident};
-use siaga_core::{ClusterInput, Clusterer, CoreError, Geocoder, Place};
+pub use cluster::{ClusterConfig, OnlineClusterer};
+pub use geocoder::GeoNamesGeocoder;
 
-/// [`Geocoder`] over GeoNames `cities15000.txt`.
-#[derive(Debug)]
-pub struct GeoNamesGeocoder {
-    _private: (),
+/// Mean Earth radius in kilometres, as used by [`haversine_km`].
+pub const EARTH_RADIUS_KM: f64 = 6371.0088;
+
+/// Great-circle distance in kilometres between two WGS84 points given in degrees.
+pub fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
+    let (phi1, phi2) = (lat1.to_radians(), lat2.to_radians());
+    let dphi = (lat2 - lat1).to_radians();
+    let dlambda = (lon2 - lon1).to_radians();
+    let a = (dphi / 2.0).sin().powi(2) + phi1.cos() * phi2.cos() * (dlambda / 2.0).sin().powi(2);
+    2.0 * EARTH_RADIUS_KM * a.sqrt().min(1.0).asin()
 }
 
-impl GeoNamesGeocoder {
-    /// Loads `cities15000.txt` (tab-separated, as GeoNames publishes it).
-    pub fn load(path: &Path) -> Result<Self, CoreError> {
-        todo!("GeoNamesGeocoder::load({})", path.display())
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl Geocoder for GeoNamesGeocoder {
-    fn geocode(&self, text: &str, bbox: &BoundingBox) -> Option<Place> {
-        todo!("GeoNamesGeocoder::geocode({} chars, {bbox:?})", text.len())
-    }
-}
-
-/// Clustering settings. Values come from configuration, not from this crate.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ClusterConfig {
-    pub radius_km: f64,
-    pub window_s: f64,
-    /// Cosine similarity at or above which two messages count as one report.
-    pub duplicate_similarity: f64,
-}
-
-/// [`Clusterer`] that assigns each message as it arrives.
-#[derive(Debug)]
-pub struct OnlineClusterer {
-    _private: (),
-}
-
-impl OnlineClusterer {
-    pub fn new(config: ClusterConfig) -> Self {
-        todo!("OnlineClusterer::new({config:?})")
-    }
-}
-
-impl Clusterer for OnlineClusterer {
-    fn assign(&mut self, input: ClusterInput) -> Incident {
-        todo!("OnlineClusterer::assign({})", input.message_id)
-    }
-
-    fn incidents(&self) -> Vec<Incident> {
-        todo!("OnlineClusterer::incidents")
+    #[test]
+    fn haversine_known_distances() {
+        assert_eq!(haversine_km(29.76, -95.36, 29.76, -95.36), 0.0);
+        // Houston to Corpus Christi is about 300 km.
+        let d = haversine_km(29.76328, -95.36327, 27.80058, -97.39638);
+        assert!((d - 294.0).abs() < 5.0, "{d}");
+        // A quarter of the meridian.
+        let q = haversine_km(0.0, 0.0, 90.0, 0.0);
+        assert!((q - std::f64::consts::FRAC_PI_2 * EARTH_RADIUS_KM).abs() < 1e-6);
     }
 }
