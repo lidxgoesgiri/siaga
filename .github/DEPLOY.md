@@ -51,8 +51,8 @@ the workspace so the monthly free hours cover the whole window.
 The image sets `PORT`, `SIAGA_COMMIT`, `SIAGA_DATA_DIR=/app/data` (model, calibration, events
 and replays under it), `SIAGA_EMBED_CACHE=/opt/siaga/models`,
 `SIAGA_GEONAMES_PATH=/app/data/geonames/cities15000.txt` and `HF_HUB_OFFLINE=1`. `render.yaml`
-adds `SIAGA_ALLOWED_ORIGIN`, `SIAGA_TRUSTED_PROXIES=1` and, once the real model and calibration
-are committed, `SIAGA_ENV=production` (refuses fixture data). Every other setting, with its default, is in `backend/crates/server/README.md` and
+adds `SIAGA_ALLOWED_ORIGIN`, `SIAGA_TRUSTED_PROXIES=1` and `SIAGA_ENV=production` (refuses
+fixture data). Every other setting, with its default, is in `backend/crates/server/README.md` and
 `backend/.env.example`.
 
 ## Local equivalents

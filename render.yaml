@@ -29,6 +29,9 @@ services:
       # Plain settings.
       - key: SIAGA_ALLOWED_ORIGIN
         value: https://siaga-web.onrender.com
+      # Refuses fixture data and SIAGA_DEV_DOUBLES: the real model and calibration are in data/.
+      - key: SIAGA_ENV
+        value: production
       # Render puts one proxy in front of the service; its X-Forwarded-For entry is the client.
       - key: SIAGA_TRUSTED_PROXIES
         value: "1"
