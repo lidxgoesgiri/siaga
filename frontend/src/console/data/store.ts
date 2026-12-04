@@ -1,0 +1,292 @@
+/*
+  The console's view of a run, folded from SSE envelopes. The reducer is pure, so the live
+  stream, the mock run and a recorded run all end in the same state. The client never computes
+  the gate: it keeps what the server decided and only orders the cards for display.
+*/
+import type {
+  ActionApplied,
+  Alpha,
+  Card,
+  ClassCounts,
+  Extraction,
+  ExtractionDone,
+  GuaranteeUpdated,
+  Incident,
+  LlmState,
+  MessageDecided,
+  QueueSnapshot,
+  Receipt,
+  RunState,
+  SseEnvelope,
+} from '@/contract'
+
+/** How many below-the-line messages the client keeps for promotion and local search. */
+export const BELOW_LINE_CACHE = 5000
+
+export interface ConsoleState {
+  run: RunState | null
+  llm: LlmState | null
+  alpha: Alpha | null
+  /** Above the line: passed or promoted, in display order. */
+  cards: Card[]
+  /** Audit samples below the line, newest first. */
+  audit: Card[]
+  /** Other below-the-line messages this client saw, newest first, at most BELOW_LINE_CACHE. */
+  below: Card[]
+  summary: { total: number; by_class: ClassCounts }
+  decided: number
+  guarantee: GuaranteeUpdated | null
+  incidents: Incident[]
+  receipts: Record<string, Receipt>
+  /** Id of the last envelope applied; the stream resumes after it. */
+  lastEventId: number
+  /** Ids of cards that newly passed the gate, oldest first, for the live region. */
+  arrivals: string[]
+  /** How many queue.snapshot events were applied; a change marks an alpha re-sort. */
+  snapshots: number
+}
+
+export const emptyClassCounts = (): ClassCounts => ({
+  caution_and_advice: 0,
+  displaced_people_and_evacuations: 0,
+  infrastructure_and_utility_damage: 0,
+  injured_or_dead_people: 0,
+  missing_or_found_people: 0,
+  not_humanitarian: 0,
+  other_relevant_information: 0,
+  requests_or_urgent_needs: 0,
+  rescue_volunteering_or_donation_effort: 0,
+  sympathy_and_support: 0,
+})
+
+export const initialConsoleState = (): ConsoleState => ({
+  run: null,
+  llm: null,
+  alpha: null,
+  cards: [],
+  audit: [],
+  below: [],
+  summary: { total: 0, by_class: emptyClassCounts() },
+  decided: 0,
+  guarantee: null,
+  incidents: [],
+  receipts: {},
+  lastEventId: 0,
+  arrivals: [],
+  snapshots: 0,
+})
+
+/**
+ * Display order above the line: g from high to low, then oldest first, as the server orders a
+ * snapshot. An LLM urgency of "high" can only move a card up: it sorts as if g were at least 1.
+ */
+export function sortKey(card: Card): number {
+  return card.extraction?.urgency === 'high' ? Math.max(card.g, 1) : card.g
+}
+
+export function compareCards(a: Card, b: Card): number {
+  const byKey = sortKey(b) - sortKey(a)
+  if (byKey !== 0) return byKey
+  return a.received_at < b.received_at ? -1 : a.received_at > b.received_at ? 1 : 0
+}
+
+function insertSorted(cards: Card[], card: Card): Card[] {
+  const next = cards.filter((c) => c.id !== card.id)
+  let index = next.findIndex((c) => compareCards(card, c) < 0)
+  if (index === -1) index = next.length
+  next.splice(index, 0, card)
+  return next
+}
+
+export function cardFromDecision(message: MessageDecided): Card {
+  return {
+    id: message.id,
+    text: message.text,
+    t: message.t,
+    received_at: message.received_at,
+    s0: message.s0,
+    s1: message.s1,
+    g: message.g,
+    passed: message.passed,
+    promoted: false,
+    class: message.class,
+    origin: message.origin,
+    audit: message.audit,
+    extraction: null,
+    incident_id: null,
+    action: null,
+  }
+}
+
+export function extractionFrom(done: ExtractionDone): Extraction {
+  return {
+    status: done.status,
+    needs: done.needs,
+    location: done.location,
+    people: done.people,
+    urgency: done.urgency,
+    contact: done.contact,
+    summary: done.summary,
+    origin: done.origin,
+    model: done.model,
+  }
+}
+
+const updateIn = (cards: Card[], id: string, update: (card: Card) => Card): Card[] => {
+  const index = cards.findIndex((c) => c.id === id)
+  if (index === -1) return cards
+  const next = cards.slice()
+  next[index] = update(cards[index] as Card)
+  return next
+}
+
+function onDecided(state: ConsoleState, message: MessageDecided): ConsoleState {
+  const card = cardFromDecision(message)
+  const receipts = { ...state.receipts, [message.id]: message.receipt }
+  const decided = state.decided + 1
+  if (message.passed) {
+    return {
+      ...state,
+      receipts,
+      decided,
+      cards: insertSorted(state.cards, card),
+      arrivals: [...state.arrivals, card.id],
+    }
+  }
+  const summary = {
+    total: state.summary.total + 1,
+    by_class: { ...state.summary.by_class, [card.class]: state.summary.by_class[card.class] + 1 },
+  }
+  if (message.audit) {
+    return { ...state, receipts, decided, summary, audit: [card, ...state.audit] }
+  }
+  return { ...state, receipts, decided, summary, below: [card, ...state.below].slice(0, BELOW_LINE_CACHE) }
+}
+
+function onExtraction(state: ConsoleState, done: ExtractionDone): ConsoleState {
+  const extraction = extractionFrom(done)
+  const withExtraction = (card: Card): Card => ({ ...card, extraction })
+  const inQueue = state.cards.find((c) => c.id === done.id)
+  if (inQueue) {
+    const updated = { ...withExtraction(inQueue), promoted: inQueue.promoted || done.promoted }
+    return { ...state, cards: insertSorted(state.cards, updated) }
+  }
+  const fromAudit = state.audit.find((c) => c.id === done.id)
+  const fromBelow = fromAudit ? undefined : state.below.find((c) => c.id === done.id)
+  const known = fromAudit ?? fromBelow
+  if (!known) return state
+  if (!done.promoted) {
+    return {
+      ...state,
+      audit: updateIn(state.audit, done.id, withExtraction),
+      below: updateIn(state.below, done.id, withExtraction),
+    }
+  }
+  // The LLM moved a below-the-line message into the queue. Its g stays as it was.
+  const promoted: Card = { ...withExtraction(known), promoted: true }
+  const summary = {
+    total: Math.max(0, state.summary.total - 1),
+    by_class: {
+      ...state.summary.by_class,
+      [known.class]: Math.max(0, state.summary.by_class[known.class] - 1),
+    },
+  }
+  return {
+    ...state,
+    summary,
+    audit: state.audit.filter((c) => c.id !== done.id),
+    below: state.below.filter((c) => c.id !== done.id),
+    cards: insertSorted(state.cards, promoted),
+    arrivals: [...state.arrivals, promoted.id],
+  }
+}
+
+function onIncident(state: ConsoleState, incident: Incident): ConsoleState {
+  const ids = new Set(incident.message_ids)
+  const link = (cards: Card[]) =>
+    cards.some((c) => ids.has(c.id) && c.incident_id !== incident.id)
+      ? cards.map((c) => (ids.has(c.id) ? { ...c, incident_id: incident.id } : c))
+      : cards
+  const index = state.incidents.findIndex((i) => i.id === incident.id)
+  const incidents =
+    index === -1
+      ? [...state.incidents, incident]
+      : state.incidents.map((i, n) => (n === index ? incident : i))
+  return { ...state, incidents, cards: link(state.cards), audit: link(state.audit) }
+}
+
+function onAction(state: ConsoleState, action: ActionApplied): ConsoleState {
+  const apply = (card: Card): Card => ({ ...card, action })
+  return {
+    ...state,
+    cards: updateIn(state.cards, action.message_id, apply),
+    audit: updateIn(state.audit, action.message_id, apply),
+    below: updateIn(state.below, action.message_id, apply),
+  }
+}
+
+function onSnapshot(state: ConsoleState, snapshot: QueueSnapshot): ConsoleState {
+  const above = new Set(snapshot.cards.map((c) => c.id))
+  const audit = new Set(snapshot.audit.map((c) => c.id))
+  // Cards that fell below the line stay searchable in the local cache.
+  const dropped = state.cards.filter((c) => !above.has(c.id) && !audit.has(c.id))
+  const below = [...dropped, ...state.below.filter((c) => !above.has(c.id) && !audit.has(c.id))]
+    .slice(0, BELOW_LINE_CACHE)
+  return {
+    ...state,
+    alpha: snapshot.alpha,
+    cards: [...snapshot.cards].sort(compareCards),
+    audit: snapshot.audit,
+    below,
+    summary: snapshot.summary,
+    decided: snapshot.decided,
+    snapshots: state.snapshots + 1,
+  }
+}
+
+/** Applies one envelope. Envelopes at or below lastEventId are ignored (a resumed stream may repeat). */
+export function applyEnvelope(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
+  if (envelope.id <= state.lastEventId) return state
+  const next = reduceEvent(state, envelope)
+  return { ...next, lastEventId: envelope.id }
+}
+
+function reduceEvent(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
+  switch (envelope.event) {
+    case 'run.state':
+      return { ...state, run: envelope.data }
+    case 'llm.state':
+      return { ...state, llm: envelope.data }
+    case 'queue.snapshot':
+      return onSnapshot(state, envelope.data)
+    case 'message.decided':
+      return onDecided(state, envelope.data)
+    case 'extraction.done':
+      return onExtraction(state, envelope.data)
+    case 'incident.upserted':
+      return onIncident(state, envelope.data)
+    case 'guarantee.updated':
+      return { ...state, guarantee: envelope.data, alpha: envelope.data.alpha }
+    case 'action.applied':
+      return onAction(state, envelope.data)
+  }
+}
+
+export function applyEnvelopes(state: ConsoleState, envelopes: readonly SseEnvelope[]): ConsoleState {
+  return envelopes.reduce(applyEnvelope, state)
+}
+
+/** Every card the client knows, above and below the line. */
+export function allKnownCards(state: ConsoleState): Card[] {
+  return [...state.cards, ...state.audit, ...state.below]
+}
+
+/** Case-insensitive search of the below-the-line messages this client holds, newest first. */
+export function searchBelowLine(state: ConsoleState, query: string, limit = 50): Card[] {
+  const needle = query.trim().toLowerCase()
+  if (needle === '') return []
+  return [...state.audit, ...state.below]
+    .filter((c) => c.text.toLowerCase().includes(needle))
+    .sort((a, b) => (a.received_at < b.received_at ? 1 : -1))
+    .slice(0, limit)
+}
