@@ -1040,3 +1040,87 @@ async fn a_run_playing_too_long_is_stopped() {
         .unwrap();
     assert_eq!(status, "stopped");
 }
+
+#[tokio::test]
+async fn a_promotion_or_an_action_does_not_undo_a_miss() {
+    let app = app!();
+    let run = decided_run(&app, 120).await;
+    // The highest certified alpha has the highest thresholds, so some messages fall below them.
+    let put = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.1 }),
+        ),
+    )
+    .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let g: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    let tau = |i: usize| {
+        g.guarantees[i]
+            .tau
+            .filter(|_| g.guarantees[i].active)
+            .unwrap_or(f64::INFINITY)
+    };
+    let below: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT message_id FROM decisions WHERE run_id = $1 AND s0 < $2 AND s1 < $3 ORDER BY message_id LIMIT 3",
+    )
+    .bind(run)
+    .bind(tau(0))
+    .bind(tau(1))
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(below.len(), 3, "the run needs messages below the line");
+    sqlx::query("UPDATE messages SET is_p0 = true WHERE id = ANY($1)")
+        .bind(&below)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let missed = |app: &common::TestApp| {
+        let r = app.router();
+        async move {
+            let g: GuaranteeUpdated =
+                serde_json::from_value(send(r, get(&format!("/v1/runs/{run}/guarantee"))).await.body)
+                    .unwrap();
+            (
+                g.guarantees[0].running_n,
+                g.guarantees[0].running_missed,
+                g.queued,
+            )
+        }
+    };
+    let (n, before, queued_before) = missed(&app).await;
+    assert!(n >= 3);
+    assert_eq!(before, 3);
+
+    // The LLM promotes one and a dispatcher acts on another: both join the queue...
+    sqlx::query(
+        "INSERT INTO extractions (message_id, run_id, status, origin, promoted) VALUES ($1, $2, 'ok', 'live', true)",
+    )
+    .bind(below[0])
+    .bind(run)
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action)
+         VALUES ($1, $2, $3, 'k1', '\\x00', 'acknowledge')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(run)
+    .bind(below[1])
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    let (_, after, queued_after) = missed(&app).await;
+    assert_eq!(queued_after, queued_before + 2);
+    // ...but the gate still missed them.
+    assert_eq!(after, 3);
+}

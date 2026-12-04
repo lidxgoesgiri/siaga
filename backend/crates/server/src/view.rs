@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 use crate::run::{self, RunRow};
 use crate::state::AppState;
-use siaga_core::stats::{cp_lower, cp_upper};
+use siaga_core::stats::MissMonitor;
 
 /// Position above the line: g from high to low, then oldest first. An LLM urgency of "high" can
 /// only move a card up, so it sorts as if g were at least 1. The console orders cards the same way
@@ -253,7 +253,9 @@ pub async fn guarantee(state: &AppState, run: &RunRow) -> AppResult<GuaranteeUpd
         WITH q AS (
             SELECT m.is_p0, m.label, d.audit,
                    coalesce(e.promoted, false) AS promoted,
-                   (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+                   -- The gate alone; with no certified threshold every message goes to a human.
+                   ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)) AS passed,
+                   ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
                     OR coalesce(e.promoted, false)
                     OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue
               FROM decisions d
@@ -266,14 +268,16 @@ pub async fn guarantee(state: &AppState, run: &RunRow) -> AppResult<GuaranteeUpd
                count(*) FILTER (WHERE promoted) AS "promoted!",
                count(*) FILTER (WHERE audit AND NOT in_queue) AS "audited!",
                count(*) FILTER (WHERE is_p0) AS "p0_n!",
-               count(*) FILTER (WHERE is_p0 AND NOT in_queue) AS "p0_missed!",
+               -- A miss is the gate's: a later LLM promotion or dispatcher action does not undo it.
+               count(*) FILTER (WHERE is_p0 AND NOT passed) AS "p0_missed!",
                count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS "req_n!",
-               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT in_queue) AS "req_missed!"
+               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS "req_missed!"
           FROM q
         "#,
         run.id,
         thresholds.tau0,
-        thresholds.tau1
+        thresholds.tau1,
+        thresholds.tau0.is_none() && thresholds.tau1.is_none()
     )
     .fetch_one(&state.pool)
     .await?;
@@ -281,16 +285,11 @@ pub async fn guarantee(state: &AppState, run: &RunRow) -> AppResult<GuaranteeUpd
     let state_for = |score: ScoreName, n: i64, missed: i64| {
         let e = calibration.entry(score, alpha);
         let delta = e.map_or(calibration.delta / 2.0, |e| e.delta);
-        let (n, missed) = (n.max(0) as u64, missed.max(0) as u64);
-        let (fnr, lcb, ucb) = if n == 0 {
-            (None, None, None)
-        } else {
-            (
-                Some(missed as f64 / n as f64),
-                Some(cp_lower(missed, n, delta)),
-                Some(cp_upper(missed, n, delta)),
-            )
-        };
+        let running = MissMonitor {
+            n: n.max(0) as u64,
+            missed: missed.max(0) as u64,
+        }
+        .snapshot(alpha.value(), delta);
         GuaranteeState {
             score,
             active: e.is_some_and(|e| e.certifiable),
@@ -301,12 +300,12 @@ pub async fn guarantee(state: &AppState, run: &RunRow) -> AppResult<GuaranteeUpd
             tau: e.and_then(|e| e.tau),
             ucb: e.and_then(|e| e.ucb),
             label_source: LabelSource::Dataset,
-            running_n: n,
-            running_missed: missed,
-            fnr_running: fnr,
-            fnr_lcb: lcb,
-            fnr_ucb: ucb,
-            alarm: lcb.is_some_and(|l| l > alpha.value()),
+            running_n: running.n,
+            running_missed: running.missed,
+            fnr_running: running.fnr,
+            fnr_lcb: running.lcb,
+            fnr_ucb: running.ucb,
+            alarm: running.alarm,
         }
     };
     let decided = c.decided.max(0) as u64;
