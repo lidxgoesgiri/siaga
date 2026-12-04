@@ -111,6 +111,7 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
             )));
         }
     }
+    state.limits.check_run_creation(ip)?;
     let status = if create.start_paused_or_default() {
         RunStatus::Paused
     } else {
@@ -146,6 +147,20 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
             ErrorCode::TooManyRuns,
             format!("all {} run slots are taken", state.config.max_runs),
             retry,
+        ));
+    }
+    let mine = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM runs
+            WHERE ip_hash = $1 AND status <> 'stopped' AND expires_at > now()"#,
+        ip_hash
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if mine >= state.config.max_runs_per_ip {
+        return Err(AppError::retry(
+            ErrorCode::TooManyRuns,
+            "stop one of your runs before starting another",
+            30,
         ));
     }
     sqlx::query!(
@@ -210,6 +225,7 @@ pub async fn get_run(State(state): State<SharedState>, Path(id): Path<Uuid>) -> 
 
 /// Changes the run's playback state in one transaction and announces it.
 async fn control(state: &SharedState, id: Uuid, target: RunStatus) -> AppResult<Json<Run>> {
+    state.limits.check_control(id)?;
     let mut tx = state.pool.begin().await?;
     let run = run::load(&mut *tx, id, true).await?;
     let current = run.status();
@@ -278,6 +294,7 @@ pub async fn set_speed(
     Path(id): Path<Uuid>,
     JsonBody(body): JsonBody<SetSpeed>,
 ) -> AppResult<Json<Run>> {
+    state.limits.check_control(id)?;
     check_speed(body.speed)?;
     let mut tx = state.pool.begin().await?;
     let run = run::load(&mut *tx, id, true).await?;
@@ -320,6 +337,7 @@ pub async fn set_alpha(
     Path(id): Path<Uuid>,
     JsonBody(body): JsonBody<SetAlpha>,
 ) -> AppResult<Json<Run>> {
+    state.limits.check_control(id)?;
     let mut tx = state.pool.begin().await?;
     let run = run::load(&mut *tx, id, true).await?;
     let entry = run::entry(&state, &run)?;
@@ -389,6 +407,7 @@ pub async fn set_llm(
     Path(id): Path<Uuid>,
     JsonBody(body): JsonBody<SetLlm>,
 ) -> AppResult<Json<LlmState>> {
+    state.limits.check_control(id)?;
     let mut tx = state.pool.begin().await?;
     let run = run::load(&mut *tx, id, true).await?;
     sqlx::query!(
@@ -617,6 +636,7 @@ pub async fn ingest_messages(
 pub async fn try_message(
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,
+    client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
     JsonBody(body): JsonBody<serde_json::Value>,
 ) -> AppResult<Response> {
     if body
@@ -629,7 +649,9 @@ pub async fn try_message(
     let body: TryMessage = serde_json::from_value(body)
         .map_err(|e| AppError::bad_request(format!("body does not match its schema: {e}")))?;
     check_text(&body.text)?;
-    state.limits.check_try(id)?;
+    state
+        .limits
+        .check_try(id, client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0))?;
     backpressure(&state, 1)?;
     let runs = live_runs(&state, &[id]).await?;
     let message = NewMessage {

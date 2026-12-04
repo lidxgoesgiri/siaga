@@ -76,6 +76,8 @@ pub fn test_config() -> Config {
         job_lease: Duration::from_secs(30),
         replay_tick: Duration::from_millis(50),
         gate_batch: 32,
+        max_runs_per_ip: 5,
+        runs_per_ip_hour: 100,
         ..Config::default()
     }
 }

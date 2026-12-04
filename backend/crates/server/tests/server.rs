@@ -961,3 +961,63 @@ async fn a_replay_streams_every_message_in_event_time_order() {
             .unwrap();
     assert!(ts.windows(2).all(|w| w[0] <= w[1]));
 }
+
+#[tokio::test]
+async fn one_client_cannot_hold_every_slot_or_stream() {
+    let mut config = common::test_config();
+    config.max_runs_per_ip = 2;
+    config.max_streams_per_ip = 2;
+    config.controls_per_run = 3;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let run = new_run(&app, true).await;
+    new_run(&app, true).await;
+    let third = common::create_run(&app, serde_json::json!({ "event": common::event_id() })).await;
+    assert_eq!(third.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(third.body["code"], "too_many_runs");
+
+    // Open streams are capped per client; closing one frees its slot.
+    let open = || async {
+        app.router()
+            .oneshot(get(&format!("/v1/runs/{run}/stream")))
+            .await
+            .unwrap()
+    };
+    let a = open().await;
+    let b = open().await;
+    assert_eq!(a.status(), StatusCode::OK);
+    assert_eq!(b.status(), StatusCode::OK);
+    assert_eq!(open().await.status(), StatusCode::TOO_MANY_REQUESTS);
+    drop(a);
+    assert_eq!(open().await.status(), StatusCode::OK);
+
+    // Controls are limited per run.
+    let mut last = StatusCode::OK;
+    for i in 0..4 {
+        let uri = format!("/v1/runs/{run}/{}", if i % 2 == 0 { "resume" } else { "pause" });
+        last = send(app.router(), json_request("POST", &uri, &serde_json::json!({})))
+            .await
+            .status;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn a_run_playing_too_long_is_stopped() {
+    let app = app!();
+    let run = new_run(&app, false).await;
+    sqlx::query("UPDATE runs SET created_at = now() - interval '2 hours' WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    maintenance::expire(&app.state).await.unwrap();
+    let status: String = sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(status, "stopped");
+}

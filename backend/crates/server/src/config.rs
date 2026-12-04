@@ -51,6 +51,17 @@ pub struct Config {
     pub try_per_run: u32,
     /// Dispatcher actions per minute per run (`SIAGA_ACTIONS_PER_RUN`, default 240).
     pub actions_per_run: u32,
+    /// Run controls per minute per run (`SIAGA_CONTROLS_PER_RUN`, default 30).
+    pub controls_per_run: u32,
+    /// Run creations per hour per client (`SIAGA_RUNS_PER_IP_HOUR`, default 10).
+    pub runs_per_ip_hour: u32,
+    /// Runs playing or paused at once per client (`SIAGA_MAX_RUNS_PER_IP`, default 2).
+    pub max_runs_per_ip: i64,
+    /// A run still playing this long after creation is stopped (`SIAGA_RUN_MAX_PLAY_S`, default 1 h).
+    pub run_max_play: Duration,
+    /// Open SSE streams per client (`SIAGA_MAX_STREAMS_PER_IP`, 6) and in total (`SIAGA_MAX_STREAMS`, 200).
+    pub max_streams_per_ip: usize,
+    pub max_streams: usize,
     /// Proxies in front of the server whose `X-Forwarded-For` entry is trusted
     /// (`SIAGA_TRUSTED_PROXIES`, default 0; Render needs 1).
     pub trusted_proxies: usize,
@@ -69,7 +80,7 @@ pub struct Config {
     pub llm_per_day: u32,
     /// GeoNames `cities15000.txt` (`SIAGA_GEONAMES_PATH`); without it there is no clustering.
     pub geonames_path: Option<PathBuf>,
-    /// fastembed model cache (`SIAGA_MODEL_CACHE`, default `.fastembed_cache`).
+    /// fastembed model cache (`SIAGA_EMBED_CACHE`, default `.fastembed_cache`).
     pub model_cache: PathBuf,
 }
 
@@ -121,6 +132,12 @@ impl Default for Config {
             rate_per_ip: 600,
             try_per_run: 10,
             actions_per_run: 240,
+            controls_per_run: 30,
+            runs_per_ip_hour: 10,
+            max_runs_per_ip: 2,
+            run_max_play: Duration::from_secs(3600),
+            max_streams_per_ip: 6,
+            max_streams: 200,
             trusted_proxies: 0,
             replay_tick: Duration::from_millis(250),
             dev_doubles: false,
@@ -167,6 +184,12 @@ impl Config {
             rate_per_ip: parse(&get, "SIAGA_RATE_PER_IP", d.rate_per_ip)?,
             try_per_run: parse(&get, "SIAGA_TRY_PER_RUN", d.try_per_run)?,
             actions_per_run: parse(&get, "SIAGA_ACTIONS_PER_RUN", d.actions_per_run)?,
+            controls_per_run: parse(&get, "SIAGA_CONTROLS_PER_RUN", d.controls_per_run)?,
+            runs_per_ip_hour: parse(&get, "SIAGA_RUNS_PER_IP_HOUR", d.runs_per_ip_hour)?,
+            max_runs_per_ip: parse(&get, "SIAGA_MAX_RUNS_PER_IP", d.max_runs_per_ip)?,
+            run_max_play: Duration::from_secs(parse(&get, "SIAGA_RUN_MAX_PLAY_S", d.run_max_play.as_secs())?),
+            max_streams_per_ip: parse(&get, "SIAGA_MAX_STREAMS_PER_IP", d.max_streams_per_ip)?,
+            max_streams: parse(&get, "SIAGA_MAX_STREAMS", d.max_streams)?,
             trusted_proxies: parse(&get, "SIAGA_TRUSTED_PROXIES", d.trusted_proxies)?,
             replay_tick: Duration::from_millis(parse(
                 &get,
@@ -181,7 +204,7 @@ impl Config {
             llm_per_run: parse(&get, "SIAGA_LLM_PER_RUN", d.llm_per_run)?,
             llm_per_day: parse(&get, "SIAGA_LLM_PER_DAY", d.llm_per_day)?,
             geonames_path: get("SIAGA_GEONAMES_PATH").map(PathBuf::from),
-            model_cache: get("SIAGA_MODEL_CACHE").map_or(d.model_cache, PathBuf::from),
+            model_cache: get("SIAGA_EMBED_CACHE").map_or(d.model_cache, PathBuf::from),
         })
         .and_then(Self::validated)
     }
@@ -200,7 +223,15 @@ impl Config {
         if self.job_max_attempts < 1 {
             return Err("SIAGA_JOB_MAX_ATTEMPTS must be at least 1".into());
         }
-        if self.rate_per_ip == 0 || self.try_per_run == 0 || self.actions_per_run == 0 {
+        if self.rate_per_ip == 0
+            || self.try_per_run == 0
+            || self.actions_per_run == 0
+            || self.controls_per_run == 0
+            || self.runs_per_ip_hour == 0
+            || self.max_runs_per_ip < 1
+            || self.max_streams_per_ip == 0
+            || self.max_streams == 0
+        {
             return Err("rate limits must be positive".into());
         }
         if self.job_lease.is_zero() || self.replay_tick.is_zero() {

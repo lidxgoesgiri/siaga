@@ -54,8 +54,11 @@ async fn snapshot_frames(state: &SharedState, run_id: Uuid) -> AppResult<(i64, V
 pub async fn stream(
     State(state): State<SharedState>,
     Path(run_id): Path<Uuid>,
+    client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
     headers: HeaderMap,
 ) -> AppResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
+    let ip = client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0);
+    let slot = state.limits.open_stream(ip)?;
     let run = run::load(&state.pool, run_id, false).await?;
     let last_event_id = headers
         .get("last-event-id")
@@ -71,6 +74,7 @@ pub async fn stream(
         .increment(1);
 
     let stream = async_stream::stream! {
+        let _slot = slot;
         for f in initial {
             yield Ok(f);
         }
@@ -90,11 +94,17 @@ pub async fn stream(
             }
             tokio::select! {
                 _ = wake.changed() => {}
-                () = tokio::time::sleep(Duration::from_secs(1)) => {
-                    // The run may have expired and been deleted: end the stream then.
-                    if let Ok(None) = sqlx::query_scalar!("SELECT 1 AS \"x!\" FROM runs WHERE id = $1", run_id)
-                        .fetch_optional(&state.pool).await
-                    {
+                () = tokio::time::sleep(Duration::from_secs(5)) => {
+                    // End the stream once the run is deleted, or stopped for a minute (its last
+                    // events have landed by then).
+                    let done = sqlx::query_scalar!(
+                        r#"SELECT (status = 'stopped' AND stopped_at < now() - interval '1 minute') AS "done!"
+                             FROM runs WHERE id = $1"#,
+                        run_id
+                    )
+                    .fetch_optional(&state.pool)
+                    .await;
+                    if matches!(done, Ok(None) | Ok(Some(true))) {
                         break;
                     }
                 }

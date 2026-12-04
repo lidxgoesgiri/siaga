@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (status = 'stopped' AND stopped_at < now() - interval '1 minute') AS \"done!\"\n                             FROM runs WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "done!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "082041e9725c0d2b635cd2cd07d0d6a4810bb7a7f5ab65bcf227320adfefea0f"
+}

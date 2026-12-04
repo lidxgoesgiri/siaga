@@ -49,12 +49,15 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_MAX_QUEUE_DEPTH` | 20000 | Queued gate jobs above which ingest answers 429 |
 | `SIAGA_DOUBT_BAND` | 0.8 | Lowest g sent to the LLM for promotion |
 | `SIAGA_RATE_PER_IP` | 600 | `/v1` requests per minute per client IP |
-| `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` | 10 / 240 | Per-run limits per minute |
+| `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` / `SIAGA_CONTROLS_PER_RUN` | 10 / 240 / 30 | Per-run limits per minute (typed messages are also limited to twice `SIAGA_TRY_PER_RUN` per client) |
+| `SIAGA_MAX_RUNS_PER_IP` / `SIAGA_RUNS_PER_IP_HOUR` | 2 / 10 | Active runs and run creations per client |
+| `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
+| `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
 | `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`, `SIAGA_LLM_BASE_URL` | | LLM extraction (`siaga-llm`) |
 | `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` | 15 / 20 / 50 | LLM call limits passed to the extractor |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
-| `SIAGA_MODEL_CACHE` | `.fastembed_cache` | fastembed model directory |
+| `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |
 | `SIAGA_DEV_DOUBLES` | | `1`: hash embedder and reference gate, for running before `siaga-core` is implemented. Scores mean nothing |
 | `RUST_LOG` | `info` | Log filter; logs are JSON |
 
@@ -75,6 +78,8 @@ curl -N localhost:8080/v1/runs/$RUN/stream
 Queries are checked at compile time by sqlx. After changing one, with a migrated database in
 `DATABASE_URL`, run `cargo sqlx prepare --workspace` and commit `backend/.sqlx/`. Builds without
 a database use that data (`SQLX_OFFLINE=true`).
+
+Per-client limits key IPv4 addresses whole and IPv6 addresses by their /64.
 
 Tests: `cargo test -p siaga-server`. The database tests create one database per test on the
 server in `DATABASE_URL` (the user needs `CREATEDB`); without `DATABASE_URL` they print

@@ -121,11 +121,15 @@ async fn sample_depth(state: &SharedState) -> sqlx::Result<()> {
 /// Deletes runs past their expiry (cascading to all their rows) and stops idle paused runs.
 pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
     let idle_s = state.config.run_idle.as_secs_f64();
+    let max_play_s = state.config.run_max_play.as_secs_f64();
+    // Paused too long, or playing too long (a 1x replay would otherwise hold a slot for a day).
     let stopped = sqlx::query_scalar!(
         "UPDATE runs SET status = 'stopped', stopped_at = now(), ticked_at = NULL
-          WHERE status = 'paused' AND paused_at < now() - make_interval(secs => $1)
+          WHERE (status = 'paused' AND paused_at < now() - make_interval(secs => $1))
+             OR (status = 'playing' AND created_at < now() - make_interval(secs => $2))
           RETURNING id",
-        idle_s
+        idle_s,
+        max_play_s
     )
     .fetch_all(&state.pool)
     .await?;

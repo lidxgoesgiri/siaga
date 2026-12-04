@@ -46,7 +46,7 @@ pub struct AppState {
     pub jobs_ready: Notify,
     pub shutdown: CancellationToken,
     pub metrics: Option<PrometheusHandle>,
-    pub limits: RateLimits,
+    pub limits: Arc<RateLimits>,
     /// Queued gate jobs, sampled every second; ingest answers 429 above the limit.
     pub queue_depth: AtomicI64,
     /// Salt for the IP hashes stored with runs; random per process.
@@ -85,7 +85,7 @@ impl std::fmt::Debug for Parts {
 
 impl AppState {
     pub fn new(parts: Parts) -> SharedState {
-        let limits = RateLimits::new(&parts.config);
+        let limits = Arc::new(RateLimits::new(&parts.config));
         Arc::new(Self {
             limits,
             config: parts.config,
