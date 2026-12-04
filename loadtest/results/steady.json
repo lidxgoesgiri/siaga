@@ -1,0 +1,35 @@
+{
+  "commit": "855bce531cc1435a9da5069085236cceffd2d300",
+  "generated_at": "2026-12-04T05:52:53Z",
+  "fixture": false,
+  "scenario": "steady",
+  "description": "Steady load: 50 messages/s for 5 minutes, LLM on.",
+  "target": "local",
+  "endpoint": "POST /v1/messages",
+  "llm": "on",
+  "tool": {
+    "name": "oha",
+    "version": "1.17.0"
+  },
+  "duration_s": 300.0,
+  "requested_rps": 50.0,
+  "rps": 50.0,
+  "p50_ms": 1.399,
+  "p95_ms": 2.235,
+  "p99_ms": 3.392,
+  "n_requests": 15000,
+  "n_errors": 0,
+  "error_rate": 0.0,
+  "messages_sent": 9892,
+  "decisions_stored": 9892,
+  "lost": 0,
+  "queue_depth_max": 1,
+  "drain_s": 0.04,
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "vcpus": 4.0,
+    "ram_gb": 15.71,
+    "os": "Linux 6.18.44-fc-v1252",
+    "provider": null
+  }
+}
