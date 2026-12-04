@@ -6,7 +6,7 @@ Lighthouse 12 reports of the landing page, run locally with the preinstalled Chr
 
 | File | Profile | Performance | Accessibility | LCP | CLS | TBT |
 | --- | --- | --- | --- | --- | --- | --- |
-| `landing-mobile.json` | mobile (default) | 99 | 100 | 1.9 s | 0 | 25 ms |
+| `landing-mobile.json` | mobile (default) | 99 | 100 | 1.9 s | 0 | 24 ms |
 | `landing-desktop.json` | `--preset=desktop` | 100 | 100 | 0.5 s | 0 | 0 ms |
 
 Targets (UI spec): mobile ≥ 80, desktop ≥ 90, accessibility ≥ 95, LCP ≤ 2.5 s, CLS ≤ 0.1,

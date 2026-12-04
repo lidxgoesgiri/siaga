@@ -72,6 +72,18 @@ impl DailyQuota {
         Ok(())
     }
 
+    /// Requests counted today.
+    pub fn used(&mut self, now: DateTime<Utc>) -> u64 {
+        self.roll(now);
+        self.used
+    }
+
+    /// Replaces today's count with one kept elsewhere (see `ledger`).
+    pub fn set_used(&mut self, now: DateTime<Utc>, used: u64) {
+        self.roll(now);
+        self.used = used;
+    }
+
     pub fn left(&mut self, now: DateTime<Utc>) -> u64 {
         self.roll(now);
         self.limit.saturating_sub(self.used)

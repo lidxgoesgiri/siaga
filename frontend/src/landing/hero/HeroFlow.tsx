@@ -14,6 +14,7 @@ import {
   type FlowCounts,
   type FlowLayout,
 } from './flow'
+import { decodeEntities } from '@/shared/lib/entities'
 
 const COLORS = {
   p0: '#FF5B3A',
@@ -260,7 +261,7 @@ function HoverCard({ hover, layout }: { hover: Hover; layout: FlowLayout }) {
         ...(left ? { right: layout.width - hover.x + 14 } : { left: hover.x + 14 }),
       }}
     >
-      <p className="line-clamp-4 text-sm text-ink">{message.text}</p>
+      <p className="line-clamp-4 text-sm text-ink">{decodeEntities(message.text)}</p>
       <p className="mt-2 flex flex-wrap gap-x-3 font-mono text-xs text-ink-dim tabular-nums">
         <span>g {score(message.g)}</span>
         <span className={message.is_p0 ? 'text-emergency' : undefined}>

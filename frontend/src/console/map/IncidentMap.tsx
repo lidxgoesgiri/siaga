@@ -60,7 +60,22 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       onUnavailable()
       return
     }
-    instance.addControl(new AttributionControl({ compact: false, customAttribution: BASEMAP_ATTRIBUTION }), 'bottom-right')
+    const fallbackAttribution = new AttributionControl({ compact: false, customAttribution: BASEMAP_ATTRIBUTION })
+    instance.addControl(fallbackAttribution, 'bottom-right')
+    // MapLibre drops only identical strings, and the tiles word their credit differently, so the
+    // basemap was credited twice. Once a source's metadata (TileJSON) credits OpenStreetMap
+    // itself, use only that.
+    const useSourceCredit = () => {
+      const credited = Object.keys(instance.getStyle()?.sources ?? {}).some((id) => {
+        const attribution = (instance.getSource(id) as { attribution?: unknown } | undefined)?.attribution
+        return typeof attribution === 'string' && attribution.includes('OpenStreetMap')
+      })
+      if (!credited) return
+      instance.off('sourcedata', useSourceCredit)
+      instance.removeControl(fallbackAttribution)
+      instance.addControl(new AttributionControl({ compact: false }), 'bottom-right')
+    }
+    instance.on('sourcedata', useSourceCredit)
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     instance.touchZoomRotate.disableRotation()
     map.current = instance

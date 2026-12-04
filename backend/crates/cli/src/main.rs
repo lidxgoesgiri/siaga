@@ -58,6 +58,44 @@ enum Command {
         #[arg(long, default_value_t = 64)]
         batch: usize,
     },
+    /// Run the server's clustering offline on a replay corpus, over a grid of settings; writes
+    /// NDJSON: the gate and geocoder funnel, then one summary per setting.
+    Incidents {
+        /// Replay corpus (data/replay/<event>.json).
+        #[arg(long)]
+        replay: PathBuf,
+        /// Event catalog, for the event's bounding box.
+        #[arg(long, default_value = "../data/events.json")]
+        events: PathBuf,
+        /// Folders with data/models/<model_id>.json and data/calibration/<model_id>.json.
+        #[arg(long, default_value = "../data/models")]
+        models: PathBuf,
+        #[arg(long, default_value = "../data/calibration")]
+        calibrations: PathBuf,
+        /// GeoNames cities15000.txt.
+        #[arg(long, env = "SIAGA_GEONAMES_PATH")]
+        geonames: PathBuf,
+        #[arg(long, default_value = "0.05", value_parser = parse_alpha)]
+        alpha: Alpha,
+        /// Embeddings of the corpus (`siaga-cli embed` format): read when the file exists, else
+        /// computed and written there.
+        #[arg(long)]
+        embeddings: Option<PathBuf>,
+        #[arg(long, value_delimiter = ',', default_value = "5,10,25")]
+        radius_km: Vec<f64>,
+        #[arg(long, value_delimiter = ',', default_value = "1,6,24")]
+        window_h: Vec<f64>,
+        #[arg(long, value_delimiter = ',', default_value = "0.85,0.9,0.95")]
+        similarity: Vec<f64>,
+        /// Longest incident span, in hours.
+        #[arg(long, value_delimiter = ',', default_value = "6")]
+        max_span_h: Vec<f64>,
+        /// Also print up to this many message pairs per similarity band, to read.
+        #[arg(long, default_value_t = 0)]
+        pairs: usize,
+        #[arg(long, env = "SIAGA_EMBED_CACHE", default_value = ".fastembed_cache")]
+        cache_dir: PathBuf,
+    },
 }
 
 fn parse_alpha(s: &str) -> Result<Alpha, String> {
@@ -141,6 +179,92 @@ async fn run(command: Command) -> Result<(), CliError> {
                 .map(|v| scorer.score(&v.id, &v.embedding))
                 .collect::<Result<Vec<_>, _>>()?;
             write_ndjson(&mut writer(output.as_deref())?, &scores).map_err(write_err)
+        }
+        Command::Incidents {
+            replay,
+            events,
+            models,
+            calibrations,
+            geonames,
+            alpha,
+            embeddings,
+            radius_km,
+            window_h,
+            similarity,
+            max_span_h,
+            pairs,
+            cache_dir,
+        } => {
+            use siaga_cli::incidents::{cluster, prepare, similar_pairs};
+            let corpus: siaga_contract::ReplayCorpus = read_json(&replay)?;
+            let catalog: siaga_contract::EventCatalog = read_json(&events)?;
+            let bbox = catalog
+                .events
+                .iter()
+                .find(|e| e.id == corpus.event)
+                .map(|e| e.bbox)
+                .ok_or_else(|| CliError::Usage(format!("{} is not in the catalog", corpus.event)))?;
+            let file = format!("{}.json", corpus.model_id);
+            let gate = siaga_core::ClassifierGate::new(
+                read_json(&models.join(&file))?,
+                read_json(&calibrations.join(&file))?,
+            )?;
+            let vectors = match embeddings.as_deref().filter(|p| p.exists()) {
+                Some(path) => read_embeddings(path)?,
+                None => {
+                    let inputs: Vec<siaga_cli::InputText> = corpus
+                        .messages
+                        .iter()
+                        .map(|m| siaga_cli::InputText {
+                            id: m.id.clone(),
+                            text: m.text.clone(),
+                        })
+                        .collect();
+                    let embedder = FastEmbedder::start(&cache_dir, 64)?;
+                    let lines = embed_all(&embedder, &inputs, 64).await?;
+                    if let Some(path) = &embeddings {
+                        write_ndjson(&mut writer(Some(path))?, &lines).map_err(write_err)?;
+                    }
+                    lines
+                }
+            };
+            if vectors.len() != corpus.messages.len()
+                || vectors.iter().zip(&corpus.messages).any(|(v, m)| v.id != m.id)
+            {
+                return Err(CliError::Usage(
+                    "the embeddings do not belong to this corpus".into(),
+                ));
+            }
+            let vectors: Vec<Vec<f32>> = vectors.into_iter().map(|v| v.embedding).collect();
+            let geocoder = siaga_geo::GeoNamesGeocoder::load(&geonames)?;
+            let (funnel, messages) = prepare(&corpus, &vectors, &gate, alpha, &geocoder, &bbox)?;
+            let mut out = writer(None)?;
+            write_ndjson(&mut out, &[&funnel]).map_err(write_err)?;
+            for &radius in &radius_km {
+                for &window in &window_h {
+                    for &sim in &similarity {
+                        for &span in &max_span_h {
+                            let config = siaga_geo::ClusterConfig {
+                                radius_km: radius,
+                                window_s: window * 3600.0,
+                                duplicate_similarity: sim,
+                                max_span_s: span * 3600.0,
+                            };
+                            let (summary, _) = cluster(&corpus.event, &messages, config);
+                            write_ndjson(&mut out, &[&summary]).map_err(write_err)?;
+                        }
+                    }
+                }
+            }
+            if pairs > 0 {
+                for band in [(0.95f32, 1.01f32), (0.9, 0.95), (0.85, 0.9), (0.8, 0.85)] {
+                    for (s, a, b) in similar_pairs(&messages, band.0, band.1, pairs) {
+                        let line = serde_json::json!({ "similarity": s, "a": a, "b": b });
+                        write_ndjson(&mut out, &[line]).map_err(write_err)?;
+                    }
+                }
+            }
+            Ok(())
         }
     }
 }

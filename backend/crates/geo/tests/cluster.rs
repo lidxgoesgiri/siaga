@@ -165,3 +165,24 @@ fn incidents_returns_all_by_first_at() {
     assert_eq!(all[1], joined);
     assert_eq!(all[1].id, late.id);
 }
+
+#[test]
+fn a_steady_stream_is_cut_at_the_maximum_span() {
+    // A message every 30 minutes at the same place never leaves the window, so without a cap
+    // it would chain into one incident for the whole event.
+    let config = ClusterConfig {
+        window_s: 3600.0,
+        max_span_s: 4.0 * 3600.0,
+        ..ClusterConfig::default()
+    };
+    let mut c = OnlineClusterer::new(config);
+    for i in 0..20 {
+        c.assign(input(houston(), i * 30, axis(i as usize % 8), false));
+    }
+    let incidents = c.incidents();
+    assert!(incidents.len() >= 2, "{} incidents", incidents.len());
+    for inc in &incidents {
+        assert!((inc.last_at - inc.first_at).num_seconds() <= 4 * 3600);
+    }
+    assert_eq!(incidents.iter().map(|i| i.message_ids.len()).sum::<usize>(), 20);
+}
