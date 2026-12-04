@@ -20,9 +20,9 @@ env:
   # Builds read the committed query data in backend/.sqlx; tests use the Postgres service.
   SQLX_OFFLINE: "true"
   DATABASE_URL: postgres://siaga:siaga@localhost:5432/siaga
-  # Model downloads (fastembed, Hugging Face) and ONNX Runtime binaries (ort), cached below.
-  FASTEMBED_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
-  HF_HOME: ${{ github.workspace }}/.cache/huggingface
+  # The embedding model (fastembed's Hugging Face cache, also the parity test's default) and the
+  # ONNX Runtime binaries (ort) are cached below.
+  SIAGA_EMBED_CACHE: ${{ github.workspace }}/data/raw/fastembed
 
 jobs:
   check:
@@ -51,14 +51,21 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            .cache/fastembed
-            .cache/huggingface
+            data/raw/fastembed
             ~/.cache/ort.pyke.io
           key: models-${{ runner.os }}-${{ hashFiles('backend/Cargo.lock') }}
           restore-keys: models-${{ runner.os }}-
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # The real all-MiniLM-L6-v2 (paraphrase and batch-padding checks), once siaga-core has it.
+      - name: Embedding model test
+        run: |
+          if [[ -f crates/core/tests/embed_model.rs ]]; then
+            cargo test --locked -p siaga-core --test embed_model -- --ignored
+          else
+            echo "::notice::crates/core/tests/embed_model.rs not present yet"
+          fi
 
   # The committed offline query data must match the queries and the migrations. Checks once
   # backend/.sqlx exists (S1 commits it with the first query).

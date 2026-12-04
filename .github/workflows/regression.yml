@@ -24,8 +24,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       SQLX_OFFLINE: "true"
-      FASTEMBED_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
-      HF_HOME: ${{ github.workspace }}/.cache/huggingface
+      SIAGA_EMBED_CACHE: ${{ github.workspace }}/data/raw/fastembed
     steps:
       - uses: actions/checkout@v5
       - id: golden
@@ -44,8 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            .cache/fastembed
-            .cache/huggingface
+            data/raw/fastembed
             ~/.cache/ort.pyke.io
           key: models-${{ runner.os }}-${{ hashFiles('backend/Cargo.lock') }}
           restore-keys: models-${{ runner.os }}-
