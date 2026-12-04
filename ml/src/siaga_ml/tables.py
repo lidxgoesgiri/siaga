@@ -107,8 +107,8 @@ def loeo_table(doc: dict[str, Any], details: dict[str, Any] | None, status: dict
                 lines.append(f"| {b['id']} ({key}) | not run | | | |")
     lines += ["", source(doc, "loeo.json")]
     if status:
-        reasons = {b["reason"] for b in status["baselines"].values() if b["status"] != "run"}
-        lines += [""] + [f"Not run: {r}" for r in sorted(reasons)]
+        not_run = [b for b in status["baselines"].values() if b["status"] != "run"]
+        lines += [""] + [f"{b['id']} not run: {b['reason']}" for b in not_run]
     return lines
 
 
@@ -202,6 +202,10 @@ def headline() -> str | None:
     if not i_p0 or not i_req or not l_p0:
         return None
     within = l_p0["n_events"] - l_p0["violations"]
+    lock = load("lockbox.json")
+    lock_n = lock["results"][0]["n_messages"] if lock else 0
+    total = l_p0["n_messages"] + lock_n
+    n_events = l_p0["n_events"] + (1 if lock else 0)
     return "\n".join(
         [
             f"- **The limit.** With {A} = {a:.0%}, at most {a:.0%} of urgent messages skip the dispatcher's "
@@ -213,9 +217,12 @@ def headline() -> str | None:
             f"- **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed "
             f"within {a:.0%} on {within} of {l_p0['n_events']} events (pooled miss rate {ci(l_p0)}), "
             f"with people reading {pct(l_p0['read_share'])} of messages.",
+            f"- **The data.** {total:,} labelled tweets from {n_events} disasters (HumAID): "
+            f"{l_p0['n_messages']:,} in the {l_p0['n_events']} leave-one-event-out events and "
+            f"{lock_n:,} in the lockbox event.",
             "",
-            "_Sources: `eval/results/in_distribution.json` and `eval/results/loeo.json`; brackets are 95% "
-            "Clopper-Pearson intervals._",
+            "_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and "
+            "`eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._",
         ]
     )
 

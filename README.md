@@ -16,8 +16,9 @@ The assumption: new messages must resemble the calibration messages. A new disas
 - **The limit.** With α = 5%, at most 5% of urgent messages skip the dispatcher's queue, with 95% confidence, as long as new messages resemble the calibration data. On the held-out test split Siaga missed 1.8% [1.3%, 2.5%] of urgent messages and 3.5% [2.1%, 5.5%] of requests for help.
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
 - **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed within 5% on 16 of 18 events (pooled miss rate 1.8% [1.5%, 2.1%]), with people reading 65.3% of messages.
+- **The data.** 76,484 labelled tweets from 19 disasters (HumAID): 74,604 in the 18 leave-one-event-out events and 1,880 in the lockbox event.
 
-_Sources: `eval/results/in_distribution.json` and `eval/results/loeo.json`; brackets are 95% Clopper-Pearson intervals._
+_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
 <!-- tables:end headline -->
 
 "Urgent" (P0) means three HumAID classes: `requests_or_urgent_needs`, `injured_or_dead_people` and `missing_or_found_people`. The thresholds use the Clopper–Pearson upper bound on the miss rate, scanned from the lowest threshold up and stopped at the first failure, with δ = 5% split between the two scores. An LLM fills in structured fields for queued messages and may move a borderline message up into the queue. It never moves one out, so when the LLM is wrong, slow or down, the limit still holds and only the reading load changes.
@@ -73,8 +74,8 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 
-Not run: Needs the LLM (OpenRouter key), like B2.
-Not run: No OpenRouter key was available to the evaluation machine, and openrouter.ai was not reachable from it; the runner (siaga-eval b2) is built and tested against a mock.
+B2 not run: No OpenRouter key was available to the evaluation machine, and openrouter.ai was not reachable from it; the runner (siaga-eval b2) is built and tested against a mock.
+B4 with LLM promotion not run: Needs the LLM (OpenRouter key), like B2.
 
 ### Siaga at α = 5%, per held-out event (P0)
 

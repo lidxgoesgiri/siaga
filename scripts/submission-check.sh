@@ -70,7 +70,7 @@ readme = Path("README.md").read_text(encoding="utf-8") + Path("eval/results/READ
 missing = []
 for name in ("docs/submission/devpost.md", "docs/submission/video-script.md"):
     text = Path(name).read_text(encoding="utf-8")
-    found = re.findall(r"\b\d+\.\d+%|\b\d+ of 1[89]\b|\b\d+\.\d+(?= ms| milli)", text)
+    found = re.findall(r"\b\d{1,3}(?:,\d{3})+\b|\b\d+\.\d+%|\b\d+ of 1[89]\b|\b\d+\.\d+(?= ms| milli)", text)
     for num in sorted(set(found)):
         if num not in readme:
             missing.append(f"{name}: {num}")
