@@ -58,9 +58,11 @@ every 5 minutes (for example UptimeRobot) is a good backup. Keep a single free w
 the workspace so the monthly free hours cover the whole window.
 
 If the API answers 502 with `x-render-routing: no-deploy` and is up for only a few seconds every
-few minutes, the instance is being restarted: Render, `siaga-api`, Events and Logs show why. On
-Dec 4 it ran out of memory while embedding; `SIAGA_GATE_WORKERS=1` and `SIAGA_GATE_BATCH=16`
-(set in `render.yaml`) keep the gate within the free instance's 512 MB.
+few minutes, the instance is being restarted: Render, `siaga-api`, Events and Logs show why. That
+happened after the deploy of Dec 5 (WIB); under the free instance's limits the server was then
+reproduced running out of memory while embedding (`docs/build-log/outage.md`).
+`SIAGA_GATE_WORKERS=1` and `SIAGA_GATE_BATCH=16` (set in `render.yaml`) keep the gate well within
+the 512 MB.
 
 ## Site settings (`vercel.json`)
 

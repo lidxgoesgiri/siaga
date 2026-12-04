@@ -39,7 +39,7 @@ services:
         value: "1"
       # The free instance has 0.1 CPU and 512 MB. With the defaults (2 gate workers, batches of
       # 64), a gate that fell behind embedded 64 long posts at once and the instance ran out of
-      # memory (docs/build-log/deploy.md). One worker and batches of 16 keep it well below.
+      # memory (docs/build-log/outage.md). One worker and batches of 16 keep it well below.
       - key: SIAGA_GATE_WORKERS
         value: "1"
       - key: SIAGA_GATE_BATCH
