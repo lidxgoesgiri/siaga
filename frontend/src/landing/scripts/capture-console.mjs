@@ -7,8 +7,9 @@
     pnpm build && pnpm preview &          # serves dist/ on http://localhost:4173
     node src/landing/scripts/capture-console.mjs [base-url]
 
-  Writes src/landing/assets/console-preview.png (1440x900 at device scale factor 2). Rebuild
-  afterwards so the landing picks the image up.
+  Writes src/landing/assets/console-preview.png (1440x900 at device scale factor 2). Convert it to
+  console-preview.webp and delete the PNG (the landing takes either; the UI spec asks for WebP or
+  AVIF), then rebuild so the landing picks the image up.
 */
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
