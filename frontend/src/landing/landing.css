@@ -1,7 +1,7 @@
 /*
   Landing-only styles: the threshold view transition, Lenis, and keyframes for the CSS-driven
-  motion (moving strip, architecture packets). Everything here stops for reduced motion through
-  the safety net in src/app/styles/index.css.
+  motion (moving strip, architecture packets, the backdrop fading in). Everything here stops for
+  reduced motion through the safety net in src/app/styles/index.css.
 */
 
 /* The hero's threshold line morphs into the console's queue divider (same name there). */
@@ -66,4 +66,15 @@ html.lenis body {
   .landing-packet {
     animation: none;
   }
+}
+
+/* The glyph backdrop fades in once its chunk arrives. */
+@keyframes landing-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.landing-backdrop {
+  animation: landing-fade-in 1.6s var(--ease-out) both;
 }
