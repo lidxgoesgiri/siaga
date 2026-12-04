@@ -36,7 +36,7 @@ async fn minilm_embeds_like_sentence_transformers() {
     assert!(cosine(&v[0], &v[2]) < 0.3, "unrelated texts are far");
 
     // A text embeds the same alone and inside a padded batch.
-    let alone = e.embed(&texts[2..].to_vec()).await.expect("embed");
+    let alone = e.embed(&texts[2..]).await.expect("embed");
     let diff = alone[0]
         .iter()
         .zip(&v[2])
