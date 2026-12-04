@@ -38,6 +38,7 @@ export function Nav({ consoleHref }: { consoleHref: string }) {
           </Link>
         </div>
       </nav>
+      <div aria-hidden="true" className="landing-progress absolute inset-x-0 -bottom-px h-0.5 bg-signal" />
     </header>
   )
 }

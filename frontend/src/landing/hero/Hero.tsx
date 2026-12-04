@@ -16,7 +16,7 @@ export function Hero({ state }: { state: HeroState }) {
   return (
     <section aria-labelledby="hero-title" className="relative">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-16 sm:px-6 md:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-12 lg:px-8 lg:pt-20">
-        <div className="flex flex-col items-start gap-6">
+        <div className="landing-hero-copy flex flex-col items-start gap-6">
           <h1
             id="hero-title"
             className="max-w-[14ch] font-display text-[3.25rem] leading-[0.98] font-semibold tracking-[-0.01em] text-balance sm:text-7xl lg:text-[5.25rem]"
@@ -87,7 +87,7 @@ function HeroFigure({ state }: { state: HeroState }) {
   const name = sample.event_name || eventName(sample.event)
 
   return (
-    <figure aria-describedby="hero-figure-caption" className="flex w-full flex-col gap-3">
+    <figure aria-describedby="hero-figure-caption" className="landing-hero-figure flex w-full flex-col gap-3">
       <div className="relative aspect-[5/4] w-full overflow-hidden rounded-xl border border-border bg-surface sm:aspect-[16/11]">
         <HeroFlow
           messages={messages}

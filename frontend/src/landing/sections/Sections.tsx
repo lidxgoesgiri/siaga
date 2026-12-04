@@ -10,10 +10,12 @@ import { Guarantee } from './Guarantee'
 import { HowItWorks } from './HowItWorks'
 import { Problem } from './Problem'
 import { Protocol } from './Protocol'
+import { useRefreshOnGrowth } from './gsap'
 
 /** Sections 2 to 9 and the footer: the lazy chunk behind the hero. */
 export default function Sections({ hero }: { hero: HeroState }) {
   const sample = hero.status === 'ready' ? hero.source.data : null
+  useRefreshOnGrowth()
   return (
     <LazyMotion features={domMax} strict>
       <Problem hero={hero} />
