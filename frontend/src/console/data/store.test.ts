@@ -62,9 +62,23 @@ describe('console store', () => {
   })
 
   it('ignores envelopes it already applied', () => {
-    const first = recording.events[0] as SseEnvelope
-    const once = applyEnvelope(initialConsoleState(), first)
-    expect(applyEnvelope(once, first)).toBe(once)
+    const decided = recording.events.find((e) => e.event === 'message.decided') as SseEnvelope
+    const once = applyEnvelope(initialConsoleState(), decided)
+    expect(applyEnvelope(once, decided)).toBe(once)
+  })
+
+  it('applies all four connect-time state events, which share the run head id', () => {
+    const pick = (name: SseEnvelope['event']) => recording.events.find((e) => e.event === name) as SseEnvelope
+    const head = 42
+    const connect = (['run.state', 'llm.state', 'queue.snapshot', 'guarantee.updated'] as const).map(
+      (name) => ({ ...pick(name), id: head }) as SseEnvelope,
+    )
+    const state = applyEnvelopes(initialConsoleState(), connect)
+    expect(state.lastEventId).toBe(head)
+    expect(state.run).not.toBeNull()
+    expect(state.llm).not.toBeNull()
+    expect(state.guarantee).not.toBeNull()
+    expect(state.snapshots).toBe(1)
   })
 
   it('links cards to incidents', () => {
