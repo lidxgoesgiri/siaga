@@ -24,14 +24,18 @@ pub struct ClusterConfig {
 }
 
 impl Default for ClusterConfig {
-    /// 10 km, 6 hours, similarity 0.9: defaults chosen by the builder, pending a check against
-    /// sample data.
+    /// 10 km, a 6-hour window, at most 12 hours per incident, similarity 0.9. Chosen with
+    /// `siaga-cli incidents` on the 19 HumAID replay corpora at alpha 5% (6,064 geocoded queue
+    /// messages): 10 km keeps 98.4% of members at the incident's own place where 25 km drops to
+    /// 92.5%; the 12-hour cap gives 1,635 incidents (27% of the messages) and a largest incident
+    /// of 297 messages, against 555 without a cap; pairs at or above 0.9 cosine read as the same
+    /// report, pairs below 0.85 as different ones. Details in `docs/build-log/s2.md`.
     fn default() -> Self {
         Self {
             radius_km: 10.0,
             window_s: 6.0 * 3600.0,
             duplicate_similarity: 0.9,
-            max_span_s: 6.0 * 3600.0,
+            max_span_s: 12.0 * 3600.0,
         }
     }
 }
@@ -234,8 +238,8 @@ mod tests {
     fn default_config() {
         let c = ClusterConfig::default();
         assert_eq!(
-            (c.radius_km, c.window_s, c.duplicate_similarity),
-            (10.0, 21600.0, 0.9)
+            (c.radius_km, c.window_s, c.duplicate_similarity, c.max_span_s),
+            (10.0, 21600.0, 0.9, 43200.0)
         );
     }
 }
