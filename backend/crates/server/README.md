@@ -59,6 +59,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | LLM extraction; both needed, otherwise the LLM is off |
 | `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | Comma-separated fallback models, API base (OpenRouter), attribution header |
 | `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | LLM call limits, read by `siaga_llm::OpenRouterConfig::from_env` |
+| `SIAGA_LLM_REASONING` | `off` | `off` sends `reasoning.enabled: false`: the free models with structured outputs reason by default and can spend all 512 tokens on it, leaving no answer. `model` sends nothing, for a model without the `reasoning` parameter |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
 | `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |
 | `SIAGA_DEV_DOUBLES` | | `1`: hash embedder, reference gate and no LLM, for tests and quick runs without the model download. Scores mean nothing |

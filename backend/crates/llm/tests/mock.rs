@@ -170,6 +170,7 @@ async fn strict_schema_request_and_answer() {
     assert_eq!(body["response_format"]["json_schema"]["strict"], true);
     assert_eq!(body["provider"]["require_parameters"], true);
     assert_eq!(body["max_tokens"], 512);
+    assert_eq!(body["reasoning"]["enabled"], false);
     assert!(
         body["messages"][1]["content"]
             .as_str()
