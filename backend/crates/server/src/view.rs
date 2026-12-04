@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 use crate::run::{self, RunRow};
 use crate::state::AppState;
-use crate::stats::{cp_lower, cp_upper};
+use siaga_core::stats::{cp_lower, cp_upper};
 
 pub fn parse_class(s: &str) -> Option<HumaidClass> {
     HumaidClass::ALL.into_iter().find(|c| c.as_str() == s)

@@ -9,7 +9,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::jobs::{self, JobKind};
-use crate::mask::mask_phones;
+use siaga_core::privacy::mask_phones;
 
 /// Most bytes of UTF-8 in one message.
 pub const MAX_TEXT_BYTES: usize = 4096;

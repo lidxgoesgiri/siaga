@@ -6,8 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use sha2::{Digest, Sha256};
-use siaga_contract::{MessageDecided, Receipt, SseEvent};
+use siaga_contract::{MessageDecided, SseEvent};
 use siaga_core::Gate;
 use uuid::Uuid;
 
@@ -17,19 +16,8 @@ use crate::jobs::{self, Job, JobKind};
 use crate::run::{self, RunRow};
 use crate::state::SharedState;
 use crate::view::parse_origin;
-
-/// Audit draw for one message: a deterministic function of the run's seed and the message id, so
-/// a re-processed message draws the same and the sample can be redrawn from the receipt.
-pub fn audit_draw(seed: u64, message_id: Uuid, rate: f64) -> bool {
-    let digest = Sha256::new()
-        .chain_update(seed.to_le_bytes())
-        .chain_update(message_id.as_bytes())
-        .finalize();
-    let mut head = [0u8; 8];
-    head.copy_from_slice(&digest[..8]);
-    let u = (u64::from_le_bytes(head) >> 11) as f64 / (1u64 << 53) as f64;
-    u < rate
-}
+pub use siaga_core::receipt::audit_draw;
+use siaga_core::receipt::{DecisionContext, receipt};
 
 /// Runs one gate worker until shutdown. In-flight work finishes before it returns.
 pub async fn run(state: SharedState, worker: String) {
@@ -166,22 +154,18 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         let seed = r.audit_seed.max(0) as u64;
         let audit = !decision.passed && audit_draw(seed, m.id, r.audit_rate);
         let latency_ms = started.elapsed().as_secs_f64() * 1e3;
-        let receipt = Receipt {
-            model_id: gate.model_id().to_owned(),
-            model_version: gate.model_version().to_owned(),
-            calibration_version: gate.calibration_version().to_owned(),
-            alpha: r.alpha(),
-            tau0: thresholds.tau0,
-            tau1: thresholds.tau1,
-            s0: scores.s0,
-            s1: scores.s1,
-            g: decision.g.max(0.0),
-            passed: decision.passed,
-            decided_at: chrono::Utc::now(),
-            latency_ms,
-            audit_rate: r.audit_rate,
-            audit_seed: seed,
-        };
+        let receipt = receipt(
+            gate.as_ref(),
+            &scores,
+            &thresholds,
+            &decision,
+            &DecisionContext {
+                decided_at: chrono::Utc::now(),
+                latency_ms,
+                audit_rate: r.audit_rate,
+                audit_seed: seed,
+            },
+        );
         rows.push(Row {
             msg_idx: i,
             probs: serde_json::to_value(scores.probs).map_err(|e| AppError::internal(e.to_string()))?,
