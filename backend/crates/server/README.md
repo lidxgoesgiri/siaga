@@ -16,7 +16,8 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    claimed again; receipts are inserted `ON CONFLICT DO NOTHING`, so the second run has no effect.
 3. **LLM.** Extraction workers fill the fields of queue cards and check doubt-band messages
    (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. Without
-   `OPENROUTER_API_KEY` every extraction reports status `breaker`; the gate is unaffected.
+   `OPENROUTER_API_KEY` or `SIAGA_LLM_MODEL` every extraction reports status `breaker` (reason
+   `auth`) and nothing is sent; the gate is unaffected.
 4. **Incidents.** With `SIAGA_GEONAMES_PATH`, queue cards with a place go through geocoding and
    clustering (`cluster` jobs).
 5. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
@@ -44,7 +45,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_RUN_TTL_S` / `SIAGA_RUN_IDLE_S` | 86400 / 1800 | Run deletion / stop after being paused this long |
 | `SIAGA_AUDIT_RATE` | 0.03 | Audit sample share below the line |
 | `SIAGA_GATE_WORKERS` / `SIAGA_GATE_BATCH` | 2 / 64 | Gate workers and their batch size |
-| `SIAGA_EXTRACT_WORKERS` | 4 | Concurrent LLM calls |
+| `SIAGA_EXTRACT_WORKERS` | 4 | Extraction workers (the LLM's own limit is `SIAGA_LLM_CONCURRENT`) |
 | `SIAGA_JOB_LEASE_S` / `SIAGA_JOB_MAX_ATTEMPTS` | 30 / 5 | Job lease and attempts before a job is parked as `failed` |
 | `SIAGA_MAX_QUEUE_DEPTH` | 20000 | Queued gate jobs above which ingest answers 429 |
 | `SIAGA_DOUBT_BAND` | 0.8 | Lowest g sent to the LLM for promotion |
@@ -54,11 +55,12 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
 | `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
-| `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`, `SIAGA_LLM_BASE_URL` | | LLM extraction (`siaga-llm`) |
-| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` | 15 / 20 / 50 | LLM call limits passed to the extractor |
+| `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | LLM extraction; both needed, otherwise the LLM is off |
+| `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | Comma-separated fallback models, API base (OpenRouter), attribution header |
+| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | LLM call limits, read by `siaga_llm::OpenRouterConfig::from_env` |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
 | `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |
-| `SIAGA_DEV_DOUBLES` | | `1`: hash embedder and reference gate, for running before `siaga-core` is implemented. Scores mean nothing |
+| `SIAGA_DEV_DOUBLES` | | `1`: hash embedder, reference gate and no LLM, for tests and quick runs without the model download. Scores mean nothing |
 | `RUST_LOG` | `info` | Log filter; logs are JSON |
 
 ## Development
@@ -67,7 +69,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 # A local Postgres (make db), then:
 export DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga
 cargo run -p siaga-server                       # migrates, loads data, serves on :8080
-SIAGA_DEV_DOUBLES=1 cargo run -p siaga-server   # before the core gate and embedder exist
+SIAGA_DEV_DOUBLES=1 cargo run -p siaga-server   # without the embedding model: scores mean nothing
 
 # A replay to the terminal
 RUN=$(curl -s -X POST localhost:8080/v1/runs -H 'content-type: application/json' \
