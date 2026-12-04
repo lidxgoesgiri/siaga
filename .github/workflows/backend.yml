@@ -20,6 +20,8 @@ env:
   # Builds read the committed query data in backend/.sqlx; tests use the Postgres service.
   SQLX_OFFLINE: "true"
   DATABASE_URL: postgres://siaga:siaga@localhost:5432/siaga
+  # The server's database tests fail instead of skipping when Postgres is unreachable.
+  SIAGA_REQUIRE_DB: "1"
   # The embedding model (fastembed's Hugging Face cache, also the parity test's default) and the
   # ONNX Runtime binaries (ort) are cached below.
   SIAGA_EMBED_CACHE: ${{ github.workspace }}/data/raw/fastembed
