@@ -63,6 +63,10 @@ pub struct Config {
     pub openrouter_key: Option<String>,
     pub llm_model: String,
     pub llm_base_url: String,
+    /// LLM limits (`SIAGA_LLM_PER_MINUTE` 15, `SIAGA_LLM_PER_RUN` 20, `SIAGA_LLM_PER_DAY` 50).
+    pub llm_per_minute: u32,
+    pub llm_per_run: u32,
+    pub llm_per_day: u32,
     /// GeoNames `cities15000.txt` (`SIAGA_GEONAMES_PATH`); without it there is no clustering.
     pub geonames_path: Option<PathBuf>,
     /// fastembed model cache (`SIAGA_MODEL_CACHE`, default `.fastembed_cache`).
@@ -123,6 +127,9 @@ impl Default for Config {
             openrouter_key: None,
             llm_model: "meta-llama/llama-3.3-70b-instruct:free".to_owned(),
             llm_base_url: "https://openrouter.ai/api/v1".to_owned(),
+            llm_per_minute: 15,
+            llm_per_run: 20,
+            llm_per_day: 50,
             geonames_path: None,
             model_cache: PathBuf::from(".fastembed_cache"),
         }
@@ -170,6 +177,9 @@ impl Config {
             openrouter_key: get("OPENROUTER_API_KEY"),
             llm_model: get("SIAGA_LLM_MODEL").unwrap_or(d.llm_model),
             llm_base_url: get("SIAGA_LLM_BASE_URL").unwrap_or(d.llm_base_url),
+            llm_per_minute: parse(&get, "SIAGA_LLM_PER_MINUTE", d.llm_per_minute)?,
+            llm_per_run: parse(&get, "SIAGA_LLM_PER_RUN", d.llm_per_run)?,
+            llm_per_day: parse(&get, "SIAGA_LLM_PER_DAY", d.llm_per_day)?,
             geonames_path: get("SIAGA_GEONAMES_PATH").map(PathBuf::from),
             model_cache: get("SIAGA_MODEL_CACHE").map_or(d.model_cache, PathBuf::from),
         })

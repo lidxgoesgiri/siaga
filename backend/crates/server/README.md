@@ -52,6 +52,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` | 10 / 240 | Per-run limits per minute |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
 | `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`, `SIAGA_LLM_BASE_URL` | | LLM extraction (`siaga-llm`) |
+| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` | 15 / 20 / 50 | LLM call limits passed to the extractor |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
 | `SIAGA_MODEL_CACHE` | `.fastembed_cache` | fastembed model directory |
 | `SIAGA_DEV_DOUBLES` | | `1`: hash embedder and reference gate, for running before `siaga-core` is implemented. Scores mean nothing |
