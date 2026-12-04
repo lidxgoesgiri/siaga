@@ -3,7 +3,8 @@
 //! Every tick advances the run's event time by the wall time since the last tick times its speed,
 //! and stores the messages whose time has come together with the new position, in one
 //! transaction. After a crash the replay continues from the stored position; the content hash
-//! keeps a message from being stored twice.
+//! keeps a message from being stored twice. A tick plays at most [`MAX_TICK_GAP_S`] of wall time,
+//! so a restart does not send everything the downtime would have played at once.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -20,6 +21,11 @@ use crate::state::SharedState;
 
 /// Most messages one tick stores for one run; the rest wait for the next tick.
 const MAX_PER_TICK: usize = 1000;
+
+/// Most wall time, in seconds, one tick plays for a run. A longer gap since its last tick (the
+/// server was down or stalled) is not made up: the run goes on from where it stopped. Without
+/// this, a 120x run back after 3 minutes down would store 6 hours of posts at once.
+pub const MAX_TICK_GAP_S: f64 = 2.0;
 
 /// Runs the replay driver until shutdown.
 pub async fn run(state: SharedState) {
@@ -75,7 +81,7 @@ async fn advance(
     let entry = run::entry(state, &run)?.clone();
     let now = Utc::now();
     let elapsed = locked.ticked_at.map_or(0.0, |t| {
-        (now - t).num_microseconds().unwrap_or(0).max(0) as f64 / 1e6
+        ((now - t).num_microseconds().unwrap_or(0).max(0) as f64 / 1e6).min(MAX_TICK_GAP_S)
     });
     let corpus = &entry.corpus;
     let total = corpus.messages.len();
