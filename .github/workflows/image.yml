@@ -1,0 +1,130 @@
+name: image
+
+# Builds the API image from backend/Dockerfile, starts it and checks /healthz, then pushes it to
+# GHCR (ghcr.io/<owner>/siaga-server). On main it also asks Render to deploy that exact digest.
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "data/**", ".github/workflows/image.yml"]
+  pull_request:
+    paths: ["backend/**", "data/**", ".github/workflows/image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/siaga-server
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: siaga
+          POSTGRES_PASSWORD: siaga
+          POSTGRES_DB: siaga
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U siaga -d siaga"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - id: meta
+        name: Image name and tags
+        run: |
+          image="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          tags="$image:sha-${GITHUB_SHA::12}"
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then tags="$tags,$image:latest"; fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      # Build once into the local daemon for the smoke test; the push below reuses the cache.
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          build-args: SIAGA_COMMIT=${{ github.sha }}
+          tags: siaga-server:ci
+          load: true
+          cache-from: type=gha,scope=siaga-server
+          cache-to: type=gha,scope=siaga-server,mode=max
+
+      - name: Image size
+        run: docker image inspect siaga-server:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
+
+      # The committed model files may not exist yet, so the smoke run mounts the fixtures.
+      - name: Start the image and check /healthz
+        run: |
+          docker run -d --name api --network host \
+            -e PORT=8080 \
+            -e DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga \
+            -e SIAGA_INGEST_TOKEN=ci-only-token \
+            -e SIAGA_ALLOWED_ORIGIN=http://localhost:4173 \
+            -e SIAGA_MODEL_PATH=/fixtures/data/model.json \
+            -e SIAGA_CALIBRATION_PATH=/fixtures/data/calibration.json \
+            -v "$PWD/contracts/fixtures:/fixtures:ro" \
+            siaga-server:ci
+          scripts/wait-healthz.sh http://localhost:8080 120
+          body="$(curl -fsS http://localhost:8080/healthz)"
+          echo "$body"
+          echo "$body" | jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .commit == $sha'
+      - name: Server log
+        if: always()
+        run: docker logs api 2>&1 | tail -n 100 || true
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        name: Push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          build-args: SIAGA_COMMIT=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          push: true
+          cache-from: type=gha,scope=siaga-server
+
+  deploy:
+    name: deploy to Render
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # RENDER_DEPLOY_HOOK_URL is the web service's deploy hook (Render: Settings, Deploy Hook).
+      # Without it the step only notes that Render was not asked to deploy.
+      - name: Trigger the Render deploy of this digest
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          if [[ -z "$HOOK" ]]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set; Render was not asked to deploy."
+            exit 0
+          fi
+          image="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')@$DIGEST"
+          curl -fsS -o /dev/null -X POST -G "$HOOK" --data-urlencode "imgURL=$image"
+          echo "Deploy requested for $image"
