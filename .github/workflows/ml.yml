@@ -43,3 +43,5 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      # Every committed tau must equal the one recomputed from data/calibration-scores/.
+      - run: uv run siaga-eval check
