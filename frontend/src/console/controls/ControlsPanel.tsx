@@ -271,7 +271,7 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
         onClick={() => void run(() => source.setLlm(simulated ? 'on' : 'simulated_down'))}
         className="self-start"
       >
-        {simulated ? 'Bring the LLM back' : 'Simulate LLM down'}
+        Simulate LLM down
       </Button>
       <p id={`${id}-note`} className="text-xs text-ink-dim">
         {inertReason ??

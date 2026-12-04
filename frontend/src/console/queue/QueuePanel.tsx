@@ -40,7 +40,18 @@ export function QueuePanel({ state, source, focusRequest }: QueuePanelProps) {
   const refs = useRef(new Map<string, HTMLElement>())
   const recorded = source.kind === 'recorded'
 
-  const above = state.cards.slice(0, limit)
+  // While an action menu is open the order holds still, so the card does not move under the
+  // pointer; new cards wait and are counted until the menu closes.
+  const [frozen, setFrozen] = useState<string[] | null>(null)
+  useEffect(() => {
+    setFrozen(menu ? state.cards.slice(0, limit).map((c) => c.id) : null)
+    // Freeze on opening or closing a menu only.
+  }, [menu])
+  const byId = new Map(state.cards.map((c) => [c.id, c]))
+  const above = frozen
+    ? frozen.map((id) => byId.get(id)).filter((c): c is Card => c !== undefined)
+    : state.cards.slice(0, limit)
+  const held = frozen ? state.cards.filter((c) => !frozen.includes(c.id)).length : 0
   const auditShown = state.audit.slice(0, PAGE)
   const visible = [...above, ...auditShown]
   const activeIndex = visible.findIndex((c) => c.id === activeId)
@@ -200,6 +211,11 @@ export function QueuePanel({ state, source, focusRequest }: QueuePanelProps) {
           onKeyDown={onKeyDown}
           className="flex flex-col gap-2"
         >
+          {held > 0 && (
+            <p className="px-1 text-xs text-ink-dim">
+              {held} new {held === 1 ? 'card waits' : 'cards wait'} until you close the open menu.
+            </p>
+          )}
           <div role="list" aria-label="Above the line" className="flex flex-col gap-2">
             <AnimatePresence initial={false}>{above.map(renderCard)}</AnimatePresence>
           </div>
