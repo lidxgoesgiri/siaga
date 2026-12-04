@@ -107,8 +107,9 @@ def loeo_table(doc: dict[str, Any], details: dict[str, Any] | None, status: dict
                 lines.append(f"| {b['id']} ({key}) | not run | | | |")
     lines += ["", source(doc, "loeo.json")]
     if status:
-        not_run = [b for b in status["baselines"].values() if b["status"] != "run"]
-        lines += [""] + [f"{b['id']} not run: {b['reason']}" for b in not_run]
+        # Same order and names as the "not run" rows above, so each reason reads with its method.
+        not_run = [(k, b) for k, b in status["baselines"].items() if b["status"] != "run"]
+        lines += [""] + [f"{b['id']} ({k}): not run. {b['reason']}" for k, b in not_run]
     return lines
 
 

@@ -4,7 +4,7 @@ export const REPO_URL = 'https://github.com/lidxgoesgiri/siaga'
 export const LINKS = {
   repo: REPO_URL,
   readme: `${REPO_URL}#readme`,
-  preregistration: `${REPO_URL}/blob/main/PREREGISTRATION.md`,
+  preregistration: `${REPO_URL}/blob/main/eval/PREREGISTRATION.md`,
   credits: `${REPO_URL}/blob/main/CREDITS.md`,
   humaid: 'https://crisisnlp.qcri.org/humaid_dataset',
   humaidLicense: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',

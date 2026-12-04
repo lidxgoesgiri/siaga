@@ -23,7 +23,7 @@ Run `scripts/submission-check.sh` at any time. It fails while any `OWNER-TODO(..
 
 ## Owner steps, in order
 
-1. **Merge the open pull requests** into `main` (the orchestrator does this): CI green on `main`, including the `image` workflow that pushes `ghcr.io/lidxgoesgiri/siaga-server`.
+1. **Merge the open pull requests** into `main`: CI green on `main`, including the `image` workflow that pushes `ghcr.io/lidxgoesgiri/siaga-server`.
 2. **GHCR package public** (`.github/DEPLOY.md`, step 1): GitHub profile, Packages, `siaga-server`, Package settings, Change visibility, Public.
 3. **Render Blueprint** (`.github/DEPLOY.md`, step 2): Render dashboard, New, Blueprint, this repository, branch `main`. Secrets: `DATABASE_URL` (append `?sslmode=require` to an external URL without `sslmode`), `SIAGA_INGEST_TOKEN` (`openssl rand -hex 32`), and `OPENROUTER_API_KEY` with `SIAGA_LLM_MODEL` if the key exists (both may stay empty).
 4. **Service URLs** (`.github/DEPLOY.md`, step 3): if Render's URLs differ from `https://siaga-api.onrender.com` and `https://siaga-web.onrender.com`, change `VITE_API_BASE`, `VITE_SITE_URL`, `SIAGA_ALLOWED_ORIGIN` and the CSP `connect-src` in `render.yaml`.
@@ -38,4 +38,4 @@ Run `scripts/submission-check.sh` at any time. It fails while any `OWNER-TODO(..
 13. **Run the check**: `SIAGA_API_URL=... SIAGA_WEB_URL=... scripts/submission-check.sh` until it prints "Submission check: ready."
 14. **Make the repository public** (GitHub, Settings, General, Change visibility).
 15. **Devpost form**: paste the sections of `docs/submission/devpost.md`, upload `docs/submission/thumbnail.png`, add the video URL, the live URL and the repository URL, add every team member, save the draft (Dec 6 evening), submit before Dec 7 10:00 WIB.
-16. **Tag**: after submitting, the orchestrator tags the submitted commit `v1.0-submission` on the owner's word. Do not push to `main` after the deadline: the deployment must stay the submitted commit until judging ends (Dec 13).
+16. **Tag**: after submitting, tag the submitted commit `v1.0-submission`. Do not push to `main` after the deadline: the deployment must stay the submitted commit until judging ends (Dec 13).

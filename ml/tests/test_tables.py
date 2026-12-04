@@ -80,6 +80,13 @@ def test_unknown_block_is_reported(sandbox: Path) -> None:
     assert any("nope" in p for p in tables.check(sandbox / "eval" / "results" / "README_TABLES.md", readme))
 
 
+def test_not_run_lines_name_their_method_in_table_order() -> None:
+    text = tables.render()
+    rows = [line.split(" | ")[0].lstrip("| ") for line in text.splitlines() if line.endswith("| not run | | | |")]
+    notes = [line.split(": not run.")[0] for line in text.splitlines() if ": not run. " in line]
+    assert rows == notes == ["B2 (llm_only)", "B4 with LLM promotion (siaga_llm)"]
+
+
 def test_cli_check_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tables, "check", lambda: ["differs"])
     assert cli.main(["tables", "--check"]) == 1
