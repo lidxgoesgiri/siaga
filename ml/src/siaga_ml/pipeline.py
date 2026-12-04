@@ -75,7 +75,7 @@ def write_stats(prov: Provenance) -> None:
 def write_fitted(fitted: evaluate.Fitted, prov: Provenance) -> None:
     write_json(paths.MODELS_DIR / f"{fitted.model_id}.json", fitted.model_doc, prov)
     write_json(paths.CALIBRATION_DIR / f"{fitted.model_id}.json", fitted.calibration, prov)
-    write_json(paths.CALIBRATION_SCORES_DIR / f"{fitted.model_id}.json", fitted.calibration_scores, prov)
+    write_json(paths.CALIBRATION_SCORES_DIR / f"{fitted.model_id}.json", fitted.calibration_scores, prov, compact=True)
 
 
 def relative_t(msgs: Sequence[humaid.Message]) -> tuple[int, list[float]]:
@@ -222,7 +222,9 @@ def run(*, allow_unregistered: bool = False, replay_events: Sequence[str] | None
             write_json(paths.WEB_DATA_DIR / "hero-sample.json", hero_payload(fitted, held, msgs, x), prov)
             hero_written = True
         if replay_events is None or held in replay_events:
-            write_json(paths.REPLAY_DIR / f"{held}.json", replay_payload(fitted.model_id, held, msgs), prov)
+            write_json(
+                paths.REPLAY_DIR / f"{held}.json", replay_payload(fitted.model_id, held, msgs), prov, compact=True
+            )
         log(f"fold {held} done")
     if not hero_written:
         log(f"warning: hero event {HERO_EVENT} is not a leave-one-event-out event; no hero sample")
@@ -309,7 +311,7 @@ def run_lockbox(*, confirm: bool) -> None:
         "precision": evaluate.precision_rows(tallies),
     }
     write_json(out, payload, prov)
-    write_json(paths.REPLAY_DIR / f"{lockbox}.json", replay_payload("final", lockbox, msgs), prov)
+    write_json(paths.REPLAY_DIR / f"{lockbox}.json", replay_payload("final", lockbox, msgs), prov, compact=True)
     log(f"lockbox {lockbox} opened; wrote {out}")
 
 
@@ -364,3 +366,19 @@ def run_b2() -> None:
         "predictions": [p.__dict__ for p in predictions],
     }
     write_json(paths.RESULTS_DIR / "llm_only.json", payload, prov)
+
+
+COMPACT_DIRS = (paths.REPLAY_DIR, paths.CALIBRATION_SCORES_DIR)
+
+
+def compact_large_files() -> int:
+    """Rewrites replay corpora and calibration scores on one line; the content is unchanged."""
+    n = 0
+    for folder in COMPACT_DIRS:
+        for path in sorted(folder.glob("*.json")):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            text = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
+            if path.read_text(encoding="utf-8") != text:
+                path.write_text(text, encoding="utf-8")
+                n += 1
+    return n

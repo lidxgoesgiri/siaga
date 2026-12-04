@@ -5,6 +5,7 @@
     uv run siaga-eval run             # models, calibration, leave-one-event-out, hero, parity
     uv run siaga-eval tables          # eval/results/README_TABLES.md from the result files
     uv run siaga-eval check           # recompute every tau from the committed calibration scores
+    uv run siaga-eval compact         # one-line JSON for replay corpora and calibration scores
     uv run siaga-eval b2              # LLM-only baseline (needs OPENROUTER_API_KEY, SIAGA_B2_MODEL)
     uv run siaga-eval lockbox --confirm   # once, after the protocol is final
 
@@ -31,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("b2")
     lock = sub.add_parser("lockbox")
     lock.add_argument("--confirm", action="store_true")
+    sub.add_parser("compact")
     sub.add_parser("all")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
@@ -51,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
         for p in problems:
             print(p, file=sys.stderr)
         return 1 if problems else 0
+    if command == "compact":
+        print(f"rewrote {pipeline.compact_large_files()} file(s)", file=sys.stderr)
     if command == "b2":
         pipeline.run_b2()
     if command == "lockbox":

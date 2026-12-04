@@ -86,3 +86,22 @@ def test_in_distribution_confusion(corpus: evaluate.Corpus) -> None:
     c = evaluate.confusion([m.label for m in msgs], probs)
     assert sum(map(sum, c["matrix"])) == len(msgs)
     assert 0 < c["macro_f1"] <= 1
+
+
+def test_check_calibration_recomputes_tau_exactly(corpus: evaluate.Corpus, tmp_path, monkeypatch) -> None:
+    from siaga_ml.provenance import Provenance
+
+    monkeypatch.setattr(pipeline.paths, "CALIBRATION_DIR", tmp_path / "cal")
+    monkeypatch.setattr(pipeline.paths, "CALIBRATION_SCORES_DIR", tmp_path / "scores")
+    monkeypatch.setattr(pipeline.paths, "MODELS_DIR", tmp_path / "models")
+    fitted = evaluate.fit(corpus, EVENTS, "final", None)
+    pipeline.write_fitted(fitted, Provenance(commit="0123abc", generated_at="2026-12-04T00:00:00Z"))
+    assert (tmp_path / "scores" / "final.json").read_text().count("\n") == 1  # compact
+    assert pipeline.check_calibration() == []
+    path = tmp_path / "cal" / "final.json"
+    import json
+
+    doc = json.loads(path.read_text())
+    doc["entries"][0]["tau"] = 0.123456
+    path.write_text(json.dumps(doc))
+    assert pipeline.check_calibration()
