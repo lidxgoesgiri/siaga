@@ -306,7 +306,8 @@ impl SseEvent {
 /// One stream event with its sequence number: a line of a recorded run (`sse/envelope`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SseEnvelope {
-    /// The SSE `id:` field; increases by one per event within a run.
+    /// The SSE `id:` field; increases by one per event in the run log. The four state events a
+    /// stream starts with carry the run's latest id without being logged, so they repeat it.
     pub id: u64,
     #[serde(flatten)]
     pub event: SseEvent,

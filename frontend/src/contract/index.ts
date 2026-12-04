@@ -63,9 +63,21 @@ export type Recording = {
 }
 
 /**
+ * The four events a stream starts with. They describe the state at the run's latest id and carry
+ * that id without being added to the run log, so they may repeat the previous id (asyncapi.yaml).
+ */
+export const CONNECT_STATE_EVENTS: ReadonlySet<SseEventName> = new Set([
+  'run.state',
+  'llm.state',
+  'queue.snapshot',
+  'guarantee.updated',
+])
+
+/**
  * Splits a recorded run into its header and events. Checks the layout (header kind, known event
- * names, increasing ids) but not every payload field: committed recordings are validated against
- * the schemas by contracts/tools/validate.py.
+ * names, ids that never decrease and repeat only for connect-time state events) but not every
+ * payload field: committed recordings are validated against the schemas by
+ * contracts/tools/validate.py.
  */
 export const parseRecording = (text: string): Recording => {
   const [first, ...rest] = text.split('\n').filter((line) => line.trim() !== '')
@@ -80,7 +92,8 @@ export const parseRecording = (text: string): Recording => {
     if (typeof envelope.event !== 'string' || !isSseEventName(envelope.event)) {
       throw new Error(`line ${lineNumber}: unknown event ${JSON.stringify(envelope.event)}`)
     }
-    if (typeof envelope.id !== 'number' || envelope.id <= lastId) {
+    const repeatsOk = envelope.id === lastId && CONNECT_STATE_EVENTS.has(envelope.event)
+    if (typeof envelope.id !== 'number' || (envelope.id <= lastId && !repeatsOk)) {
       throw new Error(`line ${lineNumber}: id ${JSON.stringify(envelope.id)} does not increase`)
     }
     lastId = envelope.id

@@ -19,6 +19,7 @@ import type {
   RunState,
   SseEnvelope,
 } from '@/contract'
+import { CONNECT_STATE_EVENTS } from '@/contract'
 
 /** How many below-the-line messages the client keeps for promotion and local search. */
 export const BELOW_LINE_CACHE = 5000
@@ -245,20 +246,10 @@ function onSnapshot(state: ConsoleState, snapshot: QueueSnapshot): ConsoleState 
 }
 
 /**
- * The four events a connection starts with describe the state at the run's latest id and carry
- * that id (asyncapi.yaml). They replace state, so applying one again is harmless.
- */
-const CONNECT_STATE_EVENTS: ReadonlySet<SseEnvelope['event']> = new Set([
-  'run.state',
-  'llm.state',
-  'queue.snapshot',
-  'guarantee.updated',
-])
-
-/**
  * Applies one envelope. Envelopes below lastEventId are ignored (a resumed stream may repeat), and
  * so are envelopes at it, except the connect-time state events.
  */
+// The connect-time state events replace state, so applying one again is harmless.
 export function applyEnvelope(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
   if (envelope.id < state.lastEventId) return state
   if (envelope.id === state.lastEventId && !CONNECT_STATE_EVENTS.has(envelope.event)) return state
