@@ -36,6 +36,11 @@ pub const MINILM_DIM: usize = 384;
 /// Tokens per text before truncation, as sentence-transformers uses for all-MiniLM-L6-v2.
 pub const MINILM_MAX_TOKENS: usize = 256;
 
+/// Most texts one backend call (one ONNX run) embeds. The run's memory grows with the number of
+/// texts times the square of the longest one's tokens: 64 texts of up to 256 tokens took the
+/// server past the 512 MB of Render's free instance, while runs of 16 stay far below it.
+pub const MAX_TEXTS_PER_RUN: usize = 16;
+
 /// What the embedding thread runs: one call embeds one micro-batch.
 trait Backend: Send + 'static {
     fn embed_batch(&mut self, texts: &[String]) -> Result<Vec<Vec<f32>>, CoreError>;
@@ -50,9 +55,9 @@ struct Job {
 /// all-MiniLM-L6-v2 through fastembed (ONNX Runtime, one thread), owned by one dedicated thread.
 ///
 /// Calls from many tasks queue on a channel; the thread takes whatever is waiting, up to
-/// `max_batch` texts, embeds it in one ONNX run and hands each caller its own vectors. A single
-/// request larger than `max_batch` is embedded alone. Dropping the embedder stops the thread once
-/// the queued work is done.
+/// `max_batch` texts, embeds it in ONNX runs of at most [`MAX_TEXTS_PER_RUN`] texts and hands
+/// each caller its own vectors. A single request larger than `max_batch` is taken alone. Dropping
+/// the embedder stops the thread once the queued work is done.
 #[derive(Debug)]
 pub struct FastEmbedder {
     jobs: mpsc::Sender<Job>,
@@ -102,21 +107,15 @@ impl FastEmbedder {
     }
 }
 
-/// Embeds the texts of every job in one backend call and answers each job. Jobs whose callers
-/// gave up are skipped; an error goes to every caller in the batch.
+/// Embeds the texts of every job and answers each job. Jobs whose callers gave up are skipped; an
+/// error goes to every caller in the batch.
 fn run_batch(backend: &mut impl Backend, batch: Vec<Job>, dim: usize) {
     let batch: Vec<Job> = batch.into_iter().filter(|j| !j.reply.is_closed()).collect();
     if batch.is_empty() {
         return;
     }
     let texts: Vec<String> = batch.iter().flat_map(|j| j.texts.iter().cloned()).collect();
-    let result = if texts.is_empty() {
-        Ok(Vec::new())
-    } else {
-        backend
-            .embed_batch(&texts)
-            .and_then(|vectors| check_vectors(vectors, texts.len(), dim))
-    };
+    let result = embed_in_runs(backend, &texts).and_then(|vectors| check_vectors(vectors, texts.len(), dim));
     match result {
         Ok(vectors) => {
             let mut vectors = vectors.into_iter();
@@ -132,6 +131,15 @@ fn run_batch(backend: &mut impl Backend, batch: Vec<Job>, dim: usize) {
             }
         }
     }
+}
+
+/// The vectors of `texts`, in order, from backend calls of at most [`MAX_TEXTS_PER_RUN`] texts.
+fn embed_in_runs(backend: &mut impl Backend, texts: &[String]) -> Result<Vec<Vec<f32>>, CoreError> {
+    let mut vectors = Vec::with_capacity(texts.len());
+    for run in texts.chunks(MAX_TEXTS_PER_RUN) {
+        vectors.extend(backend.embed_batch(run)?);
+    }
+    Ok(vectors)
 }
 
 /// One finite, L2-normalised vector of `dim` values per text.
@@ -312,8 +320,19 @@ mod tests {
         let batches = batches.lock().expect("lock").clone();
         assert_eq!(batches.iter().sum::<usize>(), 60);
         assert!(batches.len() < 20, "no micro-batching happened: {batches:?}");
-        // A batch only grows past max_batch through its last job.
-        assert!(batches.iter().all(|&b| b < 16 + 3), "{batches:?}");
+        assert!(batches.iter().all(|&b| b <= MAX_TEXTS_PER_RUN), "{batches:?}");
+    }
+
+    #[tokio::test]
+    async fn a_large_request_is_embedded_in_runs_of_bounded_size() {
+        let (e, batches) = fake(64, None);
+        let texts: Vec<String> = (1..=40).map(|n| "x".repeat(n)).collect();
+        let out = e.embed(&texts).await.expect("embed");
+        assert_eq!(out.len(), 40);
+        for (n, v) in (1..=40).zip(&out) {
+            assert!((v[0] / v[1] - n as f32).abs() < 1e-3 * n as f32, "{n}: {v:?}");
+        }
+        assert_eq!(*batches.lock().expect("lock"), vec![16, 16, 8]);
     }
 
     #[tokio::test]
