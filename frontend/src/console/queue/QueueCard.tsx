@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { formatClock, formatEventTime, formatScore } from '../format'
 
-export const DEMO_ROLES: { role: DemoRole; label: string }[] = [
+const DEMO_ROLES: { role: DemoRole; label: string }[] = [
   { role: 'sar', label: 'SAR' },
   { role: 'medical', label: 'Medical' },
   { role: 'logistics', label: 'Logistics' },
