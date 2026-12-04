@@ -546,3 +546,13 @@ async fn an_invalid_answer_to_the_probe_can_still_be_repaired() {
     );
     assert_eq!(e.state(run).breaker, Breaker::Closed);
 }
+
+#[tokio::test]
+async fn forgetting_a_run_through_the_trait_resets_its_mode() {
+    let (_mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    e.set_mode(run, LlmMode::SimulatedDown);
+    let extractor: &dyn siaga_core::Extractor = e.as_ref();
+    extractor.forget_run(run);
+    assert_eq!(e.state(run).mode, LlmMode::On);
+}

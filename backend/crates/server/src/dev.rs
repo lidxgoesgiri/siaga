@@ -260,6 +260,12 @@ impl Extractor for OffExtractor {
         }
         self.state(run_id)
     }
+
+    fn forget_run(&self, run_id: Uuid) {
+        if let Ok(mut modes) = self.modes.lock() {
+            modes.remove(&run_id);
+        }
+    }
 }
 
 #[cfg(test)]

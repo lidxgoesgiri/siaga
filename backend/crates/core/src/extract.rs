@@ -53,4 +53,7 @@ pub trait Extractor: Send + Sync {
 
     /// Turns the LLM on for a run or simulates an outage; returns the new state.
     fn set_mode(&self, run_id: Uuid, mode: LlmMode) -> LlmState;
+
+    /// Drops whatever the extractor keeps for a run (mode, counters) once the run is deleted.
+    fn forget_run(&self, _run_id: Uuid) {}
 }

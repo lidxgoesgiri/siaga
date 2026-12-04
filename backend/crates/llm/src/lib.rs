@@ -592,4 +592,8 @@ impl Extractor for OpenRouterExtractor {
         }
         self.state(run_id)
     }
+
+    fn forget_run(&self, run_id: Uuid) {
+        OpenRouterExtractor::forget_run(self, run_id);
+    }
 }

@@ -154,6 +154,7 @@ pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
             }
         }
         for id in &deleted {
+            state.extractor.forget_run(*id);
             state.hub.notify(*id);
         }
     }
