@@ -26,7 +26,7 @@ order settles both without a commit:
 2. **Vercel project.** Vercel dashboard, Add New, Project, import this repository. Settings:
    root directory = the repository root (the build reads `data/`, `eval/`, `loadtest/results/`
    and `contracts/schemas/` next to `frontend/`); framework preset Other (`vercel.json` sets the
-   install and build commands and `frontend/dist` as output); Node.js 22 or later. Production
+   install and build commands and `frontend/dist` as output); Node.js 24.x (the version CI builds with). Production
    environment variables: `VITE_API_BASE` = `https://siaga-api.onrender.com` for now (corrected in
    step 4 if Render gives another URL) and `VITE_SITE_URL` = the project's production URL (for
    example `https://siaga.vercel.app`). Deploy, and note the production URL.
