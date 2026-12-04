@@ -363,6 +363,42 @@ Checks, run in `backend/` before the last push:
   - An incident's center is the running mean of its member places (wrong across the antimeridian, fine at city scale).
   - A message joins an incident when its time is within `window_s` of the incident's span.
 
+### Follow-up after integration (Dec 4)
+
+`s2-core` was merged into `main` through the integration pull request #2. S3 checked parity on the 2,000-message golden file: probabilities within 1.4e-6, inside the 1e-5 tolerance. This follow-up checks clustering on the real replay corpora.
+
+#### Done
+
+- **`siaga-cli incidents`.** Runs the server's clustering path offline on a replay corpus: score with the event's model, keep messages above the line at alpha, geocode their masked text inside the event's box, then cluster in event-time order over a grid of settings. It writes NDJSON: the gate and geocoder funnel, one summary per setting (incidents, singletons, largest, repeats, place agreement, read ratio), and, with `--pairs`, message pairs per similarity band to read.
+- **Geocoder false positives fixed.** The first sweep showed whole events resolved to the wrong place:
+  - **Storm names:** "Florence" went to Florence, SC (1,614 of 1,889 geocoded messages for Hurricane Florence), and "Hurricane Matthews" to Matthews, NC.
+  - **Region names:** "Florida" went to a town in Cuba (844 for Irma). "Puerto Rico" is an alternate name of San Juan (1,589 for Maria), and "Maryland" one of Maryland City (172). "Mexico" pointed to Mexico City.
+  - **A person:** "Pinarayi" is the Chief Minister of Kerala (58).
+  - **Fixes:** countries, states and provinces are never indexed, nor are the HumAID storm names and that one person's name, and a name right after a storm word ("Hurricane", "Tropical Storm", …) is skipped. Afterwards the top places are the expected ones: Wilmington, Charlotte and New Bern for Florence; Miami, Tampa and Key West for Irma; Ellicott City for Maryland.
+- **Incident span cap.** `ClusterConfig` has a new field, `max_span_s`. A steady stream of reports from one city (Houston) never leaves the window, so it chained into one incident of 555 messages. The cap starts a new incident after 12 hours.
+- **Defaults chosen from data.** Sweep over the 19 corpora at alpha 5% (6,064 geocoded queue messages):
+
+| Setting (radius, window, max span) | Incidents | Read ratio | Largest | Members at the incident's place |
+|---|---|---|---|---|
+| 10 km, 6 h, 6 h | 1,860 | 30.7% | 268 | 98.4% |
+| **10 km, 6 h, 12 h (default)** | **1,635** | **27.0%** | **297** | **98.4%** |
+| 10 km, 6 h, no cap | 1,504 | 24.8% | 555 | 98.4% |
+| 25 km, 6 h, 12 h | 1,402 | 23.1% | 300 | 92.5% |
+
+The duplicate similarity stays at 0.9: pairs at or above 0.9 read as the same report (rewordings of one news item), and pairs below 0.85 as different reports.
+
+Checks: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` all pass. The full-GeoNames geocoder test passes.
+
+#### Not done
+
+- **Geocoding stays at city level** (`cities15000`), so the radius matters little. Neighbourhoods, roads and villages below 15,000 people (Rockport, TX) are not found.
+- **Not covered by the lists:** a storm name typed alone ("#Florence") and region names outside the list still resolve to towns.
+
+#### Decisions
+
+- **`ClusterConfig` has a new field, `max_span_s`.** The server uses `ClusterConfig::default()`, so it needs no change; a struct literal needs the new field.
+- **Exclusion lists are data-driven and documented in `geocoder.rs`.** A real report from Florence, SC is now missed. That is the price of not filing the whole storm under one town.
+
 ## S3: ML training and evaluation
 
 Branch `s3-ml`. Dec 4, 2026 (WIB).
@@ -651,6 +687,7 @@ Dec 4, 2026. Branch `integrate`, from the bootstrap commit a593e8f. Pull request
 | 4 | `s4-console` | bdcdc7d | none | frontend: check:contract, lint, typecheck, 78 tests, build |
 | 5 | `s5-landing` | 168e371 | none in git; one test broke across folders (below) | frontend: 99 tests after the fix, build, e2e 42 |
 | 6 | `s3-ml` | be47f36 | none (merged last, after the orchestrator's go-ahead) | backend tests including the parity test on `data/parity/final.json` (2,000 texts, real embedder); `siaga-eval check`; ml ruff and 44 tests; contracts `--production` (136 files); frontend tests and production build with no fixture |
+| 7 | `s2-core` (again) | 2945ca9 | none; S2 resumed after #2 (its pull request #4) with geocoder false-positive fixes, `ClusterConfig::max_span_s` (12 h per incident), clustering defaults from the replay corpora and `siaga-cli incidents`; the server already uses `ClusterConfig::default()` | backend fmt, clippy, all tests with Postgres, sqlx check; a 100 s replay of `hurricane_florence_2018` on the release build made 24 incidents, all in the Carolinas and Virginia (Wilmington, Charlotte, Columbia, Charleston, Raleigh, Norfolk), none at Florence, SC from the storm's name |
 
 ### Done
 
