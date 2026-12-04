@@ -20,13 +20,12 @@ export interface IncidentMapProps {
 }
 
 
-function styleMarker(element: HTMLButtonElement, incident: Incident, selected: boolean) {
+function styleMarker(element: HTMLElement, incident: Incident, selected: boolean) {
   const urgent = incident.open_urgent > 0
   element.dataset.state = urgent ? 'urgent' : 'idle'
   element.dataset.selected = selected ? 'true' : 'false'
   element.textContent = String(incident.count)
-  element.setAttribute('aria-label', incidentLabel(incident))
-  element.setAttribute('aria-pressed', selected ? 'true' : 'false')
+  element.title = incidentLabel(incident)
 }
 
 /**
@@ -37,7 +36,7 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
   const { animate } = useMotionPreference()
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
-  const markers = useRef(new Map<string, { marker: Marker; element: HTMLButtonElement }>())
+  const markers = useRef(new Map<string, { marker: Marker; element: HTMLElement }>())
   const fitted = useRef(false)
   const onSelectRef = useLatest(onSelect)
   const [ready, setReady] = useState(false)
@@ -91,8 +90,12 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
         styleMarker(existing.element, incident, incident.id === selectedId)
         continue
       }
-      const element = document.createElement('button')
-      element.type = 'button'
+      // Pointer only: markers of nearby incidents overlap, which fails WCAG 2.5.8 for a control.
+      // The incident list next to the map is the equivalent control (same action, full-size
+      // buttons) for keyboards and screen readers, so markers stay out of the tab order and the
+      // accessibility tree.
+      const element = document.createElement('div')
+      element.setAttribute('aria-hidden', 'true')
       element.className = `siaga-marker${animate ? ' siaga-marker-enter' : ''}`
       element.addEventListener('click', (event) => {
         event.stopPropagation()
