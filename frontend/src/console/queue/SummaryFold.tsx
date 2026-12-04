@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/utils'
 import { formatEventTime, formatScore, plural } from '../format'
 import type { RunSource } from '../data/source'
 import { searchBelowLine, type ConsoleState } from '../data/store'
+import { decodeEntities } from '@/shared/lib/entities'
 
 /** The folded low-priority summary below the τ line: counts per class and "Search the summary". */
 export function SummaryFold({ state, source }: { state: ConsoleState; source: RunSource }) {
@@ -111,7 +112,7 @@ export function SummaryFold({ state, source }: { state: ConsoleState; source: Ru
                       g {formatScore(card.g, 2)} · {formatEventTime(card.t)}
                     </span>
                   </div>
-                  <p className="mt-1 break-words">{card.text}</p>
+                  <p className="mt-1 break-words">{decodeEntities(card.text)}</p>
                 </li>
               ))}
             </ul>
