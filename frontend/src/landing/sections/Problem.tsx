@@ -163,7 +163,7 @@ function P0Rings({ stats }: { stats: EventStats }) {
   }, [animate, stats, span])
 
   return (
-    <div aria-hidden="true" className="absolute inset-0 text-[#2F3640]">
+    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[min(100%,46rem)] text-[#2F3640]">
       <GlyphBackground
         controlRef={control}
         paused={!animate}

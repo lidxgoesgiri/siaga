@@ -65,10 +65,13 @@ function HeroFigure({ state }: { state: HeroState }) {
   const [lineY, setLineY] = useState<number | null>(null)
 
   if (state.status !== 'ready') {
+    // Same box and the same reserved height below it as the loaded figure, so nothing moves.
     return (
-      <figure className="relative flex aspect-[5/4] w-full flex-col justify-end rounded-xl border border-border bg-surface p-5 sm:aspect-[16/11]">
-        <div aria-hidden="true" className="absolute inset-x-5 top-1/2 h-0.5 bg-signal/70" />
-        <figcaption className="text-sm text-ink-dim">
+      <figure className="flex w-full flex-col gap-3">
+        <div className="relative aspect-[5/4] w-full rounded-xl border border-border bg-surface sm:aspect-[16/11]">
+          <div aria-hidden="true" className="absolute inset-x-0 top-1/2 h-0.5 bg-signal/70" />
+        </div>
+        <figcaption className="min-h-[13.5rem] text-sm text-ink-dim sm:min-h-[11rem]">
           {state.status === 'loading'
             ? 'Loading the hero sample.'
             : 'The hero sample (frontend/public/data/hero-sample.json) is not published yet.'}
@@ -87,7 +90,7 @@ function HeroFigure({ state }: { state: HeroState }) {
   const running = animate && !localPaused
 
   return (
-    <figure className="flex w-full flex-col gap-3">
+    <figure aria-describedby="hero-figure-caption" className="flex w-full flex-col gap-3">
       <div className="relative aspect-[5/4] w-full overflow-hidden rounded-xl border border-border bg-surface sm:aspect-[16/11]">
         <HeroFlow
           messages={messages}
@@ -100,6 +103,7 @@ function HeroFigure({ state }: { state: HeroState }) {
         <FlowLabels lineY={lineY} />
       </div>
 
+      <div className="flex min-h-[13.5rem] flex-col gap-3 sm:min-h-[11rem]">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <dl className="grid grid-cols-3 gap-x-6 gap-y-1" aria-hidden="true">
           <Counter label="Scanned" value={count(shown.scanned)} />
@@ -119,7 +123,7 @@ function HeroFigure({ state }: { state: HeroState }) {
         )}
       </div>
 
-      <figcaption className="text-sm leading-relaxed text-ink-dim">
+      <p id="hero-figure-caption" className="text-sm leading-relaxed text-ink-dim">
         {count(messages.length)} real posts from {name}, scored by a model trained without this event, at α ={' '}
         {alphaLabel(sample.alpha)}. Height is the gate score, red marks P0 in the dataset labels, and a ringed red dot
         under the line is a P0 post the gate missed.
@@ -128,8 +132,9 @@ function HeroFigure({ state }: { state: HeroState }) {
           Final counts: {count(total.scanned)} posts scanned, {count(total.read)} read by people (
           {percent(total.read / Math.max(total.scanned, 1))}), {count(total.missed)} of {count(nP0)} P0 posts missed.
         </span>
-      </figcaption>
+      </p>
       <SourceNote source={source} />
+      </div>
     </figure>
   )
 }

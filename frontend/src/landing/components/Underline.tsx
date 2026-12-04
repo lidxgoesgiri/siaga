@@ -28,17 +28,18 @@ export function Underline({ children, className }: { children: ReactNode; classN
     return () => io.disconnect()
   }, [reducedMotion])
 
+  // A background-image underline, so a phrase that wraps keeps its line on every row.
   return (
-    <span ref={ref} className={cn('relative inline whitespace-nowrap', className)}>
+    <span
+      ref={ref}
+      className={cn(
+        'bg-[linear-gradient(var(--signal),var(--signal))] bg-[position:0_100%] bg-no-repeat pb-0.5 [box-decoration-break:clone] transition-[background-size] duration-[700ms] ease-out',
+        drawn || reducedMotion ? 'bg-[length:100%_2px]' : 'bg-[length:0%_2px]',
+        className,
+      )}
+      style={{ transitionDelay: drawn ? '250ms' : undefined }}
+    >
       {children}
-      <span
-        aria-hidden="true"
-        className={cn(
-          'absolute inset-x-0 -bottom-0.5 h-0.5 origin-left bg-signal transition-transform duration-[700ms] ease-out',
-          drawn || reducedMotion ? 'scale-x-100' : 'scale-x-0',
-        )}
-        style={{ transitionDelay: drawn ? '250ms' : undefined }}
-      />
     </span>
   )
 }

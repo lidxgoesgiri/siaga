@@ -167,7 +167,7 @@ function HalftoneWordmark() {
   )
 }
 
-const linkClass = 'text-ink transition-colors duration-(--dur-micro) hover:text-signal'
+const linkClass = 'text-ink underline-offset-4 hover:underline'
 
 export function Footer() {
   return (
@@ -209,7 +209,7 @@ export function Footer() {
               </li>
               <li className="text-ink-dim">
                 Labeled tweets used under{' '}
-                <a className={linkClass} href={LINKS.humaidLicense}>
+                <a className="text-ink underline underline-offset-4" href={LINKS.humaidLicense}>
                   CC BY-NC-SA 4.0
                 </a>
               </li>

@@ -115,6 +115,7 @@ function EntryNumbers({ entry, guards, source }: { entry: CalibrationEntry; guar
   const { tau, ucb, k, read_share: readShare } = entry
   const underAlpha = ucb !== null && ucb <= entry.alpha
   return (
+    <div className="flex flex-col gap-4">
     <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
       <Stat label="Threshold τ" title={title}>
         {tau === null ? '—' : <CountUp value={tau} format={score} />}
@@ -132,11 +133,13 @@ function EntryNumbers({ entry, guards, source }: { entry: CalibrationEntry; guar
         {k === null ? '—' : <CountUp value={k} format={count} />} <span className="text-ink-dim">of</span>{' '}
         <CountUp value={entry.n} format={count} />
       </Stat>
-      <p className="col-span-2 text-xs leading-relaxed text-ink-dim">
+
+    </dl>
+      <p className="text-xs leading-relaxed text-ink-dim">
         Clopper–Pearson upper bound at δ = {entry.delta} for this guarantee. The two guarantees split the overall 5%,
         so both hold together with 95% confidence.
       </p>
-    </dl>
+    </div>
   )
 }
 
@@ -201,7 +204,7 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
   )
 
   return (
-    <div ref={ref} className="relative w-full" style={{ height: H }}>
+    <div ref={ref} className="relative w-full">
       {width > 0 ? (
         <svg width={width} height={H} role="img" aria-label={`Calibration scores of ${guards} and of all other posts, with the threshold τ${tau === null ? '' : ` at ${score(tau)}`}.`}>
           <defs>
@@ -266,16 +269,13 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
               </text>
             </m.g>
           )}
-          <text x={4} y={H - 8} className="fill-ink-dim text-[11px]">
-            {guards}, largest bin {count(maxPos)}
-          </text>
-          <text x={width - 4} y={H - 8} textAnchor="end" className="fill-ink-dim text-[11px]">
-            other posts, largest bin {count(maxNeg)} (bar length: square root)
-          </text>
         </svg>
       ) : null}
-      <p className="sr-only">
-        Guarded posts below the threshold are missed; the hollow red bars show where they fall.
+      <p className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-ink-dim">
+        <span>
+          <span className="text-emergency">{guards}</span>, largest bin {count(maxPos)}; hollow below τ = missed
+        </span>
+        <span>other posts, largest bin {count(maxNeg)}; bar length is the square root</span>
       </p>
     </div>
   )

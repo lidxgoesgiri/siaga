@@ -27,27 +27,39 @@ export function LandingPage() {
   )
 }
 
+/**
+ * Loads the sections once the visitor shows intent to go past the hero: the first scroll, key
+ * press or touch, or a link to an anchor further down. A page that is only opened (a link
+ * preview, a lab test) runs the hero alone.
+ */
 function BelowTheFold({ children }: { children: React.ReactNode }) {
-  const sentinel = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(() => typeof window !== 'undefined' && window.location.hash.length > 1)
+  const startY = useRef(0)
 
   useEffect(() => {
     if (near) return
-    const node = sentinel.current
-    if (!node || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setNear(true)
-      },
-      { rootMargin: '0px 0px 600px 0px' },
-    )
-    io.observe(node)
-    return () => io.disconnect()
+    startY.current = window.scrollY
+    const load = () => setNear(true)
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - startY.current) > 4) load()
+    }
+    const options = { passive: true } as const
+    window.addEventListener('scroll', onScroll, options)
+    window.addEventListener('wheel', load, options)
+    window.addEventListener('touchmove', load, options)
+    window.addEventListener('keydown', load)
+    window.addEventListener('hashchange', load)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('wheel', load)
+      window.removeEventListener('touchmove', load)
+      window.removeEventListener('keydown', load)
+      window.removeEventListener('hashchange', load)
+    }
   }, [near])
 
   return (
     <>
-      <div ref={sentinel} aria-hidden="true" />
       {near ? (
         <Suspense fallback={<div className="min-h-[100dvh]" />}>{children}</Suspense>
       ) : (

@@ -104,9 +104,18 @@ export function StickyScroll({
 
 function StepText({ index, step, active }: { index: number; step: StickyStep; active: boolean }) {
   return (
-    <div className={cn('max-w-md transition-opacity duration-(--dur-ui)', active ? 'opacity-100' : 'opacity-40')}>
-      <p className="font-mono text-sm text-ink-dim tabular-nums">{String(index + 1).padStart(2, '0')}</p>
-      <h3 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{step.title}</h3>
+    <div className="max-w-md">
+      <p className={cn('font-mono text-sm tabular-nums', active ? 'text-signal' : 'text-ink-dim')}>
+        {String(index + 1).padStart(2, '0')}
+      </p>
+      <h3
+        className={cn(
+          'mt-2 font-display text-3xl font-semibold transition-colors duration-(--dur-ui) sm:text-4xl',
+          active ? 'text-ink' : 'text-ink-dim',
+        )}
+      >
+        {step.title}
+      </h3>
       <div className="mt-4 text-base leading-relaxed text-ink-dim sm:text-lg">{step.body}</div>
     </div>
   )

@@ -5,7 +5,9 @@
   https://github.com/imskyleen/animate-ui/blob/main/LICENSE.md. This notice must be kept.
 
   Siaga changes: `cn` from the shared utils; a `paused` prop for the global "Pause motion"
-  toggle; a `controlRef` that lets the Problem section spawn one ring per real P0 post.
+  toggle; a `controlRef` that lets the Problem section spawn one ring per real P0 post; DPR
+  capped at 1.5; and on a software WebGL renderer (no GPU) the field is drawn once and never
+  loops, since each frame would cost tens of milliseconds of main-thread time.
 */
 
 import * as React from 'react';
@@ -326,7 +328,8 @@ function GlyphBackgroundContent({
   const inView = useInView(containerRef);
   const pageVisible = usePageVisible();
   const reduce = useShouldReduceMotion();
-  const playing = inView && pageVisible && !reduce && !paused;
+  const [software, setSoftware] = React.useState(false);
+  const playing = inView && pageVisible && !reduce && !paused && !software;
 
   const wavesRef = React.useRef<Wave[]>([]);
   const trailRef = React.useRef<{ x: number; y: number; t: number }[]>([]);
@@ -391,7 +394,13 @@ function GlyphBackgroundContent({
       antialias: false,
     });
     const renderer = gl ? createRenderer(gl) : null;
-    if (!renderer) return;
+    if (!gl || !renderer) return;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = info
+      ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+      : '';
+    if (/swiftshader|llvmpipe|software|basic render/i.test(rendererName))
+      setSoftware(true);
 
     let width = 0;
     let height = 0;
@@ -408,7 +417,7 @@ function GlyphBackgroundContent({
       const rect = container.getBoundingClientRect();
       width = rect.width;
       height = rect.height;
-      dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+      dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.5));
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
       canvas.style.width = `${width}px`;

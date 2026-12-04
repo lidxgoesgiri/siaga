@@ -242,7 +242,7 @@ export function HeroFlow({ messages, animate, paused, reducedMotion, onCounts, o
         drawRef.current()
       }}
     >
-      <canvas ref={canvasRef} aria-hidden="true" className="block size-full" />
+      <canvas ref={canvasRef} aria-hidden="true" className="block size-full [contain:strict]" />
       {hover && layout ? <HoverCard hover={hover} layout={layout} /> : null}
     </div>
   )

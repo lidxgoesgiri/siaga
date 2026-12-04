@@ -9,7 +9,7 @@ const SECTIONS = [
 
 export function Nav({ consoleHref }: { consoleHref: string }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-canvas/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-canvas">
       <a
         href="#main"
         className="sr-only rounded-md bg-signal px-3 py-2 font-semibold text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
