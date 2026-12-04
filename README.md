@@ -199,12 +199,15 @@ git diff --stat    # what changed against the committed results
 `make eval` rewrites the committed result files with a new timestamp and commit; compare with `git diff`. It refuses to run without the pre-registration, and it never opens the lockbox (`uv run siaga-eval lockbox --confirm`, which refuses once `eval/results/lockbox.json` exists).
 
 ```bash
+cargo install oha --locked --version 1.17.0
 make db                                  # Postgres on :5432 (Docker), or point DATABASE_URL at your own
 export DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga
 export SIAGA_INGEST_TOKEN=$(openssl rand -hex 16)
-make api &                               # the server on :8080
-make load                                # three scenarios, about 10 minutes; writes loadtest/results/
+SIAGA_RATE_PER_IP=1000000 make api-release &   # the server on :8080; wait until /readyz says ready
+make load                                # three scenarios, about 13 minutes; writes loadtest/results/
 ```
+
+`SIAGA_RATE_PER_IP` lifts the per-client limit (600 requests a minute by default), which would otherwise measure the limiter instead of the pipeline. With `psql` on the path and `DATABASE_URL` set, `make load` also counts the decisions stored, the peak queue and the drain time.
 
 More in [`loadtest/README.md`](loadtest/README.md) and [`ml/README.md`](ml/README.md).
 
