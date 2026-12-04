@@ -1,0 +1,548 @@
+//! The OpenRouter client against a local mock server: strict schema and JSON-mode fallback,
+//! retries, breaker, limits, quotas, cache and promotion.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::Router;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::post;
+use serde_json::{Value, json};
+use siaga_contract::{Breaker, BreakerReason, ExtractionStatus, LlmMode, Need, Origin};
+use siaga_core::{ExtractPurpose, ExtractRequest, Extractor};
+use siaga_llm::clock::{Clock, ManualClock};
+use siaga_llm::{Limits, OpenRouterConfig, OpenRouterExtractor};
+use uuid::Uuid;
+
+/// One scripted reply.
+#[derive(Clone)]
+struct Reply {
+    status: u16,
+    body: Value,
+    delay: Duration,
+}
+
+fn ok_content(content: &str) -> Reply {
+    Reply {
+        status: 200,
+        body: json!({
+            "id": "gen-1",
+            "model": "mock/model:free",
+            "choices": [{ "message": { "role": "assistant", "content": content } }],
+            "usage": { "prompt_tokens": 120, "completion_tokens": 40, "cost": 0 }
+        }),
+        delay: Duration::ZERO,
+    }
+}
+
+const GOOD: &str = r#"{"needs":["rescue","water"],"location":"Rockport","people":4,"urgency":"high","contact":true,"summary":"Family of four trapped by water.","emergency":true}"#;
+const CALM: &str = r#"{"needs":[],"location":null,"people":null,"urgency":"low","contact":false,"summary":"Weather update.","emergency":false}"#;
+
+fn ok() -> Reply {
+    ok_content(GOOD)
+}
+
+fn error(status: u16, message: &str) -> Reply {
+    Reply {
+        status,
+        body: json!({ "error": { "code": status, "message": message } }),
+        delay: Duration::ZERO,
+    }
+}
+
+#[derive(Default)]
+struct Mock {
+    script: Mutex<VecDeque<Reply>>,
+    requests: Mutex<Vec<(HeaderMap, Value)>>,
+    in_flight: AtomicUsize,
+    max_in_flight: AtomicUsize,
+    default_delay: Mutex<Duration>,
+}
+
+impl Mock {
+    fn push(&self, replies: impl IntoIterator<Item = Reply>) {
+        self.script.lock().expect("lock").extend(replies);
+    }
+
+    fn count(&self) -> usize {
+        self.requests.lock().expect("lock").len()
+    }
+
+    fn body(&self, i: usize) -> Value {
+        self.requests.lock().expect("lock")[i].1.clone()
+    }
+
+    fn header(&self, i: usize, name: &str) -> Option<String> {
+        self.requests.lock().expect("lock")[i]
+            .0
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(String::from)
+    }
+}
+
+async fn handle(State(mock): State<Arc<Mock>>, headers: HeaderMap, body: String) -> (StatusCode, String) {
+    let body: Value = serde_json::from_str(&body).expect("client sends JSON");
+    mock.requests.lock().expect("lock").push((headers, body));
+    let now = mock.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+    mock.max_in_flight.fetch_max(now, Ordering::SeqCst);
+    let reply = mock.script.lock().expect("lock").pop_front().unwrap_or_else(ok);
+    let delay = reply.delay.max(*mock.default_delay.lock().expect("lock"));
+    tokio::time::sleep(delay).await;
+    mock.in_flight.fetch_sub(1, Ordering::SeqCst);
+    (
+        StatusCode::from_u16(reply.status).expect("status"),
+        reply.body.to_string(),
+    )
+}
+
+async fn serve() -> (Arc<Mock>, String) {
+    let mock = Arc::new(Mock::default());
+    let app = Router::new()
+        .route("/api/v1/chat/completions", post(handle))
+        .with_state(mock.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    tokio::spawn(async move { axum::serve(listener, app).await.expect("serve") });
+    (mock, format!("http://{addr}/api/v1"))
+}
+
+fn config(base_url: &str) -> OpenRouterConfig {
+    let mut c = OpenRouterConfig::new("mock/model:free", Some("sk-test".into()));
+    c.base_url = base_url.to_string();
+    c.fallback_models = vec!["mock/backup:free".into()];
+    c.backoff = Duration::from_millis(10);
+    c.timeout = Duration::from_millis(500);
+    c.referer = Some("https://siaga.invalid".into());
+    c
+}
+
+fn clock() -> ManualClock {
+    ManualClock::new("2026-12-05T10:00:00Z".parse().expect("time"))
+}
+
+async fn setup(limits: Option<Limits>) -> (Arc<Mock>, Arc<OpenRouterExtractor>, ManualClock) {
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    if let Some(l) = limits {
+        c.limits = l;
+    }
+    let clock = clock();
+    let e = OpenRouterExtractor::with_clock(c, Arc::new(clock.clone()));
+    (mock, Arc::new(e), clock)
+}
+
+fn request(run: Uuid, text: &str, purpose: ExtractPurpose) -> ExtractRequest {
+    ExtractRequest {
+        run_id: run,
+        message_id: Uuid::now_v7(),
+        text: text.into(),
+        purpose,
+    }
+}
+
+fn queue(run: Uuid, text: &str) -> ExtractRequest {
+    request(run, text, ExtractPurpose::Queue)
+}
+
+#[tokio::test]
+async fn strict_schema_request_and_answer() {
+    let (mock, e, _) = setup(None).await;
+    let out = e
+        .extract(&queue(Uuid::now_v7(), "Family trapped on roof in Rockport"))
+        .await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(out.extraction.needs, vec![Need::Rescue, Need::Water]);
+    assert_eq!(out.extraction.location.as_deref(), Some("Rockport"));
+    assert_eq!(out.extraction.people, Some(4));
+    assert_eq!(out.extraction.origin, Origin::Live);
+    assert_eq!(out.extraction.model.as_deref(), Some("mock/model:free"));
+    assert!(!out.promote, "a queue extraction never promotes");
+    let usage = out.usage.expect("usage");
+    assert_eq!((usage.prompt_tokens, usage.completion_tokens), (120, 40));
+
+    let body = mock.body(0);
+    assert_eq!(body["model"], "mock/model:free");
+    assert_eq!(body["response_format"]["type"], "json_schema");
+    assert_eq!(body["response_format"]["json_schema"]["strict"], true);
+    assert_eq!(body["provider"]["require_parameters"], true);
+    assert_eq!(body["max_tokens"], 512);
+    assert!(
+        body["messages"][1]["content"]
+            .as_str()
+            .expect("user turn")
+            .contains("<message>")
+    );
+    assert_eq!(mock.header(0, "authorization").as_deref(), Some("Bearer sk-test"));
+    assert_eq!(
+        mock.header(0, "http-referer").as_deref(),
+        Some("https://siaga.invalid")
+    );
+    assert_eq!(mock.header(0, "x-title").as_deref(), Some("Siaga"));
+}
+
+#[tokio::test]
+async fn promotion_only_upward() {
+    let (mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    let out = e
+        .extract(&request(run, "trapped, need boat", ExtractPurpose::Promotion))
+        .await;
+    assert!(out.promote);
+    mock.push([ok_content(CALM)]);
+    let out = e
+        .extract(&request(run, "nice weather", ExtractPurpose::Promotion))
+        .await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert!(!out.promote);
+}
+
+#[tokio::test]
+async fn answers_are_cached_by_text() {
+    let (mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    let first = e.extract(&queue(run, "same text")).await;
+    let second = e.extract(&queue(Uuid::now_v7(), "same text")).await;
+    assert_eq!(mock.count(), 1);
+    assert_eq!(second.extraction.origin, Origin::Cache);
+    assert_eq!(second.usage, None);
+    assert_eq!(second.extraction.needs, first.extraction.needs);
+    // A cached promotion verdict still only applies to promotion requests.
+    assert!(
+        e.extract(&request(run, "same text", ExtractPurpose::Promotion))
+            .await
+            .promote
+    );
+    assert!(e.cached("same text").is_some());
+    assert_eq!(siaga_llm::cache_key("same text").len(), 64);
+}
+
+#[tokio::test]
+async fn falls_back_to_json_mode_when_strict_is_unsupported() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([error(
+        404,
+        "No endpoints found that can handle the requested parameters.",
+    )]);
+    let out = e.extract(&queue(Uuid::now_v7(), "help")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.count(), 2);
+    assert_eq!(mock.body(1)["response_format"]["type"], "json_object");
+    assert_eq!(mock.body(1)["model"], "mock/model:free");
+    // The model stays in JSON mode.
+    e.extract(&queue(Uuid::now_v7(), "other text")).await;
+    assert_eq!(mock.body(2)["response_format"]["type"], "json_object");
+}
+
+#[tokio::test]
+async fn invalid_json_gets_one_repair() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([ok_content("{\"needs\": oops"), ok_content(GOOD)]);
+    let out = e.extract(&queue(Uuid::now_v7(), "a")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.count(), 2);
+    let repair = mock.body(1);
+    assert_eq!(repair["messages"].as_array().map(Vec::len), Some(4));
+    assert_eq!(repair["messages"][2]["role"], "assistant");
+    assert_eq!(out.usage.expect("usage").prompt_tokens, 240);
+
+    mock.push([ok_content("nope"), ok_content("still nope")]);
+    let out = e.extract(&queue(Uuid::now_v7(), "b")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    assert_eq!(mock.count(), 4, "one repair only");
+    assert!(e.cached("b").is_none(), "failures are not cached");
+}
+
+#[tokio::test]
+async fn server_errors_retry_at_most_twice_then_use_the_fallback() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([
+        error(502, "bad gateway"),
+        error(503, "unavailable"),
+        error(500, "boom"),
+    ]);
+    let out = e.extract(&queue(Uuid::now_v7(), "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    assert_eq!(mock.count(), 3, "first try plus two retries");
+    assert_eq!(mock.body(0)["model"], "mock/model:free");
+    assert_eq!(mock.body(1)["model"], "mock/model:free");
+    assert_eq!(mock.body(2)["model"], "mock/backup:free");
+
+    mock.push([error(503, "unavailable")]);
+    let out = e.extract(&queue(Uuid::now_v7(), "y")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+}
+
+#[tokio::test]
+async fn timeouts_are_retried() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([Reply {
+        delay: Duration::from_secs(2),
+        ..ok()
+    }]);
+    let out = e.extract(&queue(Uuid::now_v7(), "slow")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.count(), 2);
+}
+
+#[tokio::test]
+async fn upstream_rate_limit_moves_to_the_fallback_model() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([error(
+        429,
+        "Provider returned error: temporarily rate-limited upstream",
+    )]);
+    let out = e.extract(&queue(Uuid::now_v7(), "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.body(1)["model"], "mock/backup:free");
+}
+
+#[tokio::test]
+async fn bad_requests_are_not_retried() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([error(400, "messages is required")]);
+    let out = e.extract(&queue(Uuid::now_v7(), "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    assert_eq!(mock.count(), 1);
+}
+
+#[tokio::test]
+async fn daily_quota_429_opens_the_breaker_until_midnight_utc() {
+    let (mock, e, clock) = setup(None).await;
+    let run = Uuid::now_v7();
+    mock.push([error(
+        429,
+        "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day",
+    )]);
+    let out = e.extract(&queue(run, "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Quota);
+    let state = e.state(run);
+    assert_eq!(
+        (state.breaker, state.reason),
+        (Breaker::Open, Some(BreakerReason::Quota))
+    );
+    assert_eq!(
+        state.resets_at,
+        Some("2026-12-06T00:00:00Z".parse().expect("time"))
+    );
+    assert_eq!(
+        e.extract(&queue(run, "y")).await.extraction.status,
+        ExtractionStatus::Quota
+    );
+    assert_eq!(mock.count(), 1, "no calls while the quota is out");
+    clock.advance(Duration::from_secs(14 * 3600 + 1));
+    assert_eq!(
+        e.extract(&queue(run, "z")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(e.state(run).breaker, Breaker::Closed);
+}
+
+#[tokio::test]
+async fn auth_errors_open_the_breaker_without_retry() {
+    let (mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    mock.push([error(401, "No auth credentials found")]);
+    let out = e.extract(&queue(run, "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Breaker);
+    assert_eq!(mock.count(), 1);
+    assert_eq!(e.state(run).reason, Some(BreakerReason::Auth));
+    assert_eq!(
+        e.extract(&queue(run, "y")).await.extraction.status,
+        ExtractionStatus::Breaker
+    );
+    assert_eq!(mock.count(), 1);
+}
+
+#[tokio::test]
+async fn breaker_opens_after_five_failures_and_probes_after_thirty_seconds() {
+    let limits = Limits {
+        max_retries: 0,
+        per_run: 100,
+        ..Limits::default()
+    };
+    let (mock, e, clock) = setup(Some(limits)).await;
+    let run = Uuid::now_v7();
+    mock.push((0..5).map(|_| error(503, "down")));
+    for i in 0..5 {
+        let out = e.extract(&queue(run, &format!("m{i}"))).await;
+        assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    }
+    let state = e.state(run);
+    assert_eq!(
+        (state.breaker, state.reason),
+        (Breaker::Open, Some(BreakerReason::Errors))
+    );
+    assert_eq!(
+        e.extract(&queue(run, "blocked")).await.extraction.status,
+        ExtractionStatus::Breaker
+    );
+    assert_eq!(mock.count(), 5);
+
+    clock.advance(Duration::from_secs(31));
+    assert_eq!(
+        e.extract(&queue(run, "probe")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.count(), 6);
+    assert_eq!(e.state(run).breaker, Breaker::Closed);
+}
+
+#[tokio::test]
+async fn per_minute_limit_waits_for_a_slot() {
+    let limits = Limits {
+        per_minute: 3,
+        per_run: 100,
+        ..Limits::default()
+    };
+    let (mock, e, clock) = setup(Some(limits)).await;
+    let start = clock.now();
+    let run = Uuid::now_v7();
+    for i in 0..4 {
+        assert_eq!(
+            e.extract(&queue(run, &format!("m{i}"))).await.extraction.status,
+            ExtractionStatus::Ok
+        );
+    }
+    assert_eq!(mock.count(), 4);
+    // The fourth request had to wait for the first slot to free.
+    assert!(clock.now() - start >= chrono::Duration::seconds(60));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn at_most_four_requests_in_flight() {
+    let limits = Limits {
+        per_run: 100,
+        per_minute: 100,
+        ..Limits::default()
+    };
+    let (mock, e, _) = setup(Some(limits)).await;
+    *mock.default_delay.lock().expect("lock") = Duration::from_millis(100);
+    let run = Uuid::now_v7();
+    let tasks: Vec<_> = (0..12)
+        .map(|i| {
+            let e = e.clone();
+            tokio::spawn(async move { e.extract(&queue(run, &format!("t{i}"))).await })
+        })
+        .collect();
+    for t in tasks {
+        assert_eq!(t.await.expect("join").extraction.status, ExtractionStatus::Ok);
+    }
+    assert_eq!(mock.count(), 12);
+    let max = mock.max_in_flight.load(Ordering::SeqCst);
+    assert!((2..=4).contains(&max), "max in flight {max}");
+}
+
+#[tokio::test]
+async fn per_run_quota() {
+    let limits = Limits {
+        per_run: 20,
+        ..Limits::default()
+    };
+    let (mock, e, clock) = setup(Some(limits)).await;
+    let run = Uuid::now_v7();
+    for i in 0..20 {
+        assert_eq!(
+            e.extract(&queue(run, &format!("m{i}"))).await.extraction.status,
+            ExtractionStatus::Ok
+        );
+        clock.advance(Duration::from_secs(5));
+    }
+    assert_eq!(e.state(run).quota_left, Some(0));
+    assert_eq!(
+        e.extract(&queue(run, "m20")).await.extraction.status,
+        ExtractionStatus::Quota
+    );
+    assert_eq!(mock.count(), 20);
+    // Another run has its own quota (the daily quota of 50 still has room).
+    let other = Uuid::now_v7();
+    assert_eq!(
+        e.extract(&queue(other, "m21")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(e.state(other).quota_left, Some(19));
+}
+
+#[tokio::test]
+async fn daily_quota_counts_failed_requests_and_resets() {
+    let limits = Limits {
+        per_day: 3,
+        per_run: 100,
+        max_retries: 2,
+        ..Limits::default()
+    };
+    let (mock, e, clock) = setup(Some(limits)).await;
+    let run = Uuid::now_v7();
+    mock.push([error(503, "x"), error(503, "x")]);
+    assert_eq!(
+        e.extract(&queue(run, "a")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.count(), 3);
+    let out = e.extract(&queue(run, "b")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Quota);
+    assert_eq!(mock.count(), 3);
+    assert_eq!(e.state(run).reason, Some(BreakerReason::Quota));
+    clock.advance(Duration::from_secs(14 * 3600));
+    assert_eq!(
+        e.extract(&queue(run, "b")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+}
+
+#[tokio::test]
+async fn simulated_outage_and_missing_key() {
+    let (mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    let state = e.set_mode(run, LlmMode::SimulatedDown);
+    assert_eq!(
+        (state.breaker, state.reason),
+        (Breaker::Open, Some(BreakerReason::Simulated))
+    );
+    let out = e
+        .extract(&request(run, "trapped", ExtractPurpose::Promotion))
+        .await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Breaker);
+    assert!(!out.promote);
+    assert_eq!(mock.count(), 0);
+    // Other runs are not affected.
+    assert_eq!(
+        e.extract(&queue(Uuid::now_v7(), "x")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(e.set_mode(run, LlmMode::On).breaker, Breaker::Closed);
+
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    c.api_key = None;
+    let e = OpenRouterExtractor::new(c);
+    let out = e.extract(&queue(run, "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Breaker);
+    assert_eq!(e.state(run).reason, Some(BreakerReason::Auth));
+    assert_eq!(mock.count(), 0);
+}
+
+#[tokio::test]
+async fn an_invalid_answer_to_the_probe_can_still_be_repaired() {
+    let limits = Limits {
+        max_retries: 0,
+        per_run: 100,
+        ..Limits::default()
+    };
+    let (mock, e, clock) = setup(Some(limits)).await;
+    let run = Uuid::now_v7();
+    mock.push((0..5).map(|_| error(503, "down")));
+    for i in 0..5 {
+        e.extract(&queue(run, &format!("m{i}"))).await;
+    }
+    clock.advance(Duration::from_secs(31));
+    mock.push([ok_content("not json"), ok()]);
+    assert_eq!(
+        e.extract(&queue(run, "probe")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(e.state(run).breaker, Breaker::Closed);
+}
