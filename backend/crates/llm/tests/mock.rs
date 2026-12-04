@@ -556,3 +556,11 @@ async fn forgetting_a_run_through_the_trait_resets_its_mode() {
     extractor.forget_run(run);
     assert_eq!(e.state(run).mode, LlmMode::On);
 }
+
+#[test]
+fn debug_output_hides_the_key() {
+    let config = siaga_llm::OpenRouterConfig::new("some/model:free", Some("sk-or-secret-value".into()));
+    let printed = format!("{config:?}");
+    assert!(!printed.contains("sk-or-secret-value"), "{printed}");
+    assert!(printed.contains("<set>"));
+}

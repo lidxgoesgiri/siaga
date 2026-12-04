@@ -64,8 +64,8 @@ impl Default for Limits {
     }
 }
 
-/// Settings for [`OpenRouterExtractor`].
-#[derive(Debug, Clone, PartialEq)]
+/// Settings for [`OpenRouterExtractor`]. `Debug` prints `<set>` instead of the key.
+#[derive(Clone, PartialEq)]
 pub struct OpenRouterConfig {
     /// Base URL of the chat completions API.
     pub base_url: String,
@@ -84,6 +84,23 @@ pub struct OpenRouterConfig {
     pub breaker: BreakerConfig,
     /// First delay between retries; doubles each time, plus jitter.
     pub backoff: Duration,
+}
+
+impl std::fmt::Debug for OpenRouterConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpenRouterConfig")
+            .field("base_url", &self.base_url)
+            .field("model", &self.model)
+            .field("api_key", &self.api_key.as_ref().map(|_| "<set>"))
+            .field("limits", &self.limits)
+            .field("fallback_models", &self.fallback_models)
+            .field("timeout", &self.timeout)
+            .field("referer", &self.referer)
+            .field("title", &self.title)
+            .field("breaker", &self.breaker)
+            .field("backoff", &self.backoff)
+            .finish()
+    }
 }
 
 impl OpenRouterConfig {
