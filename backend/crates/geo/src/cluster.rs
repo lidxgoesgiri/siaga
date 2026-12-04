@@ -17,6 +17,10 @@ pub struct ClusterConfig {
     pub window_s: f64,
     /// Cosine similarity at or above which two messages count as one report.
     pub duplicate_similarity: f64,
+    /// Longest time an incident may span, from its first to its last message, in seconds. A
+    /// steady stream of reports from one place would otherwise chain into one incident for the
+    /// whole event; with the cap, the next message starts a new incident.
+    pub max_span_s: f64,
 }
 
 impl Default for ClusterConfig {
@@ -27,6 +31,7 @@ impl Default for ClusterConfig {
             radius_km: 10.0,
             window_s: 6.0 * 3600.0,
             duplicate_similarity: 0.9,
+            max_span_s: 6.0 * 3600.0,
         }
     }
 }
@@ -77,6 +82,12 @@ impl Cluster {
             return 0.0;
         };
         gap.num_milliseconds() as f64 / 1000.0
+    }
+
+    /// The incident's span in seconds if `at` joined it.
+    fn span_with_s(&self, at: Timestamp) -> f64 {
+        let i = &self.incident;
+        (i.last_at.max(at) - i.first_at.min(at)).num_milliseconds() as f64 / 1000.0
     }
 
     fn add(&mut self, input: ClusterInput, duplicate_similarity: f64) {
@@ -140,7 +151,8 @@ fn cosine(a: &[f32], b: &[f32]) -> Option<f64> {
 ///
 /// A message joins the eligible incident with the nearest center; an incident is eligible when
 /// its center is within `radius_km` of the message's place and `input.at` is within `window_s` of
-/// the incident's `[first_at, last_at]` span (so out-of-order inputs are handled). Otherwise it
+/// the incident's `[first_at, last_at]` span (so out-of-order inputs are handled), and the span
+/// with the message stays within `max_span_s`. Otherwise it
 /// starts a new incident with a fresh v7 id.
 ///
 /// Each incident's center is the mean latitude and longitude of its members' places (adequate at
@@ -177,7 +189,9 @@ impl Clusterer for OnlineClusterer {
             .clusters
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.gap_s(input.at) <= self.config.window_s)
+            .filter(|(_, c)| {
+                c.gap_s(input.at) <= self.config.window_s && c.span_with_s(input.at) <= self.config.max_span_s
+            })
             .map(|(idx, c)| (idx, haversine_km(lat, lon, c.incident.lat, c.incident.lon)))
             .filter(|&(_, d)| d <= self.config.radius_km)
             .min_by(|a, b| a.1.total_cmp(&b.1))
