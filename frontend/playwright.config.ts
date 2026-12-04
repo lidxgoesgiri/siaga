@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
+import { FAKE_STREAM_PORT } from './e2e/fake-stream-server.ts'
 
 /*
   End-to-end tests of the console against the e2e build (`pnpm build:e2e`), which includes the
@@ -21,6 +22,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   timeout: 60_000,
+  // Serves the SSE stream for the reconnect test; the preview server proxies /v1 to it.
+  globalSetup: './e2e/fake-stream-server.ts',
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'off',
@@ -44,6 +47,7 @@ export default defineConfig({
   ),
   webServer: {
     command: `pnpm build:e2e && pnpm exec vite preview --outDir dist-e2e --port ${port} --strictPort`,
+    env: { SIAGA_DEV_API: `http://127.0.0.1:${FAKE_STREAM_PORT}` },
     url: `http://localhost:${port}/console`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
