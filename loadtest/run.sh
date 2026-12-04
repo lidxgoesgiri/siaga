@@ -17,8 +17,8 @@
 #   LOADTEST_PROVIDER   provider and plan of this machine for a local run (default: none)
 #   DATABASE_URL        the server's database; with psql installed, decisions stored, the
 #                       maximum queue depth and the drain time are measured, otherwise null
-#   LOADTEST_QUEUE_SQL, LOADTEST_DECISIONS_SQL
-#                       override the two counting queries (:run_id is replaced by the run id)
+#   LOADTEST_QUEUE_SQL, LOADTEST_DECISIONS_SQL, LOADTEST_MESSAGES_SQL
+#                       override the counting queries (:run_id is replaced by the run id)
 #   LOADTEST_OUT        output folder (default loadtest/results)
 #
 # Each scenario writes <out>/<scenario>.json (render_<scenario>.json for Render), validated by contracts/schemas/data/loadtest.schema.json.
@@ -35,6 +35,8 @@ file_prefix=""
 [[ "$target" != render ]] || file_prefix="render_"
 queue_sql="${LOADTEST_QUEUE_SQL:-select count(*) from jobs where status in ('queued', 'running')}"
 decisions_sql="${LOADTEST_DECISIONS_SQL:-select count(*) from decisions d join messages m on m.id = d.message_id where m.run_id = ':run_id'}"
+# oha -Z picks body lines at random, so repeats happen; the server stores each message once.
+messages_sql="${LOADTEST_MESSAGES_SQL:-select count(*) from messages where run_id = ':run_id'}"
 
 die() { echo "loadtest: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "$1 is not installed${2:+ ($2)}"; }
@@ -98,7 +100,7 @@ scenario() {
     -Z "$work/bodies.ndjson" -q "$rps" -z "${seconds}s" -w --latency-correction \
     "$api/v1/messages" > "$work/oha.json"
 
-  local decisions=null qmax=null drain=null
+  local decisions=null messages=null qmax=null drain=null
   if $db; then
     local end limit
     end=$(date +%s.%N)
@@ -112,6 +114,7 @@ scenario() {
     sampler=""
     qmax="$(cat "$qmax_file")"
     decisions="$(sql "$decisions_sql" "$run_id")"
+    messages="$(sql "$messages_sql" "$run_id")"
   fi
 
   local machine_args=()
@@ -121,7 +124,7 @@ scenario() {
   python3 "$here/summarize.py" --oha "$work/oha.json" --scenario "$name" \
     --description "$description" --target "$target" --llm "$llm" \
     --requested-rps "$rps" --duration-s "$seconds" \
-    --decisions-stored "$decisions" --queue-depth-max "$qmax" --drain-s "$drain" \
+    --decisions-stored "$decisions" --messages-stored "$messages" --queue-depth-max "$qmax" --drain-s "$drain" \
     "${machine_args[@]}" --out "$out/$file_prefix$name.json"
   curl -fsS -o /dev/null -X POST "$api/v1/runs/$run_id/stop" || true
 }

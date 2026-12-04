@@ -110,6 +110,7 @@ def summarize(
     requested_rps: float | None,
     duration_s: float,
     decisions_stored: int | None,
+    messages_stored: int | None = None,
     queue_depth_max: int | None,
     drain_s: float | None,
     machine: dict[str, Any],
@@ -129,8 +130,10 @@ def summarize(
         return round(float(value) * 1000, 3) if value is not None else 0.0
 
     elapsed = float((oha.get("summary") or {}).get("total") or duration_s)
-    # Each body is one message, so accepted requests are the messages that reached the server.
-    messages_sent = ok
+    # oha -Z picks body lines at random, so some messages are sent more than once and the server's
+    # deduplication keeps one copy. With the database counted, messages_sent is the number of
+    # distinct messages the server stored for the run; without it, the accepted requests.
+    messages_sent = ok if messages_stored is None else messages_stored
     lost = None if decisions_stored is None else max(messages_sent - decisions_stored, 0)
     return {
         "commit": commit,
@@ -178,6 +181,7 @@ def main() -> None:
     parser.add_argument("--requested-rps", type=optional_float)
     parser.add_argument("--duration-s", type=float, required=True)
     parser.add_argument("--decisions-stored", type=optional_int)
+    parser.add_argument("--messages-stored", type=optional_int)
     parser.add_argument("--queue-depth-max", type=optional_int)
     parser.add_argument("--drain-s", type=optional_float)
     parser.add_argument("--provider", help="hosting provider and plan of this machine, if any")
@@ -201,6 +205,7 @@ def main() -> None:
         requested_rps=args.requested_rps,
         duration_s=args.duration_s,
         decisions_stored=args.decisions_stored,
+        messages_stored=args.messages_stored,
         queue_depth_max=args.queue_depth_max,
         drain_s=args.drain_s,
         machine=machine,

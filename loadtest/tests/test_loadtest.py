@@ -89,6 +89,14 @@ def test_counts_and_percentiles() -> None:
     assert errors(doc) == []
 
 
+def test_stored_messages_replace_accepted_requests_when_counted() -> None:
+    # oha -Z repeats lines, and the server keeps one copy of each: the stored count is what was sent.
+    doc = result(messages_stored=29_790)
+    assert doc["messages_sent"] == 29_790
+    assert doc["lost"] == 0
+    assert errors(doc) == []
+
+
 def test_unmeasured_fields_are_null() -> None:
     doc = result(decisions_stored=None, queue_depth_max=None, drain_s=None, requested_rps=None)
     assert doc["lost"] is None
