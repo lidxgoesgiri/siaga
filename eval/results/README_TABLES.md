@@ -59,3 +59,15 @@ Not run: No OpenRouter key was available to the evaluation machine, and openrout
 | `srilanka_floods_2017` | 560 | 80 | 1.2% [0.0%, 6.8%] | no | 80.4% |
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
+
+### Lockbox `midwestern_us_floods_2019` (opened once, protocol commit `4e0b2e773ab9`)
+
+| Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people |
+|---|---|---|---|
+| Keyword filter (B1) | 10.9% [3.6%, 23.6%] | 10.9% [3.6%, 23.6%] | 42.2% |
+| Classifier, threshold 0.5 (B3) | 89.1% [76.4%, 96.4%] | 89.1% [76.4%, 96.4%] | 1.8% |
+| Siaga, calibrated (B4) at α = 2% | 0.0% [0.0%, 7.7%] | 0.0% [0.0%, 7.7%] | 90.2% |
+| Siaga, calibrated (B4) at α = 5% | 2.2% [0.1%, 11.5%] | 2.2% [0.1%, 11.5%] | 55.7% |
+| Siaga, calibrated (B4) at α = 10% | 2.2% [0.1%, 11.5%] | 2.2% [0.1%, 11.5%] | 42.9% |
+
+_Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-04T04:43:48Z._

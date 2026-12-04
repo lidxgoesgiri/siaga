@@ -1,0 +1,365 @@
+{
+  "commit": "4e0b2e773ab9bfe46cb99d5730347164ab622b2e",
+  "generated_at": "2026-12-04T04:43:48Z",
+  "fixture": false,
+  "preregistration_commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "protocol_commit": "4e0b2e773ab9bfe46cb99d5730347164ab622b2e",
+  "protocol": "final model (train: train split of the 18 other events; calibrate: their dev split) tested on every message of the lockbox event, once",
+  "lockbox_event": "midwestern_us_floods_2019",
+  "model_id": "final",
+  "model_version": "ed0c6b43d82d",
+  "results": [
+    {
+      "method": "keyword",
+      "label": "Keyword filter (B1)",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.10869565217391304,
+      "fnr_ci_low": 0.03624837189102243,
+      "fnr_ci_high": 0.23569670071747312,
+      "read_share": 0.4218085106382979,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 5,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 5,
+          "fnr": 0.10869565217391304,
+          "fnr_ci_low": 0.03624837189102243,
+          "fnr_ci_high": 0.23569670071747312,
+          "read_share": 0.4218085106382979
+        }
+      ]
+    },
+    {
+      "method": "threshold_0_5",
+      "label": "Classifier, threshold 0.5 (B3)",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.8913043478260869,
+      "fnr_ci_low": 0.7643032992825269,
+      "fnr_ci_high": 0.9637516281089775,
+      "read_share": 0.017553191489361703,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 41,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 41,
+          "fnr": 0.8913043478260869,
+          "fnr_ci_low": 0.7643032992825269,
+          "fnr_ci_high": 0.9637516281089775,
+          "read_share": 0.017553191489361703
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.02,
+      "target": "p0",
+      "fnr": 0.0,
+      "fnr_ci_low": 0.0,
+      "fnr_ci_high": 0.0770618270519007,
+      "read_share": 0.901595744680851,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 0,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.0770618270519007,
+          "read_share": 0.901595744680851
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.05,
+      "target": "p0",
+      "fnr": 0.021739130434782608,
+      "fnr_ci_low": 0.0005502356948807106,
+      "fnr_ci_high": 0.11527182559799,
+      "read_share": 0.5569148936170213,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 1,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 1,
+          "fnr": 0.021739130434782608,
+          "fnr_ci_low": 0.0005502356948807106,
+          "fnr_ci_high": 0.11527182559799,
+          "read_share": 0.5569148936170213
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.1,
+      "target": "p0",
+      "fnr": 0.021739130434782608,
+      "fnr_ci_low": 0.0005502356948807106,
+      "fnr_ci_high": 0.11527182559799,
+      "read_share": 0.42925531914893617,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 1,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 1,
+          "fnr": 0.021739130434782608,
+          "fnr_ci_low": 0.0005502356948807106,
+          "fnr_ci_high": 0.11527182559799,
+          "read_share": 0.42925531914893617
+        }
+      ]
+    },
+    {
+      "method": "keyword",
+      "label": "Keyword filter (B1)",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.10869565217391304,
+      "fnr_ci_low": 0.03624837189102243,
+      "fnr_ci_high": 0.23569670071747312,
+      "read_share": 0.4218085106382979,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 5,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 5,
+          "fnr": 0.10869565217391304,
+          "fnr_ci_low": 0.03624837189102243,
+          "fnr_ci_high": 0.23569670071747312,
+          "read_share": 0.4218085106382979
+        }
+      ]
+    },
+    {
+      "method": "threshold_0_5",
+      "label": "Classifier, threshold 0.5 (B3)",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.8913043478260869,
+      "fnr_ci_low": 0.7643032992825269,
+      "fnr_ci_high": 0.9637516281089775,
+      "read_share": 0.017553191489361703,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 41,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 41,
+          "fnr": 0.8913043478260869,
+          "fnr_ci_low": 0.7643032992825269,
+          "fnr_ci_high": 0.9637516281089775,
+          "read_share": 0.017553191489361703
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.02,
+      "target": "requests",
+      "fnr": 0.0,
+      "fnr_ci_low": 0.0,
+      "fnr_ci_high": 0.0770618270519007,
+      "read_share": 0.901595744680851,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 0,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.0770618270519007,
+          "read_share": 0.901595744680851
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.05,
+      "target": "requests",
+      "fnr": 0.021739130434782608,
+      "fnr_ci_low": 0.0005502356948807106,
+      "fnr_ci_high": 0.11527182559799,
+      "read_share": 0.5569148936170213,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 1,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 1,
+          "fnr": 0.021739130434782608,
+          "fnr_ci_low": 0.0005502356948807106,
+          "fnr_ci_high": 0.11527182559799,
+          "read_share": 0.5569148936170213
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.1,
+      "target": "requests",
+      "fnr": 0.021739130434782608,
+      "fnr_ci_low": 0.0005502356948807106,
+      "fnr_ci_high": 0.11527182559799,
+      "read_share": 0.42925531914893617,
+      "n_events": 1,
+      "n_messages": 1880,
+      "n_positive": 46,
+      "n_missed": 1,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "midwestern_us_floods_2019",
+          "n_messages": 1880,
+          "n_positive": 46,
+          "n_missed": 1,
+          "fnr": 0.021739130434782608,
+          "fnr_ci_low": 0.0005502356948807106,
+          "fnr_ci_high": 0.11527182559799,
+          "read_share": 0.42925531914893617
+        }
+      ]
+    }
+  ],
+  "precision": [
+    {
+      "method": "keyword",
+      "alpha": null,
+      "target": "p0",
+      "n_read": 793,
+      "n_read_positive": 41,
+      "precision": 0.05170239596469105
+    },
+    {
+      "method": "keyword",
+      "alpha": null,
+      "target": "requests",
+      "n_read": 793,
+      "n_read_positive": 41,
+      "precision": 0.05170239596469105
+    },
+    {
+      "method": "threshold_0_5",
+      "alpha": null,
+      "target": "p0",
+      "n_read": 33,
+      "n_read_positive": 5,
+      "precision": 0.15151515151515152
+    },
+    {
+      "method": "threshold_0_5",
+      "alpha": null,
+      "target": "requests",
+      "n_read": 33,
+      "n_read_positive": 5,
+      "precision": 0.15151515151515152
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.02,
+      "target": "p0",
+      "n_read": 1695,
+      "n_read_positive": 46,
+      "precision": 0.027138643067846607
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.02,
+      "target": "requests",
+      "n_read": 1695,
+      "n_read_positive": 46,
+      "precision": 0.027138643067846607
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.05,
+      "target": "p0",
+      "n_read": 1047,
+      "n_read_positive": 45,
+      "precision": 0.04297994269340974
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.05,
+      "target": "requests",
+      "n_read": 1047,
+      "n_read_positive": 45,
+      "precision": 0.04297994269340974
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.1,
+      "target": "p0",
+      "n_read": 807,
+      "n_read_positive": 45,
+      "precision": 0.055762081784386616
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.1,
+      "target": "requests",
+      "n_read": 807,
+      "n_read_positive": 45,
+      "precision": 0.055762081784386616
+    }
+  ]
+}
