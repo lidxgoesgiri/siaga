@@ -254,4 +254,4 @@ Install dependencies once with `pnpm install` in `frontend/` and `uv sync` in `m
 
 ## Credits and licence
 
-Data, models, fonts and libraries are listed in [CREDITS.md](CREDITS.md). The HumAID dataset is licensed CC BY-NC-SA 4.0, so Siaga is a non-commercial demo. Licence of the code: OWNER-TODO(license).
+The code is under the [MIT License](LICENSE). The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only. Data, models, fonts and libraries are listed in [CREDITS.md](CREDITS.md).
