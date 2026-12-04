@@ -1,0 +1,2302 @@
+{
+  "commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "generated_at": "2026-12-04T03:49:54Z",
+  "fixture": false,
+  "preregistration_commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "protocol": "train: train split of the events below; calibrate: their dev split; test: their test split",
+  "model_id": "final",
+  "lockbox_event": "midwestern_us_floods_2019",
+  "events": [
+    "california_wildfires_2018",
+    "canada_wildfires_2016",
+    "cyclone_idai_2019",
+    "ecuador_earthquake_2016",
+    "greece_wildfires_2018",
+    "hurricane_dorian_2019",
+    "hurricane_florence_2018",
+    "hurricane_harvey_2017",
+    "hurricane_irma_2017",
+    "hurricane_maria_2017",
+    "hurricane_matthew_2016",
+    "italy_earthquake_aug_2016",
+    "kaikoura_earthquake_2016",
+    "kerala_floods_2018",
+    "maryland_floods_2018",
+    "pakistan_earthquake_2019",
+    "puebla_mexico_earthquake_2017",
+    "srilanka_floods_2017"
+  ],
+  "delta": 0.05,
+  "alphas": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "calibration": [
+    {
+      "score": "s0",
+      "alpha": 0.02,
+      "n": 1041,
+      "k": 11,
+      "tau": 0.004969675155899701,
+      "ucb": 0.01882804132106884,
+      "certifiable": true,
+      "read_share": 0.6112865035516969
+    },
+    {
+      "score": "s1",
+      "alpha": 0.02,
+      "n": 259,
+      "k": 0,
+      "tau": 0.0002996197801794943,
+      "ucb": 0.014141829285951934,
+      "certifiable": true,
+      "read_share": 0.7707182320441989
+    },
+    {
+      "score": "s0",
+      "alpha": 0.05,
+      "n": 1041,
+      "k": 38,
+      "tau": 0.027657708079172276,
+      "ucb": 0.049761550195473486,
+      "certifiable": true,
+      "read_share": 0.3341225993159695
+    },
+    {
+      "score": "s1",
+      "alpha": 0.05,
+      "n": 259,
+      "k": 6,
+      "tau": 0.0034700914526297833,
+      "ucb": 0.049738119904240936,
+      "certifiable": true,
+      "read_share": 0.4451460142067877
+    },
+    {
+      "score": "s0",
+      "alpha": 0.1,
+      "n": 1041,
+      "k": 85,
+      "tau": 0.08609572203185781,
+      "ucb": 0.09997579974369179,
+      "certifiable": true,
+      "read_share": 0.21375953696395686
+    },
+    {
+      "score": "s1",
+      "alpha": 0.1,
+      "n": 259,
+      "k": 16,
+      "tau": 0.006310318537531751,
+      "ucb": 0.09838360833642303,
+      "certifiable": true,
+      "read_share": 0.35385424888187317
+    }
+  ],
+  "classification": {
+    "classes": [
+      "caution_and_advice",
+      "displaced_people_and_evacuations",
+      "infrastructure_and_utility_damage",
+      "injured_or_dead_people",
+      "missing_or_found_people",
+      "not_humanitarian",
+      "other_relevant_information",
+      "requests_or_urgent_needs",
+      "rescue_volunteering_or_donation_effort",
+      "sympathy_and_support"
+    ],
+    "matrix": [
+      [
+        642,
+        28,
+        54,
+        7,
+        0,
+        17,
+        260,
+        4,
+        27,
+        15
+      ],
+      [
+        24,
+        652,
+        7,
+        9,
+        1,
+        9,
+        35,
+        3,
+        47,
+        3
+      ],
+      [
+        40,
+        12,
+        1248,
+        28,
+        1,
+        44,
+        159,
+        1,
+        24,
+        32
+      ],
+      [
+        3,
+        4,
+        32,
+        1289,
+        14,
+        26,
+        27,
+        3,
+        25,
+        24
+      ],
+      [
+        0,
+        2,
+        1,
+        8,
+        53,
+        0,
+        5,
+        0,
+        3,
+        0
+      ],
+      [
+        33,
+        11,
+        58,
+        39,
+        2,
+        561,
+        328,
+        16,
+        85,
+        35
+      ],
+      [
+        207,
+        33,
+        187,
+        36,
+        4,
+        247,
+        1193,
+        22,
+        352,
+        72
+      ],
+      [
+        13,
+        5,
+        10,
+        7,
+        1,
+        15,
+        38,
+        213,
+        178,
+        32
+      ],
+      [
+        23,
+        42,
+        32,
+        20,
+        4,
+        41,
+        214,
+        72,
+        3526,
+        89
+      ],
+      [
+        15,
+        10,
+        25,
+        26,
+        2,
+        35,
+        84,
+        47,
+        169,
+        1326
+      ]
+    ],
+    "matrix_note": "rows = dataset label, columns = most probable class",
+    "per_class_f1": {
+      "caution_and_advice": 0.6251217137293087,
+      "displaced_people_and_evacuations": 0.8206419131529263,
+      "infrastructure_and_utility_damage": 0.7696577243293247,
+      "injured_or_dead_people": 0.8840877914951989,
+      "missing_or_found_people": 0.6883116883116883,
+      "not_humanitarian": 0.5187239944521498,
+      "other_relevant_information": 0.50809199318569,
+      "requests_or_urgent_needs": 0.47704367301231804,
+      "rescue_volunteering_or_donation_effort": 0.829744675844217,
+      "sympathy_and_support": 0.7876447876447876
+    },
+    "macro_f1": 0.690906995515761,
+    "accuracy": 0.7238114560086563
+  },
+  "results": [
+    {
+      "method": "keyword",
+      "label": "Keyword filter (B1)",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.06696208764155588,
+      "fnr_ci_low": 0.05647658278562945,
+      "fnr_ci_high": 0.07871749821315868,
+      "read_share": 0.4122540068979509,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 2031,
+      "n_missed": 136,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 437,
+          "n_missed": 12,
+          "fnr": 0.02745995423340961,
+          "fnr_ci_low": 0.014267731383791027,
+          "fnr_ci_high": 0.04747539997373612,
+          "read_share": 0.5147159479808351
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 1,
+          "fnr": 0.25,
+          "fnr_ci_low": 0.006309463209709871,
+          "fnr_ci_high": 0.8058795503167565,
+          "read_share": 0.20674157303370785
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 118,
+          "n_missed": 5,
+          "fnr": 0.0423728813559322,
+          "fnr_ci_low": 0.01389939301630901,
+          "fnr_ci_high": 0.09611576565369406,
+          "read_share": 0.5545571245186136
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 128,
+          "n_missed": 17,
+          "fnr": 0.1328125,
+          "fnr_ci_low": 0.0793109539228018,
+          "fnr_ci_high": 0.20411080243596416,
+          "read_share": 0.5709677419354838
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 108,
+          "n_missed": 10,
+          "fnr": 0.09259259259259259,
+          "fnr_ci_low": 0.045299790597483264,
+          "fnr_ci_high": 0.16369397333934213,
+          "read_share": 0.5282392026578073
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 48,
+          "n_missed": 1,
+          "fnr": 0.020833333333333332,
+          "fnr_ci_low": 0.0005273152534231204,
+          "fnr_ci_high": 0.11069616059315221,
+          "read_share": 0.3640583554376658
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 70,
+          "n_missed": 2,
+          "fnr": 0.02857142857142857,
+          "fnr_ci_low": 0.003479057071042145,
+          "fnr_ci_high": 0.09942893009216842,
+          "read_share": 0.46897663174858983
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 205,
+          "n_missed": 10,
+          "fnr": 0.04878048780487805,
+          "fnr_ci_low": 0.023636843956432035,
+          "fnr_ci_high": 0.08787743282541159,
+          "read_share": 0.37617728531855954
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 202,
+          "n_missed": 28,
+          "fnr": 0.13861386138613863,
+          "fnr_ci_low": 0.09412476299715755,
+          "fnr_ci_high": 0.19406882531002073,
+          "read_share": 0.336734693877551
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 201,
+          "n_missed": 16,
+          "fnr": 0.07960199004975124,
+          "fnr_ci_low": 0.04618314569170985,
+          "fnr_ci_high": 0.12605081652458583,
+          "read_share": 0.41262135922330095
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 55,
+          "n_missed": 8,
+          "fnr": 0.14545454545454545,
+          "fnr_ci_low": 0.06495142333100315,
+          "fnr_ci_high": 0.2666323159426585,
+          "read_share": 0.3343465045592705
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 40,
+          "n_missed": 1,
+          "fnr": 0.025,
+          "fnr_ci_low": 0.0006327449320494195,
+          "fnr_ci_high": 0.13158585848276572,
+          "read_share": 0.37656903765690375
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 26,
+          "n_missed": 1,
+          "fnr": 0.038461538461538464,
+          "fnr_ci_low": 0.0009732878933350311,
+          "fnr_ci_high": 0.19636964676253893,
+          "read_share": 0.2045977011494253
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 189,
+          "n_missed": 10,
+          "fnr": 0.05291005291005291,
+          "fnr_ci_low": 0.025660809270629508,
+          "fnr_ci_high": 0.09514900200629431,
+          "read_share": 0.44058154235145386
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 39,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.09025110096033431,
+          "read_share": 0.5135135135135135
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 83,
+          "n_missed": 4,
+          "fnr": 0.04819277108433735,
+          "fnr_ci_low": 0.013285078078384758,
+          "fnr_ci_high": 0.11881841722691926,
+          "read_share": 0.4190231362467866
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 62,
+          "n_missed": 8,
+          "fnr": 0.12903225806451613,
+          "fnr_ci_low": 0.05739000560702189,
+          "fnr_ci_high": 0.2385081363817907,
+          "read_share": 0.4725
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 16,
+          "n_missed": 2,
+          "fnr": 0.125,
+          "fnr_ci_low": 0.015513603815413893,
+          "fnr_ci_high": 0.38347623684926346,
+          "read_share": 0.34234234234234234
+        }
+      ]
+    },
+    {
+      "method": "threshold_0_5",
+      "label": "Classifier, threshold 0.5 (B3)",
+      "alpha": null,
+      "target": "p0",
+      "fnr": 0.25209256523879864,
+      "fnr_ci_low": 0.23333097971581257,
+      "fnr_ci_high": 0.2715723448400003,
+      "read_share": 0.11949685534591195,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 2031,
+      "n_missed": 512,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 437,
+          "n_missed": 56,
+          "fnr": 0.12814645308924486,
+          "fnr_ci_low": 0.09827135012696492,
+          "fnr_ci_high": 0.16316331642048648,
+          "read_share": 0.28952772073921973
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 2,
+          "fnr": 0.5,
+          "fnr_ci_low": 0.067585986488543,
+          "fnr_ci_high": 0.932414013511457,
+          "read_share": 0.006741573033707865
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 118,
+          "n_missed": 37,
+          "fnr": 0.3135593220338983,
+          "fnr_ci_low": 0.2313066778771205,
+          "fnr_ci_high": 0.40543250586121893,
+          "read_share": 0.11810012836970475
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 128,
+          "n_missed": 19,
+          "fnr": 0.1484375,
+          "fnr_ci_low": 0.09179817376238815,
+          "fnr_ci_high": 0.22205986083849896,
+          "read_share": 0.38387096774193546
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 108,
+          "n_missed": 14,
+          "fnr": 0.12962962962962962,
+          "fnr_ci_low": 0.07271860420300266,
+          "fnr_ci_high": 0.20792379651167806,
+          "read_share": 0.34219269102990035
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 48,
+          "n_missed": 35,
+          "fnr": 0.7291666666666666,
+          "fnr_ci_low": 0.5815436346738114,
+          "fnr_ci_high": 0.8472181313917835,
+          "read_share": 0.017241379310344827
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 70,
+          "n_missed": 14,
+          "fnr": 0.2,
+          "fnr_ci_low": 0.11388036203220779,
+          "fnr_ci_high": 0.3127356538958348,
+          "read_share": 0.055600322320709106
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 205,
+          "n_missed": 69,
+          "fnr": 0.33658536585365856,
+          "fnr_ci_low": 0.2722534768528238,
+          "fnr_ci_high": 0.4057229442670866,
+          "read_share": 0.09362880886426593
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 202,
+          "n_missed": 40,
+          "fnr": 0.19801980198019803,
+          "fnr_ci_low": 0.14539762960510702,
+          "fnr_ci_high": 0.2597321881813036,
+          "read_share": 0.09774436090225563
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 201,
+          "n_missed": 81,
+          "fnr": 0.40298507462686567,
+          "fnr_ci_low": 0.3345752727167141,
+          "fnr_ci_high": 0.4743006957747041,
+          "read_share": 0.10332871012482663
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 55,
+          "n_missed": 16,
+          "fnr": 0.2909090909090909,
+          "fnr_ci_low": 0.17629965735823674,
+          "fnr_ci_high": 0.42898258255611504,
+          "read_share": 0.1337386018237082
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 40,
+          "n_missed": 4,
+          "fnr": 0.1,
+          "fnr_ci_low": 0.027925415294219314,
+          "fnr_ci_high": 0.23663739987609986,
+          "read_share": 0.15481171548117154
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 26,
+          "n_missed": 7,
+          "fnr": 0.2692307692307692,
+          "fnr_ci_low": 0.115732213291504,
+          "fnr_ci_high": 0.47787478969383146,
+          "read_share": 0.04827586206896552
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 189,
+          "n_missed": 73,
+          "fnr": 0.3862433862433862,
+          "fnr_ci_low": 0.31646818676365834,
+          "fnr_ci_high": 0.45964673874332185,
+          "read_share": 0.0979772439949431
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 39,
+          "n_missed": 3,
+          "fnr": 0.07692307692307693,
+          "fnr_ci_low": 0.016153300310658373,
+          "fnr_ci_high": 0.20870192122644315,
+          "read_share": 0.2702702702702703
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 83,
+          "n_missed": 14,
+          "fnr": 0.1686746987951807,
+          "fnr_ci_low": 0.09539962931906977,
+          "fnr_ci_high": 0.2667839358450507,
+          "read_share": 0.20051413881748073
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 62,
+          "n_missed": 21,
+          "fnr": 0.3387096774193548,
+          "fnr_ci_low": 0.22333042128568506,
+          "fnr_ci_high": 0.4700687621658075,
+          "read_share": 0.1175
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 16,
+          "n_missed": 7,
+          "fnr": 0.4375,
+          "fnr_ci_low": 0.1975341405326679,
+          "fnr_ci_high": 0.7012231009168222,
+          "read_share": 0.09009009009009009
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.02,
+      "target": "p0",
+      "fnr": 0.0014771048744460858,
+      "fnr_ci_low": 0.0003047181850045843,
+      "fnr_ci_high": 0.0043106021222038046,
+      "read_share": 0.8623791167917766,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 2031,
+      "n_missed": 3,
+      "violations": 0,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 437,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.00840584340963493,
+          "read_share": 0.8726899383983573
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.6023646356164746,
+          "read_share": 0.7955056179775281
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 118,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.030778096074144553,
+          "read_share": 0.9460847240051348
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 128,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.028408053443543902,
+          "read_share": 0.9161290322580645
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 108,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.033579550218654476,
+          "read_share": 0.9667774086378738
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 48,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.07397278534728022,
+          "read_share": 0.8183023872679045
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 70,
+          "n_missed": 1,
+          "fnr": 0.014285714285714285,
+          "fnr_ci_low": 0.00036161757180316607,
+          "fnr_ci_high": 0.07704376233676645,
+          "read_share": 0.8049959709911362
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 205,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.017833599058713276,
+          "read_share": 0.8770083102493075
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 202,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.01809604359184076,
+          "read_share": 0.7819548872180451
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 201,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.01818525005438626,
+          "read_share": 0.8862690707350902
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 55,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.0648707608254246,
+          "read_share": 0.8966565349544073
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 40,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.08809730287880237,
+          "read_share": 0.8117154811715481
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 26,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.1322746044977541,
+          "read_share": 0.7425287356321839
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 189,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.019328640067902317,
+          "read_share": 0.965865992414665
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 39,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.09025110096033431,
+          "read_share": 0.9121621621621622
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 83,
+          "n_missed": 1,
+          "fnr": 0.012048192771084338,
+          "fnr_ci_low": 0.000304987313046938,
+          "fnr_ci_high": 0.06530837355134447,
+          "read_share": 0.8174807197943444
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 62,
+          "n_missed": 1,
+          "fnr": 0.016129032258064516,
+          "fnr_ci_low": 0.00040826837745732266,
+          "fnr_ci_high": 0.0866210122069196,
+          "read_share": 0.8975
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 16,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2059072142078227,
+          "read_share": 0.9819819819819819
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.05,
+      "target": "p0",
+      "fnr": 0.018217626784835055,
+      "fnr_ci_low": 0.012858507632348649,
+      "fnr_ci_high": 0.025023876821278334,
+      "read_share": 0.5662406167579631,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 2031,
+      "n_missed": 37,
+      "violations": 1,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 437,
+          "n_missed": 7,
+          "fnr": 0.016018306636155607,
+          "fnr_ci_low": 0.006463819631309432,
+          "fnr_ci_high": 0.03272410141468131,
+          "read_share": 0.5934291581108829
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.6023646356164746,
+          "read_share": 0.3595505617977528
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 118,
+          "n_missed": 3,
+          "fnr": 0.025423728813559324,
+          "fnr_ci_low": 0.005273988037600995,
+          "fnr_ci_high": 0.07250243202424926,
+          "read_share": 0.7278562259306803
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 128,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.028408053443543902,
+          "read_share": 0.7709677419354839
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 108,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.033579550218654476,
+          "read_share": 0.8073089700996677
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 48,
+          "n_missed": 6,
+          "fnr": 0.125,
+          "fnr_ci_low": 0.04728376042117955,
+          "fnr_ci_high": 0.2524605086419528,
+          "read_share": 0.4423076923076923
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 70,
+          "n_missed": 2,
+          "fnr": 0.02857142857142857,
+          "fnr_ci_low": 0.003479057071042145,
+          "fnr_ci_high": 0.09942893009216842,
+          "read_share": 0.4391619661563255
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 205,
+          "n_missed": 9,
+          "fnr": 0.04390243902439024,
+          "fnr_ci_low": 0.02026865047354933,
+          "fnr_ci_high": 0.08170200077529491,
+          "read_share": 0.5501385041551247
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 202,
+          "n_missed": 1,
+          "fnr": 0.0049504950495049506,
+          "fnr_ci_low": 0.0001253278289019563,
+          "fnr_ci_high": 0.02727228719583647,
+          "read_share": 0.458109559613319
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 201,
+          "n_missed": 2,
+          "fnr": 0.009950248756218905,
+          "fnr_ci_low": 0.001207301011492967,
+          "fnr_ci_high": 0.03547958755408205,
+          "read_share": 0.6712898751733704
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 55,
+          "n_missed": 1,
+          "fnr": 0.01818181818181818,
+          "fnr_ci_low": 0.0004602178487956976,
+          "fnr_ci_high": 0.0971910157492534,
+          "read_share": 0.662613981762918
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 40,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.08809730287880237,
+          "read_share": 0.5313807531380753
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 26,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.1322746044977541,
+          "read_share": 0.3839080459770115
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 189,
+          "n_missed": 2,
+          "fnr": 0.010582010582010581,
+          "fnr_ci_low": 0.0012841095697442842,
+          "fnr_ci_high": 0.037701135682956216,
+          "read_share": 0.7142857142857143
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 39,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.09025110096033431,
+          "read_share": 0.6351351351351351
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 83,
+          "n_missed": 3,
+          "fnr": 0.03614457831325301,
+          "fnr_ci_low": 0.00751682023519664,
+          "fnr_ci_high": 0.10201488233576192,
+          "read_share": 0.519280205655527
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 62,
+          "n_missed": 1,
+          "fnr": 0.016129032258064516,
+          "fnr_ci_low": 0.00040826837745732266,
+          "fnr_ci_high": 0.0866210122069196,
+          "read_share": 0.62
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 16,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2059072142078227,
+          "read_share": 0.7657657657657657
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.1,
+      "target": "p0",
+      "fnr": 0.0310192023633678,
+      "fnr_ci_low": 0.023916577570076054,
+      "fnr_ci_high": 0.03951423398246729,
+      "read_share": 0.4652059241225401,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 2031,
+      "n_missed": 63,
+      "violations": 1,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 437,
+          "n_missed": 11,
+          "fnr": 0.02517162471395881,
+          "fnr_ci_low": 0.01263106571773835,
+          "fnr_ci_high": 0.044591935715014325,
+          "read_share": 0.49623545516769335
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.6023646356164746,
+          "read_share": 0.22247191011235956
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 118,
+          "n_missed": 5,
+          "fnr": 0.0423728813559322,
+          "fnr_ci_low": 0.01389939301630901,
+          "fnr_ci_high": 0.09611576565369406,
+          "read_share": 0.6161745827984596
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 128,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.028408053443543902,
+          "read_share": 0.6903225806451613
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 108,
+          "n_missed": 2,
+          "fnr": 0.018518518518518517,
+          "fnr_ci_low": 0.0022505995016578293,
+          "fnr_ci_high": 0.06529654694447373,
+          "read_share": 0.6943521594684385
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 48,
+          "n_missed": 8,
+          "fnr": 0.16666666666666666,
+          "fnr_ci_low": 0.07481086039959312,
+          "fnr_ci_high": 0.3022224135298802,
+          "read_share": 0.3547745358090186
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 70,
+          "n_missed": 3,
+          "fnr": 0.04285714285714286,
+          "fnr_ci_low": 0.008926904077658894,
+          "fnr_ci_high": 0.12017860532658649,
+          "read_share": 0.33601933924254634
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 205,
+          "n_missed": 14,
+          "fnr": 0.06829268292682927,
+          "fnr_ci_low": 0.03783647477454222,
+          "fnr_ci_high": 0.11192956998570544,
+          "read_share": 0.4343490304709141
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 202,
+          "n_missed": 3,
+          "fnr": 0.01485148514851485,
+          "fnr_ci_low": 0.0030732678983970163,
+          "fnr_ci_high": 0.04278659602290495,
+          "read_share": 0.35714285714285715
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 201,
+          "n_missed": 3,
+          "fnr": 0.014925373134328358,
+          "fnr_ci_low": 0.003088610777693089,
+          "fnr_ci_high": 0.04299640520178566,
+          "read_share": 0.5859916782246879
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 55,
+          "n_missed": 1,
+          "fnr": 0.01818181818181818,
+          "fnr_ci_low": 0.0004602178487956976,
+          "fnr_ci_high": 0.0971910157492534,
+          "read_share": 0.5440729483282675
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 40,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.08809730287880237,
+          "read_share": 0.4811715481171548
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 26,
+          "n_missed": 1,
+          "fnr": 0.038461538461538464,
+          "fnr_ci_low": 0.0009732878933350311,
+          "fnr_ci_high": 0.19636964676253893,
+          "read_share": 0.27816091954022987
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 189,
+          "n_missed": 6,
+          "fnr": 0.031746031746031744,
+          "fnr_ci_low": 0.011737624553909847,
+          "fnr_ci_high": 0.0678140000697045,
+          "read_share": 0.6131479140328698
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 39,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.09025110096033431,
+          "read_share": 0.527027027027027
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 83,
+          "n_missed": 5,
+          "fnr": 0.060240963855421686,
+          "fnr_ci_low": 0.019847321241740542,
+          "fnr_ci_high": 0.1350082396842335,
+          "read_share": 0.4318766066838046
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 62,
+          "n_missed": 1,
+          "fnr": 0.016129032258064516,
+          "fnr_ci_low": 0.00040826837745732266,
+          "fnr_ci_high": 0.0866210122069196,
+          "read_share": 0.5125
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 16,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2059072142078227,
+          "read_share": 0.6306306306306306
+        }
+      ]
+    },
+    {
+      "method": "keyword",
+      "label": "Keyword filter (B1)",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.064453125,
+      "fnr_ci_low": 0.044778311276080625,
+      "fnr_ci_high": 0.0893284213027604,
+      "read_share": 0.4122540068979509,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 512,
+      "n_missed": 33,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 16,
+          "n_missed": 1,
+          "fnr": 0.0625,
+          "fnr_ci_low": 0.0015811117227658884,
+          "fnr_ci_high": 0.3023207384345319,
+          "read_share": 0.5147159479808351
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 1,
+          "fnr": 0.25,
+          "fnr_ci_low": 0.006309463209709871,
+          "fnr_ci_high": 0.8058795503167565,
+          "read_share": 0.20674157303370785
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 28,
+          "n_missed": 2,
+          "fnr": 0.07142857142857142,
+          "fnr_ci_low": 0.008770496703527137,
+          "fnr_ci_high": 0.23503477317459073,
+          "read_share": 0.5545571245186136
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 18,
+          "n_missed": 3,
+          "fnr": 0.16666666666666666,
+          "fnr_ci_low": 0.03578508312157469,
+          "fnr_ci_high": 0.41417749139477406,
+          "read_share": 0.5709677419354838
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 5,
+          "n_missed": 1,
+          "fnr": 0.2,
+          "fnr_ci_low": 0.005050763379468061,
+          "fnr_ci_high": 0.7164179361180895,
+          "read_share": 0.5282392026578073
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 36,
+          "n_missed": 1,
+          "fnr": 0.027777777777777776,
+          "fnr_ci_low": 0.0007030252059047804,
+          "fnr_ci_high": 0.14528926474685327,
+          "read_share": 0.3640583554376658
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 11,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.28491415291815436,
+          "read_share": 0.46897663174858983
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 66,
+          "n_missed": 4,
+          "fnr": 0.06060606060606061,
+          "fnr_ci_low": 0.016758222698168006,
+          "fnr_ci_high": 0.14796756394584562,
+          "read_share": 0.37617728531855954
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 25,
+          "n_missed": 3,
+          "fnr": 0.12,
+          "fnr_ci_low": 0.025465396647733205,
+          "fnr_ci_high": 0.31219030728623537,
+          "read_share": 0.336734693877551
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 141,
+          "n_missed": 10,
+          "fnr": 0.07092198581560284,
+          "fnr_ci_low": 0.03453191004221404,
+          "fnr_ci_high": 0.1265600391851303,
+          "read_share": 0.41262135922330095
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 11,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.28491415291815436,
+          "read_share": 0.3343465045592705
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 6,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.45925812643990044,
+          "read_share": 0.37656903765690375
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.2045977011494253
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 117,
+          "n_missed": 4,
+          "fnr": 0.03418803418803419,
+          "fnr_ci_low": 0.009392217342228093,
+          "fnr_ci_high": 0.08522351922298078,
+          "read_share": 0.44058154235145386
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 0,
+          "n_missed": 0,
+          "fnr": null,
+          "fnr_ci_low": null,
+          "fnr_ci_high": null,
+          "read_share": 0.5135135135135135
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 4,
+          "n_missed": 1,
+          "fnr": 0.25,
+          "fnr_ci_low": 0.006309463209709871,
+          "fnr_ci_high": 0.8058795503167565,
+          "read_share": 0.4190231362467866
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 12,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2646484693970512,
+          "read_share": 0.4725
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 7,
+          "n_missed": 2,
+          "fnr": 0.2857142857142857,
+          "fnr_ci_low": 0.036692566176085566,
+          "fnr_ci_high": 0.7095791362626572,
+          "read_share": 0.34234234234234234
+        }
+      ]
+    },
+    {
+      "method": "threshold_0_5",
+      "label": "Classifier, threshold 0.5 (B3)",
+      "alpha": null,
+      "target": "requests",
+      "fnr": 0.638671875,
+      "fnr_ci_low": 0.5953784565836724,
+      "fnr_ci_high": 0.6803538798057991,
+      "read_share": 0.11949685534591195,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 512,
+      "n_missed": 327,
+      "violations": null,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 16,
+          "n_missed": 11,
+          "fnr": 0.6875,
+          "fnr_ci_low": 0.4133793635486414,
+          "fnr_ci_high": 0.8898300452828825,
+          "read_share": 0.28952772073921973
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 2,
+          "fnr": 0.5,
+          "fnr_ci_low": 0.067585986488543,
+          "fnr_ci_high": 0.932414013511457,
+          "read_share": 0.006741573033707865
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 28,
+          "n_missed": 20,
+          "fnr": 0.7142857142857143,
+          "fnr_ci_low": 0.5133316845510594,
+          "fnr_ci_high": 0.8677634874288749,
+          "read_share": 0.11810012836970475
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 18,
+          "n_missed": 13,
+          "fnr": 0.7222222222222222,
+          "fnr_ci_low": 0.46519803441694385,
+          "fnr_ci_high": 0.9030507874744406,
+          "read_share": 0.38387096774193546
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 5,
+          "n_missed": 2,
+          "fnr": 0.4,
+          "fnr_ci_low": 0.05274495052631693,
+          "fnr_ci_high": 0.8533672003653268,
+          "read_share": 0.34219269102990035
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 36,
+          "n_missed": 31,
+          "fnr": 0.8611111111111112,
+          "fnr_ci_low": 0.7050250518893684,
+          "fnr_ci_high": 0.9533223393969097,
+          "read_share": 0.017241379310344827
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 11,
+          "n_missed": 10,
+          "fnr": 0.9090909090909091,
+          "fnr_ci_low": 0.5872200830116173,
+          "fnr_ci_high": 0.9977010277861857,
+          "read_share": 0.055600322320709106
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 66,
+          "n_missed": 48,
+          "fnr": 0.7272727272727273,
+          "fnr_ci_low": 0.6036427957562945,
+          "fnr_ci_high": 0.8296733838204807,
+          "read_share": 0.09362880886426593
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 25,
+          "n_missed": 21,
+          "fnr": 0.84,
+          "fnr_ci_low": 0.6391715455407279,
+          "fnr_ci_high": 0.9546205476282904,
+          "read_share": 0.09774436090225563
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 141,
+          "n_missed": 75,
+          "fnr": 0.5319148936170213,
+          "fnr_ci_low": 0.4460968262905337,
+          "fnr_ci_high": 0.6163640920066866,
+          "read_share": 0.10332871012482663
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 11,
+          "n_missed": 9,
+          "fnr": 0.8181818181818182,
+          "fnr_ci_low": 0.48224414763982737,
+          "fnr_ci_high": 0.9771688017000404,
+          "read_share": 0.1337386018237082
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 6,
+          "n_missed": 3,
+          "fnr": 0.5,
+          "fnr_ci_low": 0.11811724875702523,
+          "fnr_ci_high": 0.8818827512429748,
+          "read_share": 0.15481171548117154
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 5,
+          "n_missed": 3,
+          "fnr": 0.6,
+          "fnr_ci_low": 0.14663279963467318,
+          "fnr_ci_high": 0.9472550494736831,
+          "read_share": 0.04827586206896552
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 117,
+          "n_missed": 59,
+          "fnr": 0.5042735042735043,
+          "fnr_ci_low": 0.4103284253524697,
+          "fnr_ci_high": 0.5979970889811412,
+          "read_share": 0.0979772439949431
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 0,
+          "n_missed": 0,
+          "fnr": null,
+          "fnr_ci_low": null,
+          "fnr_ci_high": null,
+          "read_share": 0.2702702702702703
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 4,
+          "n_missed": 4,
+          "fnr": 1.0,
+          "fnr_ci_low": 0.3976353643835254,
+          "fnr_ci_high": 1.0,
+          "read_share": 0.20051413881748073
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 12,
+          "n_missed": 10,
+          "fnr": 0.8333333333333334,
+          "fnr_ci_low": 0.515862251314033,
+          "fnr_ci_high": 0.9791374745399076,
+          "read_share": 0.1175
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 7,
+          "n_missed": 6,
+          "fnr": 0.8571428571428571,
+          "fnr_ci_low": 0.42127680295680486,
+          "fnr_ci_high": 0.9963897031380994,
+          "read_share": 0.09009009009009009
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.02,
+      "target": "requests",
+      "fnr": 0.001953125,
+      "fnr_ci_low": 4.944762114539532e-05,
+      "fnr_ci_high": 0.010833656944754487,
+      "read_share": 0.8623791167917766,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 512,
+      "n_missed": 1,
+      "violations": 1,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 16,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2059072142078227,
+          "read_share": 0.8726899383983573
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.6023646356164746,
+          "read_share": 0.7955056179775281
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 28,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.12343611850026381,
+          "read_share": 0.9460847240051348
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 18,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.1853019681378522,
+          "read_share": 0.9161290322580645
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.9667774086378738
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 36,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.09739375591449193,
+          "read_share": 0.8183023872679045
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 11,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.28491415291815436,
+          "read_share": 0.8049959709911362
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 66,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.054358847170121974,
+          "read_share": 0.8770083102493075
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 25,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.1371851715307125,
+          "read_share": 0.7819548872180451
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 141,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.025822998663865577,
+          "read_share": 0.8862690707350902
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 11,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.28491415291815436,
+          "read_share": 0.8966565349544073
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 6,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.45925812643990044,
+          "read_share": 0.8117154811715481
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.7425287356321839
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 117,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.031037031693111575,
+          "read_share": 0.965865992414665
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 0,
+          "n_missed": 0,
+          "fnr": null,
+          "fnr_ci_low": null,
+          "fnr_ci_high": null,
+          "read_share": 0.9121621621621622
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 4,
+          "n_missed": 1,
+          "fnr": 0.25,
+          "fnr_ci_low": 0.006309463209709871,
+          "fnr_ci_high": 0.8058795503167565,
+          "read_share": 0.8174807197943444
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 12,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2646484693970512,
+          "read_share": 0.8975
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 7,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.40961639722500337,
+          "read_share": 0.9819819819819819
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.05,
+      "target": "requests",
+      "fnr": 0.03515625,
+      "fnr_ci_low": 0.020966408701819806,
+      "fnr_ci_high": 0.05499428860483828,
+      "read_share": 0.5662406167579631,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 512,
+      "n_missed": 18,
+      "violations": 5,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 16,
+          "n_missed": 1,
+          "fnr": 0.0625,
+          "fnr_ci_low": 0.0015811117227658884,
+          "fnr_ci_high": 0.3023207384345319,
+          "read_share": 0.5934291581108829
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.6023646356164746,
+          "read_share": 0.3595505617977528
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 28,
+          "n_missed": 2,
+          "fnr": 0.07142857142857142,
+          "fnr_ci_low": 0.008770496703527137,
+          "fnr_ci_high": 0.23503477317459073,
+          "read_share": 0.7278562259306803
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 18,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.1853019681378522,
+          "read_share": 0.7709677419354839
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.8073089700996677
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 36,
+          "n_missed": 6,
+          "fnr": 0.16666666666666666,
+          "fnr_ci_low": 0.06372013360838566,
+          "fnr_ci_high": 0.328115932042918,
+          "read_share": 0.4423076923076923
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 11,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.28491415291815436,
+          "read_share": 0.4391619661563255
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 66,
+          "n_missed": 3,
+          "fnr": 0.045454545454545456,
+          "fnr_ci_low": 0.00947373856370622,
+          "fnr_ci_high": 0.12714250591131715,
+          "read_share": 0.5501385041551247
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 25,
+          "n_missed": 1,
+          "fnr": 0.04,
+          "fnr_ci_low": 0.0010121996993108454,
+          "fnr_ci_high": 0.203516913922414,
+          "read_share": 0.458109559613319
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 141,
+          "n_missed": 2,
+          "fnr": 0.014184397163120567,
+          "fnr_ci_low": 0.0017224361547672228,
+          "fnr_ci_high": 0.050298329586637054,
+          "read_share": 0.6712898751733704
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 11,
+          "n_missed": 1,
+          "fnr": 0.09090909090909091,
+          "fnr_ci_low": 0.002298972213814269,
+          "fnr_ci_high": 0.4127799169883827,
+          "read_share": 0.662613981762918
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 6,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.45925812643990044,
+          "read_share": 0.5313807531380753
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.3839080459770115
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 117,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.031037031693111575,
+          "read_share": 0.7142857142857143
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 0,
+          "n_missed": 0,
+          "fnr": null,
+          "fnr_ci_low": null,
+          "fnr_ci_high": null,
+          "read_share": 0.6351351351351351
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 4,
+          "n_missed": 2,
+          "fnr": 0.5,
+          "fnr_ci_low": 0.067585986488543,
+          "fnr_ci_high": 0.932414013511457,
+          "read_share": 0.519280205655527
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 12,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2646484693970512,
+          "read_share": 0.62
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 7,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.40961639722500337,
+          "read_share": 0.7657657657657657
+        }
+      ]
+    },
+    {
+      "method": "siaga",
+      "label": "Siaga, calibrated (B4)",
+      "alpha": 0.1,
+      "target": "requests",
+      "fnr": 0.060546875,
+      "fnr_ci_low": 0.04150569647687452,
+      "fnr_ci_high": 0.08484351298594778,
+      "read_share": 0.4652059241225401,
+      "n_events": 18,
+      "n_messages": 14787,
+      "n_positive": 512,
+      "n_missed": 31,
+      "violations": 3,
+      "per_event": [
+        {
+          "event": "california_wildfires_2018",
+          "n_messages": 1461,
+          "n_positive": 16,
+          "n_missed": 2,
+          "fnr": 0.125,
+          "fnr_ci_low": 0.015513603815413893,
+          "fnr_ci_high": 0.38347623684926346,
+          "read_share": 0.49623545516769335
+        },
+        {
+          "event": "canada_wildfires_2016",
+          "n_messages": 445,
+          "n_positive": 4,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.6023646356164746,
+          "read_share": 0.22247191011235956
+        },
+        {
+          "event": "cyclone_idai_2019",
+          "n_messages": 779,
+          "n_positive": 28,
+          "n_missed": 2,
+          "fnr": 0.07142857142857142,
+          "fnr_ci_low": 0.008770496703527137,
+          "fnr_ci_high": 0.23503477317459073,
+          "read_share": 0.6161745827984596
+        },
+        {
+          "event": "ecuador_earthquake_2016",
+          "n_messages": 310,
+          "n_positive": 18,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.1853019681378522,
+          "read_share": 0.6903225806451613
+        },
+        {
+          "event": "greece_wildfires_2018",
+          "n_messages": 301,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.6943521594684385
+        },
+        {
+          "event": "hurricane_dorian_2019",
+          "n_messages": 1508,
+          "n_positive": 36,
+          "n_missed": 8,
+          "fnr": 0.2222222222222222,
+          "fnr_ci_low": 0.10115053034491273,
+          "fnr_ci_high": 0.39151764915738135,
+          "read_share": 0.3547745358090186
+        },
+        {
+          "event": "hurricane_florence_2018",
+          "n_messages": 1241,
+          "n_positive": 11,
+          "n_missed": 1,
+          "fnr": 0.09090909090909091,
+          "fnr_ci_low": 0.002298972213814269,
+          "fnr_ci_high": 0.4127799169883827,
+          "read_share": 0.33601933924254634
+        },
+        {
+          "event": "hurricane_harvey_2017",
+          "n_messages": 1805,
+          "n_positive": 66,
+          "n_missed": 6,
+          "fnr": 0.09090909090909091,
+          "fnr_ci_low": 0.034097132771268523,
+          "fnr_ci_high": 0.18744265118647313,
+          "read_share": 0.4343490304709141
+        },
+        {
+          "event": "hurricane_irma_2017",
+          "n_messages": 1862,
+          "n_positive": 25,
+          "n_missed": 2,
+          "fnr": 0.08,
+          "fnr_ci_low": 0.009839590018797513,
+          "fnr_ci_high": 0.2603058421052142,
+          "read_share": 0.35714285714285715
+        },
+        {
+          "event": "hurricane_maria_2017",
+          "n_messages": 1442,
+          "n_positive": 141,
+          "n_missed": 3,
+          "fnr": 0.02127659574468085,
+          "fnr_ci_low": 0.004409423195049934,
+          "fnr_ci_high": 0.06091886153967666,
+          "read_share": 0.5859916782246879
+        },
+        {
+          "event": "hurricane_matthew_2016",
+          "n_messages": 329,
+          "n_positive": 11,
+          "n_missed": 1,
+          "fnr": 0.09090909090909091,
+          "fnr_ci_low": 0.002298972213814269,
+          "fnr_ci_high": 0.4127799169883827,
+          "read_share": 0.5440729483282675
+        },
+        {
+          "event": "italy_earthquake_aug_2016",
+          "n_messages": 239,
+          "n_positive": 6,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.45925812643990044,
+          "read_share": 0.4811715481171548
+        },
+        {
+          "event": "kaikoura_earthquake_2016",
+          "n_messages": 435,
+          "n_positive": 5,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.5218237501049814,
+          "read_share": 0.27816091954022987
+        },
+        {
+          "event": "kerala_floods_2018",
+          "n_messages": 1582,
+          "n_positive": 117,
+          "n_missed": 4,
+          "fnr": 0.03418803418803419,
+          "fnr_ci_low": 0.009392217342228093,
+          "fnr_ci_high": 0.08522351922298078,
+          "read_share": 0.6131479140328698
+        },
+        {
+          "event": "maryland_floods_2018",
+          "n_messages": 148,
+          "n_positive": 0,
+          "n_missed": 0,
+          "fnr": null,
+          "fnr_ci_low": null,
+          "fnr_ci_high": null,
+          "read_share": 0.527027027027027
+        },
+        {
+          "event": "pakistan_earthquake_2019",
+          "n_messages": 389,
+          "n_positive": 4,
+          "n_missed": 2,
+          "fnr": 0.5,
+          "fnr_ci_low": 0.067585986488543,
+          "fnr_ci_high": 0.932414013511457,
+          "read_share": 0.4318766066838046
+        },
+        {
+          "event": "puebla_mexico_earthquake_2017",
+          "n_messages": 400,
+          "n_positive": 12,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.2646484693970512,
+          "read_share": 0.5125
+        },
+        {
+          "event": "srilanka_floods_2017",
+          "n_messages": 111,
+          "n_positive": 7,
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.40961639722500337,
+          "read_share": 0.6306306306306306
+        }
+      ]
+    }
+  ],
+  "precision": [
+    {
+      "method": "keyword",
+      "alpha": null,
+      "target": "p0",
+      "n_read": 6096,
+      "n_read_positive": 1895,
+      "precision": 0.3108595800524934
+    },
+    {
+      "method": "keyword",
+      "alpha": null,
+      "target": "requests",
+      "n_read": 6096,
+      "n_read_positive": 479,
+      "precision": 0.0785761154855643
+    },
+    {
+      "method": "threshold_0_5",
+      "alpha": null,
+      "target": "p0",
+      "n_read": 1767,
+      "n_read_positive": 1519,
+      "precision": 0.8596491228070176
+    },
+    {
+      "method": "threshold_0_5",
+      "alpha": null,
+      "target": "requests",
+      "n_read": 1767,
+      "n_read_positive": 185,
+      "precision": 0.10469722693831353
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.02,
+      "target": "p0",
+      "n_read": 12752,
+      "n_read_positive": 2028,
+      "precision": 0.15903387703889585
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.02,
+      "target": "requests",
+      "n_read": 12752,
+      "n_read_positive": 511,
+      "precision": 0.04007214554579674
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.05,
+      "target": "p0",
+      "n_read": 8373,
+      "n_read_positive": 1994,
+      "precision": 0.23814642302639435
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.05,
+      "target": "requests",
+      "n_read": 8373,
+      "n_read_positive": 494,
+      "precision": 0.05899916397945778
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.1,
+      "target": "p0",
+      "n_read": 6879,
+      "n_read_positive": 1968,
+      "precision": 0.28608809419973835
+    },
+    {
+      "method": "siaga",
+      "alpha": 0.1,
+      "target": "requests",
+      "n_read": 6879,
+      "n_read_positive": 481,
+      "precision": 0.0699229539177206
+    }
+  ]
+}

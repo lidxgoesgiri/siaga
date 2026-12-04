@@ -1,0 +1,114 @@
+# Siaga evaluation: pre-registration
+
+Written and committed on Dec 4, 2026, before any model was trained or scored on HumAID. The commit
+that adds this file is recorded as `preregistration_commit` in every result file. Any later change
+to the protocol below is listed under "Amendments" with its date and reason, and results produced
+before an amendment stay in the history.
+
+The code that implements this protocol is `ml/src/siaga_ml/` (entry point `uv run siaga-eval`,
+`make eval`). Constants named below are defined there.
+
+## Data
+
+- **Dataset.** HumAID per event, `QCRI/HumAID-events` on Hugging Face (CC BY-NC-SA 4.0), revision
+  `2e7ea23332006f075068b90d401b178d847b447a`: 19 events, 76,484 labeled English tweets, official
+  train, dev and test split per event. No tweet id occurs twice.
+- **Text.** Phone numbers are masked with `siaga_ml.privacy.mask_phones` when the data is loaded, so
+  training, scoring and every committed file see the same text the server embeds. No other cleaning.
+- **Time.** A message's time is the timestamp encoded in its tweet id.
+
+## Lockbox
+
+One event is held out of every run until the end. It is drawn with
+`random.Random(20261204).choice(sorted(event_ids))` (`siaga_ml.events.draw_lockbox`,
+`LOCKBOX_SEED = 20261204`); with the 19 event ids of the revision above, the draw is
+**`midwestern_us_floods_2019`** (1,880 messages, 46 P0). The remaining **18 events** form the
+evaluation set. The lockbox is opened once (`siaga-eval lockbox --confirm`), after the protocol is
+final, and that commit is recorded in `eval/results/lockbox.json` and in the build log.
+
+## Classes and scores
+
+- **P0 (urgent):** `requests_or_urgent_needs`, `injured_or_dead_people`, `missing_or_found_people`.
+  The other seven classes are not covered by the guarantee.
+- **Requests:** `requests_or_urgent_needs` alone.
+- **Embedding:** `sentence-transformers/all-MiniLM-L6-v2` through fastembed (ONNX weights
+  `Qdrant/all-MiniLM-L6-v2-onnx`), 384 dimensions, L2-normalised; the model the server runs.
+- **Classifier:** multinomial logistic regression (scikit-learn, lbfgs, L2, C = 1.0, max_iter 3000,
+  tol 1e-6, no class weights, seed 0) on standardised embeddings (mean and scale fitted on the
+  training embeddings). These settings are fixed here and not tuned.
+- **Scores:** s0 = sum of the three P0 class probabilities; s1 = probability of
+  `requests_or_urgent_needs`.
+
+## Calibration and gate
+
+- **Grid:** α ∈ {2%, 5%, 10%}; δ = 5%, split as δ/2 = 2.5% per score.
+- **Thresholds.** For each score and α: n = guarded calibration messages (P0 for s0, requests for
+  s1), k(τ) = guarded messages with score below τ, and U(k, n) = BetaInv(1 − δ/2; k + 1, n − k), the
+  one-sided Clopper–Pearson upper bound. τ is the largest threshold with U(k(τ), n) ≤ α, found by
+  a fixed-sequence scan from small τ upward that stops at the first failure.
+- **Not certifiable.** When U(0, n) > α (fewer than 183 guarded messages at α = 2%), that score has
+  no threshold at that α; the reason is written into the calibration file and the dial disables it.
+- **Gate.** A message is read by people when s0 ≥ τ0 or s1 ≥ τ1, using only the certified
+  thresholds at α. If neither score is certified at α, every message goes to people (the safe
+  fallback), and such folds are reported.
+
+## Protocols
+
+1. **In-distribution.** Train on the train split of the 18 events, calibrate on their dev split,
+   test on their test split. This is the model `final`, and the only setting where results may be
+   called "guaranteed".
+2. **Leave-one-event-out.** For each of the 18 events e: train on the train split of the other 17,
+   calibrate on their dev split, test on every message of e (train, dev and test). Model `loeo-<e>`.
+3. **Lockbox.** Once at the end: the `final` model tested on every message of the lockbox event.
+
+## Metrics
+
+All rates come with two-sided 95% Clopper–Pearson intervals.
+
+| Metric | Definition | Reported |
+|---|---|---|
+| Miss rate P0 (FNR₀) | P0 messages not read / P0 messages | per α, per event and pooled |
+| Miss rate requests (FNR₁) | requests not read / requests | per α, per event and pooled |
+| Guarantee violations | events whose own FNR exceeds α | per α, leave-one-event-out |
+| Read share | messages read by people / all messages | per α |
+| P0 precision of the queue | P0 messages read / messages read | per α |
+| Macro-F1, accuracy, confusion matrix | 10 classes, most probable class | in-distribution |
+
+Pooled leave-one-event-out rates sum misses and positives over the 18 held-out events. An event with
+no positives of a target (for example no requests) has no rate for that target and counts toward
+no violation.
+
+## Baselines (same messages)
+
+- **B1, keyword filter.** Read when any of these words is a whole token of the lower-cased text
+  (tokens are runs of `a-z0-9`): help, rescue, rescued, trapped, stranded, stuck, need, needs, needed,
+  urgent, urgently, emergency, sos, 911, injured, injury, injuries, hurt, wounded, dead, death,
+  deaths, died, dies, killed, casualties, toll, bodies, missing, found, survivor, survivors, food,
+  water, shelter, medicine, medical, supplies. (`siaga_ml.baselines.KEYWORDS`)
+- **B2, LLM only.** A free OpenRouter model, temperature 0, with structured output, picks one of
+  the 10 classes for each message; P0 classes are read. A failed call counts as read. Sample: 500
+  leave-one-event-out messages, proportional allocation over (event, P0 or not), seed 20261205; 150
+  if the daily quota stays at 50 requests. The model id and run date are recorded. If no key is
+  available, B2 is reported as not run, with the reason.
+- **B3, fixed threshold.** The same leave-one-event-out classifier; read when s0 ≥ 0.5.
+- **B4, Siaga.** Calibrated gate above, without LLM promotion. With LLM promotion only if the LLM
+  is available.
+
+## Success criteria
+
+- **Primary (in-distribution).** At every α where a guarantee is certifiable, its test FNR is at
+  most α. The guarantee is probabilistic, so a single breach is possible with probability ≤ δ; it
+  is reported, not hidden.
+- **Secondary (usefulness).** In-distribution read share at α = 5% below 100%, compared with B1 and
+  B3 on miss rate and read share.
+- **Shift (leave-one-event-out).** No success threshold: the guarantee does not cover a new event.
+  The number of events above α is reported as found, for every α.
+
+## Planned ablations (if time allows)
+
+δ = 10% instead of 5%; BGE-small instead of MiniLM. Reported as ablations, never in place of the
+main results.
+
+## Amendments
+
+None yet.

@@ -41,14 +41,20 @@ class Provenance:
         return {"commit": self.commit, "generated_at": self.generated_at, "fixture": self.fixture}
 
 
-def write_json(path: Path, payload: dict[str, Any], provenance: Provenance) -> None:
-    """Writes `payload` with the provenance fields first, as UTF-8 JSON with a trailing newline."""
+def write_json(path: Path, payload: dict[str, Any], provenance: Provenance, *, compact: bool = False) -> None:
+    """Writes `payload` with the provenance fields first, as UTF-8 JSON with a trailing newline.
+
+    `compact` writes one line without spaces, for large files (replay corpora, calibration scores)."""
     clash = sorted(set(payload) & {"commit", "generated_at", "fixture"})
     if clash:
         raise ValueError(f"payload must not set provenance fields itself: {', '.join(clash)}")
     path.parent.mkdir(parents=True, exist_ok=True)
     document = provenance.fields() | payload
-    path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if compact:
+        text = json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+    else:
+        text = json.dumps(document, indent=2, ensure_ascii=False)
+    path.write_text(text + "\n", encoding="utf-8")
 
 
 def _git(repo: Path, *args: str) -> str:
