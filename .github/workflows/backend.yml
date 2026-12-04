@@ -3,7 +3,7 @@ name: backend
 # The contract tests read contracts/, so a change there runs this workflow too.
 on:
   push:
-    branches: [main]
+    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
     paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
   pull_request:
     paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
@@ -60,10 +60,9 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
-  # The committed offline query data must match the queries and the migrations. Runs once
+  # The committed offline query data must match the queries and the migrations. Checks once
   # backend/.sqlx exists (S1 commits it with the first query).
   sqlx:
-    if: hashFiles('backend/.sqlx/*.json') != ''
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -83,16 +82,25 @@ jobs:
       SQLX_OFFLINE: "false"
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - id: data
+        run: |
+          if compgen -G ".sqlx/*.json" > /dev/null; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "::notice::no backend/.sqlx yet; nothing to check"; fi
+      - if: steps.data.outputs.present == 'true'
+        run: rustup toolchain install
+      - if: steps.data.outputs.present == 'true'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
           key: sqlx
       # sqlx-cli at the version of sqlx in Cargo.lock, so the offline data format matches.
       - name: Install sqlx-cli
+        if: steps.data.outputs.present == 'true'
         run: |
           version="$(awk '/^name = "sqlx"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)"
           echo "sqlx $version"
           cargo install sqlx-cli --version "$version" --no-default-features --features postgres,rustls --locked
-      - run: cargo sqlx migrate run --source migrations
-      - run: cargo sqlx prepare --workspace --check -- --all-targets
+      - if: steps.data.outputs.present == 'true'
+        run: cargo sqlx migrate run --source migrations
+      - if: steps.data.outputs.present == 'true'
+        run: cargo sqlx prepare --workspace --check -- --all-targets

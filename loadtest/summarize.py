@@ -30,9 +30,7 @@ ENDPOINT = "POST /v1/messages"
 def git_commit() -> str:
     """HEAD, with -dirty when the work tree has changes (refused by the production validator)."""
     try:
-        sha = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-        ).stdout.strip()
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
         dirty = subprocess.run(
             ["git", "status", "--porcelain", "--untracked-files=no"],
             capture_output=True,

@@ -21,7 +21,7 @@
 #                       override the two counting queries (:run_id is replaced by the run id)
 #   LOADTEST_OUT        output folder (default loadtest/results)
 #
-# Each scenario writes <out>/<scenario>.json, validated by contracts/schemas/data/loadtest.schema.json.
+# Each scenario writes <out>/<scenario>.json (render_<scenario>.json for Render), validated by contracts/schemas/data/loadtest.schema.json.
 # Commit only results from real runs on a clean work tree; summarize.py marks dirty trees.
 set -euo pipefail
 
@@ -31,6 +31,8 @@ api="${SIAGA_API_URL:-http://localhost:8080}"
 api="${api%/}"
 target="${LOADTEST_TARGET:-local}"
 out="${LOADTEST_OUT:-$root/loadtest/results}"
+file_prefix=""
+[[ "$target" != render ]] || file_prefix="render_"
 queue_sql="${LOADTEST_QUEUE_SQL:-select count(*) from jobs where status in ('queued', 'running')}"
 decisions_sql="${LOADTEST_DECISIONS_SQL:-select count(*) from decisions d join messages m on m.id = d.message_id where m.run_id = ':run_id'}"
 
@@ -98,7 +100,9 @@ scenario() {
 
   local decisions=null qmax=null drain=null
   if $db; then
-    local end=$(date +%s.%N) limit=$(( $(date +%s) + 900 ))
+    local end limit
+    end=$(date +%s.%N)
+    limit=$(( $(date +%s) + 900 ))
     while (( $(sql "$queue_sql" "$run_id") > 0 )); do
       (( $(date +%s) < limit )) || { echo "queue did not drain within 15 minutes" >&2; break; }
       sleep 0.5
@@ -118,7 +122,7 @@ scenario() {
     --description "$description" --target "$target" --llm "$llm" \
     --requested-rps "$rps" --duration-s "$seconds" \
     --decisions-stored "$decisions" --queue-depth-max "$qmax" --drain-s "$drain" \
-    "${machine_args[@]}" --out "$out/$name.json"
+    "${machine_args[@]}" --out "$out/$file_prefix$name.json"
   curl -fsS -o /dev/null -X POST "$api/v1/runs/$run_id/stop" || true
 }
 

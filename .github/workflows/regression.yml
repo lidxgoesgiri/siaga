@@ -1,0 +1,66 @@
+name: regression
+
+# Evaluation regression checks of the plan, on every push to main and every pull request:
+#   - Rust scores on the fixed golden message set match Python's (data/parity/, tolerance 1e-5);
+#   - tau recomputed from the committed calibration scores equals data/calibration/ exactly.
+# Each check passes with a warning while its committed files do not exist yet.
+# The FNR upper bound is deliberately not checked here (too few P0 messages in a CI-sized set).
+on:
+  push:
+    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    name: Rust and Python score parity
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+      SQLX_OFFLINE: "true"
+      FASTEMBED_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
+      HF_HOME: ${{ github.workspace }}/.cache/huggingface
+    steps:
+      - uses: actions/checkout@v5
+      - id: golden
+        run: |
+          if compgen -G "data/parity/*.json" > /dev/null; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.golden.outputs.present == 'true'
+        run: rustup toolchain install
+        working-directory: backend
+      - if: steps.golden.outputs.present == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+          key: release-cli
+      - if: steps.golden.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/fastembed
+            .cache/huggingface
+            ~/.cache/ort.pyke.io
+          key: models-${{ runner.os }}-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: models-${{ runner.os }}-
+      - if: steps.golden.outputs.present == 'true'
+        run: cargo build --release --locked -p siaga-cli
+        working-directory: backend
+      - run: python3 scripts/ci/check_parity.py
+
+  tau:
+    name: Recomputed tau equals the committed calibration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+      - run: scripts/ci/check_tau.sh

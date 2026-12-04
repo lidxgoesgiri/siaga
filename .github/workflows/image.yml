@@ -4,7 +4,7 @@ name: image
 # GHCR (ghcr.io/<owner>/siaga-server). On main it also asks Render to deploy that exact digest.
 on:
   push:
-    branches: [main]
+    branches: [main, s6-devops] # s6-devops: temporary, while S6 tests the workflows
     paths: ["backend/**", "data/**", ".github/workflows/image.yml"]
   pull_request:
     paths: ["backend/**", "data/**", ".github/workflows/image.yml"]
@@ -64,7 +64,8 @@ jobs:
           cache-to: type=gha,scope=siaga-server,mode=max
 
       - name: Image size
-        run: docker image inspect siaga-server:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
+        run: |
+          docker image inspect siaga-server:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
 
       # The committed model files may not exist yet, so the smoke run mounts the fixtures.
       - name: Start the image and check /healthz
