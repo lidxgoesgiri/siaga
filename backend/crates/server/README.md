@@ -49,6 +49,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_JOB_LEASE_S` / `SIAGA_JOB_MAX_ATTEMPTS` | 30 / 5 | Job lease and attempts before a job is parked as `failed` |
 | `SIAGA_MAX_QUEUE_DEPTH` | 20000 | Queued gate jobs above which ingest answers 429 |
 | `SIAGA_DOUBT_BAND` | 0.8 | Lowest g sent to the LLM for promotion |
+| `SIAGA_REPLAY_TICK_MS` | 250 | How often the replay sends the next due messages |
 | `SIAGA_RATE_PER_IP` | 600 | `/v1` requests per minute per client IP |
 | `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` / `SIAGA_CONTROLS_PER_RUN` | 10 / 240 / 30 | Per-run limits per minute (typed messages are also limited to twice `SIAGA_TRY_PER_RUN` per client) |
 | `SIAGA_MAX_RUNS_PER_IP` / `SIAGA_RUNS_PER_IP_HOUR` | 2 / 10 | Active runs and run creations per client |

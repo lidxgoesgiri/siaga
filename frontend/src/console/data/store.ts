@@ -291,11 +291,6 @@ export function applyEnvelopes(state: ConsoleState, envelopes: readonly SseEnvel
   return envelopes.reduce(applyEnvelope, state)
 }
 
-/** Every card the client knows, above and below the line. */
-export function allKnownCards(state: ConsoleState): Card[] {
-  return [...state.cards, ...state.audit, ...state.below]
-}
-
 /** Case-insensitive search of the below-the-line messages this client holds, newest first. */
 export function searchBelowLine(state: ConsoleState, query: string, limit = 50): Card[] {
   const needle = query.trim().toLowerCase()

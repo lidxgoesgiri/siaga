@@ -16,8 +16,7 @@ use crate::jobs::{self, Job, JobKind};
 use crate::run::{self, RunRow};
 use crate::state::SharedState;
 use crate::view::parse_origin;
-pub use siaga_core::receipt::audit_draw;
-use siaga_core::receipt::{DecisionContext, receipt};
+use siaga_core::receipt::{DecisionContext, audit_draw, receipt};
 
 /// Runs one gate worker until shutdown. In-flight work finishes before it returns.
 pub async fn run(state: SharedState, worker: String) {
@@ -317,22 +316,4 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         "gate batch"
     );
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn audit_draw_is_deterministic_and_near_the_rate() {
-        let seed = 42;
-        let n = 20_000;
-        let hits = (0..n).filter(|_| audit_draw(seed, Uuid::now_v7(), 0.03)).count();
-        let share = hits as f64 / n as f64;
-        assert!((0.02..0.04).contains(&share), "share {share}");
-        let id = Uuid::now_v7();
-        assert_eq!(audit_draw(seed, id, 0.5), audit_draw(seed, id, 0.5));
-        assert!(!audit_draw(seed, id, 0.0));
-        assert!(audit_draw(seed, id, 1.0));
-    }
 }

@@ -2,7 +2,7 @@
 //!
 //! Events are appended inside the transaction that makes the change they describe, so an event
 //! exists exactly when its change does. Commit triggers `NOTIFY siaga_events`; a LISTEN task in
-//! every process wakes that process's streams. Streams also poll once a second, so a lost
+//! every process wakes that process's streams. Streams also poll every 5 seconds, so a lost
 //! notification only adds latency.
 
 use std::collections::HashMap;
