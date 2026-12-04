@@ -196,20 +196,8 @@ impl Gate for ReferenceGate {
     }
 
     fn decide(&self, scores: &Scores, thresholds: &Thresholds) -> GateDecision {
-        gate_value(scores.s0, scores.s1, thresholds)
+        siaga_core::gate::gate_value(scores.s0, scores.s1, thresholds.tau0, thresholds.tau1)
     }
-}
-
-/// g = max(s0 / tau0, s1 / tau1) over the certified thresholds; passed iff g >= 1.
-pub fn gate_value(s0: f64, s1: f64, thresholds: &Thresholds) -> GateDecision {
-    let ratio = |s: f64, tau: Option<f64>| match tau {
-        Some(tau) if tau > 0.0 => s / tau,
-        Some(_) => f64::INFINITY,
-        None => 0.0,
-    };
-    let g = ratio(s0, thresholds.tau0).max(ratio(s1, thresholds.tau1));
-    let g = if g.is_finite() { g } else { f64::MAX };
-    GateDecision { g, passed: g >= 1.0 }
 }
 
 /// The LLM switched off: no key configured. Tracks each run's mode so the console's
@@ -327,14 +315,22 @@ mod tests {
             tau0: Some(0.2),
             tau1: None,
         };
-        assert_eq!(gate_value(0.1, 0.09, &t).g, 0.5);
-        assert!(gate_value(0.2, 0.0, &t).passed);
+        let gate = |s0, s1, t: &Thresholds| siaga_core::gate::gate_value(s0, s1, t.tau0, t.tau1);
+        assert_eq!(gate(0.1, 0.09, &t).g, 0.5);
+        assert!(gate(0.2, 0.0, &t).passed);
         let only_s1 = Thresholds {
             alpha: Alpha::Five,
             tau0: None,
             tau1: Some(0.5),
         };
-        assert!(!gate_value(0.9, 0.4, &only_s1).passed);
+        assert!(!gate(0.9, 0.4, &only_s1).passed);
+        // No certified threshold: everything goes to a human.
+        let none = Thresholds {
+            alpha: Alpha::Two,
+            tau0: None,
+            tau1: None,
+        };
+        assert!(gate(0.0, 0.0, &none).passed);
     }
 
     #[test]
