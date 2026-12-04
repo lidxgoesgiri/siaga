@@ -240,8 +240,8 @@ mod onnx {
         }
     }
 
-    pub(super) fn load(_cache_dir: &Path) -> Result<Never, CoreError> {
-        Err(CoreError::Embedding(
+    pub(super) fn load(_cache_dir: &Path) -> Result<impl Backend, CoreError> {
+        Err::<Never, _>(CoreError::Embedding(
             "siaga-core was built without the fastembed feature".into(),
         ))
     }
