@@ -33,7 +33,7 @@ Run them in `frontend/`.
 | `src/landing/` | The landing page at `/`, part of the main chunk. | router |
 | `src/console/` | The operations console at `/console`, a chunk of its own. | router, only through `loadConsolePage()` |
 | `src/contract/` | Contract types. `generated.ts` comes from `contracts/schemas/` (do not edit it by hand); `index.ts` adds the SSE event map and `parseRecording()` for recorded runs. Import from `@/contract`. | landing and console |
-| `build/` | Build-time code: the fixture guard. | `vite.config.ts` |
+| `build/` | Build-time code: the fixture guard and `html-meta.ts` (font preload, Open Graph tags). | `vite.config.ts` |
 | `scripts/` | `gen-contract.mjs`, the generator behind `pnpm gen:contract`. | `package.json` |
 | `public/` | Files copied unchanged into `dist/`. | |
 
@@ -91,5 +91,6 @@ Set them in the shell or in `.env.local` (start from `.env.example`). Only `.env
 | Variable | Read by | Meaning |
 | --- | --- | --- |
 | `VITE_API_BASE` | the app, fixed at build time | Origin of the API, for example the Render web service URL. Empty or unset means same origin, which is what the dev proxy serves. |
+| `VITE_SITE_URL` | `index.html` at build time | Deployed origin of the static site, for absolute Open Graph and Twitter image URLs (`/og.png`). Empty gives root-relative URLs, which most crawlers ignore. |
 | `SIAGA_DEV_API` | `pnpm dev` and `pnpm preview` | Backend that `/v1`, `/healthz` and `/readyz` are proxied to. Defaults to `http://localhost:8080`. |
 | `SIAGA_ALLOW_FIXTURES` | `pnpm build`, from the shell only | `1` turns the fixture guard's error into a warning. Preview builds only. |
