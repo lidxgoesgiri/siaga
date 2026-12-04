@@ -22,6 +22,15 @@ beforeEach(() => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
+  // jsdom has no observers; the landing's underline and hero flow use them once motion is on.
+  class Observer {
+    observe = vi.fn()
+    disconnect = vi.fn()
+    unobserve = vi.fn()
+  }
+  vi.stubGlobal('IntersectionObserver', Observer)
+  vi.stubGlobal('ResizeObserver', Observer)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   // The console checks the API first; here it never answers.
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
 })
