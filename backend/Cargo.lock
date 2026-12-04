@@ -2119,7 +2119,12 @@ name = "siaga-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "serde",
+ "serde_json",
+ "siaga-contract",
  "siaga-core",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -2153,8 +2158,10 @@ dependencies = [
 name = "siaga-geo"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "siaga-contract",
  "siaga-core",
+ "uuid",
 ]
 
 [[package]]
