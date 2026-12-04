@@ -1,6 +1,6 @@
 {
-  "commit": "42776ee8c6153ce8552213669c352a768ed8a962",
-  "generated_at": "2026-12-04T03:49:54Z",
+  "commit": "7a7a6586c2efa705e55fe2bb098ee76e65adf957",
+  "generated_at": "2026-12-04T22:20:56Z",
   "fixture": false,
   "baselines": {
     "keyword": {
@@ -11,7 +11,7 @@
     "llm_only": {
       "id": "B2",
       "status": "not_run",
-      "reason": "No OpenRouter key was available to the evaluation machine, and openrouter.ai was not reachable from it; the runner (siaga-eval b2) is built and tested against a mock."
+      "reason": "A deviation from the pre-registration. The OpenRouter account stays on the free tier, 50 requests a day shared with the live demo; even the pre-registered fallback of 150 messages would need every request from Dec 5 to the deadline (Dec 7). The runner (siaga-eval b2) is built and tested against a mock."
     },
     "threshold_0_5": {
       "id": "B3",
@@ -26,7 +26,7 @@
     "siaga_llm": {
       "id": "B4 with LLM promotion",
       "status": "not_run",
-      "reason": "Needs the LLM (OpenRouter key), like B2."
+      "reason": "Needs the LLM, like B2."
     }
   }
 }
