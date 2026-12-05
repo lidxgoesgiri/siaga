@@ -6,6 +6,10 @@ Siaga sorts messages sent during a disaster so that dispatchers read the urgent 
 
 Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 1–7, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
 
+![The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
+
+_The console on the hosted demo, about ten seconds into a replay of Hurricane Maria at 300×._
+
 ## The guarantee, in plain words
 
 A small classifier scores each message. Two thresholds, one for all urgent messages and one for requests for help, are chosen on labelled messages the classifier never trained on, so that with 95% confidence at most α of each kind falls below its threshold. A message goes to the queue when either score clears its threshold.

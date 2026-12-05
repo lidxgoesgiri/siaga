@@ -1,16 +1,9 @@
 import { Link } from 'react-router'
+// The featured replay on the live server, captured by scripts/capture-console.mjs.
+import screenshot from '../assets/console-preview.webp'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { ContainerScroll } from '../vendor/aceternity/container-scroll-animation/container-scroll-animation'
-
-// The screenshot is taken from the same build by scripts/capture-console.mjs. Until it exists,
-// the glob is empty and a framed note stands in its place.
-const shots = import.meta.glob<string>('../assets/console-preview.{webp,png}', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-})
-const screenshot: string | undefined = Object.values(shots)[0]
 
 export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
   return (
@@ -33,26 +26,15 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
           </div>
         }
       >
-        {screenshot ? (
-          <img
-            src={screenshot}
-            alt="The Siaga console: the dispatcher queue above the threshold line, the summary below it, the alpha dial and the guarantee panel."
-            width={1440}
-            height={900}
-            loading="lazy"
-            decoding="async"
-            className="block h-auto w-full"
-          />
-        ) : (
-          <div className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-ink-dim">
-            <p className="text-ink">Console screenshot pending.</p>
-            <p className="max-w-md">
-              It is captured from this same build by{' '}
-              <code className="font-mono text-ink">src/landing/scripts/capture-console.mjs</code> once the console is
-              integrated.
-            </p>
-          </div>
-        )}
+        <img
+          src={screenshot}
+          alt="The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the alpha dial and the guarantee panel."
+          width={1440}
+          height={900}
+          loading="lazy"
+          decoding="async"
+          className="block h-auto w-full"
+        />
       </ContainerScroll>
     </Section>
   )
