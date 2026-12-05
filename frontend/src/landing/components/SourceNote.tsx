@@ -1,30 +1,18 @@
 import { cn } from '@/shared/lib/utils'
 import type { Provenance, Sourced } from '../data/provenance'
-import { shortCommit } from '../data/provenance'
-import { fileUrl } from '../links'
 
 /**
- * The data-origin label under every chart and number: which committed file, at which commit.
- * Cyan is reserved for evidence, and this is where the evidence lives.
+ * The data-origin label under a chart: shown only for fixture data, with the file on hover.
  */
 export function SourceNote({ source, className }: { source: Sourced<Provenance>; className?: string }) {
   const { commit, fixture } = source.data
+  // Real data shows no line: the file and commit are in the README. Fixture data still says so.
+  if (!fixture) return null
   return (
-    <p className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-dim', className)}>
-      <span>Source:</span>
-      <a
-        href={fileUrl(source.file, commit)}
-        className="font-mono text-verify underline decoration-verify/40 underline-offset-2 hover:decoration-verify"
-        title={`${source.file} at commit ${commit}`}
-      >
-        {source.file}
-      </a>
-      <span className="font-mono">commit {shortCommit(commit)}</span>
-      {fixture ? (
-        <span className="rounded-sm border border-ink-dim px-1.5 py-0.5 text-[11px] font-semibold text-ink">
-          Fixture data, development only
-        </span>
-      ) : null}
+    <p className={cn('text-xs text-ink-dim', className)} title={`${source.file} at commit ${commit}`}>
+      <span className="rounded-sm border border-ink-dim px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+        Fixture data, development only
+      </span>
     </p>
   )
 }

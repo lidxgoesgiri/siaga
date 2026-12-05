@@ -352,7 +352,7 @@ export function Footer() {
       </div>
 
       <div className="mt-8 flex flex-col gap-1 border-t border-border pt-6 text-sm text-ink-dim sm:flex-row sm:justify-between">
-        <p>Team Siaga. Built Dec 1–7, 2026.</p>
+        <p>Built by Ida Bagus Giri Krisnabhawa.</p>
         <p className="text-ink">Research demo, not an emergency service.</p>
       </div>
     </footer>
