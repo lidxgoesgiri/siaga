@@ -29,7 +29,7 @@ impl Default for ClusterConfig {
     /// messages): 10 km keeps 98.4% of members at the incident's own place where 25 km drops to
     /// 92.5%; the 12-hour cap gives 1,635 incidents (27% of the messages) and a largest incident
     /// of 297 messages, against 555 without a cap; pairs at or above 0.9 cosine read as the same
-    /// report, pairs below 0.85 as different ones. Details in `docs/build-log/s2.md`.
+    /// report, pairs below 0.85 as different ones.
     fn default() -> Self {
         Self {
             radius_km: 10.0,

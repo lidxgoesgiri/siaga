@@ -1231,3 +1231,66 @@ async fn llm_quota_counts_hold_under_concurrency_and_across_days() {
         Err(Refused::Run)
     );
 }
+
+#[tokio::test]
+async fn llm_answers_are_kept_in_postgres_and_expire() {
+    use siaga_llm::store::AnswerStore;
+    use siaga_server::llm_answers::PgAnswerStore;
+    let app = app!();
+    let store = PgAnswerStore::new(app.state.pool.clone());
+    let key = siaga_llm::cache_key("water rising on Main St");
+    assert_eq!(store.get(&key).await.unwrap(), None);
+
+    let answer = siaga_llm::CachedAnswer {
+        answer: siaga_llm::schema::Answer {
+            needs: vec![siaga_contract::Need::Rescue],
+            location: Some("Main St".into()),
+            people: Some(2),
+            urgency: siaga_contract::Urgency::High,
+            contact: false,
+            summary: "Two people need rescue.".into(),
+            emergency: true,
+        },
+        model: "mock/model:free".into(),
+    };
+    store.put(&key, &answer).await.unwrap();
+    // Another process on the same database reads it back unchanged.
+    let other = PgAnswerStore::new(app.state.pool.clone());
+    assert_eq!(other.get(&key).await.unwrap(), Some(answer));
+
+    // Housekeeping deletes answers older than 30 days.
+    sqlx::query("UPDATE llm_answers SET created_at = now() - interval '31 days'")
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    maintenance::expire(&app.state).await.unwrap();
+    assert_eq!(store.get(&key).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_replay_waits_while_the_gate_is_behind() {
+    // Real event time (no compression), so one tick cannot finish the run.
+    let app = app!(Options {
+        catalog: common::catalog(1.0, |_| {}),
+        ..Options::default()
+    });
+    let run = new_run(&app, false).await;
+    let limit = siaga_server::replay::BACKLOG_BATCHES * app.state.config.gate_batch;
+    for (queued, plays) in [(limit + 1, false), (limit, true)] {
+        app.state.queue_depth.store(queued, Ordering::Relaxed);
+        sqlx::query("UPDATE runs SET ticked_at = now() - interval '1 second' WHERE id = $1")
+            .bind(run)
+            .execute(&app.state.pool)
+            .await
+            .unwrap();
+        siaga_server::replay::tick(&app.state, &mut std::collections::HashMap::new())
+            .await
+            .unwrap();
+        let event_t: f64 = sqlx::query_scalar("SELECT event_t FROM runs WHERE id = $1")
+            .bind(run)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+        assert_eq!(event_t > 0.0, plays, "{queued} gate jobs queued");
+    }
+}

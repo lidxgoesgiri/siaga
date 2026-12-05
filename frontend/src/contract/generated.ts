@@ -988,7 +988,7 @@ export interface Extraction {
    */
   summary: string | null
   /**
-   * cache = extracted during the build; live = extracted now.
+   * cache = the model answered the same text in an earlier run; live = extracted now.
    */
   origin: Origin
   /**

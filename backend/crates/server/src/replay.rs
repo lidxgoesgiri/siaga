@@ -4,9 +4,12 @@
 //! and stores the messages whose time has come together with the new position, in one
 //! transaction. After a crash the replay continues from the stored position; the content hash
 //! keeps a message from being stored twice. A tick plays at most [`MAX_TICK_GAP_S`] of wall time,
-//! so a restart does not send everything the downtime would have played at once.
+//! so a restart does not send everything the downtime would have played at once. While the gate
+//! has more than [`BACKLOG_BATCHES`] batches queued, a tick plays nothing: a run faster than the
+//! gate plays at the gate's pace.
 
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
@@ -26,6 +29,10 @@ const MAX_PER_TICK: usize = 1000;
 /// server was down or stalled) is not made up: the run goes on from where it stopped. Without
 /// this, a 120x run back after 3 minutes down would store 6 hours of posts at once.
 pub const MAX_TICK_GAP_S: f64 = 2.0;
+
+/// Gate batches that may be queued before replays wait. Above that a run sends faster than the
+/// gate decides: decisions would arrive ever later and the backlog would grow without bound.
+pub const BACKLOG_BATCHES: i64 = 2;
 
 /// Runs the replay driver until shutdown.
 pub async fn run(state: SharedState) {
@@ -83,6 +90,12 @@ async fn advance(
     let elapsed = locked.ticked_at.map_or(0.0, |t| {
         ((now - t).num_microseconds().unwrap_or(0).max(0) as f64 / 1e6).min(MAX_TICK_GAP_S)
     });
+    // The gate is behind: this tick plays nothing, and the wait is not made up later.
+    let held = state.queue_depth.load(Ordering::Relaxed) > BACKLOG_BATCHES * state.config.gate_batch;
+    if held {
+        metrics::counter!("siaga_replay_held_ticks_total").increment(1);
+    }
+    let elapsed = if held { 0.0 } else { elapsed };
     let corpus = &entry.corpus;
     let total = corpus.messages.len();
     let mut pos = usize::try_from(run.replay_pos).unwrap_or(0).min(total);

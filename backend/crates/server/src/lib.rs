@@ -15,6 +15,7 @@ pub mod gate_worker;
 pub mod hub;
 pub mod ingest;
 pub mod jobs;
+pub mod llm_answers;
 pub mod llm_quota;
 pub mod maintenance;
 pub mod ratelimit;

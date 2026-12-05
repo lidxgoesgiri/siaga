@@ -18,7 +18,7 @@
     "urgency": { "oneOf": [{ "$ref": "#/$defs/Urgency" }, { "type": "null" }] },
     "contact": { "description": "The message contains a way to reach someone.", "type": ["boolean", "null"] },
     "summary": { "description": "One sentence.", "type": ["string", "null"], "minLength": 1 },
-    "origin": { "description": "cache = extracted during the build; live = extracted now.", "$ref": "../common.schema.json#/$defs/Origin" },
+    "origin": { "description": "cache = the model answered the same text in an earlier run; live = extracted now.", "$ref": "../common.schema.json#/$defs/Origin" },
     "model": { "description": "LLM model id that answered; null when no call was made.", "type": ["string", "null"], "minLength": 1 }
   },
   "$defs": {
