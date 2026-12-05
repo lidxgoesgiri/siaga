@@ -11,7 +11,7 @@ console are one Vite single-page app hosted on Vercel (`vercel.json`).
 | Push to `main` touching `backend/` or `data/` | `.github/workflows/image.yml` | Builds `backend/Dockerfile`, starts the image against Postgres 16, checks `/healthz`, pushes `ghcr.io/lidxgoesgiri/siaga-server:latest` and `:sha-<12>`, then calls the Render deploy hook with that exact digest |
 | Push to `main` touching `frontend/`, `data/`, `eval/`, `loadtest/results/`, `contracts/schemas/` or `vercel.json` | Vercel | Rebuilds the site (`pnpm build`, which fails if fixture data would ship); other pushes are skipped by the `ignoreCommand` in `vercel.json` |
 | After the image workflow succeeds on `main` | `.github/workflows/smoke.yml` | Waits until `/healthz` reports the new commit, then runs `scripts/smoke-live.mjs` (Playwright, fresh context) |
-| Every 5 minutes, Dec 6 to 13 (WIB) | `.github/workflows/uptime.yml` | Pings `/healthz` and the landing; the run list is the uptime history |
+| On a 5-minute schedule, Dec 6 to 13 (WIB); GitHub starts it far less often (see below) | `.github/workflows/uptime.yml` | Pings `/healthz` and the landing; each run is one sample of the uptime |
 
 ## One-time setup (repository owner)
 
@@ -52,10 +52,11 @@ order settles both without a commit:
    landing in a private window on a desktop and a phone; open `/console?event=<id>` directly too.
 
 The free web service sleeps after a period without traffic and takes about a minute to wake; the
-landing calls `/healthz` on load for that reason. The uptime workflow keeps it awake during the
-judging window, but GitHub can delay scheduled runs, so an external monitor pinging `/healthz`
-every 5 minutes (for example UptimeRobot) is a good backup. Keep a single free web service in
-the workspace so the monthly free hours cover the whole window.
+landing calls `/healthz` on load for that reason. GitHub starts scheduled workflows late and drops
+runs: on Dec 5 (UTC) the 5-minute `uptime` schedule ran twice in 17 hours. The workflow therefore
+samples the uptime and does not keep the service awake. An external monitor pinging `/healthz`
+every 5 minutes (for example UptimeRobot) does both. Keep a single free web service in the
+workspace so the monthly free hours cover the whole window.
 
 If the API answers 502 with `x-render-routing: no-deploy` and is up for only a few seconds every
 few minutes, the instance is being restarted: Render, `siaga-api`, Events and Logs show why. That

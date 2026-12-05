@@ -192,7 +192,7 @@ Three failures appeared only on the hosted instance. Each was reproduced before 
 
 The second failure was reproduced in a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it. The third was measured on the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off.
 
-Two weaknesses found while testing the hosted demo were closed the same way, each with a test. The LLM's answers lived only in memory, so every wake-up of the free instance spent the daily quota on posts it had already answered; they are now kept in Postgres. And a replay faster than the gate ran ahead of it, so decisions arrived later and later; a replay now waits while more than two gate batches are queued, and plays at the gate's pace.
+Three weaknesses found while testing the hosted demo were closed the same way, each with a test. The LLM's answers lived only in memory, so every wake-up of the free instance spent the daily quota on posts it had already answered; they are now kept in Postgres. A replay faster than the gate ran ahead of it, so decisions arrived later and later; a replay now waits while more than two gate batches are queued, and plays at the gate's pace. And a message typed into the console stood in the queue behind the replay's posts: on Hurricane Maria at 300×, three typed messages waited 4.0 to 5.1 seconds from arrival to decision. A typed message is now decided out of turn, and six more waited 0.3 to 1.1 seconds on the same replay.
 
 ## Demo
 
@@ -202,6 +202,7 @@ Open the live URL in a private window. The landing explains the method with the 
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
 4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Actions are stored next to the gate's receipt, which never changes.
+5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line.
 
 While the server wakes up (about a minute on the free tier), when every replay slot is taken, or when it cannot be reached, **Watch a recorded run** plays the recorded run described above.
 
