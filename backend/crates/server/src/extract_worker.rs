@@ -4,8 +4,9 @@
 //! out of the queue. When the LLM is off, down or out of quota the extractor says so in the
 //! extraction status and the gate carries on unaffected.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use tokio::task::JoinHandle;
 use tracing::Instrument;
 
 use siaga_contract::{ExtractionDone, ExtractionStatus, IncidentPriority, SseEvent};
@@ -19,35 +20,49 @@ use crate::jobs::{self, Job, JobKind};
 use crate::run;
 use crate::state::SharedState;
 
-/// Runs one extraction worker until shutdown; each worker handles one job at a time, so the number
-/// of workers caps concurrent LLM calls.
+/// How long a worker stays with one extraction. One that needs no LLM call (a cached answer, the
+/// quota spent, the breaker open) is done well inside this. A new call can wait a minute for its
+/// rate-limit slot: the worker then takes the next job and the call goes on beside it.
+const HAND_OFF: Duration = Duration::from_secs(1);
+
+/// The extractions one worker may have going on beside the job in hand.
+const MAX_BESIDE: usize = 8;
+
+/// An extraction's lease covers the wait for a rate-limit slot and the retries after it, so
+/// another worker does not start the same call a second time.
+const EXTRACT_LEASE: Duration = Duration::from_secs(300);
+
+/// Runs one extraction or clustering worker until shutdown. A worker takes one job at a time; an
+/// extraction that is still waiting for the LLM after `HAND_OFF` no longer holds it up. The
+/// extractor's own limits cap the LLM calls in flight.
 pub async fn run(state: SharedState, worker: String, kind: JobKind) {
     tracing::info!(%worker, kind = kind.as_str(), "worker started");
+    let lease = match kind {
+        JobKind::Extract => state.config.job_lease.max(EXTRACT_LEASE),
+        _ => state.config.job_lease,
+    };
+    let mut beside: Vec<JoinHandle<()>> = Vec::new();
     loop {
         if state.shutdown.is_cancelled() {
             break;
         }
+        beside.retain(|task| !task.is_finished());
+        if beside.len() >= MAX_BESIDE {
+            let _ = beside.remove(0).await;
+            continue;
+        }
         let notified = state.jobs_ready.notified();
-        match jobs::claim(&state.pool, kind, 1, state.config.job_lease, &worker).await {
+        match jobs::claim(&state.pool, kind, 1, lease, &worker).await {
             Ok(batch) if !batch.is_empty() => {
-                for job in &batch {
-                    let span = tracing::info_span!("job", kind = kind.as_str(), message_id = %job.message_id, run_id = %job.run_id);
-                    let result = match kind {
-                        JobKind::Cluster => cluster(&state, job).instrument(span).await,
-                        _ => extract(&state, job).instrument(span).await,
-                    };
-                    if let Err(error) = result {
-                        tracing::warn!(%worker, %error, message_id = %job.message_id, "job failed");
-                        if let Err(error) = jobs::fail(
-                            &state.pool,
-                            &[job.id],
-                            &error.to_string(),
-                            state.config.job_max_attempts,
-                        )
-                        .await
-                        {
-                            tracing::error!(%error, "cannot record job failure; the lease will expire");
-                        }
+                for job in batch {
+                    if kind != JobKind::Extract {
+                        handle(&state, &worker, kind, &job).await;
+                        continue;
+                    }
+                    let (state, worker) = (state.clone(), worker.clone());
+                    let mut task = tokio::spawn(async move { handle(&state, &worker, kind, &job).await });
+                    if tokio::time::timeout(HAND_OFF, &mut task).await.is_err() {
+                        beside.push(task);
                     }
                 }
                 continue;
@@ -57,11 +72,38 @@ pub async fn run(state: SharedState, worker: String, kind: JobKind) {
         }
         tokio::select! {
             () = notified => {}
-            () = tokio::time::sleep(std::time::Duration::from_millis(500)) => {}
+            () = tokio::time::sleep(Duration::from_millis(500)) => {}
             () = state.shutdown.cancelled() => break,
         }
     }
+    // Work in flight finishes before the worker stops.
+    for task in beside {
+        let _ = task.await;
+    }
     tracing::info!(%worker, "worker stopped");
+}
+
+/// Runs one job and records its failure, if any.
+async fn handle(state: &SharedState, worker: &str, kind: JobKind, job: &Job) {
+    let span =
+        tracing::info_span!("job", kind = kind.as_str(), message_id = %job.message_id, run_id = %job.run_id);
+    let result = match kind {
+        JobKind::Cluster => cluster(state, job).instrument(span).await,
+        _ => extract(state, job).instrument(span).await,
+    };
+    if let Err(error) = result {
+        tracing::warn!(%worker, %error, message_id = %job.message_id, "job failed");
+        if let Err(error) = jobs::fail(
+            &state.pool,
+            &[job.id],
+            &error.to_string(),
+            state.config.job_max_attempts,
+        )
+        .await
+        {
+            tracing::error!(%error, "cannot record job failure; the lease will expire");
+        }
+    }
 }
 
 fn status_str(s: ExtractionStatus) -> &'static str {
