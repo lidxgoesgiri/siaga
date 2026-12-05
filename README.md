@@ -1,6 +1,6 @@
 # Siaga
 
-**Live demo:** OWNER-TODO(live-url) · **Video (3:30):** OWNER-TODO(video-url) · No login needed.
+**Live demo:** https://siaga-three.vercel.app · **Video (3:30):** OWNER-TODO(video-url) · No login needed.
 
 Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, and it states how many urgent messages it may miss. An operator picks α, the share of urgent messages Siaga is allowed to miss. Siaga then sends everything it cannot safely set aside to the dispatcher's queue, and the rest to a low-priority summary that stays searchable.
 
@@ -31,13 +31,13 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Classifier and thresholds | Real, trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | Real: `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used; scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
-| LLM extraction and promotion | Built and tested against a mock provider. Not yet run against a real provider: no API key was available while building. In the demo the LLM badge says so, and cards show no LLM fields. |
+| LLM extraction and promotion | Built and tested against a mock provider. The hosted demo has an OpenRouter key on the free tier (50 requests a day for the whole account). In the first live run no extraction came back usable; the cause and the fix are in [`docs/build-log/deploy.md`](docs/build-log/deploy.md), and a successful live extraction has not been confirmed since. When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields. |
 | "Simulate LLM down" | A switch in the console that forces the LLM's circuit breaker open, on purpose. |
 | LLM-only baseline (B2), Siaga with LLM promotion | Not run, for the same reason (`eval/results/baselines_status.json`). |
 | Recorded run | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
 | Load test | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | Real offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
-| Cost per 1,000 messages | Not measured: no LLM call has been made. The classifier path makes no paid API calls. |
+| Cost per 1,000 messages | Not measured. The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. |
 
 ## Evaluation
 
@@ -232,7 +232,7 @@ More in [`loadtest/README.md`](loadtest/README.md) and [`ml/README.md`](ml/READM
 | `contracts/` | JSON Schemas, OpenAPI and AsyncAPI specs, fixtures and the data-file validator |
 | `data/`, `eval/`, `loadtest/` | Committed result files; each one validates against `contracts/schema-map.json` |
 | `infra/` | Docker Compose for a local Postgres |
-| `scripts/` | Repository scripts, including `scripts/submission-check.sh` |
+| `scripts/` | Repository scripts: CI checks, the live smoke test, the uptime check and the run recorder |
 | `docs/` | Build log |
 
 Design tokens and rules for both screens are in [DESIGN.md](DESIGN.md).
