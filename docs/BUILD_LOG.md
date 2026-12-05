@@ -59,7 +59,6 @@ Checks run before pushing, all passing:
 - **Code licence (you).** No licence is chosen, so `openapi.yaml` has no `license` field and the README none. Pick one; the HumAID data stays CC BY-NC-SA 4.0 either way.
 - **Secrets (you, when S6 deploys).** In Render: `DATABASE_URL`, `SIAGA_INGEST_TOKEN` (generate a long random value) and `OPENROUTER_API_KEY`. GitHub Actions needs no secret yet.
 - **Network for later sessions.** These hosts were unreachable from the cloud container that ran S0: `huggingface.co` (HumAID download, S3), `download.geonames.org` (S2), `openrouter.ai` (S2, S3), and the component registries above (S4, S5). Sessions on your laptop are not affected; a cloud session needs them allowed in its environment.
-- **Session notes (you).** `../siaga-notes/` was written in the temporary container that ran S0 and is not part of the repo. Save the updated `RULES.md`, handed over with the S0 report, as `../siaga-notes/RULES.md` next to your clone; its layout table maps the prompts' paths to this repo.
 
 ### Decisions
 
@@ -170,7 +169,7 @@ event, no gate job is left, and the run stops at the end of the corpus.
   start new incidents next to the stored ones.
 - **Load numbers.** Nothing measured yet; S6's load test reports throughput and latency.
 - **MCP endpoint** (Could): `POST /mcp` answers 404 as the contract allows.
-- **Security review follow-ups not done** (review run on the diff by a separate reviewer agent; the
+- **Security review follow-ups not done** (review run on the diff separately; the
   high and medium findings are fixed, see Decisions): `/metrics` is public (no message text or
   secrets, but it shows load); serde error messages in 400 bodies can quote the client's own
   input; nothing warns when `X-Forwarded-For` arrives while `SIAGA_TRUSTED_PROXIES=0`.

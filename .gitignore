@@ -36,3 +36,8 @@ Thumbs.db
 .fastembed_cache/
 # Lighthouse CI output (CI keeps it as an artifact)
 frontend/lighthouse/ci/
+
+# Submission working notes stay on the owner's machine
+docs/submission/*.md
+scripts/submission-check.sh
+scripts/worktrees.sh
