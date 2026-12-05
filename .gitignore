@@ -37,7 +37,7 @@ Thumbs.db
 # Lighthouse CI output (CI keeps it as an artifact)
 frontend/lighthouse/ci/
 
-# Submission working notes stay on the owner's machine
-docs/submission/*.md
+# Working notes stay on the owner's machine
+docs/
 scripts/submission-check.sh
 scripts/worktrees.sh

@@ -60,7 +60,8 @@ the workspace so the monthly free hours cover the whole window.
 If the API answers 502 with `x-render-routing: no-deploy` and is up for only a few seconds every
 few minutes, the instance is being restarted: Render, `siaga-api`, Events and Logs show why. That
 happened after the deploy of Dec 5 (WIB); under the free instance's limits the server was then
-reproduced running out of memory while embedding (`docs/build-log/outage.md`).
+reproduced running out of memory while embedding ("What broke on the hosted instance" in the
+README).
 `SIAGA_GATE_WORKERS=1` and `SIAGA_GATE_BATCH=16` (set in `render.yaml`) keep the gate well within
 the 512 MB.
 
