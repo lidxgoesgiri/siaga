@@ -1,9 +1,10 @@
 name: uptime
 
-# Pings the live API's /healthz and the landing every 5 minutes from Dec 6 00:00 to Dec 13 23:59
-# WIB (UTC+7), the judging window. The run list of this workflow is the uptime history: each run
-# records both checks in its summary and a JSON line artifact, and a run fails when either is down.
-# GitHub may delay scheduled runs by a few minutes; an external monitor is the backup (.github/DEPLOY.md).
+# Pings the live API's /healthz and the landing from Dec 6 00:00 to Dec 13 23:59 WIB (UTC+7), the
+# judging window. Each run records both checks in its summary and a JSON line artifact, and fails
+# when either is down. The schedule asks for every 5 minutes, but GitHub starts scheduled runs late
+# and drops some (two runs in 17 hours on Dec 5), so the run list samples the uptime; an external
+# monitor does the 5-minute pings (.github/DEPLOY.md).
 # URLs: repository variables SIAGA_API_URL and SIAGA_WEB_URL.
 on:
   schedule:
