@@ -178,14 +178,15 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 
 ## What broke on the hosted instance
 
-Two failures appeared only after the first deploy. Both were reproduced before they were fixed, and each fix has a test.
+Three failures appeared only on the hosted instance. Each was reproduced before it was fixed, and each fix has a test.
 
 | What happened | Cause | Fix |
 |---|---|---|
 | The first live replay spent its 20 LLM calls and no extraction came back usable; the breaker opened four times. | The free models that support structured outputs reason by default. `max_tokens` 512 went to reasoning: HTTP 200, `finish_reason` `length`, empty content. | Requests carry `"reasoning": {"enabled": false}`; the answer is a short JSON object and needs none (`backend/crates/llm`). |
 | After the next deploy the API restarted every few minutes. | At 0.1 CPU the gate fell behind a dense replay and claimed full batches of 64 posts. One ONNX run over 64 long posts needed more than the instance's 512 MB, and the kernel killed the server. On restart the replay sent everything the downtime had skipped at once, so the next batch killed it again. | The embedder runs ONNX on at most 16 texts at a time, whatever the batch size (`backend/crates/core`). A replay tick plays at most 2 s of wall time, so a restarted run continues from where it stopped (`backend/crates/server`). The instance runs one gate worker with batches of 16 (`render.yaml`). |
+| With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind. | A replay may make 20 LLM calls, and the limiter lets 15 start in a minute. Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call. | A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`). |
 
-The second failure was reproduced in a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it.
+The second failure was reproduced in a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it. The third was measured on the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off.
 
 Two weaknesses found while testing the hosted demo were closed the same way, each with a test. The LLM's answers lived only in memory, so every wake-up of the free instance spent the daily quota on posts it had already answered; they are now kept in Postgres. And a replay faster than the gate ran ahead of it, so decisions arrived later and later; a replay now waits while more than two gate batches are queued, and plays at the gate's pace.
 

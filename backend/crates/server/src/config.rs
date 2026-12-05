@@ -35,6 +35,7 @@ pub struct Config {
     /// Share of below-the-line messages drawn for the audit lane (`SIAGA_AUDIT_RATE`, default 0.03).
     pub audit_rate: f64,
     /// Lease on a claimed job; an expired lease is taken again (`SIAGA_JOB_LEASE_S`, default 30).
+    /// An extraction holds its lease for at least five minutes (see `extract_worker`).
     pub job_lease: Duration,
     /// Attempts before a job is parked as failed (`SIAGA_JOB_MAX_ATTEMPTS`, default 5).
     pub job_max_attempts: i32,

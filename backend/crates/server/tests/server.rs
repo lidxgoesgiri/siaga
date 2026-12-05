@@ -5,14 +5,16 @@
 mod common;
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
-use siaga_contract::{GuaranteeUpdated, MessageDetail, QueueSnapshot, Run, SummaryPage};
-use siaga_server::dev::HashEmbedder;
+use siaga_contract::{GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage};
+use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
+use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{Workers, gate_worker, maintenance, spawn_workers};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -43,6 +45,7 @@ fn only_gate(n: usize) -> Workers {
 const DECISIONS: &str = "SELECT count(*) FROM decisions WHERE run_id = $1";
 const MESSAGES: &str = "SELECT count(*) FROM messages WHERE run_id = $1";
 const DECIDED_EVENTS: &str = "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'message.decided'";
+const EXTRACTED: &str = "SELECT count(*) FROM extractions WHERE run_id = $1";
 
 #[tokio::test]
 async fn runs_are_created_controlled_and_limited_to_five() {
@@ -1293,4 +1296,70 @@ async fn a_replay_waits_while_the_gate_is_behind() {
             .unwrap();
         assert_eq!(event_t > 0.0, plays, "{queued} gate jobs queued");
     }
+}
+
+/// Answers like the LLM switched off, except for the first request: that one waits for `release`,
+/// as a call waits for its rate-limit slot.
+#[derive(Debug, Default)]
+struct OneWaitingCall {
+    off: OffExtractor,
+    taken: AtomicBool,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl Extractor for OneWaitingCall {
+    async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome {
+        if !self.taken.swap(true, Ordering::SeqCst) {
+            self.release.notified().await;
+        }
+        self.off.extract(request).await
+    }
+
+    fn state(&self, run_id: Uuid) -> LlmState {
+        self.off.state(run_id)
+    }
+
+    fn set_mode(&self, run_id: Uuid, mode: LlmMode) -> LlmState {
+        self.off.set_mode(run_id, mode)
+    }
+}
+
+/// One worker and one call that waits: the extractions behind it come out meanwhile, and the
+/// worker finishes the waiting one before it stops.
+#[tokio::test]
+async fn a_waiting_llm_call_does_not_hold_up_the_extractions_behind_it() {
+    let extractor = Arc::new(OneWaitingCall::default());
+    let app = app!(Options {
+        extractor: extractor.clone(),
+        ..Options::default()
+    });
+    let run = decided_run(&app, 12).await;
+    // An extraction job for every message, whatever the gate decided.
+    let messages: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    let mut conn = app.state.pool.acquire().await.unwrap();
+    siaga_server::jobs::enqueue(
+        &mut conn,
+        siaga_server::jobs::JobKind::Extract,
+        &vec![run; messages.len()],
+        &messages,
+        &vec![None; messages.len()],
+    )
+    .await
+    .unwrap();
+    drop(conn);
+
+    let mut one_worker = only_gate(0);
+    one_worker.extract = 1;
+    let mut workers = spawn_workers(&app.state, one_worker);
+    // Eleven of the twelve, while the first call still waits.
+    assert!(eventually(10, || async { count(&app.state, EXTRACTED, run).await == 11 }).await);
+    app.state.shutdown.cancel();
+    extractor.release.notify_one();
+    while workers.join_next().await.is_some() {}
+    assert_eq!(count(&app.state, EXTRACTED, run).await, 12);
 }
