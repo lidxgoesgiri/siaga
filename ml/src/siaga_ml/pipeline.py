@@ -250,17 +250,28 @@ def run(*, allow_unregistered: bool = False, replay_events: Sequence[str] | None
     log("leave-one-event-out done")
 
 
-def baselines_status() -> dict[str, Any]:
+def write_baselines_status() -> None:
+    """Writes eval/results/baselines_status.json alone: which baselines ran, and why the others did not."""
+    prov = Provenance.capture(repo=paths.REPO_ROOT)
+    write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(), prov)
+
+
+# Why B2 was not run, when its runner was not started at all (the owner's decision of Dec 4).
+B2_NOT_RUN = (
+    "A deviation from the pre-registration. The OpenRouter account stays on the free tier, 50 requests a day "
+    "shared with the live demo; even the pre-registered fallback of 150 messages would need every request "
+    "from Dec 5 to the deadline (Dec 7). The runner (siaga-eval b2) is built and tested against a mock."
+)
+
+
+def baselines_status(b2_reason: str = B2_NOT_RUN) -> dict[str, Any]:
+    """Which baselines ran. `b2_reason` says why B2 did not, when eval/results/llm_only.json is absent."""
     llm = paths.RESULTS_DIR / "llm_only.json"
     b2: dict[str, Any]
     if llm.exists():
         b2 = {"status": "run", "file": "eval/results/llm_only.json"}
     else:
-        b2 = {
-            "status": "not_run",
-            "reason": "No OpenRouter key was available to the evaluation machine, and openrouter.ai was not "
-            "reachable from it; the runner (siaga-eval b2) is built and tested against a mock.",
-        }
+        b2 = {"status": "not_run", "reason": b2_reason}
     return {
         "baselines": {
             "keyword": {"id": "B1", "status": "run", "file": "eval/results/loeo.json"},
@@ -270,7 +281,7 @@ def baselines_status() -> dict[str, Any]:
             "siaga_llm": {
                 "id": "B4 with LLM promotion",
                 "status": "not_run",
-                "reason": "Needs the LLM (OpenRouter key), like B2.",
+                "reason": "Needs the LLM, like B2.",
             },
         }
     }
@@ -347,7 +358,7 @@ def run_b2() -> None:
         runner = llm_baseline.Runner()
     except llm_baseline.NotRun as exc:
         log(str(exc))
-        write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(), prov)
+        write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(str(exc)), prov)
         raise SystemExit(3) from exc
     all_msgs = humaid.load_all()
     lockbox = events.draw_lockbox(list(all_msgs))

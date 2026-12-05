@@ -8,6 +8,7 @@
     uv run siaga-eval check           # recompute every tau from the committed calibration scores
     uv run siaga-eval compact         # one-line JSON for replay corpora and calibration scores
     uv run siaga-eval b2              # LLM-only baseline (needs OPENROUTER_API_KEY, SIAGA_B2_MODEL)
+    uv run siaga-eval status          # eval/results/baselines_status.json alone (no LLM call)
     uv run siaga-eval lockbox --confirm   # once, after the protocol is final
 
 With no command it runs download, stats, run and tables (what `make eval` does).
@@ -32,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     tab.add_argument("--check", action="store_true", help="compare instead of writing")
     sub.add_parser("check")
     sub.add_parser("b2")
+    sub.add_parser("status")
     lock = sub.add_parser("lockbox")
     lock.add_argument("--confirm", action="store_true")
     sub.add_parser("compact")
@@ -64,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"rewrote {pipeline.compact_large_files()} file(s)", file=sys.stderr)
     if command == "b2":
         pipeline.run_b2()
+    if command == "status":
+        pipeline.write_baselines_status()
     if command == "lockbox":
         pipeline.run_lockbox(confirm=args.confirm)
     return 0

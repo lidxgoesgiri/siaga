@@ -1042,6 +1042,44 @@ async fn a_run_playing_too_long_is_stopped() {
 }
 
 #[tokio::test]
+async fn a_restart_does_not_send_the_downtime_at_once() {
+    // Real event time (no compression): 600 posts over about 3 days.
+    let app = app!(Options {
+        catalog: common::catalog(1.0, |_| {}),
+        ..Options::default()
+    });
+    let reply = common::create_run(
+        &app,
+        serde_json::json!({ "event": common::event_id(), "speed": 60 }),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    let run: Uuid = reply.body["id"].as_str().unwrap().parse().unwrap();
+    // The server was down for 10 minutes: at 60x that is 10 hours of posts.
+    sqlx::query("UPDATE runs SET ticked_at = now() - interval '10 minutes' WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    siaga_server::replay::tick(&app.state, &mut std::collections::HashMap::new())
+        .await
+        .unwrap();
+    let event_t: f64 = sqlx::query_scalar("SELECT event_t FROM runs WHERE id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let max_t = siaga_server::replay::MAX_TICK_GAP_S * 60.0;
+    assert!(
+        event_t > 0.0 && event_t <= max_t,
+        "event_t {event_t}, at most {max_t}"
+    );
+    let due = common::corpus_times().iter().filter(|&&t| t <= event_t).count() as i64;
+    assert_eq!(count(&app.state, MESSAGES, run).await, due);
+    assert!(due < 5, "{due} posts stored in one tick");
+}
+
+#[tokio::test]
 async fn a_promotion_or_an_action_does_not_undo_a_miss() {
     let app = app!();
     let run = decided_run(&app, 120).await;

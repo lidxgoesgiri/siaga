@@ -32,8 +32,8 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 
-B2 (llm_only): not run. No OpenRouter key was available to the evaluation machine, and openrouter.ai was not reachable from it; the runner (siaga-eval b2) is built and tested against a mock.
-B4 with LLM promotion (siaga_llm): not run. Needs the LLM (OpenRouter key), like B2.
+B2 (llm_only): not run. A deviation from the pre-registration. The OpenRouter account stays on the free tier, 50 requests a day shared with the live demo; even the pre-registered fallback of 150 messages would need every request from Dec 5 to the deadline (Dec 7). The runner (siaga-eval b2) is built and tested against a mock.
+B4 with LLM promotion (siaga_llm): not run. Needs the LLM, like B2.
 
 ### Siaga at α = 5%, per held-out event (P0)
 

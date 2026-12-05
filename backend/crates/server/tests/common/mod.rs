@@ -69,6 +69,12 @@ pub fn corpus_len() -> usize {
     corpus.messages.len()
 }
 
+/// Event time of each fixture post, uncompressed.
+pub fn corpus_times() -> Vec<f64> {
+    let corpus: ReplayCorpus = read("replay.json");
+    corpus.messages.iter().map(|m| m.t).collect()
+}
+
 pub fn test_config() -> Config {
     Config {
         ingest_token: Some(TOKEN.into()),
