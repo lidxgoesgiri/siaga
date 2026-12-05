@@ -4,7 +4,7 @@
 //! keywords such as `minimum` and `format: "uint32"` that derive macros add for unsigned types.
 //! `people` is a plain integer, range-checked in [`parse_answer`].
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use siaga_contract::{Need, Urgency};
 
@@ -92,7 +92,7 @@ pub fn json_mode_hint() -> String {
 }
 
 /// A checked answer.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Answer {
     pub needs: Vec<Need>,
     pub location: Option<String>,

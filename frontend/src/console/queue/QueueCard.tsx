@@ -172,6 +172,12 @@ export function QueueCard({
               <dd className="text-ink">{extraction.contact ? 'yes' : 'no'}</dd>
             </div>
           )}
+          {extraction.origin === 'cache' && (
+            <div className="flex gap-1" title="The model answered the same text in an earlier run">
+              <dt>LLM answer</dt>
+              <dd className="text-ink">cached</dd>
+            </div>
+          )}
         </dl>
       )}
       {extraction && extraction.status !== 'ok' && (

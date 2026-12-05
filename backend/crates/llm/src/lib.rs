@@ -2,7 +2,8 @@
 //!
 //! Requests ask for a strict JSON schema and fall back to JSON mode; at most two retries; a
 //! circuit breaker; limits per minute, per run, in flight and per day; answers cached by text
-//! hash. The API key comes from `OPENROUTER_API_KEY`. Without a key every extraction reports
+//! hash, in memory and in an [`AnswerStore`](store::AnswerStore) when one is given. The API key
+//! comes from `OPENROUTER_API_KEY`. Without a key every extraction reports
 //! status `breaker` with reason `auth`, and the gate is unaffected.
 //!
 //! The extractor never fails and never blocks the gate: every problem comes back as an
@@ -14,6 +15,7 @@ mod http;
 pub mod ledger;
 pub mod limits;
 pub mod schema;
+pub mod store;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -21,6 +23,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use siaga_contract::{
     Breaker as BreakerStatus, BreakerReason, Extraction, ExtractionStatus, LlmMode, LlmState, Origin,
@@ -35,6 +38,7 @@ use crate::http::{CallError, ChatRequest, Mode};
 use crate::ledger::{QuotaLedger, Refused, Taken};
 use crate::limits::{DailyQuota, MinuteWindow};
 use crate::schema::{Answer, parse_answer};
+use crate::store::AnswerStore;
 
 /// OpenRouter's API base; requests go to `{base_url}/chat/completions`.
 pub const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
@@ -205,7 +209,7 @@ pub fn cache_key(text: &str) -> String {
 }
 
 /// A cached answer and the model that gave it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CachedAnswer {
     pub answer: Answer,
     pub model: String,
@@ -238,6 +242,8 @@ pub struct OpenRouterExtractor {
     shared: Mutex<Shared>,
     /// Where the daily and per-run counts live; `None` counts in memory.
     ledger: Option<Arc<dyn QuotaLedger>>,
+    /// Where answers are kept across restarts; `None` keeps them in memory only.
+    store: Option<Arc<dyn AnswerStore>>,
 }
 
 /// How one extraction ended before a model answered.
@@ -273,6 +279,7 @@ impl OpenRouterExtractor {
             clock,
             shared: Mutex::new(shared),
             ledger: None,
+            store: None,
         }
     }
 
@@ -280,6 +287,13 @@ impl OpenRouterExtractor {
     /// restart and hold across instances.
     pub fn with_ledger(mut self, ledger: Arc<dyn QuotaLedger>) -> Self {
         self.ledger = Some(ledger);
+        self
+    }
+
+    /// Keeps answers in `store` as well as in memory, so a restart does not ask the provider
+    /// again for a text it has already answered.
+    pub fn with_store(mut self, store: Arc<dyn AnswerStore>) -> Self {
+        self.store = Some(store);
         self
     }
 
@@ -296,6 +310,26 @@ impl OpenRouterExtractor {
     /// The cached answer for a text, if any.
     pub fn cached(&self, text: &str) -> Option<CachedAnswer> {
         self.shared().cache.get(&cache_key(text)).cloned()
+    }
+
+    /// The answer the store keeps for a key. A store that cannot be read counts as a miss.
+    async fn stored(&self, key: &str) -> Option<CachedAnswer> {
+        let store = self.store.as_ref()?;
+        match store.get(key).await {
+            Ok(found) => found,
+            Err(error) => {
+                tracing::warn!(%error, "LLM answer store unavailable; asking the model");
+                None
+            }
+        }
+    }
+
+    /// Keeps a live answer in the store. A failure costs the next restart one request, no more.
+    async fn keep(&self, key: &str, cached: &CachedAnswer) {
+        let Some(store) = &self.store else { return };
+        if let Err(error) = store.put(key, cached).await {
+            tracing::warn!(%error, "LLM answer not kept in the store");
+        }
     }
 
     /// Drops a run's mode and counters (when the run expires).
@@ -654,11 +688,16 @@ impl Extractor for OpenRouterExtractor {
         if let Some(cached) = self.cached(&request.text) {
             return outcome_from(&cached, Origin::Cache, request.purpose, None);
         }
+        let key = cache_key(&request.text);
+        let stored = self.stored(&key).await;
+        if let Some(cached) = stored {
+            self.shared().cache.insert(key, cached.clone());
+            return outcome_from(&cached, Origin::Cache, request.purpose, None);
+        }
         match self.run_extraction(request).await {
             Ok((cached, usage)) => {
-                self.shared()
-                    .cache
-                    .insert(cache_key(&request.text), cached.clone());
+                self.keep(&key, &cached).await;
+                self.shared().cache.insert(key, cached.clone());
                 outcome_from(&cached, Origin::Live, request.purpose, Some(usage))
             }
             Err(stop) => stopped(stop),

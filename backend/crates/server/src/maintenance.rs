@@ -121,7 +121,8 @@ async fn sample_depth(state: &SharedState) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// Deletes runs past their expiry (cascading to all their rows) and stops idle paused runs.
+/// Deletes runs past their expiry (cascading to all their rows) and old LLM answers, and stops
+/// idle paused runs.
 pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
     let idle_s = state.config.run_idle.as_secs_f64();
     let max_play_s = state.config.run_max_play.as_secs_f64();
@@ -145,6 +146,10 @@ pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
         tx.commit().await?;
         state.hub.notify(run_id);
     }
+    // LLM answers are kept for 30 days: through a demo's judging, not for ever.
+    sqlx::query("DELETE FROM llm_answers WHERE created_at < now() - interval '30 days'")
+        .execute(&state.pool)
+        .await?;
     let deleted = sqlx::query_scalar!("DELETE FROM runs WHERE expires_at <= now() RETURNING id")
         .fetch_all(&state.pool)
         .await?;

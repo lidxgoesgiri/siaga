@@ -83,7 +83,10 @@ async fn serve() -> Result<(), String> {
         }
         // Daily and per-run counts in Postgres, so a restart cannot hand the quota out again.
         let ledger = Arc::new(siaga_server::llm_quota::PgQuotaLedger::new(pool.clone()));
-        Arc::new(siaga_llm::OpenRouterExtractor::new(llm).with_ledger(ledger))
+        // Answers there too, so a restart does not spend the quota on texts already answered.
+        let answers = Arc::new(siaga_server::llm_answers::PgAnswerStore::new(pool.clone()));
+        let extractor = siaga_llm::OpenRouterExtractor::new(llm).with_ledger(ledger);
+        Arc::new(extractor.with_store(answers))
     };
     let geo = match &config.geonames_path {
         Some(path) => {

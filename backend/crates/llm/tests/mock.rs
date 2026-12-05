@@ -641,3 +641,71 @@ async fn an_unreachable_ledger_sends_nothing() {
     assert_eq!(out.extraction.status, ExtractionStatus::Failed);
     assert_eq!(mock.count(), 0);
 }
+
+/// An answer store in memory; `fail` makes it unreachable.
+#[derive(Debug, Default)]
+struct MemoryStore {
+    answers: Mutex<std::collections::HashMap<String, siaga_llm::CachedAnswer>>,
+    fail: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl siaga_llm::store::AnswerStore for MemoryStore {
+    async fn get(&self, key: &str) -> Result<Option<siaga_llm::CachedAnswer>, String> {
+        if self.fail.load(Ordering::SeqCst) {
+            return Err("connection refused".into());
+        }
+        Ok(self.answers.lock().expect("lock").get(key).cloned())
+    }
+
+    async fn put(&self, key: &str, answer: &siaga_llm::CachedAnswer) -> Result<(), String> {
+        if self.fail.load(Ordering::SeqCst) {
+            return Err("connection refused".into());
+        }
+        let mut answers = self.answers.lock().expect("lock");
+        answers.insert(key.to_string(), answer.clone());
+        Ok(())
+    }
+}
+
+fn with_store(url: &str, store: Arc<MemoryStore>) -> OpenRouterExtractor {
+    OpenRouterExtractor::with_clock(config(url), Arc::new(clock())).with_store(store)
+}
+
+#[tokio::test]
+async fn a_stored_answer_survives_a_restart() {
+    let (mock, url) = serve().await;
+    let store = Arc::new(MemoryStore::default());
+    let text = "two adults on a roof";
+    let first = with_store(&url, store.clone());
+    let live = first.extract(&queue(Uuid::now_v7(), text)).await;
+    assert_eq!(live.extraction.origin, Origin::Live);
+
+    // A new process: empty memory, the same store.
+    let second = with_store(&url, store.clone());
+    let run = Uuid::now_v7();
+    let again = request(run, text, ExtractPurpose::Promotion);
+    let cached = second.extract(&again).await;
+    assert_eq!(mock.count(), 1, "the second process sends nothing");
+    assert_eq!(cached.extraction.origin, Origin::Cache);
+    assert_eq!(cached.extraction.summary, live.extraction.summary);
+    assert_eq!(cached.usage, None);
+    assert!(cached.promote, "the emergency verdict is kept");
+
+    // A simulated outage is not answered from the store.
+    second.set_mode(run, LlmMode::SimulatedDown);
+    let down = second.extract(&again).await;
+    assert_eq!(down.extraction.status, ExtractionStatus::Breaker);
+}
+
+#[tokio::test]
+async fn an_unreachable_store_still_asks_the_model() {
+    let (mock, url) = serve().await;
+    let store = Arc::new(MemoryStore::default());
+    store.fail.store(true, Ordering::SeqCst);
+    let e = with_store(&url, store);
+    let out = e.extract(&queue(Uuid::now_v7(), "need water")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(out.extraction.origin, Origin::Live);
+    assert_eq!(mock.count(), 1);
+}
