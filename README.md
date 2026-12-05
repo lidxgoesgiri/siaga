@@ -31,7 +31,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Classifier and thresholds | Real, trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | Real: `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used; scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
-| LLM extraction and promotion | Real on the hosted demo: free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#what-broke-on-the-hosted-instance)). The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields. The tests use a mock provider. |
+| LLM extraction and promotion | Real on the hosted demo: free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#what-broke-on-the-hosted-instance)). The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields. The tests use a mock provider. |
 | "Simulate LLM down" | A switch in the console that forces the LLM's circuit breaker open, on purpose. |
 | LLM-only baseline (B2), Siaga with LLM promotion | Not run: 50 requests a day cannot cover them before the deadline (`eval/results/baselines_status.json`). |
 | Recorded run | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
@@ -167,7 +167,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 |---|---|---|
 | API, workers, SSE | `backend/crates/server` (axum, tokio, sqlx) | One binary. Jobs use `FOR UPDATE SKIP LOCKED` with leases, so a crashed worker's job is claimed again; receipts are immutable and inserted idempotently. `/healthz`, `/readyz`, Prometheus `/metrics`, JSON logs with a trace id per message. |
 | Gate | `backend/crates/core` | fastembed (ONNX Runtime) on one dedicated thread with micro-batches, logistic regression and softmax, Clopper–Pearson bounds (statrs), audit draw recorded per receipt. |
-| LLM | `backend/crates/llm` | OpenRouter with a JSON schema, one repair attempt, circuit breaker, per-minute, per-run and per-day caps; the message text is treated as data. |
+| LLM | `backend/crates/llm` | OpenRouter with a JSON schema, one repair attempt, circuit breaker, per-minute, per-run and per-day caps counted in Postgres, answers cached by text hash in memory and in Postgres; the message text is treated as data. |
 | Geocoding | `backend/crates/geo` | GeoNames `cities15000` in memory; no external API. |
 | CLI | `backend/crates/cli` | `siaga-cli embed` (embeddings for training, the same code as the server) and `siaga-cli score` (parity check). |
 | Training and evaluation | `ml/` (Python, uv) | scikit-learn, Clopper–Pearson thresholds, leave-one-event-out, baselines, the README tables. |
@@ -186,6 +186,8 @@ Two failures appeared only after the first deploy. Both were reproduced before t
 | After the next deploy the API restarted every few minutes. | At 0.1 CPU the gate fell behind a dense replay and claimed full batches of 64 posts. One ONNX run over 64 long posts needed more than the instance's 512 MB, and the kernel killed the server. On restart the replay sent everything the downtime had skipped at once, so the next batch killed it again. | The embedder runs ONNX on at most 16 texts at a time, whatever the batch size (`backend/crates/core`). A replay tick plays at most 2 s of wall time, so a restarted run continues from where it stopped (`backend/crates/server`). The instance runs one gate worker with batches of 16 (`render.yaml`). |
 
 The second failure was reproduced in a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it.
+
+Two weaknesses found while testing the hosted demo were closed the same way, each with a test. The LLM's answers lived only in memory, so every wake-up of the free instance spent the daily quota on posts it had already answered; they are now kept in Postgres. And a replay faster than the gate ran ahead of it, so decisions arrived later and later; a replay now waits while more than two gate batches are queued, and plays at the gate's pace.
 
 ## Demo
 
@@ -231,7 +233,7 @@ More in [`loadtest/README.md`](loadtest/README.md) and [`ml/README.md`](ml/READM
 - **No LLM results yet.** The LLM-only baseline, LLM promotion, extraction accuracy and the cost per 1,000 messages are not measured.
 - **Replay, not live feeds.** There is no ingest from X, WhatsApp or SMS; the webhook accepts any source.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
-- **Free hosting.** The hosted API runs on a free instance that sleeps when idle and has 0.1 CPU; the load test numbers above come from a larger machine.
+- **Free hosting.** The hosted API runs on a free instance that sleeps when idle and has 0.1 CPU; the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
 
 ## Repository layout
 
