@@ -33,8 +33,10 @@ export function score(value: number): string {
 
 /** Readable event name from an id such as "hurricane_harvey_2017" when no name is given. */
 export function eventName(id: string): string {
-  const words = id.replace(/_/g, ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
+  return id
+    .split('_')
+    .map((word) => (word === 'us' ? 'US' : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ')
 }
 
 /** "2026-12-05T10:00:00Z" → "Dec 5, 2026" in UTC, so the date matches the commit. */
