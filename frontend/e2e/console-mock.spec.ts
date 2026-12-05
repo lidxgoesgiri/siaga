@@ -73,6 +73,8 @@ test('plays a mock replay end to end', async ({ page }) => {
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap')
   await page.getByRole('list', { name: 'Incident list' }).getByRole('button').first().click()
   await expect(page.getByRole('region', { name: 'Selected incident' })).toBeVisible()
+  // The details take room from the map, which fits the incidents again.
+  for (const marker of await markers.all()) await expect(marker).toBeInViewport({ ratio: 1 })
   await expectNoSeriousA11yIssues(page, 'map')
 
   // Controls: both guarantees, the dial, LLM down.
