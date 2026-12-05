@@ -85,7 +85,8 @@ pub async fn run(state: SharedState, worker: String, kind: JobKind) {
 
 /// Runs one job and records its failure, if any.
 async fn handle(state: &SharedState, worker: &str, kind: JobKind, job: &Job) {
-    let span = tracing::info_span!("job", kind = kind.as_str(), message_id = %job.message_id, run_id = %job.run_id);
+    let span =
+        tracing::info_span!("job", kind = kind.as_str(), message_id = %job.message_id, run_id = %job.run_id);
     let result = match kind {
         JobKind::Cluster => cluster(state, job).instrument(span).await,
         _ => extract(state, job).instrument(span).await,
