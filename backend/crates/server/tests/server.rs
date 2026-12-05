@@ -776,6 +776,56 @@ async fn try_message_is_gated_and_limited_per_run() {
     assert_eq!(empty.status, StatusCode::BAD_REQUEST);
 }
 
+/// A replay can have batches of posts queued for the gate. A message typed into the console does
+/// not wait behind them: it is decided out of turn, and the posts stay queued for the workers.
+#[tokio::test]
+async fn a_typed_message_is_decided_ahead_of_the_replayed_posts_in_the_queue() {
+    // Real event time (no compression), so one tick cannot finish the run.
+    let app = app!(Options {
+        catalog: common::catalog(1.0, |_| {}),
+        ..Options::default()
+    });
+    let run = new_run(&app, false).await;
+    sqlx::query("UPDATE runs SET ticked_at = now() - interval '1 second' WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    siaga_server::replay::tick(&app.state, &mut std::collections::HashMap::new())
+        .await
+        .unwrap();
+    let replayed = count(&app.state, MESSAGES, run).await;
+    assert!(replayed > 0);
+
+    let uri = format!("/v1/runs/{run}/messages");
+    let reply = send(
+        app.router(),
+        json_request(
+            "POST",
+            &uri,
+            &serde_json::json!({ "text": "trapped at the market" }),
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
+    let typed: Uuid = reply.body["id"].as_str().unwrap().parse().unwrap();
+    // No worker runs in this test.
+    assert!(eventually(10, || async { count(&app.state, DECISIONS, run).await == 1 }).await);
+    let decided: Uuid = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(decided, typed);
+    let queued = count(
+        &app.state,
+        "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'gate' AND status = 'queued'",
+        run,
+    )
+    .await;
+    assert_eq!(queued, replayed);
+}
+
 #[tokio::test]
 async fn the_per_ip_limit_answers_429() {
     let mut config = common::test_config();
