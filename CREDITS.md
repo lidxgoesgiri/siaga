@@ -16,7 +16,7 @@ Siaga was built from December 1 to 7, 2026, during the Zyrelyx Global AI Hackath
 |---|---|---|
 | [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Apache-2.0 | Message embeddings (384 dimensions), in training and in the server |
 | [`Qdrant/all-MiniLM-L6-v2-onnx`](https://huggingface.co/Qdrant/all-MiniLM-L6-v2-onnx), revision `d13954661f83248295ba75c1ed411eef3b7b936e` | Apache-2.0 | The ONNX export of the model above that fastembed loads; baked into the server image with checksums |
-| [OpenRouter](https://openrouter.ai/) | [OpenRouter terms of service](https://openrouter.ai/terms) | LLM extraction and promotion on the hosted demo, through `:free` models; the model id is configuration (`SIAGA_LLM_MODEL`), not code |
+| [OpenRouter](https://openrouter.ai/) | [OpenRouter terms of service](https://openrouter.ai/terms) | LLM extraction and promotion on the hosted demo, through `:free` models; the model id is configuration (`SIAGA_LLM_MODEL`), not code. On December 5 the hosted demo's answers came from `nvidia/nemotron-3.5-super-vl:free` (each extraction names its model) |
 | [OpenFreeMap](https://openfreemap.org/) | Free public instance, no key | Basemap style and tile hosting for the console map |
 | [OpenMapTiles](https://openmaptiles.org/) | Schema CC BY 4.0, code BSD-3-Clause | Vector tile schema of the basemap |
 | GitHub Actions, GitHub Container Registry, Render, Vercel | Their terms of service | CI, the server image, and hosting of the API (Render) and of the landing and console (Vercel) |

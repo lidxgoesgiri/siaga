@@ -62,9 +62,14 @@ test('plays a mock replay end to end', async ({ page }) => {
   await third.getByRole('button', { name: 'Save label' }).click()
   await expect(page.getByText('Wrong class: Caution and advice').first()).toBeVisible()
 
-  // Map with OpenStreetMap attribution and the incident list.
+  // Map with OpenStreetMap attribution and the incident list. The map followed the incidents as
+  // they came, so no marker is outside it.
   await showSection(page, 'Map')
-  await expect(page.getByRole('list', { name: 'Incident list' }).getByRole('listitem').first()).toBeVisible()
+  const incidents = page.getByRole('list', { name: 'Incident list' }).getByRole('listitem')
+  await expect(incidents.first()).toBeVisible()
+  const markers = page.locator('.siaga-marker')
+  await expect(markers).toHaveCount(await incidents.count())
+  for (const marker of await markers.all()) await expect(marker).toBeInViewport()
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap')
   await page.getByRole('list', { name: 'Incident list' }).getByRole('button').first().click()
   await expect(page.getByRole('region', { name: 'Selected incident' })).toBeVisible()

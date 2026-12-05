@@ -37,7 +37,9 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const markers = useRef(new Map<string, { marker: Marker; element: HTMLElement }>())
-  const fitted = useRef(false)
+  // The view follows the incidents until the reader moves the map; "Fit to incidents" follows again.
+  const following = useRef(true)
+  const fittedTo = useRef('')
   const onSelectRef = useLatest(onSelect)
   const [ready, setReady] = useState(false)
 
@@ -78,6 +80,10 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
     instance.on('sourcedata', useSourceCredit)
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     instance.touchZoomRotate.disableRotation()
+    // Only a move made by hand carries the DOM event that started it.
+    instance.on('movestart', (event) => {
+      if (event.originalEvent) following.current = false
+    })
     map.current = instance
     setReady(true)
     const resize = new ResizeObserver(() => instance.resize())
@@ -89,7 +95,8 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       current.clear()
       instance.remove()
       map.current = null
-      fitted.current = false
+      following.current = true
+      fittedTo.current = ''
     }
   }, [onUnavailable])
 
@@ -126,17 +133,21 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
         markers.current.delete(id)
       }
     }
-    if (!fitted.current && incidents.length > 0) {
-      fitted.current = true
+    if (following.current && incidents.length > 0) {
       const bounds = new LngLatBounds()
       for (const incident of incidents) bounds.extend([incident.lon, incident.lat])
-      instance.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: animate ? 600 : 0 })
+      const key = bounds.toArray().flat().map((n) => n.toFixed(2)).join()
+      if (key !== fittedTo.current) {
+        fittedTo.current = key
+        instance.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: animate ? 600 : 0 })
+      }
     }
   }, [incidents, selectedId, ready, animate, onSelectRef])
 
   const fitAll = () => {
     const instance = map.current
     if (!instance || incidents.length === 0) return
+    following.current = true
     const bounds = new LngLatBounds()
     for (const incident of incidents) bounds.extend([incident.lon, incident.lat])
     instance.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: animate ? 600 : 0 })
