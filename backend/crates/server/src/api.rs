@@ -680,6 +680,8 @@ pub async fn try_message(
     tx.commit().await?;
     state.jobs_ready.notify_waiters();
     let id = stored.ids.first().copied().unwrap_or(message.id);
+    // Someone is waiting for this decision.
+    tokio::spawn(crate::gate_worker::decide_now(state, id));
     Ok((StatusCode::ACCEPTED, Json(TryMessageAccepted { id })).into_response())
 }
 

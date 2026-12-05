@@ -28,7 +28,7 @@ impl JobKind {
 }
 
 /// A claimed job.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Job {
     pub id: i64,
     pub run_id: Uuid,
@@ -86,6 +86,30 @@ pub async fn claim(
         .collect();
     jobs.sort_by_key(|j| j.id);
     Ok(jobs)
+}
+
+const CLAIM_MESSAGE: &str = "UPDATE jobs
+        SET status = 'running', attempts = attempts + 1,
+            lease_until = now() + make_interval(secs => $3), locked_by = $4
+      WHERE kind = $1 AND message_id = $2 AND status = 'queued'
+  RETURNING id, run_id, message_id, purpose, attempts";
+
+/// Claims the queued job of one message, out of the queue's order. `None` when a worker has
+/// taken it already.
+pub async fn claim_message(
+    pool: &PgPool,
+    kind: JobKind,
+    message_id: Uuid,
+    lease: Duration,
+    worker: &str,
+) -> sqlx::Result<Option<Job>> {
+    sqlx::query_as::<_, Job>(CLAIM_MESSAGE)
+        .bind(kind.as_str())
+        .bind(message_id)
+        .bind(lease.as_secs_f64())
+        .bind(worker)
+        .fetch_optional(pool)
+        .await
 }
 
 /// Deletes finished jobs.

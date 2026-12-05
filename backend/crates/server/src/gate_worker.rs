@@ -64,6 +64,27 @@ pub async fn run(state: SharedState, worker: String) {
     tracing::info!(%worker, "gate worker stopped");
 }
 
+/// Decides one message out of turn, for the person who typed it into the console: a replay can
+/// have batches of posts queued ahead of it. When this fails the job is handed back, and when the
+/// server stops meanwhile its lease runs out: a worker decides it either way.
+pub async fn decide_now(state: SharedState, message_id: Uuid) {
+    let lease = state.config.job_lease;
+    let job = match jobs::claim_message(&state.pool, JobKind::Gate, message_id, lease, "typed").await {
+        Ok(Some(job)) => job,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(%error, %message_id, "cannot claim a typed message out of turn");
+            return;
+        }
+    };
+    if let Err(error) = process(&state, std::slice::from_ref(&job)).await {
+        tracing::warn!(%error, %message_id, "typed message not decided out of turn");
+        if let Err(error) = jobs::release(&state.pool, &[job.id]).await {
+            tracing::warn!(%error, "cannot hand the job back; the lease will expire");
+        }
+    }
+}
+
 struct Msg {
     id: Uuid,
     run_id: Uuid,

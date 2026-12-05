@@ -14,6 +14,8 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    from the run's seed and the message id), and write the receipt, the `message.decided` event and
    any follow-up `extract` job in one transaction. A job whose lease ran out (its worker died) is
    claimed again; receipts are inserted `ON CONFLICT DO NOTHING`, so the second run has no effect.
+   A message typed into the console is decided out of turn, in a batch of its own, so it does not
+   wait behind the posts a replay has queued.
 3. **LLM.** Extraction workers fill the fields of queue cards and check doubt-band messages
    (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. Without
    `OPENROUTER_API_KEY` or `SIAGA_LLM_MODEL` every extraction reports status `breaker` (reason
