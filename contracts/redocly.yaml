@@ -3,5 +3,5 @@
 extends:
   - recommended
 rules:
-  info-license: off           # no code licence has been chosen yet (docs/build-log/s0.md)
+  info-license: off           # the description names no licence; the repository's LICENSE covers it
   no-server-example.com: off  # localhost is the documented development server

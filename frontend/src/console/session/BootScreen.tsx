@@ -2,7 +2,7 @@ import { Loader, Play } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { EventSummary } from '@/contract'
 import { Button } from '@/shared/ui/button'
-import { SPEEDS } from '../data/source'
+import { FEATURED_EVENT, SPEEDS } from '../data/source'
 import { plural } from '../format'
 import { MOCK_AVAILABLE, WAKE_LIMIT_MS, type Phase } from './use-console-session'
 
@@ -166,7 +166,8 @@ function Setup({
   onWatchRecorded: () => void
 }) {
   const id = useId()
-  const preferred = events.find((e) => e.id === initialEvent) ?? events[0]
+  const preferred =
+    events.find((e) => e.id === initialEvent) ?? events.find((e) => e.id === FEATURED_EVENT) ?? events[0]
   const [eventId, setEventId] = useState(preferred?.id ?? '')
   const [speed, setSpeed] = useState<number>(300)
   const event = events.find((e) => e.id === eventId)

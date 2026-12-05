@@ -4,7 +4,7 @@
 
 Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, and it states how many urgent messages it may miss. An operator picks α, the share of urgent messages Siaga is allowed to miss. Siaga then sends everything it cannot safely set aside to the dispatcher's queue, and the rest to a low-priority summary that stays searchable.
 
-Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 1–7, 2026. Every number on this page is generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
+Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 1–7, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
 
 ## The guarantee, in plain words
 
@@ -31,9 +31,9 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Classifier and thresholds | Real, trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | Real: `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used; scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
-| LLM extraction and promotion | Built and tested against a mock provider. The hosted demo has an OpenRouter key on the free tier (50 requests a day for the whole account). In the first live run no extraction came back usable; the cause and the fix are in [`docs/build-log/deploy.md`](docs/build-log/deploy.md), and a successful live extraction has not been confirmed since. When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields. |
+| LLM extraction and promotion | Real on the hosted demo: free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#what-broke-on-the-hosted-instance)). The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields. The tests use a mock provider. |
 | "Simulate LLM down" | A switch in the console that forces the LLM's circuit breaker open, on purpose. |
-| LLM-only baseline (B2), Siaga with LLM promotion | Not run, for the same reason (`eval/results/baselines_status.json`). |
+| LLM-only baseline (B2), Siaga with LLM promotion | Not run: 50 requests a day cannot cover them before the deadline (`eval/results/baselines_status.json`). |
 | Recorded run | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
 | Load test | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | Real offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
@@ -176,9 +176,20 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 
 Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres; the landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
+## What broke on the hosted instance
+
+Two failures appeared only after the first deploy. Both were reproduced before they were fixed, and each fix has a test.
+
+| What happened | Cause | Fix |
+|---|---|---|
+| The first live replay spent its 20 LLM calls and no extraction came back usable; the breaker opened four times. | The free models that support structured outputs reason by default. `max_tokens` 512 went to reasoning: HTTP 200, `finish_reason` `length`, empty content. | Requests carry `"reasoning": {"enabled": false}`; the answer is a short JSON object and needs none (`backend/crates/llm`). |
+| After the next deploy the API restarted every few minutes. | At 0.1 CPU the gate fell behind a dense replay and claimed full batches of 64 posts. One ONNX run over 64 long posts needed more than the instance's 512 MB, and the kernel killed the server. On restart the replay sent everything the downtime had skipped at once, so the next batch killed it again. | The embedder runs ONNX on at most 16 texts at a time, whatever the batch size (`backend/crates/core`). A replay tick plays at most 2 s of wall time, so a restarted run continues from where it stopped (`backend/crates/server`). The instance runs one gate worker with batches of 16 (`render.yaml`). |
+
+The second failure was reproduced in a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it.
+
 ## Demo
 
-Open the live URL in a private window. The landing explains the method with the real evaluation data; **Open live console** starts a replay of a real disaster:
+Open the live URL in a private window. The landing explains the method with the real evaluation data; **Open live console** offers a replay of Hurricane Maria (2017) at 300×, and any other event or speed can be picked in the same form:
 
 1. **Replay.** Messages arrive at their original pace, sped up. Urgent ones fill the queue above the τ line, the rest fold into the summary, and incidents appear on the map.
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
@@ -233,7 +244,6 @@ More in [`loadtest/README.md`](loadtest/README.md) and [`ml/README.md`](ml/READM
 | `data/`, `eval/`, `loadtest/` | Committed result files; each one validates against `contracts/schema-map.json` |
 | `infra/` | Docker Compose for a local Postgres |
 | `scripts/` | Repository scripts: CI checks, the live smoke test, the uptime check and the run recorder |
-| `docs/` | Build log |
 
 Design tokens and rules for both screens are in [DESIGN.md](DESIGN.md).
 
