@@ -1,6 +1,6 @@
 import { domMax, LazyMotion } from 'motion/react'
 import type { HeroState } from '../data/useHeroSample'
-import { consoleHref } from '../links'
+import { CONSOLE_HREF } from '../links'
 import { Architecture } from './Architecture'
 import { ConsolePreview } from './ConsolePreview'
 import { Evidence } from './Evidence'
@@ -24,7 +24,7 @@ export default function Sections({ hero }: { hero: HeroState }) {
       <Evidence />
       <Protocol />
       <FailSafe />
-      <ConsolePreview consoleHref={consoleHref(sample?.event)} />
+      <ConsolePreview consoleHref={CONSOLE_HREF} />
       <Architecture />
       <Footer />
     </LazyMotion>

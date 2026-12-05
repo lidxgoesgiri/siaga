@@ -49,7 +49,7 @@ describe('LandingPage', () => {
     renderLanding()
     expect(screen.getByRole('heading', { level: 1, name: 'The calls for help, found in the flood.' })).toBeDefined()
     const link = await screen.findByRole('link', { name: 'Open live console' })
-    await vi.waitFor(() => expect(link.getAttribute('href')).toBe(`/console?event=${sample.event}`))
+    expect(link.getAttribute('href')).toBe('/console')
   })
 
   it('gives screen readers the final hero numbers, read from the sample', async () => {

@@ -52,6 +52,9 @@ export interface RunSource {
 /** Replay speeds offered in the console, within the API's 1× to 600× range. */
 export const SPEEDS = [1, 10, 60, 150, 300, 600] as const
 
+/** The replay offered first: at 300× its opening minute fills the queue without outrunning the hosted gate. */
+export const FEATURED_EVENT = 'hurricane_maria_2017'
+
 /** A key unique per intended action, for the Idempotency-Key header. */
 export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()

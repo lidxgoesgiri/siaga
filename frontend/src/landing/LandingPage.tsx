@@ -6,7 +6,7 @@ import { useHeroSample } from './data/useHeroSample'
 import { Hero } from './hero/Hero'
 import { useIntent } from './hooks/useIntent'
 import { useLenis } from './hooks/useLenis'
-import { consoleHref } from './links'
+import { CONSOLE_HREF } from './links'
 
 // Everything below the hero is one chunk, fetched when the visitor nears it. GSAP and the charts
 // live there, so the first load carries only the hero.
@@ -15,11 +15,10 @@ const Sections = lazy(() => import('./sections/Sections'))
 export function LandingPage() {
   const hero = useHeroSample()
   useLenis()
-  const event = hero.status === 'ready' ? hero.source.data.event : null
   return (
     <div className="landing relative isolate min-h-dvh">
       <Backdrop />
-      <Nav consoleHref={consoleHref(event)} />
+      <Nav consoleHref={CONSOLE_HREF} />
       <main id="main">
         <Hero state={hero} />
         <BelowTheFold>

@@ -5,14 +5,12 @@ import { alphaLabel, count, eventName, percent } from '../data/format'
 import type { HeroState } from '../data/useHeroSample'
 import { SourceNote } from '../components/SourceNote'
 import { Underline } from '../components/Underline'
-import { consoleHref, LINKS } from '../links'
+import { CONSOLE_HREF, LINKS } from '../links'
 import { HealthPill } from './HealthPill'
 import { HeroFlow } from './HeroFlow'
 import { finalCounts, type FlowCounts } from './flow'
 
 export function Hero({ state }: { state: HeroState }) {
-  const event = state.status === 'ready' ? state.source.data.event : null
-
   return (
     <section aria-labelledby="hero-title" className="relative">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-16 sm:px-6 md:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-12 lg:px-8 lg:pt-20">
@@ -29,7 +27,7 @@ export function Hero({ state }: { state: HeroState }) {
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              to={consoleHref(event)}
+              to={CONSOLE_HREF}
               viewTransition
               className="inline-flex h-12 items-center rounded-md bg-signal px-6 font-semibold text-canvas transition-[opacity,transform] duration-(--dur-micro) ease-out hover:opacity-90 active:scale-[0.98]"
             >

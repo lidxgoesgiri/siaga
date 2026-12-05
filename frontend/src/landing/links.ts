@@ -8,21 +8,9 @@ export const LINKS = {
   credits: `${REPO_URL}/blob/main/CREDITS.md`,
   humaid: 'https://crisisnlp.qcri.org/humaid_dataset',
   humaidLicense: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-  /** The demo video on YouTube. Set when the video is published (see docs/build-log/s5.md). */
+  /** The demo video on YouTube. Set when the video is published. */
   video: null as string | null,
 } as const
 
-/** Commit page on GitHub, for source labels. */
-export function commitUrl(commit: string): string {
-  return `${REPO_URL}/commit/${commit}`
-}
-
-/** File at a commit on GitHub, for source labels. */
-export function fileUrl(file: string, commit: string): string {
-  return `${REPO_URL}/blob/${commit}/${file}`
-}
-
-/** The console, opened on the replay of an event when one is known. */
-export function consoleHref(event?: string | null): string {
-  return event ? `/console?event=${encodeURIComponent(event)}` : '/console'
-}
+/** The console. Without an event in the address it offers the featured replay first. */
+export const CONSOLE_HREF = '/console'

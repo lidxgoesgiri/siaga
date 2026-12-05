@@ -3,10 +3,10 @@ import { Section, Pending } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { eventName, shortDate } from '../data/format'
-import { shortCommit, type Sourced } from '../data/provenance'
+import type { Sourced } from '../data/provenance'
 import { loadCalibration, loadLoeo } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
-import { commitUrl, LINKS } from '../links'
+import { LINKS } from '../links'
 import { Timeline, type TimelineEntry } from '../vendor/aceternity/timeline/timeline'
 
 interface ProtocolData {
@@ -19,17 +19,6 @@ async function loadProtocol(): Promise<ProtocolData> {
   return { loeo, calibration }
 }
 
-function CommitLink({ commit }: { commit: string }) {
-  return (
-    <a
-      href={commitUrl(commit)}
-      className="font-mono text-verify underline decoration-verify/40 underline-offset-2 hover:decoration-verify"
-    >
-      {shortCommit(commit)}
-    </a>
-  )
-}
-
 function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
   if (!loeo) return []
   const l = loeo.data
@@ -38,8 +27,7 @@ function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
       title: 'Pre-registration',
       content: (
         <p>
-          The metrics, baselines and pass rule were written down and committed before any result existed, at commit{' '}
-          <CommitLink commit={l.preregistration_commit} />.{' '}
+          The metrics, baselines and pass rule were written down and committed before any result existed.{' '}
           <a href={LINKS.preregistration} className="text-ink underline underline-offset-2">
             Read PREREGISTRATION.md
           </a>
@@ -61,7 +49,7 @@ function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
       content: (
         <p>
           Each of the {l.events.length} events was scored by a model trained and calibrated without it. Results
-          written {shortDate(l.generated_at)}, commit <CommitLink commit={l.commit} />.
+          written {shortDate(l.generated_at)}.
         </p>
       ),
     },
@@ -73,8 +61,7 @@ function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
       content: (
         <p>
           Thresholds for each α were fitted on the calibration split of {c.calibrated_on.length} events (
-          {c.n_calibration.toLocaleString('en-US')} posts). Written {shortDate(c.generated_at)}, commit{' '}
-          <CommitLink commit={c.commit} />.
+          {c.n_calibration.toLocaleString('en-US')} posts). Written {shortDate(c.generated_at)}.
         </p>
       ),
     })
@@ -91,7 +78,7 @@ export function Protocol() {
       <SectionHeading
         id="protocol-title"
         title="The test was fixed before the results."
-        lead="Every step below is a commit you can open. Dates come from the files themselves."
+        lead="The protocol was committed before the first result. Dates come from the result files."
       />
       <div className="mt-14">
         {state.status === 'loading' ? null : data?.loeo ? (
