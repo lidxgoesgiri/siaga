@@ -35,7 +35,7 @@ jobs:
       # Fails when fixture data would ship.
       - run: pnpm build
 
-  # Console end to end (S4's suite): the e2e build with the mock run, at three widths, with and
+  # Console end to end: the e2e build with the mock run, at three widths, with and
   # without reduced motion, axe included. CI has no preinstalled Chromium, so install one.
   e2e:
     runs-on: ubuntu-latest

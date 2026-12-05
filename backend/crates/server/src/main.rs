@@ -73,7 +73,7 @@ async fn serve() -> Result<(), String> {
     let extractor: Arc<dyn Extractor> = if config.dev_doubles {
         Arc::new(OffExtractor::new())
     } else {
-        // S2's config reads OPENROUTER_API_KEY, SIAGA_LLM_MODEL and the SIAGA_LLM_* limits. Without
+        // The config reads OPENROUTER_API_KEY, SIAGA_LLM_MODEL and the SIAGA_LLM_* limits. Without
         // a key or a model every call reports `breaker` (reason `auth`): the gate is unaffected.
         let llm = siaga_llm::OpenRouterConfig::from_env();
         if llm.api_key.is_none() || llm.model.is_empty() {

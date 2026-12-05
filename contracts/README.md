@@ -80,8 +80,8 @@ Every case in `fixtures/data/phone-mask-cases.json` must pass in both languages.
 
 ## Changing a contract
 
-The contracts are frozen. A change needs a reason in the build log and goes through these steps
-in one commit:
+The contracts are frozen. A change needs a reason in its commit message and goes through these
+steps in one commit:
 
 1. Edit `schemas/` (and `openapi.yaml` or `asyncapi.yaml` if a route or event changes).
 2. Update `tools/make_fixtures.py` if needed, then `uv run contracts/tools/make_fixtures.py`.
@@ -90,4 +90,4 @@ in one commit:
 5. Run `uv run contracts/tools/validate.py`, `pnpm test` and the two linters above.
 
 Additive changes (a new optional request field, a new endpoint) are safe. Renaming or removing a
-field, or adding a required one, breaks the other parts: record it in the build log.
+field, or adding a required one, breaks the other parts: say so in the commit message.

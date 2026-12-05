@@ -69,8 +69,7 @@ jobs:
             echo "::notice::crates/core/tests/embed_model.rs not present yet"
           fi
 
-  # The committed offline query data must match the queries and the migrations. Checks once
-  # backend/.sqlx exists (S1 commits it with the first query).
+  # The committed offline query data (backend/.sqlx) must match the queries and the migrations.
   sqlx:
     runs-on: ubuntu-latest
     defaults:

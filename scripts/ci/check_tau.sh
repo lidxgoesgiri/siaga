@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Recomputed thresholds must equal the committed calibration files exactly.
 #
-# Runs `uv run siaga-eval check` in ml/: S3's command that recomputes tau from the committed
+# Runs `uv run siaga-eval check` in ml/: the command that recomputes tau from the committed
 # calibration scores and exits non-zero on any difference from data/calibration/*.json.
 # Without calibration files there is nothing to check yet: the script says so and passes.
 # With calibration files but without the command, it fails: committed thresholds must be checked.
@@ -19,5 +19,5 @@ if ! grep -q '^siaga-eval *=' "$root/ml/pyproject.toml"; then
   exit 1
 fi
 cd "$root/ml"
-# Recomputes every tau from data/calibration-scores/ and fails on any difference (S3's check).
+# Recomputes every tau from data/calibration-scores/ and fails on any difference.
 uv run siaga-eval check
