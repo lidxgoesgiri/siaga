@@ -15,7 +15,7 @@
 ![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 
-**Live demo:** https://siaga-three.vercel.app · **Video (3:30):** OWNER-TODO(video-url) · **Devpost:** [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/)
+**Live demo:** https://siaga-three.vercel.app · **Video (3:36):** https://youtu.be/amLYY-qzO-o · **Devpost:** [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/)
 
 No login needed.
 
