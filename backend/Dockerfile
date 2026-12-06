@@ -79,14 +79,11 @@ COPY backend/ ./
 RUN cargo build --release --locked -p siaga-server -p siaga-cli \
  && mkdir -p /out \
  && cp target/release/siaga-server target/release/siaga-cli /out/
-# The baked model must load with no network, exactly as the server will load it. Skipped while
-# siaga-cli has no embed implementation (before the core crate is merged).
+# The baked model must load with no network, exactly as the server will load it.
 COPY --from=model /models /models
-RUN --network=none if /out/siaga-cli embed --help | grep -q -- '--cache-dir'; then \
-      echo 'water is rising near the bridge' > /tmp/probe.txt \
-      && SIAGA_EMBED_CACHE=/models /out/siaga-cli embed --input /tmp/probe.txt --output /tmp/probe.ndjson \
-      && test -s /tmp/probe.ndjson && echo "offline embedding ok"; \
-    else echo "siaga-cli embed not implemented yet; offline model check skipped"; fi
+RUN --network=none echo 'water is rising near the bridge' > /tmp/probe.txt \
+ && SIAGA_EMBED_CACHE=/models /out/siaga-cli embed --input /tmp/probe.txt --output /tmp/probe.ndjson \
+ && test -s /tmp/probe.ndjson && echo "offline embedding ok"
 
 FROM ${RUNTIME_IMAGE} AS runtime
 RUN apt-get update \

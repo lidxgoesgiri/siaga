@@ -67,8 +67,8 @@ jobs:
         run: |
           docker image inspect siaga-server:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
 
-      # Until data/ holds a replayable event the server falls back to SIAGA_FIXTURE_DIR, so the
-      # smoke run mounts the fixtures there. /readyz proves the catalog, model and database loaded.
+      # Nothing is mounted: the image carries data/, and /readyz proves its own catalog and model
+      # loaded and the database answered.
       - name: Start the image and check /healthz
         run: |
           docker run -d --name api --network host \
@@ -76,8 +76,6 @@ jobs:
             -e DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga \
             -e SIAGA_INGEST_TOKEN=ci-only-token \
             -e SIAGA_ALLOWED_ORIGIN=http://localhost:4173 \
-            -e SIAGA_FIXTURE_DIR=/fixtures/data \
-            -v "$PWD/contracts/fixtures:/fixtures:ro" \
             siaga-server:ci
           scripts/wait-healthz.sh http://localhost:8080 120
           body="$(curl -fsS http://localhost:8080/healthz)"
