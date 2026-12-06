@@ -11,7 +11,7 @@ console are one Vite single-page app hosted on Vercel (`vercel.json`).
 | Push to `main` touching `backend/` or `data/` | `.github/workflows/image.yml` | Builds `backend/Dockerfile`, starts the image against Postgres 16, checks `/healthz`, pushes `ghcr.io/lidxgoesgiri/siaga-server:latest` and `:sha-<12>`, then calls the Render deploy hook with that exact digest |
 | Push to `main` touching `frontend/`, `data/`, `eval/`, `loadtest/results/`, `contracts/schemas/` or `vercel.json` | Vercel | Rebuilds the site (`pnpm build`, which fails if fixture data would ship); other pushes are skipped by the `ignoreCommand` in `vercel.json` |
 | After the image workflow succeeds on `main` | `.github/workflows/smoke.yml` | Waits until `/healthz` reports the new commit, then runs `scripts/smoke-live.mjs` (Playwright, fresh context) |
-| On a 5-minute schedule, Dec 6 to 13 (WIB); GitHub starts it far less often (see below) | `.github/workflows/uptime.yml` | Pings `/healthz` and the landing; each run is one sample of the uptime |
+| On a 5-minute schedule, Dec 6 to Jan 9 (WIB); GitHub starts it far less often (see below) | `.github/workflows/uptime.yml` | Pings `/healthz` and the landing; each run is one sample of the uptime |
 
 ## One-time setup (repository owner)
 
@@ -56,7 +56,9 @@ landing calls `/healthz` on load for that reason. GitHub starts scheduled workfl
 runs: on Dec 5 (UTC) the 5-minute `uptime` schedule ran twice in 17 hours. The workflow therefore
 samples the uptime and does not keep the service awake. An external monitor pinging `/healthz`
 every 5 minutes (for example UptimeRobot) does both. Keep a single free web service in the
-workspace so the monthly free hours cover the whole window.
+workspace so the monthly free hours cover the whole window. A free Render Postgres expires 30 days
+after it is created ([Render's free tier](https://render.com/docs/free)): check the date on the
+database's page, since it has to outlast the window too.
 
 If the API answers 502 with `x-render-routing: no-deploy` and is up for only a few seconds every
 few minutes, the instance is being restarted: Render, `siaga-api`, Events and Logs show why. That
