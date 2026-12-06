@@ -1,20 +1,84 @@
+<div align="center">
+
 # Siaga
 
-**Live demo:** https://siaga-three.vercel.app · **Video (3:30):** OWNER-TODO(video-url) · No login needed.
+**Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, and it states how many urgent messages it may miss.**
 
-Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, and it states how many urgent messages it may miss. An operator picks α, the share of urgent messages Siaga is allowed to miss. Siaga then sends everything it cannot safely set aside to the dispatcher's queue, and the rest to a low-priority summary that stays searchable.
+[![backend](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml)
+[![frontend](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml)
+[![ml](https://github.com/lidxgoesgiri/siaga/actions/workflows/ml.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/ml.yml)
+[![contracts](https://github.com/lidxgoesgiri/siaga/actions/workflows/contracts.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/contracts.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-FFD23F)](https://siaga-three.vercel.app)
+[![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
+[![Data: CC BY-NC-SA 4.0](https://img.shields.io/badge/data-CC%20BY--NC--SA%204.0-lightgrey)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+![Rust 1.97](https://img.shields.io/badge/Rust-1.97-B7410E?logo=rust&logoColor=white)
+![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 
-Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 1–7, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
+**Live demo:** https://siaga-three.vercel.app · **Video (3:30):** OWNER-TODO(video-url) · **Devpost:** [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/)
+
+No login needed.
 
 ![The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
 
 _The console on the hosted demo, about fifty seconds into a replay of Hurricane Maria at 300×._
 
-## The guarantee, in plain words
+</div>
 
-A small classifier scores each message. Two thresholds, one for all urgent messages and one for requests for help, are chosen on labelled messages the classifier never trained on, so that with 95% confidence at most α of each kind falls below its threshold. A message goes to the queue when either score clears its threshold.
+## TL;DR
 
-The assumption: new messages must resemble the calibration messages. A new disaster can break that, so the evaluation also holds out each disaster in turn (leave-one-event-out) and reports where the limit failed.
+- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue. The rest goes to a low-priority summary that stays searchable.
+- **Who it is for.** Dispatchers who cannot read every message in time. An operator picks α, the share of urgent messages Siaga is allowed to miss.
+- **Why it is different.** The limit is a statistical guarantee: with 95% confidence, at most α of urgent messages skip the queue, as long as new messages resemble the calibration data. An LLM adds detail and may move a message up, but it never moves one out.
+- **How to check it.** The protocol was pre-registered, the tables on this page are generated from committed result files, and the demo replays real posts through a model trained without that disaster.
+
+Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 1–7, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
+
+## 🚨 The problem
+
+In a disaster, the urgent posts arrive buried in everything else.
+
+- **The flood.** In Hurricane Maria, 7,278 labelled tweets came in. 1,013 of them were urgent: someone hurt, missing or asking for help (13.9%, from `data/stats/hurricane_maria_2017.json`).
+- **The dispatcher.** A dispatcher who reads everything in order reaches the urgent post late. It waits behind damage reports, sympathy and news.
+- **The usual filters.** A keyword list or a classifier with a fixed threshold cuts the reading load, but neither says how many urgent messages it hides. At α = 5%, the keyword filter misses more urgent messages than the limit allows, and the fixed threshold misses a quarter of them (see [Evaluation](#-evaluation)).
+
+## 🛟 How Siaga works
+
+```mermaid
+flowchart LR
+  M[Message] --> C[Classifier<br/>scores s₀ and s₁]
+  C -->|"s₀ ≥ τ₀ or s₁ ≥ τ₁"| Q[Dispatcher queue]
+  C -->|otherwise| S[Low-priority summary<br/>searchable]
+  Q -.->|extract job| L[LLM]
+  S -.->|borderline only| L
+  L -.->|fields; promotion up only| Q
+```
+
+1. **Score.** A sentence embedding (`all-MiniLM-L6-v2`) and one logistic regression give each message two scores: s₀, how likely it is urgent, and s₁, how likely it is a request for help.
+2. **Calibrate.** For each score Siaga picks a threshold τ on labelled messages the classifier never trained on. With 95% confidence, at most α of each kind falls below its threshold.
+3. **Gate.** A message goes to the dispatcher's queue when either score clears its threshold. The rest go to the low-priority summary, and the gate draws a random 3% of them as an audit sample.
+4. **Extract, upward only.** An LLM fills in structured fields for queued messages and may move a borderline message up into the queue. It never moves one out.
+
+The gate decides queue or summary without the LLM. When the LLM is wrong, slow or down, the limit still holds and only the reading load changes.
+
+## 📐 The guarantee, in plain words
+
+The promise: with 95% confidence, at most α of urgent messages fall below their threshold, and at most α of requests for help fall below theirs. A message that clears either threshold goes to the queue.
+
+| Term | Plain meaning |
+|---|---|
+| α | The share of urgent messages Siaga is allowed to miss. The operator picks it: 2%, 5% or 10%. |
+| P0, "urgent" | Three HumAID classes: `requests_or_urgent_needs`, `injured_or_dead_people` and `missing_or_found_people`. |
+| τ | A threshold. There are two, one for all urgent messages and one for requests for help; the console draws them as one line. |
+| Clopper–Pearson | An exact confidence bound for a rate. Siaga uses its upper bound on the miss rate. |
+| δ | The chance that a bound fails: 5%, split between the two scores. That is the "95% confidence". |
+| Leave-one-event-out (LOEO) | Hold out one disaster, train and calibrate on the others, test on the one held out. Repeat for each disaster. |
+| Lockbox | One disaster kept out of every run and opened once, at the end. |
+
+To set a threshold, Siaga scans upward from the lowest one and stops at the first whose Clopper–Pearson upper bound on the miss rate exceeds α. The threshold before it becomes τ.
+
+> [!IMPORTANT]
+> **The assumption.** New messages must resemble the calibration messages. A new disaster can break that, so the evaluation also holds out each disaster in turn (leave-one-event-out) and reports where the limit failed.
 
 <!-- tables:begin headline -->
 - **The limit.** With α = 5%, at most 5% of urgent messages skip the dispatcher's queue, with 95% confidence, as long as new messages resemble the calibration data. On the held-out test split Siaga missed 1.8% [1.3%, 2.5%] of urgent messages and 3.5% [2.1%, 5.5%] of requests for help.
@@ -25,27 +89,71 @@ The assumption: new messages must resemble the calibration messages. A new disas
 _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
 <!-- tables:end headline -->
 
-"Urgent" (P0) means three HumAID classes: `requests_or_urgent_needs`, `injured_or_dead_people` and `missing_or_found_people`. The thresholds use the Clopper–Pearson upper bound on the miss rate, scanned from the lowest threshold up and stopped at the first failure, with δ = 5% split between the two scores. An LLM fills in structured fields for queued messages and may move a borderline message up into the queue. It never moves one out, so when the LLM is wrong, slow or down, the limit still holds and only the reading load changes.
+## ✨ Features
 
-## What is real and what is simulated
-
-| Part | Status |
+| Feature | What it does |
 |---|---|
-| Messages | Real: 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://crisisnlp.qcri.org/humaid_dataset)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Nothing is read live from social media. |
-| Classifier and thresholds | Real, trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
-| Embeddings | Real: `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used; scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
-| Running miss rate in the console | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
-| LLM extraction and promotion | Real on the hosted demo: free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#what-broke-on-the-hosted-instance)). The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields. The tests use a mock provider. |
-| "Simulate LLM down" | A switch in the console that forces the LLM's circuit breaker open, on purpose. |
-| LLM-only baseline (B2), Siaga with LLM promotion | Not run: 50 requests a day cannot cover them before the deadline (`eval/results/baselines_status.json`). |
-| Recorded run | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
-| Load test | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
-| Place names and incidents | Real offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
-| Cost per 1,000 messages | Not measured. The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. |
+| 🎞️ **Replay** | Plays a real disaster in its original order and rhythm, sped up. Hurricane Maria (2017) at 300× is offered first; any other event or speed can be picked in the same form. |
+| 🎚️ **The α dial** | Moves the line between 2%, 5% and 10%. An α change re-gates every unactioned message without touching a receipt. α values the calibration data cannot certify are disabled, with the reason. |
+| **Guarantee panel** | Shows each guarantee's α, δ, τ, calibration counts and upper bound, next to the running miss rate. |
+| **Receipts** | Every decision has a receipt with its scores, thresholds, model and calibration versions and audit draw. A receipt never changes. |
+| **Simulate LLM down** | Forces the LLM's circuit breaker open, on purpose. The badge changes and the guarantee panel still holds. |
+| **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class. |
+| **Try a message** | Type a message of your own and send it to the gate. It is decided out of turn, with a receipt, and the console says whether it passed the line. |
+| **Searchable summary** | Messages below the line fold into a summary with counts per class and a search box. |
+| 🗺️ **Incident map** | Queued messages with a place cluster into incidents on a MapLibre map. Red marks unactioned urgent cards. |
+| **Offline geocoding** | Place names resolve against GeoNames `cities15000`, held in memory. No external API. |
+| **LLM fields** | Queue cards show the LLM's urgency, needs, location and contact, and say when the answer came from the cache. |
+| 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "fallback: recorded run". |
+| **Webhook ingest** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 
-## Evaluation
+## 🎭 What is real and what is simulated
 
-The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATION.md), committed before any model was trained. It fixes the classes, the α grid, δ, the splits, the baselines and the lockbox event, which was drawn with a committed seed and opened once at the end. Baselines run on the same messages: a keyword filter whose word list is in the pre-registration (B1), the classifier with a fixed 0.5 threshold (B3), and Siaga with calibrated thresholds (B4).
+| Part | Status | Details |
+|---|---|---|
+| Messages | **Real** | 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://crisisnlp.qcri.org/humaid_dataset)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Nothing is read live from social media. |
+| Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
+| Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
+| Running miss rate in the console | **From dataset labels** | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
+| LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. The tests use a mock provider. |
+| "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
+| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 requests a day cannot cover them before the deadline (`eval/results/baselines_status.json`). |
+| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
+| Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
+| Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
+| Cost per 1,000 messages | **Not measured** | The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. |
+
+> [!NOTE]
+> **The LLM quota.** The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields.
+
+## 🧪 Evaluation
+
+The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATION.md), committed before any model was trained. It fixes the classes, the α grid, δ, the splits, the baselines and the lockbox event, which was drawn with a committed seed and opened once at the end.
+
+| Setting | In plain words |
+|---|---|
+| In-distribution | Train, calibrate and test on separate splits of the same 18 events. The guarantee covers this setting and no other. |
+| Leave-one-event-out | Each of the 18 events is held out once. The model and thresholds come from the other 17, then run on the held-out event. |
+| Lockbox | `midwestern_us_floods_2019`, tested once with the final model. |
+
+Baselines run on the same messages:
+
+| Baseline | What it is | Status |
+|---|---|---|
+| B1 | A keyword filter whose word list is in the pre-registration | Run |
+| B2 | An LLM alone | Not run: 50 requests a day cannot cover it before the deadline |
+| B3 | The classifier with a fixed 0.5 threshold | Run |
+| B4 | Siaga: the classifier with calibrated thresholds | Run |
+| B4 with LLM promotion | Siaga with the LLM moving borderline messages up | Not run: it needs the LLM, like B2 |
+
+Read together:
+
+- The keyword filter misses more urgent messages than the limit allows, and the fixed 0.5 threshold misses a quarter of them.
+- The calibrated thresholds stay under α and pay for it in reading load, which grows as α shrinks.
+- Two of the 18 held-out disasters went over α = 5%. That is the assumption failing on new data, and it is why the console tracks the running miss rate.
+
+<details>
+<summary><b>All evaluation tables</b>: in-distribution, leave-one-event-out, per held-out event, lockbox</summary>
 
 <!-- tables:begin eval -->
 Missed = share of positives the gate sends to the low-priority summary (false negative rate), with 95% Clopper-Pearson intervals. Read by people = share of all messages sent to the queue. The guarantee covers in-distribution data only; leave-one-event-out shows what happens on a new disaster.
@@ -119,13 +227,15 @@ _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T0
 _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-04T04:43:48Z._
 <!-- tables:end eval -->
 
-Read together: the keyword filter misses more urgent messages than the limit allows and the fixed 0.5 threshold misses a quarter of them; the calibrated thresholds stay under α and pay for it in reading load, which grows as α shrinks. Two of the 18 held-out disasters went over α = 5%. That is the assumption failing on new data, and it is why the console tracks the running miss rate.
+</details>
 
 ### How the numbers get here
 
-The tables above and the claims at the top are written by `cd ml && uv run siaga-eval tables` from `eval/results/*.json` and `loadtest/results/*.json`. `uv run siaga-eval tables --check` (also a test in `ml/tests/test_tables.py`, run by CI) fails when this README differs from what the result files produce. Raw per-event results are in `eval/results/loeo_details.json`.
+- **Generated.** The tables above and the claims at the top are written by `cd ml && uv run siaga-eval tables` from `eval/results/*.json` and `loadtest/results/*.json`.
+- **Checked.** `uv run siaga-eval tables --check` (also a test in `ml/tests/test_tables.py`, run by CI) fails when this README differs from what the result files produce.
+- **Raw.** Per-event results are in `eval/results/loeo_details.json`.
 
-## Scale
+## ⚡ Scale
 
 Load tests with `oha` against `POST /v1/messages` (the webhook ingest), three scenarios: steady load, a 10× spike, and the same spike with the LLM simulated down.
 
@@ -141,9 +251,12 @@ Measured on the build machine, not on the hosted instance: Intel(R) Xeon(R) Proc
 _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `855bce531cc1`._
 <!-- tables:end load -->
 
-"Requests" counts every request `oha` sent; it repeats some message bodies, which the server deduplicates, so "Distinct messages stored" is lower. Every stored message got a decision. During a spike, ingest stays fast because it only stores the message and a job in one transaction; the gate works through the backlog afterwards ("Drain"). No OpenRouter key was set on the build machine, so in the "on" runs the LLM path was enabled but sent no requests. The hosted instance (Render free tier, 0.1 CPU) has not been measured.
+- **Requests and distinct messages.** "Requests" counts every request `oha` sent. It repeats some message bodies, which the server deduplicates, so "Distinct messages stored" is lower. Every stored message got a decision.
+- **Why ingest stays fast in a spike.** Ingest only stores the message and a job in one transaction. The gate works through the backlog afterwards ("Drain").
+- **The LLM in the "on" runs.** No OpenRouter key was set on the build machine, so the LLM path was enabled but sent no requests.
+- **Not measured.** The hosted instance (Render free tier, 0.1 CPU).
 
-## Architecture
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
@@ -172,31 +285,36 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | API, workers, SSE | `backend/crates/server` (axum, tokio, sqlx) | One binary. Jobs use `FOR UPDATE SKIP LOCKED` with leases, so a crashed worker's job is claimed again; receipts are immutable and inserted idempotently. `/healthz`, `/readyz`, Prometheus `/metrics`, JSON logs with a trace id per message. |
 | Gate | `backend/crates/core` | fastembed (ONNX Runtime) on one dedicated thread with micro-batches, logistic regression and softmax, Clopper–Pearson bounds (statrs), audit draw recorded per receipt. |
 | LLM | `backend/crates/llm` | OpenRouter with a JSON schema, one repair attempt, circuit breaker, per-minute, per-run and per-day caps counted in Postgres, answers cached by text hash in memory and in Postgres; the message text is treated as data. |
-| Geocoding | `backend/crates/geo` | GeoNames `cities15000` in memory; no external API. |
+| Geocoding and incidents | `backend/crates/geo` | GeoNames `cities15000` in memory, and incident clustering; no external API. |
+| Contract types | `backend/crates/contract` | Serde types for every schema in `contracts/schemas/`; a test round-trips every fixture. |
 | CLI | `backend/crates/cli` | `siaga-cli embed` (embeddings for training, the same code as the server) and `siaga-cli score` (parity check). |
 | Training and evaluation | `ml/` (Python, uv) | scikit-learn, Clopper–Pearson thresholds, leave-one-event-out, baselines, the README tables. |
+| Protocol and results | `eval/` | The pre-registration and the result files the tables are generated from. |
 | Console and landing | `frontend/` (React, Vite, MapLibre GL) | A static site; the console streams one run over SSE. |
 | Contracts | `contracts/` | JSON Schemas, OpenAPI and AsyncAPI; every committed data file is validated against them in CI. |
+| Load tests | `loadtest/` | The `oha` scenarios, their runner and the committed results. |
+| Local database | `infra/` | Docker Compose for a local Postgres. |
 
-Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres; the landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
+Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres. The landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
-## What broke on the hosted instance
+## 🧰 Tech stack
 
-Three failures appeared only on the hosted instance. Each was reproduced before it was fixed, and each fix has a test.
+| Layer | Stack |
+|---|---|
+| Server | Rust 1.97, axum, tokio, sqlx, Postgres 16 |
+| Gate | fastembed (ONNX Runtime) with `all-MiniLM-L6-v2`, logistic regression, statrs |
+| LLM | Free OpenRouter models, answers against a JSON schema |
+| Training and evaluation | Python 3.12+, uv, scikit-learn, NumPy, SciPy, fastembed |
+| Console and landing | React 19, React Router 8, TypeScript 7, Vite 8, Tailwind CSS 4, MapLibre GL, GSAP, Motion, Lenis |
+| Tests and lints | cargo test, clippy, rustfmt, Vitest 5, Playwright with axe, oxlint, pytest, ruff |
+| Contracts | JSON Schema 2020-12, OpenAPI 3.1, AsyncAPI 3.0 |
+| Map and places | OpenFreeMap tiles (OpenMapTiles schema, OpenStreetMap data), GeoNames `cities15000` |
+| Hosting and CI | GitHub Actions, GHCR, Render, Vercel, Docker |
+| Load test | `oha` 1.17.0 |
 
-| What happened | Cause | Fix |
-|---|---|---|
-| The first live replay spent its 20 LLM calls and no extraction came back usable; the breaker opened four times. | The free models that support structured outputs reason by default. `max_tokens` 512 went to reasoning: HTTP 200, `finish_reason` `length`, empty content. | Requests carry `"reasoning": {"enabled": false}`; the answer is a short JSON object and needs none (`backend/crates/llm`). |
-| After the next deploy the API restarted every few minutes. | At 0.1 CPU the gate fell behind a dense replay and claimed full batches of 64 posts. One ONNX run over 64 long posts needed more than the instance's 512 MB, and the kernel killed the server. On restart the replay sent everything the downtime had skipped at once, so the next batch killed it again. | The embedder runs ONNX on at most 16 texts at a time, whatever the batch size (`backend/crates/core`). A replay tick plays at most 2 s of wall time, so a restarted run continues from where it stopped (`backend/crates/server`). The instance runs one gate worker with batches of 16 (`render.yaml`). |
-| With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind. | A replay may make 20 LLM calls, and the limiter lets 15 start in a minute. Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call. | A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`). |
+## 🎮 Demo walkthrough
 
-The second failure was reproduced in a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it. The third was measured on the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off. Measured again on Dec 6 with the fix deployed, on the same replay: while calls 16 to 19 waited for the next minute, 121 other extractions came out, where before the fix none did. The longest pause between two extractions was 12.6 seconds, in a stretch of the event that has no posts for 82 minutes.
-
-Three weaknesses found while testing the hosted demo were closed the same way, each with a test. The LLM's answers lived only in memory, so every wake-up of the free instance spent the daily quota on posts it had already answered; they are now kept in Postgres. A replay faster than the gate ran ahead of it, so decisions arrived later and later; a replay now waits while more than two gate batches are queued, and plays at the gate's pace. And a message typed into the console stood in the queue behind the replay's posts: on Hurricane Maria at 300×, three typed messages waited 4.0 to 5.1 seconds from arrival to decision. A typed message is now decided out of turn, and six more waited 0.3 to 1.1 seconds on the same replay.
-
-## Demo
-
-Open the live URL in a private window. The landing explains the method with the real evaluation data; **Open live console** offers a replay of Hurricane Maria (2017) at 300×, and any other event or speed can be picked in the same form:
+Open the live URL in a private window. The landing explains the method with the real evaluation data. **Open live console** offers a replay of Hurricane Maria (2017) at 300×, and any other event or speed can be picked in the same form.
 
 1. **Replay.** Messages arrive at their original pace, sped up. Urgent ones fill the queue above the τ line, the rest fold into the summary, and incidents appear on the map.
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
@@ -204,11 +322,20 @@ Open the live URL in a private window. The landing explains the method with the 
 4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Actions are stored next to the gate's receipt, which never changes.
 5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line.
 
-While the server wakes up (about a minute on the free tier), when every replay slot is taken, or when it cannot be reached, **Watch a recorded run** plays the recorded run described above.
+> [!TIP]
+> **Server asleep?** While the server wakes up (about a minute on the free tier), when every replay slot is taken, or when it cannot be reached, **Watch a recorded run** plays the recorded run described above.
 
-## Reproduce
+## 🛠️ Reproduce and develop
 
-Requirements: GNU make, [uv](https://docs.astral.sh/uv/), [rustup](https://rustup.rs/) (the toolchain is pinned in `backend/rust-toolchain.toml`), Postgres 16 (or Docker for `make db`), and [`oha`](https://github.com/hatoo/oha) for the load test.
+**Requirements**
+
+- GNU make and [uv](https://docs.astral.sh/uv/)
+- [rustup](https://rustup.rs/) (the toolchain is pinned in `backend/rust-toolchain.toml`)
+- Node.js 22.22.2 or newer with pnpm 10
+- Postgres 16, or Docker for `make db`
+- [`oha`](https://github.com/hatoo/oha) for the load test
+
+**Reproduce the evaluation**
 
 ```bash
 git clone https://github.com/lidxgoesgiri/siaga.git && cd siaga
@@ -216,7 +343,11 @@ make eval          # downloads HumAID and the embedding model, trains, calibrate
 git diff --stat    # what changed against the committed results
 ```
 
-`make eval` took 73 minutes on a 4-vCPU machine (most of it embedding 76,484 messages on the CPU), with about 220 MB of downloads in `data/raw/` and 400 MB of Python packages. It rewrites the committed result files with a new timestamp and commit; on a clean clone of this repository every number in the tables, the models and the calibration files came out identical, and only those two fields changed. It refuses to run without the pre-registration, and it never opens the lockbox (`uv run siaga-eval lockbox --confirm`, which refuses once `eval/results/lockbox.json` exists).
+- `make eval` took 73 minutes on a 4-vCPU machine (most of it embedding 76,484 messages on the CPU), with about 220 MB of downloads in `data/raw/` and 400 MB of Python packages.
+- It rewrites the committed result files with a new timestamp and commit. On a clean clone of this repository every number in the tables, the models and the calibration files came out identical, and only those two fields changed.
+- It refuses to run without the pre-registration, and it never opens the lockbox (`uv run siaga-eval lockbox --confirm`, which refuses once `eval/results/lockbox.json` exists).
+
+**Reproduce the load test**
 
 ```bash
 cargo install oha --locked --version 1.17.0
@@ -227,11 +358,93 @@ SIAGA_RATE_PER_IP=1000000 make api-release &   # the server on :8080; wait until
 make load                                # three scenarios, about 13 minutes; writes loadtest/results/
 ```
 
-`SIAGA_RATE_PER_IP` lifts the per-client limit (600 requests a minute by default), which would otherwise measure the limiter instead of the pipeline. With `psql` on the path and `DATABASE_URL` set, `make load` also counts the decisions stored, the peak queue and the drain time.
+- `SIAGA_RATE_PER_IP` lifts the per-client limit (600 requests a minute by default), which would otherwise measure the limiter instead of the pipeline.
+- With `psql` on the path and `DATABASE_URL` set, `make load` also counts the decisions stored, the peak queue and the drain time.
 
-More in [`loadtest/README.md`](loadtest/README.md) and [`ml/README.md`](ml/README.md).
+**Run it locally**
 
-## Limits
+```bash
+(cd frontend && pnpm install)             # once
+(cd ml && uv sync)                        # once; cargo fetches the Rust crates on first build
+cp backend/.env.example backend/.env      # once; make api reads it
+make db                                   # Postgres on port 5432
+make api                                  # the API on port 8080
+make web                                  # the frontend dev server, proxying API calls to port 8080
+```
+
+**Every Makefile target**
+
+| Command | What it does |
+|---|---|
+| `make db` | Starts Postgres on port 5432 |
+| `make api` | Runs the API on port 8080 (reads `backend/.env` when it exists) |
+| `make api-release` | The same, optimised: use it for `make load` |
+| `make web` | Runs the frontend dev server, proxying API calls to port 8080 |
+| `make test` | Rust, frontend and Python tests |
+| `make lint` | rustfmt, clippy, oxlint, `tsc` and ruff |
+| `make contracts` | Checks every data file against its schema, the fixtures against their generator, and both type sets against the schemas |
+| `make eval` | The evaluation, from download to tables |
+| `make load` | The three load test scenarios; needs a running server, `oha` and `SIAGA_INGEST_TOKEN` |
+| `make image` | Builds the API image as CI does (needs Docker) |
+| `make smoke` | Playwright smoke test of a deployment: `SIAGA_WEB_URL=... SIAGA_API_URL=... make smoke` |
+| `make parity` | Rust scores against the Python golden files in `data/parity/` |
+| `make tau` | Thresholds recomputed from the committed calibration scores equal `data/calibration/` |
+| `make ops` | Tests of `loadtest/` and `scripts/` |
+
+Each folder's README has its own commands: [`backend/`](backend/README.md), [`backend/crates/server/`](backend/crates/server/README.md), [`frontend/`](frontend/README.md), [`ml/`](ml/README.md), [`loadtest/`](loadtest/README.md) and [`contracts/`](contracts/README.md).
+
+## 🔁 CI/CD
+
+Ten GitHub Actions workflows. "Changes" means a pull request or a push to `main` that touches those paths.
+
+| Workflow | Runs on | What it checks |
+|---|---|---|
+| `backend` | Changes to `backend/` or `contracts/` | rustfmt, clippy with warnings as errors, the workspace tests against Postgres 16, a test of the real embedding model, and that the committed sqlx query data matches the queries and the migrations |
+| `frontend` | Changes to `frontend/` or `contracts/` | Contract types against the schemas, oxlint, `tsc`, unit tests, and the production build, which fails if fixture data would ship. Playwright runs the console end to end at 375, 768 and 1440 px, each with and without reduced motion, with axe |
+| `ml` | Changes to `ml/`, the data and result folders, or this README | ruff, pytest (with the README tables check and the contract check of every committed data file), and every τ recomputed from the calibration scores |
+| `contracts` | Every pull request and push to `main` | Every data file against its schema in production mode, the fixtures against their generator, an OpenAPI lint and an AsyncAPI validation |
+| `regression` | Every pull request and push to `main` | Rust scores match Python's on the golden message set (tolerance 1e-5), and τ recomputed from the committed calibration scores equals `data/calibration/` |
+| `lighthouse` | Changes to `frontend/` or the data it shows; by hand | Lighthouse CI on the production build of the landing, median of 3 runs: performance ≥ 0.8 on mobile and ≥ 0.9 on desktop, accessibility ≥ 0.95, CLS ≤ 0.1, and on mobile LCP ≤ 2.5 s and TBT ≤ 200 ms |
+| `ops` | Changes to `.github/`, `scripts/`, `loadtest/`, `render.yaml`, `Makefile` or `contracts/schemas/` | actionlint, shellcheck, ruff, a parse of `render.yaml`, and the tests of `loadtest/` and `scripts/` |
+| `image` | Changes to `backend/` or `data/`; by hand | Builds the API image, starts it against Postgres 16 and checks `/healthz`. On `main` it pushes the image to GHCR and calls the Render deploy hook with that exact digest |
+| `smoke` | After `image` succeeds on `main`; every 6 hours; by hand | Playwright in a fresh browser context against the live deployment: `/healthz`, the landing without console errors, `/console` opening directly |
+| `uptime` | A 5-minute schedule, Dec 6 to 13 (WIB); by hand | Pings `/healthz` and the landing. GitHub starts scheduled runs far less often, so each run is one sample of the uptime |
+
+Vercel rebuilds the site on pushes to `main` that touch `frontend/`, `data/`, `eval/`, `loadtest/results/`, `contracts/schemas/` or `vercel.json`. The full pipeline is in [`.github/DEPLOY.md`](.github/DEPLOY.md).
+
+## 🩹 What broke on the hosted instance
+
+Three failures appeared only on the hosted instance. Each was reproduced before it was fixed, and each fix has a test.
+
+### 1. The LLM answered with nothing
+
+- **What happened.** The first live replay spent its 20 LLM calls and no extraction came back usable; the breaker opened four times.
+- **Cause.** The free models that support structured outputs reason by default. `max_tokens` 512 went to reasoning: HTTP 200, `finish_reason` `length`, empty content.
+- **Fix.** Requests carry `"reasoning": {"enabled": false}`; the answer is a short JSON object and needs none (`backend/crates/llm`).
+
+### 2. The API restarted every few minutes
+
+- **What happened.** After the next deploy the API restarted every few minutes.
+- **Cause.** At 0.1 CPU the gate fell behind a dense replay and claimed full batches of 64 posts. One ONNX run over 64 long posts needed more than the instance's 512 MB, and the kernel killed the server. On restart the replay sent everything the downtime had skipped at once, so the next batch killed it again.
+- **Fix.** The embedder runs ONNX on at most 16 texts at a time, whatever the batch size (`backend/crates/core`). A replay tick plays at most 2 s of wall time, so a restarted run continues from where it stopped (`backend/crates/server`). The instance runs one gate worker with batches of 16 (`render.yaml`).
+- **Reproduced.** In a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it.
+
+### 3. Extractions stalled for 51 seconds
+
+- **What happened.** With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind.
+- **Cause.** A replay may make 20 LLM calls, and the limiter lets 15 start in a minute. Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
+- **Fix.** A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`).
+- **Measured.** On the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off. Measured again on Dec 6 with the fix deployed, on the same replay: while calls 16 to 19 waited for the next minute, 121 other extractions came out, where before the fix none did. The longest pause between two extractions was 12.6 seconds, in a stretch of the event that has no posts for 82 minutes.
+
+### Three weaknesses, closed the same way
+
+Found while testing the hosted demo. Each fix has a test.
+
+- **LLM answers lived only in memory.** Every wake-up of the free instance spent the daily quota on posts it had already answered. They are now kept in Postgres.
+- **A replay faster than the gate ran ahead of it.** Decisions arrived later and later. A replay now waits while more than two gate batches are queued, and plays at the gate's pace.
+- **A typed message stood in the queue behind the replay's posts.** On Hurricane Maria at 300×, three typed messages waited 4.0 to 5.1 seconds from arrival to decision. A typed message is now decided out of turn, and six more waited 0.3 to 1.1 seconds on the same replay.
+
+## ⚠️ Limits
 
 - **The guarantee needs similar data.** It holds for messages exchangeable with the calibration set. On new disasters it held for most events but not all (see the per-event table in `eval/results/README_TABLES.md`).
 - **English only.** HumAID is English. Indonesian messages are processed but their accuracy is not evaluated.
@@ -241,35 +454,33 @@ More in [`loadtest/README.md`](loadtest/README.md) and [`ml/README.md`](ml/READM
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
 - **Free hosting.** The hosted API runs on a free instance that sleeps when idle and has 0.1 CPU; the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
 
-## Repository layout
+## 📁 Repository layout
 
-| Folder | Contents |
-|---|---|
-| `backend/` | Rust workspace: API server with SSE, core logic (embedding, classifier, certified gate), LLM and geocoding crates, CLI |
-| `frontend/` | React single-page app: the landing page and the operations console |
-| `ml/` | Python: training, calibration and evaluation |
-| `contracts/` | JSON Schemas, OpenAPI and AsyncAPI specs, fixtures and the data-file validator |
-| `data/`, `eval/`, `loadtest/` | Committed result files; each one validates against `contracts/schema-map.json` |
-| `infra/` | Docker Compose for a local Postgres |
-| `scripts/` | Repository scripts: CI checks, the live smoke test, the uptime check and the run recorder |
+```text
+siaga/
+├── backend/       Rust workspace: API server with SSE, core logic (embedding, classifier, certified gate), LLM and geocoding crates, CLI
+├── frontend/      React single-page app: the landing page and the operations console
+├── ml/            Python: training, calibration and evaluation
+├── eval/          The pre-registration and the committed evaluation results
+├── loadtest/      Load test scenarios, their runner and the committed results
+├── contracts/     JSON Schemas, OpenAPI and AsyncAPI specs, fixtures and the data-file validator
+├── data/          Committed models, calibration, replay corpora, parity scores and event statistics
+├── infra/         Docker Compose for a local Postgres
+├── scripts/       Repository scripts: CI checks, the live smoke test, the uptime check and the run recorder
+├── .github/       Workflows, Lighthouse CI settings and DEPLOY.md
+├── DESIGN.md      Design tokens and rules for both screens
+├── CREDITS.md     Data, models, fonts, components and the licence of every dependency
+├── Makefile       The commands above
+├── render.yaml    Render Blueprint for the API
+└── vercel.json    Vercel settings for the static site
+```
 
-Design tokens and rules for both screens are in [DESIGN.md](DESIGN.md).
+The committed result files in `data/`, `eval/` and `loadtest/` each validate against `contracts/schema-map.json`. Design tokens and rules for both screens are in [DESIGN.md](DESIGN.md).
 
-## Development
+## 🙏 Credits and licence
 
-Requirements: [rustup](https://rustup.rs/), Node.js 22.22.2 or newer with pnpm 10, [uv](https://docs.astral.sh/uv/), Docker (or a local Postgres 16) and GNU make.
+- **Code.** [MIT License](LICENSE).
+- **Data.** The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
+- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; GSAP and Lenis.
 
-| Command | What it does |
-|---|---|
-| `make db` | Starts Postgres on port 5432 |
-| `make api` | Runs the API on port 8080 (reads `backend/.env` when it exists) |
-| `make web` | Runs the frontend dev server, proxying API calls to port 8080 |
-| `make test` | Rust, frontend and Python tests |
-| `make lint` | rustfmt, clippy, oxlint, `tsc` and ruff |
-| `make contracts` | Checks every data file against its schema and both type sets against the schemas |
-
-Install dependencies once with `pnpm install` in `frontend/` and `uv sync` in `ml/`; cargo fetches the Rust crates on first build. Each folder's README has its own commands.
-
-## Credits and licence
-
-The code is under the [MIT License](LICENSE). The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only. Data, models, fonts and libraries are listed in [CREDITS.md](CREDITS.md).
+Every source, licence and dependency is listed in [CREDITS.md](CREDITS.md).
