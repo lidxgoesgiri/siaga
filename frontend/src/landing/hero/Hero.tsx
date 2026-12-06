@@ -40,11 +40,7 @@ export function Hero({ state }: { state: HeroState }) {
               >
                 Watch the demo video
               </a>
-            ) : (
-              <span className="inline-flex h-12 items-center px-1 text-sm text-ink-dim">
-                Demo video: published with the submission
-              </span>
-            )}
+            ) : null}
           </div>
           <HealthPill />
         </div>
