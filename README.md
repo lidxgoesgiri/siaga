@@ -231,7 +231,7 @@ _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-0
 
 ### How the numbers get here
 
-- **Generated.** The tables above and the claims at the top are written by `cd ml && uv run siaga-eval tables` from `eval/results/*.json` and `loadtest/results/*.json`.
+- **Generated.** `cd ml && uv run siaga-eval tables` writes three blocks of this page from `eval/results/*.json` and `loadtest/results/*.json`: the headline numbers under [The guarantee, in plain words](#-the-guarantee-in-plain-words), the evaluation tables above and the load table under [Scale](#-scale).
 - **Checked.** `uv run siaga-eval tables --check` (also a test in `ml/tests/test_tables.py`, run by CI) fails when this README differs from what the result files produce.
 - **Raw.** Per-event results are in `eval/results/loeo_details.json`.
 
