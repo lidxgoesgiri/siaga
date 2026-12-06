@@ -1,15 +1,17 @@
 name: uptime
 
-# Pings the live API's /healthz and the landing from Dec 6 00:00 to Dec 13 23:59 WIB (UTC+7), the
-# judging window. Each run records both checks in its summary and a JSON line artifact, and fails
+# Pings the live API's /healthz and the landing from Dec 6, 2026 00:00 to Jan 9, 2027 23:59 WIB
+# (UTC+7): to the end of the hackathon's judging (Jan 1 to 8) and the day the winners are
+# announced. Each run records both checks in its summary and a JSON line artifact, and fails
 # when either is down. The schedule asks for every 5 minutes, but GitHub starts scheduled runs late
 # and drops some (two runs in 17 hours on Dec 5), so the run list samples the uptime; an external
 # monitor does the 5-minute pings (.github/DEPLOY.md).
 # URLs: repository variables SIAGA_API_URL and SIAGA_WEB_URL.
 on:
   schedule:
-    # Every 5 minutes on Dec 5 to 13 (UTC); the window check below trims it to the WIB dates.
-    - cron: "*/5 * 5-13 12 *"
+    # Every 5 minutes from Dec 5 to Jan 9 (UTC); the window check below trims it to the WIB dates.
+    - cron: "*/5 * 5-31 12 *"
+    - cron: "*/5 * 1-9 1 *"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +33,7 @@ jobs:
         with:
           sparse-checkout: scripts
       - name: Ping
-        run: scripts/uptime-check.sh --window "2026-12-06T00:00:00+07:00" "2026-12-14T00:00:00+07:00" | tee uptime.jsonl
+        run: scripts/uptime-check.sh --window "2026-12-06T00:00:00+07:00" "2027-01-10T00:00:00+07:00" | tee uptime.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

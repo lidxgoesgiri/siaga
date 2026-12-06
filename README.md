@@ -117,7 +117,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Running miss rate in the console | **From dataset labels** | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
 | LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. The tests use a mock provider. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
-| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 requests a day cannot cover them before the deadline (`eval/results/baselines_status.json`). |
+| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 requests a day could not cover them in the sprint week, Dec 1 to 7 (`eval/results/baselines_status.json`). |
 | Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
@@ -141,7 +141,7 @@ Baselines run on the same messages:
 | Baseline | What it is | Status |
 |---|---|---|
 | B1 | A keyword filter whose word list is in the pre-registration | Run |
-| B2 | An LLM alone | Not run: 50 requests a day cannot cover it before the deadline |
+| B2 | An LLM alone | Not run: 50 requests a day could not cover it in the sprint week, Dec 1 to 7 |
 | B3 | The classifier with a fixed 0.5 threshold | Run |
 | B4 | Siaga: the classifier with calibrated thresholds | Run |
 | B4 with LLM promotion | Siaga with the LLM moving borderline messages up | Not run: it needs the LLM, like B2 |
@@ -408,7 +408,7 @@ Ten GitHub Actions workflows. "Changes" means a pull request or a push to `main`
 | `ops` | Changes to `.github/`, `scripts/`, `loadtest/`, `render.yaml`, `Makefile` or `contracts/schemas/` | actionlint, shellcheck, ruff, a parse of `render.yaml`, and the tests of `loadtest/` and `scripts/` |
 | `image` | Changes to `backend/` or `data/`; by hand | Builds the API image, starts it against Postgres 16 and checks `/healthz`. On `main` it pushes the image to GHCR and calls the Render deploy hook with that exact digest |
 | `smoke` | After `image` succeeds on `main`; every 6 hours; by hand | Playwright in a fresh browser context against the live deployment: `/healthz`, the landing without console errors, `/console` opening directly |
-| `uptime` | A 5-minute schedule, Dec 6 to 13 (WIB); by hand | Pings `/healthz` and the landing. GitHub starts scheduled runs far less often, so each run is one sample of the uptime |
+| `uptime` | A 5-minute schedule, Dec 6 to Jan 9 (WIB); by hand | Pings `/healthz` and the landing. GitHub starts scheduled runs far less often, so each run is one sample of the uptime |
 
 Vercel rebuilds the site on pushes to `main` that touch `frontend/`, `data/`, `eval/`, `loadtest/results/`, `contracts/schemas/` or `vercel.json`. The full pipeline is in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
