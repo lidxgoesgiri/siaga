@@ -41,3 +41,6 @@ frontend/lighthouse/ci/
 docs/
 scripts/submission-check.sh
 scripts/worktrees.sh
+
+# Demo video project (Remotion): renders, node_modules and the TTS venv stay on this machine
+video/

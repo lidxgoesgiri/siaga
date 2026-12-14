@@ -1,6 +1,6 @@
 # Credits
 
-Siaga was built from December 1 to 7, 2026, during the Zyrelyx Global AI Hackathon. The code, prompts and evaluation in this repository were written in that week. It uses the third-party data, models, services, fonts, components and software below.
+Siaga was built during the build window of the Zyrelyx Global AI Hackathon, December 1 to 31, 2026. The code, prompts and evaluation in this repository were written in that window. It uses the third-party data, models, services, fonts, components and software below.
 
 ## Data
 

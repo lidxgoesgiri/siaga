@@ -32,7 +32,7 @@ _The console on the hosted demo, about fifty seconds into a replay of Hurricane 
 - **Why it is different.** The limit is a statistical guarantee: with 95% confidence, at most α of urgent messages skip the queue, as long as new messages resemble the calibration data. An LLM adds detail and may move a message up, but it never moves one out.
 - **How to check it.** The protocol was pre-registered, the tables on this page are generated from committed result files, and the demo replays real posts through a model trained without that disaster.
 
-Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 1–7, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
+Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/) in its build window, December 1–31, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
 
 ## 🚨 The problem
 
