@@ -14,10 +14,14 @@ use crate::run;
 use crate::state::SharedState;
 use crate::view;
 
-/// Sends `guarantee.updated` at most 4 times a second per run, when decisions changed, and
+/// What the guarantee panel is computed from: decisions, promotions, actions and labels. A change
+/// in any of them changes the panel, also after the replay has decided its last message.
+type Inputs = (i64, i64, i64, i64);
+
+/// Sends `guarantee.updated` at most 4 times a second per run, when its inputs changed, and
 /// `llm.state` when the extractor's state for a run changed.
 pub async fn tickers(state: SharedState) {
-    let mut last_decided: HashMap<Uuid, i64> = HashMap::new();
+    let mut last_decided: HashMap<Uuid, Inputs> = HashMap::new();
     let mut last_llm: HashMap<Uuid, LlmState> = HashMap::new();
     let mut interval = tokio::time::interval(Duration::from_millis(250));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -34,12 +38,16 @@ pub async fn tickers(state: SharedState) {
 
 async fn guarantee_tick(
     state: &SharedState,
-    last_decided: &mut HashMap<Uuid, i64>,
+    last_decided: &mut HashMap<Uuid, Inputs>,
     last_llm: &mut HashMap<Uuid, LlmState>,
 ) -> Result<(), AppError> {
     // Runs that are live, or stopped less than a minute ago (their last decisions still land).
     let runs = sqlx::query!(
-        r#"SELECT r.id, (SELECT count(*) FROM decisions d WHERE d.run_id = r.id) AS "decided!"
+        r#"SELECT r.id,
+                  (SELECT count(*) FROM decisions d WHERE d.run_id = r.id) AS "decided!",
+                  (SELECT count(*) FROM extractions e WHERE e.run_id = r.id AND e.promoted) AS "promoted!",
+                  (SELECT count(*) FROM actions a WHERE a.run_id = r.id) AS "actions!",
+                  (SELECT count(*) FROM audit_labels l WHERE l.run_id = r.id) AS "labels!"
              FROM runs r
             WHERE r.expires_at > now()
               AND (r.status <> 'stopped' OR r.stopped_at > now() - interval '1 minute')"#
@@ -51,13 +59,14 @@ async fn guarantee_tick(
     last_llm.retain(|id, _| live.contains(id));
     for r in runs {
         let mut events = Vec::new();
-        if last_decided.get(&r.id) != Some(&r.decided) {
+        let inputs = (r.decided, r.promoted, r.actions, r.labels);
+        if last_decided.get(&r.id) != Some(&inputs) {
             let mut conn = state.pool.acquire().await?;
             let run = run::load(&mut *conn, r.id, false).await?;
             events.push(SseEvent::GuaranteeUpdated(
                 view::guarantee(state, &mut conn, &run).await?,
             ));
-            last_decided.insert(r.id, r.decided);
+            last_decided.insert(r.id, inputs);
         }
         let llm = state.extractor.state(r.id);
         match last_llm.get(&r.id) {
@@ -97,10 +106,40 @@ pub async fn housekeeping(state: SharedState) {
             if let Err(error) = expire(&state).await {
                 tracing::warn!(%error, "run expiry failed");
             }
+            if let Err(error) = drop_idle_clusterers(&state).await {
+                tracing::warn!(%error, "cannot drop the clusterers of stopped runs");
+            }
             state.hub.prune();
         }
         n += 1;
     }
+}
+
+/// Frees the clustering state of runs stopped more than two minutes ago (their last cluster jobs
+/// are done by then) instead of keeping it until the run expires a day later.
+pub async fn drop_idle_clusterers(state: &SharedState) -> sqlx::Result<usize> {
+    let Some(geo) = &state.geo else {
+        return Ok(0);
+    };
+    let held: Vec<Uuid> = {
+        let c = geo.clusterers.lock().unwrap_or_else(|p| p.into_inner());
+        c.keys().copied().collect()
+    };
+    if held.is_empty() {
+        return Ok(0);
+    }
+    let idle = sqlx::query_scalar!(
+        "SELECT id FROM runs
+          WHERE id = ANY($1) AND status = 'stopped' AND stopped_at < now() - interval '2 minutes'",
+        &held
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let mut c = geo.clusterers.lock().unwrap_or_else(|p| p.into_inner());
+    for id in &idle {
+        c.remove(id);
+    }
+    Ok(idle.len())
 }
 
 async fn sample_depth(state: &SharedState) -> sqlx::Result<()> {

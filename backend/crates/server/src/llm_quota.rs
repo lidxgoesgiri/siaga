@@ -17,6 +17,24 @@ impl PgQuotaLedger {
         Self { pool }
     }
 
+    /// Requests counted on `day` and by each live run, for the extractor's in-memory mirror
+    /// right after a restart.
+    pub async fn counts(&self, day: NaiveDate) -> sqlx::Result<(u64, Vec<(Uuid, u64)>)> {
+        let day_used = sqlx::query_scalar!("SELECT used FROM llm_daily WHERE day = $1", day)
+            .fetch_optional(&self.pool)
+            .await?
+            .unwrap_or(0);
+        let runs = sqlx::query!("SELECT id, llm_used FROM runs WHERE expires_at > now() AND llm_used > 0")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok((
+            u64::try_from(day_used).unwrap_or(0),
+            runs.into_iter()
+                .map(|r| (r.id, u64::try_from(r.llm_used).unwrap_or(0)))
+                .collect(),
+        ))
+    }
+
     /// One transaction: the run row's lock serialises the run's requests, and the day row's
     /// conditional upsert serialises the day's. A refusal rolls back, so nothing is counted.
     pub async fn try_take(

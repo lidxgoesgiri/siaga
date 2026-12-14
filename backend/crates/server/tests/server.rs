@@ -1413,3 +1413,218 @@ async fn a_waiting_llm_call_does_not_hold_up_the_extractions_behind_it() {
     while workers.join_next().await.is_some() {}
     assert_eq!(count(&app.state, EXTRACTED, run).await, 12);
 }
+
+/// Remembers whether each extraction was allowed to call the LLM.
+#[derive(Debug, Default)]
+struct RecordsMayCall {
+    off: OffExtractor,
+    seen: std::sync::Mutex<Vec<bool>>,
+}
+
+#[async_trait]
+impl Extractor for RecordsMayCall {
+    async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome {
+        self.seen.lock().unwrap().push(request.may_call);
+        self.off.extract(request).await
+    }
+
+    fn state(&self, run_id: Uuid) -> LlmState {
+        self.off.state(run_id)
+    }
+
+    fn set_mode(&self, run_id: Uuid, mode: LlmMode) -> LlmState {
+        self.off.set_mode(run_id, mode)
+    }
+}
+
+/// Extraction jobs of the run, run to completion by one worker.
+async fn extract_all(app: &common::TestApp, run: Uuid) {
+    let mut one_worker = only_gate(0);
+    one_worker.extract = 1;
+    let mut workers = spawn_workers(&app.state, one_worker);
+    assert!(
+        eventually(10, || async {
+            count(
+                &app.state,
+                "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'extract'",
+                run,
+            )
+            .await
+                == 0
+        })
+        .await
+    );
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
+}
+
+#[tokio::test]
+async fn a_stopped_run_asks_the_extractor_for_cached_answers_only() {
+    let extractor = Arc::new(RecordsMayCall::default());
+    let app = app!(Options {
+        extractor: extractor.clone(),
+        ..Options::default()
+    });
+    let run = decided_run(&app, 40).await;
+    let stop = send(
+        app.router(),
+        json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({})),
+    )
+    .await;
+    assert_eq!(stop.status, StatusCode::OK, "{}", stop.body);
+    extract_all(&app, run).await;
+    let seen = extractor.seen.lock().unwrap().clone();
+    assert!(!seen.is_empty(), "the queue cards were extracted");
+    assert!(seen.iter().all(|may_call| !may_call), "{seen:?}");
+}
+
+#[tokio::test]
+async fn a_phone_number_never_reaches_the_database() {
+    let app = app!();
+    let run = new_run(&app, true).await;
+    let reply = send(
+        app.router(),
+        ingest_request(&ingest_body(
+            run,
+            &["Trapped, call 0812-3456-7890, we are at 18.4655 -66.1057"],
+        )),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
+    let stored: Vec<String> = sqlx::query_scalar("SELECT text_masked FROM messages WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, ["Trapped, call [phone], we are at 18.4655 -66.1057"]);
+    let raw_columns = count(
+        &app.state,
+        "SELECT count(*) FROM information_schema.columns
+          WHERE table_name = 'messages' AND column_name = 'text' AND $1::uuid IS NOT NULL",
+        run,
+    )
+    .await;
+    assert_eq!(raw_columns, 0);
+    // The same words again are still a duplicate: the hash covers the text as received.
+    let again = send(
+        app.router(),
+        ingest_request(&ingest_body(
+            run,
+            &["Trapped, call 0812-3456-7890, we are at 18.4655 -66.1057"],
+        )),
+    )
+    .await;
+    assert_eq!(again.body["duplicates"], 1, "{}", again.body);
+}
+
+#[tokio::test]
+async fn lowering_alpha_queues_the_extraction_of_cards_that_moved_up() {
+    let app = app!();
+    let created = common::create_run(
+        &app,
+        serde_json::json!({ "event": common::event_id(), "alpha": 0.1, "start_paused": true }),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
+    let texts: Vec<String> = (0..120)
+        .map(|i| format!("update {i} from the river bank"))
+        .collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let reply = send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED);
+    loop {
+        let batch = siaga_server::jobs::claim(
+            &app.state.pool,
+            siaga_server::jobs::JobKind::Gate,
+            500,
+            Duration::from_secs(30),
+            "test",
+        )
+        .await
+        .unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        gate_worker::process(&app.state, &batch).await.unwrap();
+    }
+    let put = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.05 }),
+        ),
+    )
+    .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let queue: QueueSnapshot = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/queue")))
+            .await
+            .body,
+    )
+    .unwrap();
+    let cards: Vec<Uuid> = queue.cards.iter().map(|c| c.id).collect();
+    assert!(!cards.is_empty());
+    // Every card in the queue at the new alpha is extracted or about to be.
+    let waiting: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM jobs WHERE kind = 'extract' AND purpose = 'queue' AND message_id = ANY($1)",
+    )
+    .bind(&cards)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(waiting, cards.len() as i64);
+    // The change, the snapshot and the guarantee went out together: one audit entry, the newest
+    // snapshot right before the newest guarantee.
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT kind FROM run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 2")
+            .bind(run)
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(kinds, ["guarantee.updated", "queue.snapshot"]);
+}
+
+#[tokio::test]
+async fn with_no_certified_threshold_nothing_is_below_the_line() {
+    let catalog = common::catalog(1000.0, |c| {
+        for e in &mut c.entries {
+            if e.alpha == siaga_contract::Alpha::Two {
+                e.certifiable = false;
+                e.tau = None;
+                e.k = None;
+                e.ucb = None;
+                e.reason = Some("too few calibration positives".into());
+            }
+        }
+    });
+    let app = app!(Options {
+        catalog,
+        ..Options::default()
+    });
+    let run = decided_run(&app, 30).await;
+    // The API refuses such an alpha; a calibration replaced under a live run is how a run gets
+    // there. Then every message goes to a human, and the summary must agree with the queue.
+    sqlx::query("UPDATE runs SET alpha = 0.02 WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let page: SummaryPage = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/summary")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(page.total, 0);
+    assert!(page.items.is_empty());
+    let queue: QueueSnapshot = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/queue")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(queue.cards.len(), 30);
+    assert_eq!(queue.summary.total, 0);
+}

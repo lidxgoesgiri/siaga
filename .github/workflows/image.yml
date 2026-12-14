@@ -73,6 +73,7 @@ jobs:
         run: |
           docker run -d --name api --network host \
             -e PORT=8080 \
+            -e SIAGA_ENV=production \
             -e DATABASE_URL=postgres://siaga:siaga@localhost:5432/siaga \
             -e SIAGA_INGEST_TOKEN=ci-only-token \
             -e SIAGA_ALLOWED_ORIGIN=http://localhost:4173 \

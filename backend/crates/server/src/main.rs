@@ -9,6 +9,7 @@ use siaga_server::catalog::{Catalog, GateFactory};
 use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{AppState, Config, MIGRATOR, Parts, Workers, router, spawn_workers};
 use sqlx::postgres::PgPoolOptions;
+use tokio_util::sync::CancellationToken;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -70,6 +71,8 @@ async fn serve() -> Result<(), String> {
                 .map_err(|e| format!("embedder: {e}"))?,
         )
     };
+    // Ends the extractor's waits for rate-limit slots when the server stops.
+    let llm_shutdown = CancellationToken::new();
     let extractor: Arc<dyn Extractor> = if config.dev_doubles {
         Arc::new(OffExtractor::new())
     } else {
@@ -83,10 +86,20 @@ async fn serve() -> Result<(), String> {
         }
         // Daily and per-run counts in Postgres, so a restart cannot hand the quota out again.
         let ledger = Arc::new(siaga_server::llm_quota::PgQuotaLedger::new(pool.clone()));
+        // The state a run sees right after a restart starts from the ledger, not a fresh quota.
+        let (day_used, runs_used) = ledger
+            .counts(chrono::Utc::now().date_naive())
+            .await
+            .map_err(|e| format!("llm counts: {e}"))?;
         // Answers there too, so a restart does not spend the quota on texts already answered.
         let answers = Arc::new(siaga_server::llm_answers::PgAnswerStore::new(pool.clone()));
-        let extractor = siaga_llm::OpenRouterExtractor::new(llm).with_ledger(ledger);
-        Arc::new(extractor.with_store(answers))
+        let extractor = siaga_llm::OpenRouterExtractor::new(llm)
+            .with_ledger(ledger)
+            .with_store(answers)
+            .with_shutdown(llm_shutdown.clone());
+        extractor.restore_counts(day_used, &runs_used);
+        tracing::info!(day_used, runs = runs_used.len(), "LLM counts restored");
+        Arc::new(extractor)
     };
     let geo = match &config.geonames_path {
         Some(path) => {
@@ -129,6 +142,11 @@ async fn serve() -> Result<(), String> {
     tracing::info!(port, commit = state.config.commit.as_deref(), "listening");
 
     let mut tasks = spawn_workers(&state, workers);
+    let stopping = state.shutdown.clone();
+    tokio::spawn(async move {
+        stopping.cancelled().await;
+        llm_shutdown.cancel();
+    });
     let shutdown = state.shutdown.clone();
     let app = router(state.clone()).into_make_service_with_connect_info::<SocketAddr>();
     let served = axum::serve(listener, app)

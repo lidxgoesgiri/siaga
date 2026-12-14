@@ -92,8 +92,9 @@ paths:
       summary: Prometheus metrics
       description: |
         Prometheus text exposition: ingest throughput, job-queue depth, per-stage latency, breaker
-        state, LLM calls and their cost. Contains no message text and no secrets.
-      security: []
+        state, LLM calls and their cost. Contains no message text and no secrets. When the server
+        has SIAGA_METRICS_TOKEN, the request must carry it as a bearer token.
+      security: [{}, { metricsToken: [] }]
       responses:
         '200':
           description: Metrics in the Prometheus text format.
@@ -102,6 +103,7 @@ paths:
           content:
             text/plain; version=0.0.4:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /v1/events:
     get:
@@ -592,6 +594,12 @@ paths:
 
 components:
   securitySchemes:
+    metricsToken:
+      type: http
+      scheme: bearer
+      description: |
+        Optional token from the SIAGA_METRICS_TOKEN environment variable, compared in constant
+        time. Without it the metrics are public.
     ingestToken:
       type: http
       scheme: bearer

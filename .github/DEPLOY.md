@@ -86,6 +86,15 @@ adds `SIAGA_ALLOWED_ORIGIN`, `SIAGA_TRUSTED_PROXIES=1` and `SIAGA_ENV=production
 fixture data). Every other setting, with its default, is in `backend/crates/server/README.md` and
 `backend/.env.example`.
 
+## Data retention
+
+| Data | Kept |
+| --- | --- |
+| A run and everything in it (messages, receipts, extractions, incidents, actions, labels, events) | 24 hours after the run was created (`SIAGA_RUN_TTL_S`), then deleted with the run |
+| LLM answers (`llm_answers`, keyed by the hash of the masked text) | 30 days, deleted by the housekeeping task |
+| Daily LLM counts (`llm_daily`) | One row per day |
+| `audit_log` | Not deleted: it is append-only by design (a trigger refuses updates and deletes) and holds no message text, only operator and guardrail changes, about 200 bytes each. A free Postgres of 0.5 GB holds over a million entries. To archive, export rows older than the window you need with `COPY` and drop the trigger in a maintenance session |
+
 ## Local equivalents
 
 | Command | What it does |

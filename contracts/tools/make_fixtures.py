@@ -1088,6 +1088,36 @@ def file_phone_cases() -> dict[str, Any]:
             "Digits joined to letters are part of a code.",
         ),
         ("Already masked: [phone]", "Already masked: [phone]", "Masking is idempotent."),
+        (
+            "SOS at 18.4655 -66.1057, roof collapsed",
+            "SOS at 18.4655 -66.1057, roof collapsed",
+            "Decimal coordinates are a place, not a phone number.",
+        ),
+        (
+            "Pin: -6.2088 106.8456 near the river",
+            "Pin: -6.2088 106.8456 near the river",
+            "A negative latitude and a three-digit longitude are coordinates too.",
+        ),
+        (
+            "Stranded at (29.7604 -95.3698)",
+            "Stranded at (29.7604 -95.3698)",
+            "Coordinates in parentheses stay.",
+        ),
+        (
+            "Call 713.555.0188 or go to 29.7604 -95.3698",
+            "Call [phone] or go to 29.7604 -95.3698",
+            "A number with dots between digit groups is still a phone number; the coordinates after it stay.",
+        ),
+        (
+            "Water at 18.465 -66.105 now",
+            "Water at [phone] now",
+            "Coordinates need at least 4 decimals; with fewer the run is masked, which is safer than leaking a number.",
+        ),
+        (
+            "Ref 812.34567 12.34567",
+            "Ref [phone]",
+            "A whole part above 180 is not a coordinate.",
+        ),
     ]
     for given, want, _ in cases:
         assert mask_phones(given) == want, (given, mask_phones(given), want)
@@ -1104,7 +1134,7 @@ def mask_phones(text: str) -> str:
         before = text[m.start() - 1] if m.start() > 0 else ""
         after = text[m.end()] if m.end() < len(text) else ""
         digits = sum(ch.isdigit() for ch in m.group())
-        if digits >= 9 and not _wordish(before) and not _wordish(after):
+        if digits >= 9 and not _wordish(before) and not _wordish(after) and not _is_coordinates(m.group()):
             out.append(text[last : m.start()])
             out.append("[phone]")
             last = m.end()
@@ -1114,6 +1144,11 @@ def mask_phones(text: str) -> str:
 
 def _wordish(ch: str) -> bool:
     return ch != "" and (ch.isascii() and (ch.isalnum() or ch == "_"))
+
+
+def _is_coordinates(candidate: str) -> bool:
+    parts = [p for p in re.split(r"[ ()\-]", candidate) if p]
+    return bool(parts) and all(re.fullmatch(r"[0-9]{1,3}\.[0-9]{4,}", p) and int(p.split(".")[0]) <= 180 for p in parts)
 
 
 # ------------------------------------------------------------------- leave-one-event-out

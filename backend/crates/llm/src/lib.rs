@@ -17,7 +17,7 @@ pub mod limits;
 pub mod schema;
 pub mod store;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -30,6 +30,7 @@ use siaga_contract::{
 };
 use siaga_core::{ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage};
 use tokio::sync::Semaphore;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::breaker::{Breaker, BreakerConfig, Rejected};
@@ -42,6 +43,9 @@ use crate::store::AnswerStore;
 
 /// OpenRouter's API base; requests go to `{base_url}/chat/completions`.
 pub const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
+
+/// Answers kept in memory; older ones are dropped first and stay in the answer store, if any.
+pub const CACHE_CAPACITY: usize = 4096;
 
 /// Limits the extractor enforces. Values come from configuration, not from this crate.
 #[derive(Debug, Clone, PartialEq)]
@@ -230,6 +234,24 @@ struct Shared {
     /// Models that rejected strict structured outputs; they get JSON mode.
     json_mode: HashSet<String>,
     cache: HashMap<String, CachedAnswer>,
+    /// Cache keys, oldest first, so the cache stays within [`CACHE_CAPACITY`].
+    cache_order: VecDeque<String>,
+}
+
+impl Shared {
+    fn remember(&mut self, key: String, cached: CachedAnswer) {
+        if self.cache.insert(key.clone(), cached).is_none() {
+            self.cache_order.push_back(key);
+        }
+        while self.cache.len() > CACHE_CAPACITY {
+            match self.cache_order.pop_front() {
+                Some(oldest) => {
+                    self.cache.remove(&oldest);
+                }
+                None => break,
+            }
+        }
+    }
 }
 
 /// [`Extractor`] backed by OpenRouter.
@@ -244,6 +266,12 @@ pub struct OpenRouterExtractor {
     ledger: Option<Arc<dyn QuotaLedger>>,
     /// Where answers are kept across restarts; `None` keeps them in memory only.
     store: Option<Arc<dyn AnswerStore>>,
+    /// One call per text at a time: a second extraction of the same text waits for the first and
+    /// reads its answer instead of asking the provider again.
+    inflight: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Cancelled when the server stops: an extraction still waiting for a rate-limit slot gives up
+    /// before it takes any quota, so the drain is not held up for a minute.
+    shutdown: CancellationToken,
 }
 
 /// How one extraction ended before a model answered.
@@ -271,6 +299,7 @@ impl OpenRouterExtractor {
             runs: HashMap::new(),
             json_mode: HashSet::new(),
             cache: HashMap::new(),
+            cache_order: VecDeque::new(),
         };
         Self {
             permits: Semaphore::new(config.limits.concurrent.max(1) as usize),
@@ -280,6 +309,27 @@ impl OpenRouterExtractor {
             shared: Mutex::new(shared),
             ledger: None,
             store: None,
+            inflight: Mutex::new(HashMap::new()),
+            shutdown: CancellationToken::new(),
+        }
+    }
+
+    /// Stops waiting for rate-limit slots and backoffs once `token` is cancelled.
+    pub fn with_shutdown(mut self, token: CancellationToken) -> Self {
+        self.shutdown = token;
+        self
+    }
+
+    /// Starts the in-memory mirror of the counts from the ledger's numbers (today's requests and
+    /// each live run's), so the state a run sees right after a restart is the real remainder
+    /// rather than a fresh quota.
+    pub fn restore_counts(&self, day_used: u64, runs: &[(Uuid, u64)]) {
+        let now = self.clock.now();
+        let mut s = self.shared();
+        s.daily.set_used(now, day_used);
+        for (run_id, used) in runs {
+            let run = self.run(&s, *run_id);
+            s.runs.insert(*run_id, RunState { used: *used, ..run });
         }
     }
 
@@ -304,7 +354,12 @@ impl OpenRouterExtractor {
     /// Stores an answer computed earlier (e.g. during the build for the demo events); it is served
     /// with origin `cache`.
     pub fn prime_cache(&self, text: &str, cached: CachedAnswer) {
-        self.shared().cache.insert(cache_key(text), cached);
+        self.shared().remember(cache_key(text), cached);
+    }
+
+    /// Answers held in memory.
+    pub fn cached_len(&self) -> usize {
+        self.shared().cache.len()
     }
 
     /// The cached answer for a text, if any.
@@ -439,28 +494,38 @@ impl OpenRouterExtractor {
         Ok(())
     }
 
-    async fn wait_for_minute_slot(&self) {
+    /// Waits for a slot in the per-minute window. Called before [`Self::admit`], so a request that
+    /// waits here holds no quota, and a shutdown meanwhile ends the wait without spending any.
+    async fn wait_for_minute_slot(&self) -> Result<(), Stop> {
         loop {
             let wait = {
                 let now = self.clock.now();
                 match self.shared().minute.try_acquire(now) {
-                    Ok(()) => return,
+                    Ok(()) => return Ok(()),
                     Err(wait) => wait,
                 }
             };
-            self.clock.sleep(wait).await;
+            self.pause(wait).await?;
         }
     }
 
-    async fn backoff(&self, attempt: u32) {
+    async fn backoff(&self, attempt: u32) -> Result<(), Stop> {
         let base = self.config.backoff.saturating_mul(1 << attempt.min(6));
         let jitter_ms = jitter() % (self.config.backoff.as_millis().max(1) as u64 / 2 + 1);
-        self.clock.sleep(base + Duration::from_millis(jitter_ms)).await;
+        self.pause(base + Duration::from_millis(jitter_ms)).await
     }
 
-    /// One request, inside the limits.
+    /// Sleeps, unless the server is stopping.
+    async fn pause(&self, wait: Duration) -> Result<(), Stop> {
+        tokio::select! {
+            biased;
+            () = self.shutdown.cancelled() => Err(Stop::Failed),
+            () = self.clock.sleep(wait) => Ok(()),
+        }
+    }
+
+    /// One request, inside the concurrency limit. The caller took the minute slot and the quota.
     async fn send(&self, request: &ChatRequest<'_>) -> Result<http::ChatAnswer, CallError> {
-        self.wait_for_minute_slot().await;
         let _permit = self
             .permits
             .acquire()
@@ -488,6 +553,7 @@ impl OpenRouterExtractor {
             } else {
                 Mode::Strict
             };
+            self.wait_for_minute_slot().await?;
             self.admit(request.run_id).await?;
             let chat = ChatRequest {
                 model,
@@ -516,6 +582,7 @@ impl OpenRouterExtractor {
                             // The endpoint answered, so a probe has its verdict; the answer
                             // itself gets one correction before it counts as a failure.
                             self.shared().breaker.record_neutral();
+                            self.wait_for_minute_slot().await?;
                             self.admit(request.run_id).await?;
                             let repair = ChatRequest {
                                 model,
@@ -599,7 +666,7 @@ impl OpenRouterExtractor {
                     if retries >= self.config.limits.max_retries {
                         return Err(Stop::Failed);
                     }
-                    self.backoff(retries).await;
+                    self.backoff(retries).await?;
                     retries += 1;
                     // Retry the same model once, then move to the next one.
                     if same_model_retried {
@@ -610,6 +677,31 @@ impl OpenRouterExtractor {
                     }
                 }
             }
+        }
+    }
+}
+
+impl OpenRouterExtractor {
+    /// The extraction proper, with this text's turn held: whoever had the turn before may have
+    /// answered it already.
+    async fn extract_alone(&self, request: &ExtractRequest, key: &str) -> ExtractOutcome {
+        if let Some(cached) = self.cached(&request.text) {
+            return outcome_from(&cached, Origin::Cache, request.purpose, None);
+        }
+        if let Some(cached) = self.stored(key).await {
+            self.shared().remember(key.to_owned(), cached.clone());
+            return outcome_from(&cached, Origin::Cache, request.purpose, None);
+        }
+        if !request.may_call {
+            return stopped(Stop::Quota);
+        }
+        match self.run_extraction(request).await {
+            Ok((cached, usage)) => {
+                self.keep(key, &cached).await;
+                self.shared().remember(key.to_owned(), cached.clone());
+                outcome_from(&cached, Origin::Live, request.purpose, Some(usage))
+            }
+            Err(stop) => stopped(stop),
         }
     }
 }
@@ -654,7 +746,8 @@ fn outcome_from(
             people: a.people,
             urgency: Some(a.urgency),
             contact: Some(a.contact),
-            summary: Some(a.summary.clone()),
+            // `minLength: 1` in the extraction schema: an empty summary is no summary.
+            summary: Some(a.summary.clone()).filter(|s| !s.is_empty()),
             origin,
             model: Some(cached.model.clone()),
         },
@@ -689,19 +782,19 @@ impl Extractor for OpenRouterExtractor {
             return outcome_from(&cached, Origin::Cache, request.purpose, None);
         }
         let key = cache_key(&request.text);
-        let stored = self.stored(&key).await;
-        if let Some(cached) = stored {
-            self.shared().cache.insert(key, cached.clone());
-            return outcome_from(&cached, Origin::Cache, request.purpose, None);
-        }
-        match self.run_extraction(request).await {
-            Ok((cached, usage)) => {
-                self.keep(&key, &cached).await;
-                self.shared().cache.insert(key, cached.clone());
-                outcome_from(&cached, Origin::Live, request.purpose, Some(usage))
-            }
-            Err(stop) => stopped(stop),
-        }
+        let flight = {
+            let mut inflight = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
+            inflight.entry(key.clone()).or_default().clone()
+        };
+        let outcome = {
+            let _turn = flight.lock().await;
+            self.extract_alone(request, &key).await
+        };
+        self.inflight
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key);
+        outcome
     }
 
     fn state(&self, run_id: Uuid) -> LlmState {
@@ -747,5 +840,61 @@ impl Extractor for OpenRouterExtractor {
 
     fn forget_run(&self, run_id: Uuid) {
         OpenRouterExtractor::forget_run(self, run_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::Answer;
+    use siaga_contract::Urgency;
+
+    fn answer(summary: &str) -> CachedAnswer {
+        CachedAnswer {
+            answer: Answer {
+                needs: Vec::new(),
+                location: None,
+                people: None,
+                urgency: Urgency::Low,
+                contact: false,
+                summary: summary.to_owned(),
+                emergency: false,
+            },
+            model: "m".to_owned(),
+        }
+    }
+
+    #[test]
+    fn an_empty_summary_is_left_out() {
+        let empty = outcome_from(&answer(""), Origin::Cache, ExtractPurpose::Queue, None);
+        assert_eq!(empty.extraction.summary, None);
+        let some = outcome_from(&answer("Roof."), Origin::Cache, ExtractPurpose::Queue, None);
+        assert_eq!(some.extraction.summary.as_deref(), Some("Roof."));
+    }
+
+    #[test]
+    fn the_memory_cache_keeps_the_newest_answers() {
+        let x = OpenRouterExtractor::new(OpenRouterConfig::new("m", Some("k".into())));
+        for i in 0..CACHE_CAPACITY + 3 {
+            x.prime_cache(&format!("text {i}"), answer("s"));
+        }
+        assert_eq!(x.cached_len(), CACHE_CAPACITY);
+        assert!(x.cached("text 0").is_none());
+        assert!(x.cached("text 2").is_none());
+        assert!(x.cached("text 3").is_some());
+        assert!(x.cached(&format!("text {}", CACHE_CAPACITY + 2)).is_some());
+    }
+
+    #[test]
+    fn restored_counts_show_in_the_state() {
+        let mut config = OpenRouterConfig::new("m", Some("k".into()));
+        config.limits.per_day = 50;
+        config.limits.per_run = 20;
+        let x = OpenRouterExtractor::new(config);
+        let run = Uuid::now_v7();
+        x.restore_counts(45, &[(run, 3)]);
+        assert_eq!(x.state(run).quota_left, Some(5));
+        x.restore_counts(10, &[(run, 18)]);
+        assert_eq!(x.state(run).quota_left, Some(2));
     }
 }

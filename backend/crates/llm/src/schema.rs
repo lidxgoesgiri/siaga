@@ -126,8 +126,13 @@ pub fn parse_answer(content: &str) -> Result<Answer, String> {
         .unwrap_or(trimmed)
         .trim();
     let raw: Raw = serde_json::from_str(body).map_err(|e| e.to_string())?;
-    let mut needs = raw.needs;
-    needs.dedup();
+    // `uniqueItems` in the extraction schema: drop every repeat, keep the first-seen order.
+    let mut needs: Vec<Need> = Vec::with_capacity(raw.needs.len());
+    for need in raw.needs {
+        if !needs.contains(&need) {
+            needs.push(need);
+        }
+    }
     let location = raw
         .location
         .map(|l| l.trim().to_string())
@@ -165,6 +170,17 @@ mod tests {
         assert_eq!(a.location.as_deref(), Some("Rockport"));
         assert_eq!(a.people, None);
         assert!(a.emergency);
+    }
+
+    #[test]
+    fn repeated_needs_are_dropped_wherever_they_stand() {
+        let a = parse_answer(
+            r#"{"needs":["water","rescue","water","food","rescue"],"location":null,"people":null,
+                "urgency":"low","contact":false,"summary":"  ","emergency":false}"#,
+        )
+        .expect("valid");
+        assert_eq!(a.needs, vec![Need::Water, Need::Rescue, Need::Food]);
+        assert_eq!(a.summary, "");
     }
 
     #[test]

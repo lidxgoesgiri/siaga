@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO messages (id, run_id, source, external_id, text_masked, content_hash,\n                              sent_at, t, origin, label, is_p0)\n        SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::text[],\n                             $6::bytea[], $7::timestamptz[], $8::float8[], $9::text[], $10::text[],\n                             $11::bool[])\n        ON CONFLICT DO NOTHING\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "ByteaArray",
+        "TimestamptzArray",
+        "Float8Array",
+        "TextArray",
+        "TextArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "24c50536d482526b542b3f1196c05a01566358706baa48de3934a7bca8428665"
+}

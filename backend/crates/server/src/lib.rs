@@ -4,6 +4,7 @@
 //! One process runs the API and the workers; Postgres holds the messages, the job queue, the
 //! receipts and the per-run event log, so any number of processes can share the work.
 
+pub mod alpha;
 pub mod api;
 pub mod body;
 pub mod catalog;
@@ -104,7 +105,9 @@ async fn not_found() -> axum::response::Response {
 }
 
 async fn method_not_allowed() -> axum::response::Response {
-    error::error_response(ErrorCode::BadRequest, "method not allowed on this route", None)
+    let mut response = error::error_response(ErrorCode::BadRequest, "method not allowed on this route", None);
+    *response.status_mut() = axum::http::StatusCode::METHOD_NOT_ALLOWED;
+    response
 }
 
 /// Which background tasks [`spawn_workers`] starts.

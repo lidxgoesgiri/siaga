@@ -141,6 +141,7 @@ fn request(run: Uuid, text: &str, purpose: ExtractPurpose) -> ExtractRequest {
         message_id: Uuid::now_v7(),
         text: text.into(),
         purpose,
+        may_call: true,
     }
 }
 
@@ -708,4 +709,74 @@ async fn an_unreachable_store_still_asks_the_model() {
     assert_eq!(out.extraction.status, ExtractionStatus::Ok);
     assert_eq!(out.extraction.origin, Origin::Live);
     assert_eq!(mock.count(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_same_text_at_once_is_asked_once() {
+    let (mock, e, _) = setup(None).await;
+    *mock.default_delay.lock().expect("lock") = Duration::from_millis(150);
+    let run = Uuid::now_v7();
+    let tasks: Vec<_> = (0..3)
+        .map(|_| {
+            let e = e.clone();
+            tokio::spawn(async move { e.extract(&queue(run, "Same words, three workers")).await })
+        })
+        .collect();
+    let mut origins = Vec::new();
+    for t in tasks {
+        let out = t.await.expect("join");
+        assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+        origins.push(out.extraction.origin);
+    }
+    assert_eq!(mock.count(), 1);
+    assert_eq!(origins.iter().filter(|o| **o == Origin::Live).count(), 1);
+    assert_eq!(origins.iter().filter(|o| **o == Origin::Cache).count(), 2);
+}
+
+#[tokio::test]
+async fn a_request_that_may_not_call_serves_the_cache_only() {
+    let (mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    let mut stopped = queue(run, "Water rising at the school");
+    stopped.may_call = false;
+    let out = e.extract(&stopped).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Quota);
+    assert_eq!(mock.count(), 0);
+    // Once answered for a live run, the same text is served to the stopped one from the cache.
+    assert_eq!(
+        e.extract(&queue(Uuid::now_v7(), "Water rising at the school"))
+            .await
+            .extraction
+            .status,
+        ExtractionStatus::Ok
+    );
+    let out = e.extract(&stopped).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(out.extraction.origin, Origin::Cache);
+    assert_eq!(mock.count(), 1);
+}
+
+#[tokio::test]
+async fn a_shutdown_ends_the_wait_for_a_slot_before_any_quota_is_taken() {
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    c.limits = Limits {
+        per_minute: 1,
+        per_run: 10,
+        ..Limits::default()
+    };
+    let token = tokio_util::sync::CancellationToken::new();
+    let e = OpenRouterExtractor::with_clock(c, Arc::new(clock())).with_shutdown(token.clone());
+    let run = Uuid::now_v7();
+    assert_eq!(
+        e.extract(&queue(run, "first")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(e.state(run).quota_left, Some(9));
+    token.cancel();
+    // The minute window is full: the second request would wait, but the server is stopping.
+    let out = e.extract(&queue(run, "second")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    assert_eq!(mock.count(), 1);
+    assert_eq!(e.state(run).quota_left, Some(9));
 }

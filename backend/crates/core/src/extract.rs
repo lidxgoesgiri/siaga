@@ -20,6 +20,9 @@ pub struct ExtractRequest {
     pub message_id: Uuid,
     pub text: String,
     pub purpose: ExtractPurpose,
+    /// Whether a new LLM call may be made. `false` (a stopped run) serves cached answers only and
+    /// reports `quota` otherwise, so nobody spends the day's quota on a run nobody watches.
+    pub may_call: bool,
 }
 
 /// Tokens and time one LLM call used, for the extractions table.
