@@ -1,8 +1,13 @@
-//! One-sided Clopper–Pearson bounds on a miss rate (k misses among n positives).
+//! Bounds on a miss rate (k misses among n positives).
 //!
-//! The calibration scan, the running monitor and the alarm all use these two functions.
+//! The calibration scan uses one-sided Clopper–Pearson bounds: it looks at a fixed calibration set
+//! once, so a pointwise bound is exact there. The running monitor looks again after every labelled
+//! message; a pointwise bound checked that often crosses alpha by chance far more often than delta
+//! says (about 14% instead of 2.5% over 300 positives, see the tests), so the monitor uses an
+//! anytime-valid confidence sequence instead: its bounds hold at every moment of the run at once,
+//! however often they are read.
 
-use statrs::function::beta::inv_beta_reg;
+use statrs::function::beta::{beta_reg, inv_beta_reg, ln_beta};
 
 /// Upper bound U(k, n) = BetaInv(1 − delta; k + 1, n − k); 1 when k = n.
 ///
@@ -31,6 +36,73 @@ pub fn cp_lower(k: u64, n: u64, delta: f64) -> f64 {
 
 fn clamp01(x: f64) -> f64 {
     x.clamp(0.0, 1.0)
+}
+
+/// Bisection steps for the confidence sequence; 2^-80 is far below any printed digit.
+const CS_STEPS: usize = 80;
+
+/// ln of the test martingale against "the miss rate is at most `p`": the likelihood of the data
+/// under rates above `p`, averaged with a uniform prior on (p, 1], over its likelihood at `p`.
+/// Under any rate at or below `p` it is a nonnegative supermartingale, so by Ville's inequality it
+/// ever reaches 1/delta with probability at most delta.
+fn ln_mixture_above(k: u64, n: u64, p: f64) -> f64 {
+    let (a, b) = (k as f64 + 1.0, (n - k) as f64 + 1.0);
+    let tail = 1.0 - beta_reg(a, b, p);
+    if tail <= 0.0 {
+        return f64::NEG_INFINITY;
+    }
+    ln_beta(a, b) + tail.ln() - (1.0 - p).ln() - k as f64 * p.ln() - (n - k) as f64 * (1.0 - p).ln()
+}
+
+/// [`ln_mixture_above`] mirrored: against "the miss rate is at least `p`", prior uniform on [0, p).
+fn ln_mixture_below(k: u64, n: u64, p: f64) -> f64 {
+    let (a, b) = (k as f64 + 1.0, (n - k) as f64 + 1.0);
+    let head = beta_reg(a, b, p);
+    if head <= 0.0 {
+        return f64::NEG_INFINITY;
+    }
+    ln_beta(a, b) + head.ln() - p.ln() - k as f64 * p.ln() - (n - k) as f64 * (1.0 - p).ln()
+}
+
+/// Anytime-valid lower bound: the smallest rate the mixture test above does not reject at
+/// `delta`. With probability at least 1 − delta it stays at or below the true rate at every n of
+/// the run, so an alarm on it does not fire by chance more often than delta, however often it is
+/// read. 0 when k = 0. A `k` above `n` is clamped to `n`.
+pub fn cs_lower(k: u64, n: u64, delta: f64) -> f64 {
+    let k = k.min(n);
+    if k == 0 {
+        return 0.0;
+    }
+    let level = (1.0 / delta).ln();
+    let (mut lo, mut hi) = (1e-12, k as f64 / n as f64);
+    for _ in 0..CS_STEPS {
+        let mid = 0.5 * (lo + hi);
+        if ln_mixture_above(k, n, mid) >= level {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    clamp01(hi)
+}
+
+/// Anytime-valid upper bound, the mirror of [`cs_lower`]; 1 when k = n or n = 0.
+pub fn cs_upper(k: u64, n: u64, delta: f64) -> f64 {
+    let k = k.min(n);
+    if k == n {
+        return 1.0;
+    }
+    let level = (1.0 / delta).ln();
+    let (mut lo, mut hi) = (k as f64 / n as f64, 1.0 - 1e-12);
+    for _ in 0..CS_STEPS {
+        let mid = 0.5 * (lo + hi);
+        if ln_mixture_below(k, n, mid) >= level {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    clamp01(lo)
 }
 
 /// The largest threshold whose Clopper–Pearson upper bound on the miss rate stays at or below
@@ -74,9 +146,10 @@ pub struct CertifiedThreshold {
 
 /// Running miss rate of one guarantee during a run, from labelled positives.
 ///
-/// Feeds the guarantee panel: the point estimate, both one-sided bounds and the alarm, which fires
-/// only on evidence of a violation (lower bound above alpha). With few labels the upper bound is
-/// almost always above alpha, so an alarm on the upper bound would fire all the time.
+/// Feeds the guarantee panel: the point estimate, the anytime-valid bounds ([`cs_lower`],
+/// [`cs_upper`]) and the alarm, which fires only on evidence of a violation (lower bound above
+/// alpha). With few labels the upper bound is almost always above alpha, so an alarm on the upper
+/// bound would fire all the time.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MissMonitor {
     /// Labelled positives seen.
@@ -110,7 +183,8 @@ impl MissMonitor {
         }
     }
 
-    /// The running rate with bounds at `delta`, and whether the lower bound exceeds `alpha`.
+    /// The running rate with anytime-valid bounds at `delta`, and whether the lower bound exceeds
+    /// `alpha`.
     pub fn snapshot(&self, alpha: f64, delta: f64) -> MissSnapshot {
         if self.n == 0 {
             return MissSnapshot {
@@ -122,13 +196,13 @@ impl MissMonitor {
                 alarm: false,
             };
         }
-        let lcb = cp_lower(self.missed, self.n, delta);
+        let lcb = cs_lower(self.missed, self.n, delta);
         MissSnapshot {
             n: self.n,
             missed: self.missed,
             fnr: Some(self.missed as f64 / self.n as f64),
             lcb: Some(lcb),
-            ucb: Some(cp_upper(self.missed, self.n, delta)),
+            ucb: Some(cs_upper(self.missed, self.n, delta)),
             alarm: lcb > alpha,
         }
     }
@@ -224,6 +298,78 @@ mod tests {
         let scores: Vec<f64> = (1..=100).map(|i| i as f64 / 100.0).collect();
         assert_eq!(certify_threshold(&scores, 0.02, 0.025), None);
         assert_eq!(certify_threshold(&[], 0.1, 0.025), None);
+    }
+
+    #[test]
+    fn the_confidence_sequence_matches_its_reference_values() {
+        // From an independent implementation (scipy's betaln and betainc, bisection).
+        let cases = [
+            (54, 239, 0.1408, 0.3207),
+            (39, 239, 0.0901, 0.2486),
+            (22, 239, 0.0386, 0.1617),
+            (16, 196, 0.0286, 0.1561),
+            (30, 100, 0.1641, 0.4558),
+            (1, 3, 0.0021, 0.9521),
+        ];
+        for (k, n, lower, upper) in cases {
+            assert!(
+                close(cs_lower(k, n, 0.025), lower, 1e-3),
+                "L({k}, {n}) = {}",
+                cs_lower(k, n, 0.025)
+            );
+            assert!(
+                close(cs_upper(k, n, 0.025), upper, 1e-3),
+                "U({k}, {n}) = {}",
+                cs_upper(k, n, 0.025)
+            );
+        }
+        assert_eq!(cs_lower(0, 50, 0.025), 0.0);
+        assert_eq!(cs_upper(50, 50, 0.025), 1.0);
+        assert_eq!(cs_upper(0, 0, 0.025), 1.0);
+    }
+
+    #[test]
+    fn the_confidence_sequence_is_wider_than_the_pointwise_interval() {
+        for n in [5u64, 20, 80, 239] {
+            for k in 0..=n {
+                let (lo, hi) = (cs_lower(k, n, 0.025), cs_upper(k, n, 0.025));
+                let p = k as f64 / n as f64;
+                assert!(lo <= cp_lower(k, n, 0.025) + 1e-9 && lo <= p, "L({k}, {n})");
+                assert!(hi >= cp_upper(k, n, 0.025) - 1e-9 && hi >= p, "U({k}, {n})");
+            }
+        }
+    }
+
+    /// Reading the bound after every positive: the pointwise bound crosses alpha by chance far more
+    /// often than delta; the confidence sequence does not.
+    #[test]
+    fn checking_after_every_positive_does_not_inflate_false_alarms() {
+        let (alpha, delta, trials, length) = (0.05, 0.025, 200, 300);
+        let mut state: u64 = 0x5eed_2026_1214;
+        let mut uniform = || {
+            // splitmix64: fixed seed, no dependency.
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            (z ^ (z >> 31)) as f64 / u64::MAX as f64
+        };
+        let (mut anytime, mut pointwise) = (0, 0);
+        for _ in 0..trials {
+            let (mut k, mut fired_cs, mut fired_cp) = (0u64, false, false);
+            for n in 1..=length {
+                k += u64::from(uniform() < alpha);
+                fired_cp |= cp_lower(k, n, delta) > alpha;
+                if n % 5 == 0 {
+                    fired_cs |= cs_lower(k, n, delta) > alpha;
+                }
+            }
+            anytime += u32::from(fired_cs);
+            pointwise += u32::from(fired_cp);
+        }
+        // delta allows 5 of 200; the pointwise bound fires several times that.
+        assert!(anytime <= 5, "anytime-valid: {anytime} of {trials}");
+        assert!(pointwise >= 15, "pointwise: {pointwise} of {trials}");
     }
 
     #[test]
