@@ -1628,3 +1628,320 @@ async fn with_no_certified_threshold_nothing_is_below_the_line() {
     assert_eq!(queue.cards.len(), 30);
     assert_eq!(queue.summary.total, 0);
 }
+
+/// A paused run at `alpha` with `n` webhook messages decided: no dataset labels anywhere.
+async fn live_run_at(app: &common::TestApp, alpha: f64, n: usize) -> Uuid {
+    let created = common::create_run(
+        app,
+        serde_json::json!({ "event": common::event_id(), "alpha": alpha, "start_paused": true }),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
+    let texts: Vec<String> = (0..n)
+        .map(|i| format!("field report {i} near the bridge"))
+        .collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let reply = send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED);
+    loop {
+        let batch = siaga_server::jobs::claim(
+            &app.state.pool,
+            siaga_server::jobs::JobKind::Gate,
+            500,
+            Duration::from_secs(30),
+            "test",
+        )
+        .await
+        .unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        gate_worker::process(&app.state, &batch).await.unwrap();
+    }
+    run
+}
+
+/// Marks `n` messages below the line as urgent requests, as a dispatcher reading the audit lane
+/// or the summary would: each one is a labelled miss of the gate.
+async fn correct_below_the_line(app: &common::TestApp, run: Uuid, n: usize) -> Vec<Uuid> {
+    let page: SummaryPage = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/summary?limit=100")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert!(page.items.len() >= n, "only {} below the line", page.items.len());
+    let ids: Vec<Uuid> = page.items.iter().take(n).map(|c| c.id).collect();
+    for (i, id) in ids.iter().enumerate() {
+        let mut request = json_request(
+            "POST",
+            &format!("/v1/messages/{id}/actions"),
+            &serde_json::json!({ "action": "wrong_class", "class": "requests_or_urgent_needs" }),
+        );
+        request
+            .headers_mut()
+            .insert("idempotency-key", format!("fix-{i}").parse().unwrap());
+        let reply = send(app.router(), request).await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    }
+    ids
+}
+
+#[tokio::test]
+async fn dispatcher_corrections_feed_the_running_miss_rate() {
+    let app = app!();
+    let run = live_run_at(&app, 0.1, 60).await;
+    let before: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    // Webhook messages carry no dataset label: nothing is measured yet, and the source says so.
+    assert_eq!(before.guarantees[0].running_n, 0);
+    assert_eq!(
+        before.guarantees[0].label_source,
+        siaga_contract::LabelSource::Audit
+    );
+    assert_eq!(before.corrections, Some(0));
+
+    correct_below_the_line(&app, run, 12).await;
+    let after: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(after.corrections, Some(12));
+    for g in &after.guarantees {
+        assert_eq!((g.running_n, g.running_missed), (12, 12), "{:?}", g.score);
+        assert!(g.alarm, "twelve misses in twelve is evidence: {:?}", g.fnr_lcb);
+    }
+}
+
+#[tokio::test]
+async fn the_guardrail_lowers_alpha_on_an_alarm_and_only_then() {
+    let app = app!();
+    let run = live_run_at(&app, 0.1, 60).await;
+    let state = &app.state;
+    let guarantee = |run: Uuid| async move {
+        let mut conn = state.pool.acquire().await.unwrap();
+        let row = siaga_server::api::load_run(state, run).await.unwrap();
+        siaga_server::view::guarantee(state, &mut conn, &row)
+            .await
+            .unwrap()
+    };
+    // No alarm, no response.
+    let calm = guarantee(run).await;
+    assert_eq!(
+        siaga_server::guardrail::respond(state, run, &calm).await.unwrap(),
+        siaga_server::guardrail::Response::Held
+    );
+
+    correct_below_the_line(&app, run, 12).await;
+    let alarmed = guarantee(run).await;
+    let siaga_server::guardrail::Response::Tightened(event) =
+        siaga_server::guardrail::respond(state, run, &alarmed)
+            .await
+            .unwrap()
+    else {
+        panic!("an alarm at 10% must tighten");
+    };
+    assert_eq!((event.from.value(), event.to.value()), (0.1, 0.05));
+    assert!(event.fnr_lcb > 0.1);
+    let row = siaga_server::api::load_run(state, run).await.unwrap();
+    assert_eq!(row.alpha, 0.05);
+    // The reason went out first, then the queue and the guarantee at the new alpha.
+    let kinds: Vec<String> = sqlx::query_scalar(
+        "SELECT kind FROM run_events WHERE run_id = $1 AND kind IN ('guardrail.tightened', 'queue.snapshot', 'guarantee.updated') ORDER BY seq DESC LIMIT 3",
+    )
+    .bind(run)
+    .fetch_all(&state.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        kinds,
+        ["guarantee.updated", "queue.snapshot", "guardrail.tightened"]
+    );
+    // The audit log keeps the evidence, under the guardrail's name.
+    let entry: serde_json::Value = sqlx::query_scalar(
+        "SELECT payload FROM audit_log WHERE run_id = $1 AND actor = 'guardrail' AND kind = 'alpha'",
+    )
+    .bind(run)
+    .fetch_one(&state.pool)
+    .await
+    .unwrap();
+    assert_eq!(entry["reason"], "alarm");
+    assert_eq!(entry["from"], 0.1);
+    assert_eq!(entry["to"], 0.05);
+    assert_eq!(entry["running_missed"], 12);
+    // The receipts are untouched: every one still says the alpha it was decided at.
+    assert_eq!(
+        count(
+            state,
+            "SELECT count(*) FROM decisions WHERE run_id = $1 AND alpha = 0.1",
+            run
+        )
+        .await,
+        60
+    );
+    // A guarantee read before the change no longer counts: the operator or the guardrail moved on.
+    assert_eq!(
+        siaga_server::guardrail::respond(state, run, &alarmed)
+            .await
+            .unwrap(),
+        siaga_server::guardrail::Response::Held
+    );
+    // Turned off, it holds even in alarm.
+    let off = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/guardrail"),
+            &serde_json::json!({ "auto": false }),
+        ),
+    )
+    .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    assert_eq!(off.body["auto_guardrail"], false);
+    let now = guarantee(run).await;
+    if now.guarantees.iter().any(|g| g.active && g.alarm) {
+        assert_eq!(
+            siaga_server::guardrail::respond(state, run, &now).await.unwrap(),
+            siaga_server::guardrail::Response::Held
+        );
+    }
+    assert_eq!(siaga_server::api::load_run(state, run).await.unwrap().alpha, 0.05);
+}
+
+#[tokio::test]
+async fn the_ticker_runs_the_guardrail() {
+    let app = app!();
+    let run = live_run_at(&app, 0.1, 60).await;
+    correct_below_the_line(&app, run, 12).await;
+    let mut workers = only_gate(0);
+    workers.tickers = true;
+    let mut tasks = spawn_workers(&app.state, workers);
+    assert!(
+        eventually(10, || async {
+            siaga_server::api::load_run(&app.state, run).await.unwrap().alpha < 0.1
+        })
+        .await,
+        "the guardrail did not act"
+    );
+    app.state.shutdown.cancel();
+    while tasks.join_next().await.is_some() {}
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'guardrail.tightened'",
+            run
+        )
+        .await
+        .min(1),
+        1
+    );
+}
+
+/// One JSON-RPC call to the MCP endpoint.
+async fn mcp(app: &common::TestApp, method: &str, params: serde_json::Value) -> serde_json::Value {
+    let reply = send(
+        app.router(),
+        json_request(
+            "POST",
+            "/mcp",
+            &serde_json::json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }),
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["id"], 7);
+    reply.body
+}
+
+#[tokio::test]
+async fn mcp_tools_read_the_same_models_as_the_api() {
+    let app = app!();
+    let run = decided_run(&app, 30).await;
+    let call = |name: &'static str, arguments: serde_json::Value| {
+        let app = &app;
+        async move {
+            mcp(
+                app,
+                "tools/call",
+                serde_json::json!({ "name": name, "arguments": arguments }),
+            )
+            .await
+        }
+    };
+
+    let g = call("siaga_get_guarantee", serde_json::json!({ "run_id": run })).await;
+    assert_eq!(g["result"]["isError"], false);
+    let rest = send(app.router(), get(&format!("/v1/runs/{run}/guarantee")))
+        .await
+        .body;
+    assert_eq!(g["result"]["structuredContent"], rest);
+    assert!(
+        g["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("\"decided\": 30")
+    );
+
+    let q = call(
+        "siaga_get_queue",
+        serde_json::json!({ "run_id": run, "limit": 3 }),
+    )
+    .await;
+    let queue = &q["result"]["structuredContent"];
+    assert!(queue["cards"].as_array().unwrap().len() <= 3);
+    assert_eq!(queue["decided"], 30);
+
+    let first: Uuid = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1 LIMIT 1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let r = call(
+        "siaga_inspect_receipt",
+        serde_json::json!({ "message_id": first }),
+    )
+    .await;
+    assert_eq!(r["result"]["structuredContent"]["receipt"]["alpha"], 0.05);
+
+    let s = call(
+        "siaga_search_summary",
+        serde_json::json!({ "run_id": run, "limit": 5 }),
+    )
+    .await;
+    assert!(
+        s["result"]["structuredContent"]["items"]
+            .as_array()
+            .unwrap()
+            .len()
+            <= 5
+    );
+    let i = call("siaga_get_incidents", serde_json::json!({ "run_id": run })).await;
+    assert_eq!(
+        i["result"]["structuredContent"]["incidents"],
+        serde_json::json!([])
+    );
+    let e = call("siaga_list_events", serde_json::json!({})).await;
+    assert_eq!(
+        e["result"]["structuredContent"]["events"][0]["id"],
+        common::event_id()
+    );
+    let got = call("siaga_get_run", serde_json::json!({ "run_id": run })).await;
+    assert_eq!(got["result"]["structuredContent"]["auto_guardrail"], true);
+
+    // An unknown run is the tool's error; a malformed id or an unknown tool is the caller's.
+    let missing = call("siaga_get_run", serde_json::json!({ "run_id": Uuid::now_v7() })).await;
+    assert_eq!(missing["result"]["isError"], true);
+    let bad = call("siaga_get_run", serde_json::json!({ "run_id": "nope" })).await;
+    assert_eq!(bad["error"]["code"], -32602);
+    let unknown = call("siaga_delete_everything", serde_json::json!({})).await;
+    assert_eq!(unknown["error"]["code"], -32602);
+    // Nothing changed.
+    assert_eq!(count(&app.state, DECISIONS, run).await, 30);
+}

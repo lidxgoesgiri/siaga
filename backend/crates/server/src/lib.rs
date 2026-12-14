@@ -13,12 +13,14 @@ pub mod dev;
 pub mod error;
 pub mod extract_worker;
 pub mod gate_worker;
+pub mod guardrail;
 pub mod hub;
 pub mod ingest;
 pub mod jobs;
 pub mod llm_answers;
 pub mod llm_quota;
 pub mod maintenance;
+pub mod mcp;
 pub mod ratelimit;
 pub mod replay;
 pub mod run;
@@ -53,6 +55,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/runs/{run_id}/stop", post(api::stop_run))
         .route("/runs/{run_id}/speed", put(api::set_speed))
         .route("/runs/{run_id}/alpha", put(api::set_alpha))
+        .route("/runs/{run_id}/guardrail", put(api::set_guardrail))
         .route("/runs/{run_id}/llm", put(api::set_llm))
         .route("/runs/{run_id}/queue", get(api::get_queue))
         .route("/runs/{run_id}/summary", get(api::search_summary))
@@ -64,12 +67,17 @@ pub fn router(state: SharedState) -> Router {
         .route("/messages/{message_id}", get(api::get_message))
         .route("/messages/{message_id}/actions", post(api::apply_action))
         .layer(middleware::from_fn_with_state(state.clone(), ratelimit::per_ip));
+    // The MCP server reads the same models as /v1 and shares its per-IP limit.
+    let mcp = Router::new()
+        .route("/mcp", post(mcp::handle))
+        .layer(middleware::from_fn_with_state(state.clone(), ratelimit::per_ip));
 
     Router::new()
         .route("/healthz", get(api::healthz))
         .route("/readyz", get(api::readyz))
         .route("/metrics", get(api::metrics))
         .nest("/v1", v1)
+        .merge(mcp)
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(axum::extract::DefaultBodyLimit::max(body::MAX_BODY_BYTES))

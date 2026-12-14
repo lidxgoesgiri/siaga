@@ -20,6 +20,7 @@
     "queued": { "description": "Messages above the line, promoted ones included.", "type": "integer", "minimum": 0 },
     "promoted": { "type": "integer", "minimum": 0 },
     "audited": { "type": "integer", "minimum": 0 },
-    "read_share": { "description": "queued / decided; null while nothing is decided.", "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+    "read_share": { "description": "queued / decided; null while nothing is decided.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "corrections": { "description": "Messages whose label is a dispatcher's correction (action wrong_class); it replaces the dataset label in the running miss rates. Absent in recordings made before it existed.", "type": "integer", "minimum": 0 }
   }
 }

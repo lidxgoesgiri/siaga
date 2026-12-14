@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::common::{Alpha, ClassCounts, HumaidClass, Origin, Probability, Timestamp};
+use crate::common::{Alpha, ClassCounts, HumaidClass, Origin, Probability, ScoreName, Timestamp};
 use crate::shared::{Card, Extraction, ExtractionStatus, GuaranteeState, Need, Receipt, Urgency};
 
 /// `action.applied`: an operator acted on a card.
@@ -202,6 +202,27 @@ pub struct GuaranteeUpdated {
     pub audited: u64,
     /// Share of decided messages in the queue; null before the first decision.
     pub read_share: Option<f64>,
+    /// Messages whose label is a dispatcher's correction ("wrong class"), which replaces the
+    /// dataset label in the running miss rates. Absent in recordings made before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<u64>,
+}
+
+/// `guardrail.tightened`: the running miss rate of an active guarantee rose above alpha with
+/// evidence (its anytime-valid lower bound), so the server moved the run to the next certified
+/// alpha below. It only ever tightens.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuardrailTightened {
+    /// The guarantee in alarm.
+    pub score: ScoreName,
+    pub from: Alpha,
+    pub to: Alpha,
+    /// The evidence at the old alpha.
+    pub running_n: u64,
+    pub running_missed: u64,
+    pub fnr_lcb: f64,
+    pub at: Timestamp,
 }
 
 /// `llm.state`: the extraction LLM went up or down.
@@ -259,11 +280,13 @@ pub enum SseEvent {
     LlmState(LlmState),
     #[serde(rename = "action.applied")]
     ActionApplied(ActionApplied),
+    #[serde(rename = "guardrail.tightened")]
+    GuardrailTightened(GuardrailTightened),
 }
 
 impl SseEvent {
     /// Every event name, in the order of `sse/envelope.schema.json`.
-    pub const NAMES: [&'static str; 8] = [
+    pub const NAMES: [&'static str; 9] = [
         "run.state",
         "queue.snapshot",
         "message.decided",
@@ -272,6 +295,7 @@ impl SseEvent {
         "guarantee.updated",
         "llm.state",
         "action.applied",
+        "guardrail.tightened",
     ];
 
     /// The SSE `event:` field.
@@ -285,6 +309,7 @@ impl SseEvent {
             SseEvent::GuaranteeUpdated(_) => "guarantee.updated",
             SseEvent::LlmState(_) => "llm.state",
             SseEvent::ActionApplied(_) => "action.applied",
+            SseEvent::GuardrailTightened(_) => "guardrail.tightened",
         }
     }
 
@@ -299,6 +324,7 @@ impl SseEvent {
             SseEvent::GuaranteeUpdated(p) => serde_json::to_string(p),
             SseEvent::LlmState(p) => serde_json::to_string(p),
             SseEvent::ActionApplied(p) => serde_json::to_string(p),
+            SseEvent::GuardrailTightened(p) => serde_json::to_string(p),
         }
     }
 }

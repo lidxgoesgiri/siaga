@@ -248,7 +248,13 @@ pub async fn snapshot(state: &AppState, conn: &mut PgConnection, run: &RunRow) -
     })
 }
 
-/// Both guarantees with their running miss rates from the dataset labels (`guarantee.updated`).
+/// Both guarantees with their running miss rates (`guarantee.updated`).
+///
+/// A message's label is the dispatcher's correction when there is one (action `wrong_class`, the
+/// newest wins), otherwise the dataset label of a replayed message. A message with neither (typed,
+/// or sent through the webhook, and not corrected) is unlabelled. A run with no dataset label at
+/// all reports `label_source: audit`: its miss rates come from dispatchers alone, as they would in
+/// production.
 pub async fn guarantee(
     state: &AppState,
     conn: &mut PgConnection,
@@ -259,8 +265,17 @@ pub async fn guarantee(
     let thresholds = run::thresholds(entry.gate.as_ref(), alpha);
     let c = sqlx::query!(
         r#"
-        WITH q AS (
-            SELECT m.is_p0, m.label, d.audit,
+        WITH corrected AS (
+            SELECT DISTINCT ON (l.message_id) l.message_id, l.class, l.is_p0
+              FROM audit_labels l
+             WHERE l.run_id = $1 AND l.source = 'dispatcher'
+             ORDER BY l.message_id, l.id DESC
+        ), q AS (
+            SELECT coalesce(c.is_p0, m.is_p0) AS is_p0,
+                   coalesce(c.class, m.label) AS label,
+                   c.message_id IS NOT NULL AS corrected,
+                   m.label IS NOT NULL AS dataset,
+                   d.audit,
                    coalesce(e.promoted, false) AS promoted,
                    -- The gate alone; with no certified threshold every message goes to a human.
                    ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)) AS passed,
@@ -270,6 +285,7 @@ pub async fn guarantee(
               FROM decisions d
               JOIN messages m ON m.id = d.message_id
               LEFT JOIN extractions e ON e.message_id = d.message_id
+              LEFT JOIN corrected c ON c.message_id = d.message_id
              WHERE d.run_id = $1
         )
         SELECT count(*) AS "decided!",
@@ -280,7 +296,9 @@ pub async fn guarantee(
                -- A miss is the gate's: a later LLM promotion or dispatcher action does not undo it.
                count(*) FILTER (WHERE is_p0 AND NOT passed) AS "p0_missed!",
                count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS "req_n!",
-               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS "req_missed!"
+               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS "req_missed!",
+               count(*) FILTER (WHERE corrected) AS "corrections!",
+               count(*) FILTER (WHERE dataset) AS "dataset_labels!"
           FROM q
         "#,
         run.id,
@@ -291,6 +309,11 @@ pub async fn guarantee(
     .fetch_one(&mut *conn)
     .await?;
     let calibration = &entry.calibration;
+    let label_source = if c.dataset_labels > 0 {
+        LabelSource::Dataset
+    } else {
+        LabelSource::Audit
+    };
     let state_for = |score: ScoreName, n: i64, missed: i64| {
         let e = calibration.entry(score, alpha);
         let delta = e.map_or(calibration.delta / 2.0, |e| e.delta);
@@ -308,7 +331,7 @@ pub async fn guarantee(
             k: e.and_then(|e| e.k),
             tau: e.and_then(|e| e.tau),
             ucb: e.and_then(|e| e.ucb),
-            label_source: LabelSource::Dataset,
+            label_source,
             running_n: running.n,
             running_missed: running.missed,
             fnr_running: running.fnr,
@@ -331,6 +354,7 @@ pub async fn guarantee(
         promoted: c.promoted.max(0) as u64,
         audited: c.audited.max(0) as u64,
         read_share: (decided > 0).then(|| queued as f64 / decided as f64),
+        corrections: Some(c.corrections.max(0) as u64),
     })
 }
 

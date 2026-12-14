@@ -49,6 +49,7 @@ channels:
       guaranteeUpdated: { $ref: '#/components/messages/guaranteeUpdated' }
       llmState: { $ref: '#/components/messages/llmState' }
       actionApplied: { $ref: '#/components/messages/actionApplied' }
+      guardrailTightened: { $ref: '#/components/messages/guardrailTightened' }
 
 operations:
   sendRunState:
@@ -99,6 +100,12 @@ operations:
     summary: A dispatcher action was stored.
     messages:
       - $ref: '#/channels/runStream/messages/actionApplied'
+  sendGuardrailTightened:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: An active guarantee was in alarm and the server lowered alpha one step.
+    messages:
+      - $ref: '#/channels/runStream/messages/guardrailTightened'
 
 components:
   schemas:
@@ -215,3 +222,17 @@ components:
           id: { $ref: '#/components/schemas/EventSequence' }
           event: { const: action.applied }
       payload: { $ref: 'schemas/sse/action-applied.schema.json' }
+
+    guardrailTightened:
+      name: guardrail.tightened
+      title: Guardrail tightened
+      summary: >-
+        The shift-response guardrail moved the run to the next certified alpha below after an
+        alarm; a queue.snapshot and a guarantee.updated at the new alpha follow.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: guardrail.tightened }
+      payload: { $ref: 'schemas/sse/guardrail-tightened.schema.json' }

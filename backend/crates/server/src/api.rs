@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use siaga_contract::{
     ActionApplied, ActionRequest, CheckStatus, ErrorCode, EventList, Health, HealthStatus, IncidentList,
     IngestAccepted, IngestRequest, LlmState, Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate,
-    RunStatus, SetAlpha, SetLlm, SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
+    RunStatus, SetAlpha, SetGuardrail, SetLlm, SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
 };
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
@@ -387,6 +387,37 @@ pub async fn set_alpha(
         state.jobs_ready.notify_waiters();
     }
     Ok(Json(run::to_api(&state, &changed.run)?))
+}
+
+/// Turns the shift-response guardrail on or off for a run (`PUT /v1/runs/{id}/guardrail`).
+pub async fn set_guardrail(
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    JsonBody(body): JsonBody<SetGuardrail>,
+) -> AppResult<Json<Run>> {
+    state.limits.check_control(id)?;
+    let mut tx = state.pool.begin().await?;
+    let run = run::load(&mut *tx, id, true).await?;
+    if run.status() == RunStatus::Stopped {
+        return Err(AppError::conflict("the run is stopped"));
+    }
+    if run.auto_guardrail == body.auto {
+        tx.rollback().await?;
+        return Ok(Json(run::to_api(&state, &run)?));
+    }
+    sqlx::query!("UPDATE runs SET auto_guardrail = $2 WHERE id = $1", id, body.auto)
+        .execute(&mut *tx)
+        .await?;
+    audit(
+        &mut tx,
+        id,
+        "guardrail_mode",
+        serde_json::json!({ "auto": body.auto }),
+    )
+    .await?;
+    let updated = run::load(&mut *tx, id, false).await?;
+    tx.commit().await?;
+    Ok(Json(run::to_api(&state, &updated)?))
 }
 
 pub async fn set_llm(
