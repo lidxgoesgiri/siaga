@@ -37,10 +37,15 @@ order settles both without a commit:
      in the same region as the service). Render's external URL needs TLS: append
      `?sslmode=require` if it has no `sslmode`;
    - `SIAGA_INGEST_TOKEN`: a long random value, for example `openssl rand -hex 32`;
+   - `GEMINI_API_KEY` and `GROQ_API_KEY`: keys from Google AI Studio and the Groq console. The
+     server asks Gemini first, then Groq, then OpenRouter, and skips a provider without a key.
+     The models have defaults (`gemini-3.5-flash-lite`, `openai/gpt-oss-20b`);
+     `SIAGA_GEMINI_MODEL` and `SIAGA_GROQ_MODEL` change them;
    - `OPENROUTER_API_KEY` and `SIAGA_LLM_MODEL`: the OpenRouter key and a current `:free` model
-     that supports structured outputs. Both may stay empty: the LLM is then off (`breaker`,
+     that supports structured outputs. Every key may stay empty: the LLM is then off (`breaker`,
      reason `auth`) and the gate does not need it. Optional: `SIAGA_LLM_FALLBACK_MODELS`
-     (comma-separated) and `SIAGA_LLM_PER_DAY=1000` once the $10 credit is bought.
+     (comma-separated) and `SIAGA_LLM_PER_DAY`, this server's own cap across providers (50 by
+     default; 1000 with a Gemini or Groq key, or once OpenRouter's $10 credit is bought).
 4. **API URL in Vercel.** If the API's URL is not `https://siaga-api.onrender.com`, set
    `VITE_API_BASE` in the Vercel project to the real one and redeploy (Deployments, Redeploy).
    The site's CSP allows any `https://*.onrender.com` origin, so no commit is needed.

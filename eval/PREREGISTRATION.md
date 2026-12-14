@@ -129,3 +129,12 @@ main results.
   promotes nothing. Reported next to the gate alone and B2 on the same messages, with model calls,
   tokens and cost per 1,000 messages (`siaga_ml.llm_promotion`, `siaga-eval siaga-llm`). B2's request
   now also turns reasoning off and records usage; its prompt is unchanged.
+- **Dec 14, 2026: B2 and B4 with LLM promotion may ask Gemini or Groq.** The protocol named a free
+  OpenRouter model for B2. Fixed before any LLM run: both runners ask the first provider with a key
+  in the server's order (Gemini, Groq, OpenRouter), with the same prompts and schemas, temperature 0
+  and as little reasoning as the provider allows. B2's model is `SIAGA_B2_MODEL`, else the server's
+  model for that provider (`gemini-3.5-flash-lite` or `openai/gpt-oss-20b` by default); B4 with LLM
+  promotion uses the server's model. The provider, the model and the run date are recorded. Cost per
+  1,000 messages is the cost OpenRouter reports, or the tokens at the provider's list price (recorded
+  with the results), whether or not the run itself was billed. Reason: OpenRouter's free tier (50
+  requests a day, shared with the live demo) cannot cover the 500-message sample.

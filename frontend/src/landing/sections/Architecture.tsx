@@ -23,7 +23,7 @@ const NODES: Node[] = [
   { id: 'sse', title: 'SSE stream', detail: 'decisions, bound', x: 666, y: 70 },
   { id: 'console', title: 'Console', detail: 'queue and summary', x: 830, y: 70 },
   { id: 'audit', title: 'Audit sample', detail: '3% under the line', x: 338, y: 240, tone: 'audit' },
-  { id: 'llm', title: 'LLM extraction', detail: 'OpenRouter, breaker', x: 666, y: 240, tone: 'side' },
+  { id: 'llm', title: 'LLM extraction', detail: 'provider fallback', x: 666, y: 240, tone: 'side' },
 ]
 
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<string, Node>
@@ -71,7 +71,7 @@ const STEPS = [
   ['Audit sample', 'takes 3% of the posts under the line at random for labeling, so misses can be counted live.'],
   [
     'LLM extraction',
-    'reads queued posts for needs, places and head counts through OpenRouter, behind a circuit breaker. It can promote a post, never demote one.',
+    'reads queued posts for needs, places and head counts through Gemini, Groq or OpenRouter, each behind its own circuit breaker. It can promote a post, never demote one.',
   ],
   ['SSE stream', 'pushes every decision and the guarantee status to the browser.'],
   ['Console', 'shows the queue above the line and the summary below it.'],

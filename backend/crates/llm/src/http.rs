@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::schema::{SYSTEM_PROMPT, answer_schema, json_mode_hint, repair_prompt, user_prompt};
-use crate::{OpenRouterConfig, Reasoning};
+use crate::{LlmConfig, Provider, Reasoning, Route};
 
 /// Strict structured outputs, or plain JSON mode for models without them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub(crate) struct ChatRequest<'a> {
 
 pub(crate) struct ChatAnswer {
     pub content: String,
-    /// The model that answered, as OpenRouter reports it.
+    /// The model that answered, as the provider reports it.
     pub model: String,
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
@@ -33,9 +33,9 @@ pub(crate) struct ChatAnswer {
 pub(crate) enum CallError {
     /// The model or its providers do not support strict JSON schema output.
     StrictUnsupported(String),
-    /// 429 for the account's daily free-model quota.
+    /// 429 for the account's daily quota, or 402 for no credit left.
     DailyQuota,
-    /// 429 from the upstream provider.
+    /// Another 429: a per-minute limit, or a busy upstream.
     UpstreamRateLimited,
     /// 401 or 403.
     Auth(u16),
@@ -66,11 +66,12 @@ impl std::fmt::Display for CallError {
 
 impl std::error::Error for CallError {}
 
-/// The request body. `max_tokens` 512, temperature 0,
-/// `provider.require_parameters` so OpenRouter only routes to providers that honour
-/// `response_format`, and with [`Reasoning::Off`] `reasoning.enabled` false, so a reasoning
-/// model spends the tokens on the answer.
-pub(crate) fn body(request: &ChatRequest<'_>, reasoning: Reasoning) -> Value {
+/// The request body: `max_tokens` 512, temperature 0, and the fields each provider needs. OpenRouter
+/// gets `provider.require_parameters`, so it only routes to providers that honour
+/// `response_format`. With [`Reasoning::Off`] a reasoning model spends the tokens on the answer:
+/// OpenRouter gets `reasoning.enabled` false, Gemini `reasoning_effort` `minimal` (Gemini 3 models
+/// cannot turn thinking off) and Groq `low` (gpt-oss always reasons).
+pub(crate) fn body(request: &ChatRequest<'_>, provider: Provider, reasoning: Reasoning) -> Value {
     let mut system = SYSTEM_PROMPT.to_string();
     if request.mode == Mode::Json {
         system.push('\n');
@@ -96,30 +97,41 @@ pub(crate) fn body(request: &ChatRequest<'_>, reasoning: Reasoning) -> Value {
         "messages": messages,
         "max_tokens": 512,
         "temperature": 0,
-        "response_format": response_format,
-        "provider": { "require_parameters": true }
+        "response_format": response_format
     });
-    if reasoning == Reasoning::Off {
-        body["reasoning"] = json!({ "enabled": false });
+    let off = reasoning == Reasoning::Off;
+    match provider {
+        Provider::OpenRouter => {
+            body["provider"] = json!({ "require_parameters": true });
+            if off {
+                body["reasoning"] = json!({ "enabled": false });
+            }
+        }
+        Provider::Gemini if off => body["reasoning_effort"] = json!("minimal"),
+        Provider::Groq if off => body["reasoning_effort"] = json!("low"),
+        Provider::Gemini | Provider::Groq => {}
     }
     body
 }
 
 pub(crate) async fn call(
     http: &reqwest::Client,
-    config: &OpenRouterConfig,
+    config: &LlmConfig,
+    route: &Route,
     request: &ChatRequest<'_>,
 ) -> Result<ChatAnswer, CallError> {
-    let url = format!("{}/chat/completions", config.base_url.trim_end_matches('/'));
-    let mut builder = http.post(url).json(&body(request, config.reasoning));
-    if let Some(key) = &config.api_key {
-        builder = builder.bearer_auth(key);
-    }
-    if let Some(referer) = &config.referer {
-        builder = builder.header("HTTP-Referer", referer);
-    }
-    if let Some(title) = &config.title {
-        builder = builder.header("X-Title", title);
+    let url = format!("{}/chat/completions", route.base_url.trim_end_matches('/'));
+    let mut builder = http
+        .post(url)
+        .json(&body(request, route.provider, config.reasoning))
+        .bearer_auth(&route.api_key);
+    if route.provider == Provider::OpenRouter {
+        if let Some(referer) = &config.referer {
+            builder = builder.header("HTTP-Referer", referer);
+        }
+        if let Some(title) = &config.title {
+            builder = builder.header("X-Title", title);
+        }
     }
     let response = builder
         .send()
@@ -182,18 +194,20 @@ pub(crate) fn classify(status: u16, body: &str) -> CallError {
     let message = serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|v| {
+            // Gemini wraps its error in a list.
             v.pointer("/error/message")
+                .or_else(|| v.pointer("/0/error/message"))
                 .and_then(Value::as_str)
                 .map(str::to_string)
         })
         .unwrap_or_else(|| body.chars().take(200).collect());
+    // A 429's window: OpenRouter writes `free-models-per-day`, Groq `requests per day (RPD)` and
+    // Gemini a quota id such as `GenerateRequestsPerDayPerProjectPerModel-FreeTier`.
+    let daily = ["per-day", "per day", "perday", "daily"]
+        .iter()
+        .any(|k| lower.contains(k));
     match status {
-        429 if lower.contains("free-models-per-day")
-            || lower.contains("per-day")
-            || lower.contains("daily") =>
-        {
-            CallError::DailyQuota
-        }
+        429 if daily => CallError::DailyQuota,
         429 => CallError::UpstreamRateLimited,
         401 | 403 => CallError::Auth(status),
         402 => CallError::DailyQuota,
@@ -242,6 +256,79 @@ mod tests {
     }
 
     #[test]
+    fn gemini_and_groq_quota_errors_are_sorted_by_their_window() {
+        // Gemini names the window in the violated quota's id.
+        let gemini = |id: &str| {
+            json!([{ "error": {
+                "code": 429,
+                "message": "You exceeded your current quota, please check your plan and billing details.",
+                "status": "RESOURCE_EXHAUSTED",
+                "details": [{
+                    "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                    "violations": [{ "quotaId": id }]
+                }]
+            }}])
+            .to_string()
+        };
+        let day = gemini("GenerateRequestsPerDayPerProjectPerModel-FreeTier");
+        assert!(matches!(classify(429, &day), CallError::DailyQuota));
+        let minute = gemini("GenerateRequestsPerMinutePerProjectPerModel-FreeTier");
+        assert!(matches!(classify(429, &minute), CallError::UpstreamRateLimited));
+        // Groq names it in the message.
+        let groq = |window: &str| {
+            json!({ "error": {
+                "message": format!("Rate limit reached for model `openai/gpt-oss-20b` in organization \
+                    `org_1` service tier `on_demand` on {window}: Limit 1000, Used 1000, Requested 1. \
+                    Please try again in 1m26.4s."),
+                "type": "requests",
+                "code": "rate_limit_exceeded"
+            }})
+            .to_string()
+        };
+        let day = groq("requests per day (RPD)");
+        assert!(matches!(classify(429, &day), CallError::DailyQuota));
+        let minute = groq("tokens per minute (TPM)");
+        assert!(matches!(classify(429, &minute), CallError::UpstreamRateLimited));
+        // Gemini wraps its errors in a list; the message is still read.
+        let listed = r#"[{"error":{"code":400,"message":"Invalid value at 'reasoning_effort'"}}]"#;
+        match classify(400, listed) {
+            CallError::Rejected(400, message) => {
+                assert_eq!(message, "Invalid value at 'reasoning_effort'")
+            }
+            other => panic!("{other}"),
+        }
+    }
+
+    #[test]
+    fn each_provider_gets_its_own_fields() {
+        let request = ChatRequest {
+            model: "m",
+            mode: Mode::Strict,
+            text: "help",
+            repair: None,
+        };
+        let gemini = body(&request, Provider::Gemini, Reasoning::Off);
+        assert_eq!(gemini["reasoning_effort"], "minimal");
+        let groq = body(&request, Provider::Groq, Reasoning::Off);
+        assert_eq!(groq["reasoning_effort"], "low");
+        for b in [&gemini, &groq] {
+            // OpenRouter's own fields stay with OpenRouter.
+            assert!(b.get("provider").is_none() && b.get("reasoning").is_none(), "{b}");
+            assert_eq!(b["response_format"]["json_schema"]["strict"], true);
+            assert_eq!(b["max_tokens"], 512);
+        }
+        for provider in [Provider::Gemini, Provider::Groq] {
+            assert!(
+                body(&request, provider, Reasoning::Model)
+                    .get("reasoning_effort")
+                    .is_none()
+            );
+        }
+        let openrouter = body(&request, Provider::OpenRouter, Reasoning::Off);
+        assert!(openrouter.get("reasoning_effort").is_none());
+    }
+
+    #[test]
     fn strict_body_has_the_schema_and_routing() {
         let b = body(
             &ChatRequest {
@@ -250,6 +337,7 @@ mod tests {
                 text: "help",
                 repair: None,
             },
+            Provider::OpenRouter,
             Reasoning::Off,
         );
         assert_eq!(b["response_format"]["type"], "json_schema");
@@ -265,6 +353,7 @@ mod tests {
                 text: "help",
                 repair: Some(("{", "eof")),
             },
+            Provider::OpenRouter,
             Reasoning::Off,
         );
         assert_eq!(j["response_format"]["type"], "json_object");
@@ -281,6 +370,7 @@ mod tests {
                 text: "help",
                 repair: None,
             },
+            Provider::OpenRouter,
             Reasoning::Model,
         );
         assert!(b.get("reasoning").is_none());

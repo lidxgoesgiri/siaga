@@ -7,8 +7,8 @@
     uv run siaga-eval tables --check  # fail when either differs from the result files
     uv run siaga-eval check           # recompute every tau from the committed calibration scores
     uv run siaga-eval compact         # one-line JSON for replay corpora and calibration scores
-    uv run siaga-eval b2              # LLM-only baseline (needs OPENROUTER_API_KEY, SIAGA_B2_MODEL)
-    uv run siaga-eval siaga-llm       # B4 with LLM promotion on B2's sample (same key, SIAGA_LLM_MODEL)
+    uv run siaga-eval b2              # LLM-only baseline (GEMINI_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY)
+    uv run siaga-eval siaga-llm       # B4 with LLM promotion on B2's sample (same key, the server's model)
     uv run siaga-eval status          # eval/results/baselines_status.json alone (no LLM call)
     uv run siaga-eval lockbox --confirm   # once, after the protocol is final
 

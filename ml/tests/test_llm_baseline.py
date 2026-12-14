@@ -28,12 +28,80 @@ def test_sample_is_proportional_and_seeded() -> None:
     assert [m.id for m in s] == [m.id for m in stratified_sample(msgs(), 500)]
 
 
+def clear_llm_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for p in llm_baseline.PROVIDERS:
+        monkeypatch.delenv(p.key_var, raising=False)
+        monkeypatch.delenv(p.model_var, raising=False)
+    for name in ("SIAGA_B2_MODEL", "SIAGA_LLM_PRICE"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def test_without_key_it_does_not_run(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    clear_llm_env(monkeypatch)
     with pytest.raises(NotRun, match="OPENROUTER_API_KEY"):
         Runner()
     with pytest.raises(NotRun, match="SIAGA_B2_MODEL"):
         Runner(api_key="k", model="")
+
+
+def test_the_first_provider_with_a_key_is_asked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    clear_llm_env(monkeypatch)
+    monkeypatch.setenv("GROQ_API_KEY", "groq-key")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    r = Runner(cache_dir=tmp_path)
+    assert (r.provider.name, r.api_key, r.model) == ("groq", "groq-key", "openai/gpt-oss-20b")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
+    r = Runner(cache_dir=tmp_path)
+    assert (r.provider.name, r.model) == ("gemini", "gemini-3.5-flash-lite")
+
+
+def test_each_provider_gets_the_servers_fields() -> None:
+    gemini = llm_baseline.request_body("g", "x", llm_baseline.GEMINI)
+    assert gemini["reasoning_effort"] == "minimal"
+    groq = llm_baseline.request_body("q", "x", llm_baseline.GROQ)
+    assert groq["reasoning_effort"] == "low"
+    for body in (gemini, groq):
+        assert "provider" not in body and "reasoning" not in body and "usage" not in body
+    assert llm_baseline.request_body("o", "x")["provider"] == {"require_parameters": True}
+
+
+def test_without_a_reported_cost_the_tokens_are_priced(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    clear_llm_env(monkeypatch)
+
+    def transport(body: dict[str, Any], headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        status, payload = ok("requests_or_urgent_needs")
+        return status, payload | {"usage": {"prompt_tokens": 400, "completion_tokens": 100}}
+
+    def runner(model: str | None) -> Runner:
+        groq = llm_baseline.GROQ
+        return Runner(provider=groq, api_key="k", model=model, transport=transport, cache_dir=tmp_path)
+
+    # Groq's list price for its default model, per million input and output tokens.
+    assert runner(None).classify_with_usage("help")[3].cost_usd == pytest.approx((400 * 0.075 + 100 * 0.30) / 1e6)
+    monkeypatch.setenv("SIAGA_LLM_PRICE", "1, 2")
+    assert runner("other").classify_with_usage("help")[3].cost_usd == pytest.approx((400 * 1 + 100 * 2) / 1e6)
+    monkeypatch.delenv("SIAGA_LLM_PRICE")
+    with pytest.raises(NotRun, match="SIAGA_LLM_PRICE"):
+        runner("unpriced")
+
+
+GEMINI_DAILY = {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": [GEMINI_DAILY]}}],
+        {"error": {"message": "Rate limit reached for model `openai/gpt-oss-20b` on requests per day (RPD)"}},
+    ],
+)
+def test_gemini_and_groq_daily_quotas_stop_the_run(tmp_path: Path, payload: Any) -> None:
+    def transport(b: dict[str, Any], h: dict[str, str]) -> tuple[int, Any]:
+        return 429, payload
+
+    r = Runner(provider=llm_baseline.GEMINI, api_key="k", transport=transport, cache_dir=tmp_path, sleep=lambda s: None)
+    with pytest.raises(NotRun, match="quota"):
+        r.classify("x")
 
 
 def ok(category: str) -> tuple[int, dict[str, Any]]:

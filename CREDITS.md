@@ -16,6 +16,8 @@ Siaga was built during the build window of the Zyrelyx Global AI Hackathon, Dece
 |---|---|---|
 | [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Apache-2.0 | Message embeddings (384 dimensions), in training and in the server |
 | [`Qdrant/all-MiniLM-L6-v2-onnx`](https://huggingface.co/Qdrant/all-MiniLM-L6-v2-onnx), revision `d13954661f83248295ba75c1ed411eef3b7b936e` | Apache-2.0 | The ONNX export of the model above that fastembed loads; baked into the server image with checksums |
+| [Gemini API](https://ai.google.dev/gemini-api) | [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms) | LLM extraction and promotion when `GEMINI_API_KEY` is set, asked first; model `gemini-3.5-flash-lite` unless `SIAGA_GEMINI_MODEL` names another |
+| [Groq](https://groq.com/) | [Groq terms of use](https://groq.com/terms-of-use) | LLM extraction and promotion when `GROQ_API_KEY` is set, asked after Gemini; model `openai/gpt-oss-20b` (Apache-2.0) unless `SIAGA_GROQ_MODEL` names another |
 | [OpenRouter](https://openrouter.ai/) | [OpenRouter terms of service](https://openrouter.ai/terms) | LLM extraction and promotion on the hosted demo, through `:free` models; the model id is configuration (`SIAGA_LLM_MODEL`), not code. On December 5 the hosted demo's answers came from `nvidia/nemotron-3.5-super-vl:free` (each extraction names its model) |
 | [OpenFreeMap](https://openfreemap.org/) | Free public instance, no key | Basemap style and tile hosting for the console map |
 | [OpenMapTiles](https://openmaptiles.org/) | Schema CC BY 4.0, code BSD-3-Clause | Vector tile schema of the basemap |

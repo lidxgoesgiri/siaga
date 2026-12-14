@@ -119,13 +119,13 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels; a dispatcher's "wrong class" replaces the label of its message. Messages without a dataset label (webhook, typed) are not measured: in production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
-| LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. The tests use a mock provider. |
+| LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. With a Gemini or Groq key the server asks those first and falls back across providers; that path is tested against a mock provider, like the rest. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
-| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 free requests a day, shared with the live demo, cannot cover them. Both runners are built and tested against a mock, on the same 500-message sample with the server's own prompt, and record calls, tokens and cost per 1,000 messages (`siaga-eval b2`, `siaga-eval siaga-llm`; `eval/results/baselines_status.json`). |
+| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | OpenRouter's 50 free requests a day, shared with the live demo, cannot cover them; since December 14 the runners can also ask Gemini or Groq. Both runners are built and tested against a mock, on the same 500-message sample with the server's own prompt, and record calls, tokens and cost per 1,000 messages (`siaga-eval b2`, `siaga-eval siaga-llm`; `eval/results/baselines_status.json`). |
 | Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
-| Cost per 1,000 messages | **Not measured** | The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. |
+| Cost per 1,000 messages | **Not measured** | The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. The evaluation runners price Gemini's and Groq's tokens at list price, so B2 and Siaga with LLM promotion will report it when they run. |
 
 > [!NOTE]
 > **The LLM quota.** The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields.
@@ -275,7 +275,7 @@ flowchart LR
   G -->|above the line| Q[Dispatcher queue]
   G -->|below the line| S[Low-priority summary]
   G -->|random 3% below the line| A[Audit lane]
-  Q -.->|extract job| L[LLM worker<br/>OpenRouter, breaker, quotas]
+  Q -.->|extract job| L[LLM worker<br/>Gemini, Groq, OpenRouter,<br/>breakers, quotas]
   S -.->|borderline only| L
   L -.->|fields; promotion up only| Q
   Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
@@ -293,7 +293,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | Guardrail and MCP | `backend/crates/server` (`guardrail.rs`, `mcp.rs`) | The guardrail runs in the guarantee ticker and changes α in one transaction with its audit entry and events; the MCP server answers JSON-RPC 2.0 over Streamable HTTP from the same read models as `/v1`. |
 | API, workers, SSE | `backend/crates/server` (axum, tokio, sqlx) | One binary. Jobs use `FOR UPDATE SKIP LOCKED` with leases, so a crashed worker's job is claimed again; receipts are immutable and inserted idempotently. `/healthz`, `/readyz`, Prometheus `/metrics`, JSON logs with a trace id per message. |
 | Gate | `backend/crates/core` | fastembed (ONNX Runtime) on one dedicated thread with micro-batches, logistic regression and softmax, Clopper–Pearson bounds (statrs), audit draw recorded per receipt. |
-| LLM | `backend/crates/llm` | OpenRouter with a JSON schema, one repair attempt, circuit breaker, per-minute, per-run and per-day caps counted in Postgres, answers cached by text hash in memory and in Postgres; the message text is treated as data. |
+| LLM | `backend/crates/llm` | Gemini, Groq and OpenRouter, asked in that order when their keys are set, with a JSON schema, one repair attempt, a circuit breaker per provider, per-minute, per-run and per-day caps counted in Postgres, answers cached by text hash in memory and in Postgres; the message text is treated as data. |
 | Geocoding and incidents | `backend/crates/geo` | GeoNames `cities15000` in memory, and incident clustering; no external API. |
 | Contract types | `backend/crates/contract` | Serde types for every schema in `contracts/schemas/`; a test round-trips every fixture. |
 | CLI | `backend/crates/cli` | `siaga-cli embed` (embeddings for training, the same code as the server) and `siaga-cli score` (parity check). |
@@ -312,7 +312,7 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 |---|---|
 | Server | Rust 1.97, axum, tokio, sqlx, Postgres 16 |
 | Gate | fastembed (ONNX Runtime) with `all-MiniLM-L6-v2`, logistic regression, statrs |
-| LLM | Free OpenRouter models, answers against a JSON schema |
+| LLM | Gemini, Groq or free OpenRouter models, answers against a JSON schema |
 | Training and evaluation | Python 3.12+, uv, scikit-learn, NumPy, SciPy, fastembed |
 | Console and landing | React 19, React Router 8, TypeScript 7, Vite 8, Tailwind CSS 4, MapLibre GL, GSAP, Motion, Lenis |
 | Tests and lints | cargo test, clippy, rustfmt, Vitest 5, Playwright with axe, oxlint, pytest, ruff |
@@ -523,6 +523,6 @@ The committed result files in `data/`, `eval/` and `loadtest/` each validate aga
 
 - **Code.** [MIT License](LICENSE).
 - **Data.** The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
-- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; GSAP and Lenis.
+- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; Gemini, Groq and free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; GSAP and Lenis.
 
 Every source, licence and dependency is listed in [CREDITS.md](CREDITS.md).

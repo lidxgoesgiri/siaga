@@ -1,10 +1,12 @@
-//! LLM extraction through OpenRouter (OpenAI-compatible chat completions).
+//! LLM extraction through OpenAI-compatible chat completions: Gemini, Groq and OpenRouter.
 //!
-//! Requests ask for a strict JSON schema and fall back to JSON mode; at most two retries; a
-//! circuit breaker; limits per minute, per run, in flight and per day; answers cached by text
-//! hash, in memory and in an [`AnswerStore`](store::AnswerStore) when one is given. The API key
-//! comes from `OPENROUTER_API_KEY`. Without a key every extraction reports
-//! status `breaker` with reason `auth`, and the gate is unaffected.
+//! Requests ask for a strict JSON schema and fall back to JSON mode; at most two retries; limits
+//! per minute, per run, in flight and per day; answers cached by text hash, in memory and in an
+//! [`AnswerStore`](store::AnswerStore) when one is given. Each provider with a key is a [`Route`],
+//! asked in order: a rate limit or an error hands the request to the next one, and each provider
+//! account has its own circuit breaker, so a spent daily quota, a refused key or an outage keeps
+//! that provider out while the others answer. Without any key every extraction reports status
+//! `breaker` with reason `auth`, and the gate is unaffected.
 //!
 //! The extractor never fails and never blocks the gate: every problem comes back as an
 //! extraction status, and a message can only be promoted into the queue, never removed.
@@ -43,6 +45,15 @@ use crate::store::AnswerStore;
 
 /// OpenRouter's API base; requests go to `{base_url}/chat/completions`.
 pub const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
+/// Gemini's OpenAI-compatible API base.
+pub const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
+/// Groq's OpenAI-compatible API base.
+pub const GROQ_BASE_URL: &str = "https://api.groq.com/openai/v1";
+/// Gemini's model unless `SIAGA_GEMINI_MODEL` names another: the low-cost model Google recommends
+/// for new projects, which thinks minimally by default.
+pub const GEMINI_DEFAULT_MODEL: &str = "gemini-3.5-flash-lite";
+/// Groq's model unless `SIAGA_GROQ_MODEL` names another: one with strict structured outputs there.
+pub const GROQ_DEFAULT_MODEL: &str = "openai/gpt-oss-20b";
 
 /// Answers kept in memory; older ones are dropped first and stay in the answer store, if any.
 pub const CACHE_CAPACITY: usize = 4096;
@@ -77,29 +88,73 @@ impl Default for Limits {
 /// Whether requests ask the model not to reason before answering (`SIAGA_LLM_REASONING`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reasoning {
-    /// Sends `"reasoning": {"enabled": false}`. The free models with structured outputs reason by
-    /// default and can spend all of `max_tokens` on it, which leaves the answer empty.
+    /// Asks for the least reasoning each provider allows: OpenRouter's `reasoning.enabled` false,
+    /// Gemini's `reasoning_effort` `minimal`, Groq's `low`. Reasoning models otherwise can spend
+    /// all of `max_tokens` on it, which leaves the answer empty.
     Off,
-    /// Sends no `reasoning` field, so the model's default applies. For models without the
-    /// `reasoning` parameter: with `provider.require_parameters` they would find no endpoint.
+    /// Sends none of these, so the model's default applies. For models without the parameter: at
+    /// OpenRouter, with `provider.require_parameters`, they would find no endpoint.
     Model,
 }
 
-/// Settings for [`OpenRouterExtractor`]. `Debug` prints `<set>` instead of the key.
+/// Who serves a [`Route`]. All speak the chat completions API; they differ in a few request fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Provider {
+    Gemini,
+    Groq,
+    OpenRouter,
+}
+
+impl Provider {
+    pub fn name(self) -> &'static str {
+        match self {
+            Provider::Gemini => "gemini",
+            Provider::Groq => "groq",
+            Provider::OpenRouter => "openrouter",
+        }
+    }
+
+    /// When a provider whose daily quota is spent is asked again. OpenRouter resets its free-model
+    /// quota at 00:00 UTC; Gemini resets at midnight Pacific time and Groq refills over the day,
+    /// so those two are asked again after an hour.
+    fn quota_back(self, now: DateTime<Utc>) -> DateTime<Utc> {
+        match self {
+            Provider::OpenRouter => next_utc_midnight(now),
+            Provider::Gemini | Provider::Groq => now + chrono::Duration::hours(1),
+        }
+    }
+}
+
+/// One model at one provider. `Debug` prints `<set>` instead of the key.
 #[derive(Clone, PartialEq)]
-pub struct OpenRouterConfig {
-    /// Base URL of the chat completions API.
+pub struct Route {
+    pub provider: Provider,
+    /// Base URL of the chat completions API; requests go to `{base_url}/chat/completions`.
     pub base_url: String,
-    /// Model id, e.g. a free model on OpenRouter. Empty means not configured.
+    pub api_key: String,
     pub model: String,
-    /// `None` when `OPENROUTER_API_KEY` is not set.
-    pub api_key: Option<String>,
+}
+
+impl std::fmt::Debug for Route {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Route")
+            .field("provider", &self.provider)
+            .field("base_url", &self.base_url)
+            .field("api_key", &"<set>")
+            .field("model", &self.model)
+            .finish()
+    }
+}
+
+/// Settings for [`LlmExtractor`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct LlmConfig {
+    /// Where to ask, in order of preference. Empty means the LLM is not configured.
+    pub routes: Vec<Route>,
     pub limits: Limits,
-    /// Models to try, in order, after the primary one fails or is rate-limited upstream.
-    pub fallback_models: Vec<String>,
     /// Time limit for one request.
     pub timeout: Duration,
-    /// Optional attribution headers (`HTTP-Referer`, `X-Title`).
+    /// Optional attribution headers for OpenRouter (`HTTP-Referer`, `X-Title`).
     pub referer: Option<String>,
     pub title: Option<String>,
     pub breaker: BreakerConfig,
@@ -108,33 +163,12 @@ pub struct OpenRouterConfig {
     pub reasoning: Reasoning,
 }
 
-impl std::fmt::Debug for OpenRouterConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OpenRouterConfig")
-            .field("base_url", &self.base_url)
-            .field("model", &self.model)
-            .field("api_key", &self.api_key.as_ref().map(|_| "<set>"))
-            .field("limits", &self.limits)
-            .field("fallback_models", &self.fallback_models)
-            .field("timeout", &self.timeout)
-            .field("referer", &self.referer)
-            .field("title", &self.title)
-            .field("breaker", &self.breaker)
-            .field("backoff", &self.backoff)
-            .field("reasoning", &self.reasoning)
-            .finish()
-    }
-}
-
-impl OpenRouterConfig {
-    /// Defaults for everything but the model and the key.
-    pub fn new(model: impl Into<String>, api_key: Option<String>) -> Self {
+impl LlmConfig {
+    /// Defaults for everything but the routes.
+    pub fn new(routes: Vec<Route>) -> Self {
         Self {
-            base_url: OPENROUTER_BASE_URL.to_string(),
-            model: model.into(),
-            api_key,
+            routes,
             limits: Limits::default(),
-            fallback_models: Vec::new(),
             timeout: Duration::from_secs(20),
             referer: None,
             title: Some("Siaga".to_string()),
@@ -144,34 +178,69 @@ impl OpenRouterConfig {
         }
     }
 
-    /// From the environment: `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL`, `SIAGA_LLM_FALLBACK_MODELS`
-    /// (comma-separated), `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_PER_DAY`, `SIAGA_LLM_PER_RUN`,
-    /// `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`, `SIAGA_LLM_REFERER`, `SIAGA_LLM_REASONING`
-    /// (`off` or `model`). Unset or unparsable values keep the defaults; an empty key counts as no
-    /// key.
+    /// From the process environment; see [`Self::from_vars`].
     pub fn from_env() -> Self {
+        Self::from_vars(|name| std::env::var(name).ok())
+    }
+
+    /// From variables read through `lookup`. Routes, in this order: Gemini with `GEMINI_API_KEY`
+    /// (model `SIAGA_GEMINI_MODEL`, else [`GEMINI_DEFAULT_MODEL`]); Groq with `GROQ_API_KEY`
+    /// (`SIAGA_GROQ_MODEL`, else [`GROQ_DEFAULT_MODEL`]); OpenRouter with `OPENROUTER_API_KEY` and
+    /// `SIAGA_LLM_MODEL`, then its `SIAGA_LLM_FALLBACK_MODELS` (comma-separated), at
+    /// `SIAGA_LLM_BASE_URL`. Limits: `SIAGA_LLM_PER_DAY`, `SIAGA_LLM_PER_RUN`,
+    /// `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`; also `SIAGA_LLM_REFERER` and
+    /// `SIAGA_LLM_REASONING` (`off` or `model`). Unset or unparsable values keep the defaults; an
+    /// empty value counts as unset.
+    pub fn from_vars(lookup: impl Fn(&str) -> Option<String>) -> Self {
         let var = |name: &str| {
-            std::env::var(name)
-                .ok()
+            lookup(name)
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty())
         };
         let num = |name: &str, default: u32| var(name).and_then(|v| v.parse().ok()).unwrap_or(default);
-        let mut c = Self::new(
-            var("SIAGA_LLM_MODEL").unwrap_or_default(),
-            var("OPENROUTER_API_KEY"),
-        );
-        if let Some(url) = var("SIAGA_LLM_BASE_URL") {
-            c.base_url = url;
+        let mut routes = Vec::new();
+        for (provider, key, model, default_model, base_url) in [
+            (
+                Provider::Gemini,
+                "GEMINI_API_KEY",
+                "SIAGA_GEMINI_MODEL",
+                GEMINI_DEFAULT_MODEL,
+                GEMINI_BASE_URL,
+            ),
+            (
+                Provider::Groq,
+                "GROQ_API_KEY",
+                "SIAGA_GROQ_MODEL",
+                GROQ_DEFAULT_MODEL,
+                GROQ_BASE_URL,
+            ),
+        ] {
+            if let Some(api_key) = var(key) {
+                routes.push(Route {
+                    provider,
+                    base_url: base_url.to_string(),
+                    api_key,
+                    model: var(model).unwrap_or_else(|| default_model.to_string()),
+                });
+            }
         }
-        c.fallback_models = var("SIAGA_LLM_FALLBACK_MODELS")
-            .map(|v| {
-                v.split(',')
-                    .map(|m| m.trim().to_string())
-                    .filter(|m| !m.is_empty())
-                    .collect()
-            })
-            .unwrap_or_default();
+        if let (Some(api_key), Some(model)) = (var("OPENROUTER_API_KEY"), var("SIAGA_LLM_MODEL")) {
+            let base_url = var("SIAGA_LLM_BASE_URL").unwrap_or_else(|| OPENROUTER_BASE_URL.to_string());
+            let mut models = vec![model];
+            let fallbacks = var("SIAGA_LLM_FALLBACK_MODELS").unwrap_or_default();
+            for m in fallbacks.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+                if !models.iter().any(|known| known == m) {
+                    models.push(m.to_string());
+                }
+            }
+            routes.extend(models.into_iter().map(|model| Route {
+                provider: Provider::OpenRouter,
+                base_url: base_url.clone(),
+                api_key: api_key.clone(),
+                model,
+            }));
+        }
+        let mut c = Self::new(routes);
         c.limits.per_day = num("SIAGA_LLM_PER_DAY", c.limits.per_day);
         c.limits.per_run = num("SIAGA_LLM_PER_RUN", c.limits.per_run);
         c.limits.per_minute = num("SIAGA_LLM_PER_MINUTE", c.limits.per_minute);
@@ -189,17 +258,7 @@ impl OpenRouterConfig {
     }
 
     fn configured(&self) -> bool {
-        self.api_key.is_some() && !self.model.is_empty()
-    }
-
-    fn models(&self) -> Vec<String> {
-        let mut models = vec![self.model.clone()];
-        for m in &self.fallback_models {
-            if !models.contains(m) {
-                models.push(m.clone());
-            }
-        }
-        models
+        !self.routes.is_empty()
     }
 }
 
@@ -227,12 +286,17 @@ struct RunState {
 
 #[derive(Debug)]
 struct Shared {
+    /// Opens when this server's own daily count is spent, until the next 00:00 UTC.
     breaker: Breaker,
+    /// One breaker per provider account (a provider and a key), indexed like
+    /// [`LlmExtractor::account_of`]: its errors, its spent daily quota and its refused key keep that
+    /// account's routes out while the others answer.
+    accounts: Vec<Breaker>,
     minute: MinuteWindow,
     daily: DailyQuota,
     runs: HashMap<Uuid, RunState>,
-    /// Models that rejected strict structured outputs; they get JSON mode.
-    json_mode: HashSet<String>,
+    /// Routes (by index) that rejected strict structured outputs; they get JSON mode.
+    json_mode: HashSet<usize>,
     cache: HashMap<String, CachedAnswer>,
     /// Cache keys, oldest first, so the cache stays within [`CACHE_CAPACITY`].
     cache_order: VecDeque<String>,
@@ -252,12 +316,65 @@ impl Shared {
             }
         }
     }
+
+    /// The first route from `from` on, wrapping around, whose account lets a call through now (a
+    /// probe is taken here). When none does: quota if every account is out of quota.
+    fn take_route(&mut self, account_of: &[usize], from: usize, now: DateTime<Utc>) -> Result<usize, Stop> {
+        let mut all_quota = true;
+        for k in 0..account_of.len() {
+            let route = (from + k) % account_of.len();
+            match self.accounts[account_of[route]].allow(now) {
+                Ok(()) => return Ok(route),
+                Err(r) => all_quota &= r.reason == BreakerReason::Quota,
+            }
+        }
+        Err(if all_quota { Stop::Quota } else { Stop::Breaker })
+    }
+
+    /// When every account is out for now, the one back first; `None` while one can answer.
+    fn all_out(&self, now: DateTime<Utc>) -> Option<Rejected> {
+        let mut first: Option<Rejected> = None;
+        for account in &self.accounts {
+            let out = account.peek(now)?;
+            if first.is_none_or(|f| out.until < f.until) {
+                first = Some(out);
+            }
+        }
+        first
+    }
 }
 
-/// [`Extractor`] backed by OpenRouter.
+/// What a breaker's reason means for one extraction.
+fn stop_for(reason: BreakerReason) -> Stop {
+    if reason == BreakerReason::Quota {
+        Stop::Quota
+    } else {
+        Stop::Breaker
+    }
+}
+
+/// Each route's account: routes with the same provider and key share one, since a quota or a
+/// refused key belongs to the account, not to one model.
+fn accounts(routes: &[Route]) -> Vec<usize> {
+    let mut seen: Vec<(Provider, &str)> = Vec::new();
+    routes
+        .iter()
+        .map(|r| {
+            let id = (r.provider, r.api_key.as_str());
+            seen.iter().position(|s| *s == id).unwrap_or_else(|| {
+                seen.push(id);
+                seen.len() - 1
+            })
+        })
+        .collect()
+}
+
+/// [`Extractor`] backed by the configured [`Route`]s.
 #[derive(Debug)]
-pub struct OpenRouterExtractor {
-    config: OpenRouterConfig,
+pub struct LlmExtractor {
+    config: LlmConfig,
+    /// Each route's index in [`Shared::accounts`].
+    account_of: Vec<usize>,
     http: reqwest::Client,
     clock: Arc<dyn Clock>,
     permits: Semaphore,
@@ -283,19 +400,23 @@ enum Stop {
     Shutdown,
 }
 
-impl OpenRouterExtractor {
-    pub fn new(config: OpenRouterConfig) -> Self {
+impl LlmExtractor {
+    pub fn new(config: LlmConfig) -> Self {
         Self::with_clock(config, Arc::new(SystemClock))
     }
 
     /// With another clock, for tests.
-    pub fn with_clock(config: OpenRouterConfig, clock: Arc<dyn Clock>) -> Self {
+    pub fn with_clock(config: LlmConfig, clock: Arc<dyn Clock>) -> Self {
         let http = reqwest::Client::builder()
             .timeout(config.timeout)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
+        let account_of = accounts(&config.routes);
         let shared = Shared {
             breaker: Breaker::new(config.breaker),
+            accounts: (0..account_of.iter().max().map_or(0, |m| m + 1))
+                .map(|_| Breaker::new(config.breaker))
+                .collect(),
             minute: MinuteWindow::new(config.limits.per_minute),
             daily: DailyQuota::new(config.limits.per_day),
             runs: HashMap::new(),
@@ -306,6 +427,7 @@ impl OpenRouterExtractor {
         Self {
             permits: Semaphore::new(config.limits.concurrent.max(1) as usize),
             config,
+            account_of,
             http,
             clock,
             shared: Mutex::new(shared),
@@ -401,7 +523,7 @@ impl OpenRouterExtractor {
         })
     }
 
-    /// Takes the breaker, the run's quota and the daily quota for one request.
+    /// Takes the run's quota and the daily quota for one request.
     async fn admit(&self, run_id: Uuid) -> Result<(), Stop> {
         let Some(ledger) = self.ledger.clone() else {
             return self.admit_in_memory(run_id);
@@ -414,12 +536,8 @@ impl OpenRouterExtractor {
             if self.run(&s, run_id).mode == LlmMode::SimulatedDown {
                 return Err(Stop::Breaker);
             }
-            if let Err(Rejected { reason, .. }) = s.breaker.allow(now) {
-                return Err(if reason == BreakerReason::Quota {
-                    Stop::Quota
-                } else {
-                    Stop::Breaker
-                });
+            if let Err(r) = s.breaker.allow(now) {
+                return Err(stop_for(r.reason));
             }
         }
         let result = ledger.take(run_id, now.date_naive(), per_run, per_day).await;
@@ -442,13 +560,11 @@ impl OpenRouterExtractor {
                 Ok(())
             }
             Ok(Err(Refused::Run)) => {
-                s.breaker.record_neutral();
                 let day_used = s.daily.used(now);
                 mirror(&mut s, per_run, day_used);
                 Err(Stop::Quota)
             }
             Ok(Err(Refused::Day)) => {
-                s.breaker.record_neutral();
                 s.daily.set_used(now, per_day);
                 s.breaker.open_until(next_utc_midnight(now), BreakerReason::Quota);
                 Err(Stop::Quota)
@@ -456,7 +572,6 @@ impl OpenRouterExtractor {
             Err(error) => {
                 // No count, no request: the gate is unaffected and the message shows "failed".
                 tracing::warn!(%error, "LLM quota ledger unavailable; no request sent");
-                s.breaker.record_neutral();
                 Err(Stop::Failed)
             }
         }
@@ -474,15 +589,10 @@ impl OpenRouterExtractor {
         if run.used >= per_run {
             return Err(Stop::Quota);
         }
-        if let Err(Rejected { reason, .. }) = s.breaker.allow(now) {
-            return Err(if reason == BreakerReason::Quota {
-                Stop::Quota
-            } else {
-                Stop::Breaker
-            });
+        if let Err(r) = s.breaker.allow(now) {
+            return Err(stop_for(r.reason));
         }
         if let Err(reset) = s.daily.try_take(now) {
-            s.breaker.record_neutral();
             s.breaker.open_until(reset, BreakerReason::Quota);
             return Err(Stop::Quota);
         }
@@ -497,7 +607,7 @@ impl OpenRouterExtractor {
     }
 
     /// A refusal that needs no request: the run's or the day's count is used up, the run simulates
-    /// an outage, or the breaker is open. Checked before waiting for a minute slot, so a refused
+    /// an outage, or every provider is out. Checked before waiting for a minute slot, so a refused
     /// extraction neither waits a minute nor takes a slot from one that would be sent. The counts
     /// are the in-memory mirror of the ledger; [`Self::admit`] still has the last word.
     fn refused_now(&self, run_id: Uuid) -> Option<Stop> {
@@ -512,17 +622,41 @@ impl OpenRouterExtractor {
         }
         if s.daily.left(now) == 0 {
             // As admit does when the day is spent: the breaker says so until the reset.
-            s.breaker.record_neutral();
             s.breaker.open_until(next_utc_midnight(now), BreakerReason::Quota);
             return Some(Stop::Quota);
         }
-        s.breaker.peek(now).map(|r| {
-            if r.reason == BreakerReason::Quota {
-                Stop::Quota
+        s.breaker
+            .peek(now)
+            .or_else(|| s.all_out(now))
+            .map(|r| stop_for(r.reason))
+    }
+
+    /// The route for the next request, with the quota taken for it: the first route from `from` on
+    /// whose account lets a call through, or with `exact` route `from` alone (a repair goes to the
+    /// model that answered). Refusals come before the wait for a minute slot.
+    async fn take(&self, run_id: Uuid, from: usize, exact: bool) -> Result<usize, Stop> {
+        if let Some(stop) = self.refused_now(run_id) {
+            return Err(stop);
+        }
+        self.wait_for_minute_slot().await?;
+        let route = {
+            let now = self.clock.now();
+            let mut s = self.shared();
+            if exact {
+                s.accounts[self.account_of[from]]
+                    .allow(now)
+                    .map(|()| from)
+                    .map_err(|r| stop_for(r.reason))
             } else {
-                Stop::Breaker
+                s.take_route(&self.account_of, from, now)
             }
-        })
+        }?;
+        if let Err(stop) = self.admit(run_id).await {
+            // A probe taken above ends without a verdict.
+            self.shared().accounts[self.account_of[route]].record_neutral();
+            return Err(stop);
+        }
+        Ok(route)
     }
 
     /// Waits for a slot in the per-minute window. Called before [`Self::admit`], so a request that
@@ -556,20 +690,21 @@ impl OpenRouterExtractor {
     }
 
     /// One request, inside the concurrency limit. The caller took the minute slot and the quota.
-    async fn send(&self, request: &ChatRequest<'_>) -> Result<http::ChatAnswer, CallError> {
+    async fn send(&self, route: &Route, request: &ChatRequest<'_>) -> Result<http::ChatAnswer, CallError> {
         let _permit = self
             .permits
             .acquire()
             .await
             .map_err(|_| CallError::Transport("shutting down".into()))?;
-        http::call(&self.http, &self.config, request).await
+        http::call(&self.http, &self.config, route, request).await
     }
 
     async fn run_extraction(&self, request: &ExtractRequest) -> Result<(CachedAnswer, LlmUsage), Stop> {
-        let models = self.config.models();
-        let mut model_index = 0usize;
+        let routes = &self.config.routes;
+        // Where the search for the next route starts; failures move it on.
+        let mut from = 0usize;
         let mut retries = 0u32;
-        let mut same_model_retried = false;
+        let mut same_route_retried = false;
         let mut usage = LlmUsage {
             prompt_tokens: 0,
             completion_tokens: 0,
@@ -578,31 +713,29 @@ impl OpenRouterExtractor {
         };
         let started = Instant::now();
         loop {
-            let model = &models[model_index % models.len()];
-            let mode = if self.shared().json_mode.contains(model) {
+            let i = self.take(request.run_id, from, false).await?;
+            let route = &routes[i];
+            let account = self.account_of[i];
+            let (provider, model) = (route.provider.name(), &route.model);
+            let mode = if self.shared().json_mode.contains(&i) {
                 Mode::Json
             } else {
                 Mode::Strict
             };
-            if let Some(stop) = self.refused_now(request.run_id) {
-                return Err(stop);
-            }
-            self.wait_for_minute_slot().await?;
-            self.admit(request.run_id).await?;
             let chat = ChatRequest {
                 model,
                 mode,
                 text: &request.text,
                 repair: None,
             };
-            let result = self.send(&chat).await;
+            let result = self.send(route, &chat).await;
             let now = self.clock.now();
             match result {
                 Ok(answer) => {
                     add_usage(&mut usage, &answer);
                     match parse_answer(&answer.content) {
                         Ok(parsed) => {
-                            self.shared().breaker.record_success();
+                            self.shared().accounts[account].record_success();
                             usage.latency_ms = started.elapsed().as_secs_f64() * 1000.0;
                             return Ok((
                                 CachedAnswer {
@@ -614,20 +747,17 @@ impl OpenRouterExtractor {
                         }
                         Err(error) => {
                             // The endpoint answered, so a probe has its verdict; the answer
-                            // itself gets one correction before it counts as a failure.
-                            self.shared().breaker.record_neutral();
-                            if let Some(stop) = self.refused_now(request.run_id) {
-                                return Err(stop);
-                            }
-                            self.wait_for_minute_slot().await?;
-                            self.admit(request.run_id).await?;
+                            // itself gets one correction, from the same model, before it counts
+                            // as a failure.
+                            self.shared().accounts[account].record_neutral();
+                            self.take(request.run_id, i, true).await?;
                             let repair = ChatRequest {
                                 model,
                                 mode,
                                 text: &request.text,
                                 repair: Some((&answer.content, &error)),
                             };
-                            let fixed = self.send(&repair).await;
+                            let fixed = self.send(route, &repair).await;
                             if let Ok(fixed) = &fixed {
                                 add_usage(&mut usage, fixed);
                             }
@@ -636,7 +766,7 @@ impl OpenRouterExtractor {
                                 .and_then(|f| parse_answer(&f.content).ok().map(|p| (p, f.model)))
                             {
                                 Some((parsed, model)) => {
-                                    self.shared().breaker.record_success();
+                                    self.shared().accounts[account].record_success();
                                     usage.latency_ms = started.elapsed().as_secs_f64() * 1000.0;
                                     return Ok((
                                         CachedAnswer {
@@ -647,8 +777,8 @@ impl OpenRouterExtractor {
                                     ));
                                 }
                                 None => {
-                                    tracing::warn!(model, "LLM answer invalid after one repair");
-                                    self.shared().breaker.record_failure(now);
+                                    tracing::warn!(provider, model, "LLM answer invalid after one repair");
+                                    self.shared().accounts[account].record_failure(now);
                                     return Err(Stop::Failed);
                                 }
                             }
@@ -656,9 +786,10 @@ impl OpenRouterExtractor {
                     }
                 }
                 Err(CallError::StrictUnsupported(message)) => {
-                    let first_time = self.shared().json_mode.insert(model.clone());
-                    self.shared().breaker.record_neutral();
+                    let first_time = self.shared().json_mode.insert(i);
+                    self.shared().accounts[account].record_neutral();
                     tracing::info!(
+                        provider,
                         model,
                         message,
                         "strict JSON schema not supported, switching to JSON mode"
@@ -667,50 +798,70 @@ impl OpenRouterExtractor {
                         return Err(Stop::Failed);
                     }
                     // Not a retry: the same request in JSON mode.
-                    continue;
+                    from = i;
                 }
                 Err(CallError::DailyQuota) => {
                     let mut s = self.shared();
-                    s.breaker.record_neutral();
-                    s.breaker.open_until(next_utc_midnight(now), BreakerReason::Quota);
-                    tracing::warn!("OpenRouter daily quota exhausted; breaker open until 00:00 UTC");
-                    return Err(Stop::Quota);
+                    s.accounts[account].record_neutral();
+                    let back = route.provider.quota_back(now);
+                    s.accounts[account].open_until(back, BreakerReason::Quota);
+                    tracing::warn!(provider, %back, "daily quota spent; the provider sits out");
+                    // Not a retry: the next provider, if one is left, gets the request.
+                    from = i + 1;
+                    same_route_retried = false;
                 }
                 Err(CallError::Auth(status)) => {
                     let mut s = self.shared();
-                    s.breaker.record_neutral();
-                    s.breaker.open_auth(now);
-                    tracing::error!(status, "OpenRouter refused the API key; breaker open");
-                    return Err(Stop::Breaker);
+                    s.accounts[account].record_neutral();
+                    s.accounts[account].open_auth(now);
+                    tracing::error!(status, provider, "the provider refused the API key; it sits out");
+                    from = i + 1;
+                    same_route_retried = false;
                 }
                 Err(CallError::Rejected(status, message)) => {
-                    self.shared().breaker.record_neutral();
-                    tracing::warn!(status, message, model, "LLM request rejected, not retried");
-                    return Err(Stop::Failed);
+                    tracing::warn!(status, message, provider, model, "LLM request rejected");
+                    // Another provider gets another request; another model at this one would not.
+                    let other = {
+                        let mut s = self.shared();
+                        s.accounts[account].record_neutral();
+                        (1..routes.len()).map(|k| (i + k) % routes.len()).find(|j| {
+                            routes[*j].provider != route.provider
+                                && s.accounts[self.account_of[*j]].peek(now).is_none()
+                        })
+                    };
+                    match other {
+                        Some(j) if retries < self.config.limits.max_retries => {
+                            retries += 1;
+                            from = j;
+                            same_route_retried = false;
+                        }
+                        _ => return Err(Stop::Failed),
+                    }
                 }
                 Err(CallError::UpstreamRateLimited) => {
-                    self.shared().breaker.record_failure(now);
+                    self.shared().accounts[account].record_failure(now);
                     if retries >= self.config.limits.max_retries {
                         return Err(Stop::Failed);
                     }
                     retries += 1;
-                    model_index += 1;
-                    same_model_retried = false;
+                    from = i + 1;
+                    same_route_retried = false;
                 }
                 Err(e @ (CallError::Server(_) | CallError::Transport(_) | CallError::BadResponse(_))) => {
-                    tracing::warn!(model, error = %e, "LLM request failed");
-                    self.shared().breaker.record_failure(now);
+                    tracing::warn!(provider, model, error = %e, "LLM request failed");
+                    self.shared().accounts[account].record_failure(now);
                     if retries >= self.config.limits.max_retries {
                         return Err(Stop::Failed);
                     }
                     self.backoff(retries).await?;
                     retries += 1;
-                    // Retry the same model once, then move to the next one.
-                    if same_model_retried {
-                        model_index += 1;
-                        same_model_retried = false;
+                    // Retry the same route once, then move to the next one.
+                    if same_route_retried {
+                        from = i + 1;
+                        same_route_retried = false;
                     } else {
-                        same_model_retried = true;
+                        from = i;
+                        same_route_retried = true;
                     }
                 }
             }
@@ -718,7 +869,7 @@ impl OpenRouterExtractor {
     }
 }
 
-impl OpenRouterExtractor {
+impl LlmExtractor {
     /// The extraction proper, with this text's turn held: whoever had the turn before may have
     /// answered it already.
     async fn extract_alone(&self, request: &ExtractRequest, key: &str) -> ExtractOutcome {
@@ -810,7 +961,7 @@ fn stopped(stop: Stop) -> ExtractOutcome {
 }
 
 #[async_trait]
-impl Extractor for OpenRouterExtractor {
+impl Extractor for LlmExtractor {
     async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome {
         if self.run(&self.shared(), request.run_id).mode == LlmMode::SimulatedDown
             || !self.config.configured()
@@ -856,7 +1007,8 @@ impl Extractor for OpenRouterExtractor {
         if !self.config.configured() {
             return open(BreakerReason::Auth, None);
         }
-        if let Some(r) = s.breaker.peek(now) {
+        // This server's own daily count, then every provider out at once: the first back reopens.
+        if let Some(r) = s.breaker.peek(now).or_else(|| s.all_out(now)) {
             return open(r.reason, Some(r.until));
         }
         LlmState {
@@ -878,7 +1030,7 @@ impl Extractor for OpenRouterExtractor {
     }
 
     fn forget_run(&self, run_id: Uuid) {
-        OpenRouterExtractor::forget_run(self, run_id);
+        LlmExtractor::forget_run(self, run_id);
     }
 }
 
@@ -911,9 +1063,18 @@ mod tests {
         assert_eq!(some.extraction.summary.as_deref(), Some("Roof."));
     }
 
+    fn one_route() -> LlmConfig {
+        LlmConfig::new(vec![Route {
+            provider: Provider::OpenRouter,
+            base_url: OPENROUTER_BASE_URL.into(),
+            api_key: "k".into(),
+            model: "m".into(),
+        }])
+    }
+
     #[test]
     fn the_memory_cache_keeps_the_newest_answers() {
-        let x = OpenRouterExtractor::new(OpenRouterConfig::new("m", Some("k".into())));
+        let x = LlmExtractor::new(one_route());
         for i in 0..CACHE_CAPACITY + 3 {
             x.prime_cache(&format!("text {i}"), answer("s"));
         }
@@ -925,11 +1086,61 @@ mod tests {
     }
 
     #[test]
+    fn routes_follow_the_keys_in_order() {
+        let from = |pairs: &[(&str, &str)]| {
+            let vars: HashMap<String, String> = pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            LlmConfig::from_vars(move |name| vars.get(name).cloned())
+        };
+        let routes = |c: &LlmConfig| -> Vec<(Provider, String, String)> {
+            c.routes
+                .iter()
+                .map(|r| (r.provider, r.api_key.clone(), r.model.clone()))
+                .collect()
+        };
+        let s = |v: &str| v.to_string();
+        let all = from(&[
+            ("GEMINI_API_KEY", "g"),
+            ("GROQ_API_KEY", "q"),
+            ("OPENROUTER_API_KEY", "o"),
+            ("SIAGA_LLM_MODEL", "m:free"),
+            ("SIAGA_LLM_FALLBACK_MODELS", "b:free, m:free ,"),
+        ]);
+        assert_eq!(
+            routes(&all),
+            vec![
+                (Provider::Gemini, s("g"), s(GEMINI_DEFAULT_MODEL)),
+                (Provider::Groq, s("q"), s(GROQ_DEFAULT_MODEL)),
+                (Provider::OpenRouter, s("o"), s("m:free")),
+                (Provider::OpenRouter, s("o"), s("b:free")),
+            ]
+        );
+        assert_eq!(all.routes[0].base_url, GEMINI_BASE_URL);
+        assert_eq!(all.routes[1].base_url, GROQ_BASE_URL);
+        assert_eq!(all.routes[2].base_url, OPENROUTER_BASE_URL);
+        // A model variable picks another model; an empty key, or OpenRouter without a model, is
+        // no route.
+        let some = from(&[
+            ("GEMINI_API_KEY", " "),
+            ("GROQ_API_KEY", "q"),
+            ("SIAGA_GROQ_MODEL", "openai/gpt-oss-120b"),
+            ("OPENROUTER_API_KEY", "o"),
+        ]);
+        assert_eq!(
+            routes(&some),
+            vec![(Provider::Groq, s("q"), s("openai/gpt-oss-120b"))]
+        );
+        assert!(from(&[]).routes.is_empty());
+    }
+
+    #[test]
     fn restored_counts_show_in_the_state() {
-        let mut config = OpenRouterConfig::new("m", Some("k".into()));
+        let mut config = one_route();
         config.limits.per_day = 50;
         config.limits.per_run = 20;
-        let x = OpenRouterExtractor::new(config);
+        let x = LlmExtractor::new(config);
         let run = Uuid::now_v7();
         x.restore_counts(45, &[(run, 3)]);
         assert_eq!(x.state(run).quota_left, Some(5));

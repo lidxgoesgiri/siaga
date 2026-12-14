@@ -78,7 +78,7 @@ pub struct Extraction {
     pub contact: Option<bool>,
     pub summary: Option<String>,
     pub origin: Origin,
-    /// OpenRouter model id that answered; null when no model answered.
+    /// Model id that answered, as its provider reports it; null when no model answered.
     pub model: Option<String>,
 }
 
