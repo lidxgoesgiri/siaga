@@ -121,7 +121,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels. A dispatcher's "wrong class" replaces the dataset label, and messages without one (webhook, typed) count only when a dispatcher labels them; a run with no dataset label reports "dispatcher labels". |
 | LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. The tests use a mock provider. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
-| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 requests a day could not cover them in the sprint week, Dec 1 to 7 (`eval/results/baselines_status.json`). |
+| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 free requests a day, shared with the live demo, cannot cover them. Both runners are built and tested against a mock, on the same 500-message sample with the server's own prompt, and record calls, tokens and cost per 1,000 messages (`siaga-eval b2`, `siaga-eval siaga-llm`; `eval/results/baselines_status.json`). |
 | Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
@@ -145,7 +145,7 @@ Baselines run on the same messages:
 | Baseline | What it is | Status |
 |---|---|---|
 | B1 | A keyword filter whose word list is in the pre-registration | Run |
-| B2 | An LLM alone | Not run: 50 requests a day could not cover it in the sprint week, Dec 1 to 7 |
+| B2 | An LLM alone | Not run: 50 free requests a day cannot cover it (runner built, `siaga-eval b2`) |
 | B3 | The classifier with a fixed 0.5 threshold | Run |
 | B4 | Siaga: the classifier with calibrated thresholds | Run |
 | B4 with LLM promotion | Siaga with the LLM moving borderline messages up | Not run: it needs the LLM, like B2 |

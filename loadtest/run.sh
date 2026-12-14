@@ -80,8 +80,11 @@ scenario() {
       -H 'Content-Type: application/json' -d '{"mode":"simulated_down"}'
   fi
 
-  # 10% more bodies than requests, so oha never repeats a line (repeats would be deduplicated).
-  local count=$(( rps * seconds * 11 / 10 + 100 ))
+  # oha -Z picks a line at random for every request, so lines repeat: with as many lines as
+  # requests about 37% of the requests would resend a body the server has already stored. Ten lines
+  # per request keep that near 5% (1 - 10 * (1 - e^-0.1)); the result file counts the distinct
+  # messages stored, so the share is reported either way.
+  local count=$(( rps * seconds * 10 + 100 ))
   python3 "$here/bodies.py" --run-id "$run_id" --count "$count" --out "$work/bodies.ndjson"
 
   local qmax_file="$work/qmax"

@@ -154,6 +154,44 @@ INTRO = (
 )
 
 
+def llm_sample_table(b2: dict[str, Any] | None, promotion: dict[str, Any] | None) -> list[str]:
+    """B2, the gate alone and the gate with LLM promotion on the same 500-message sample: what each
+    misses, what each makes people read, and the model calls and cost per 1,000 messages."""
+    lines = [
+        "### The LLM on the same 500 messages (B2 and B4 with LLM promotion)",
+        "",
+        "| Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | LLM calls per 1,000 | "
+        "Tokens per 1,000 | Cost per 1,000 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    if b2:
+        s = b2["summary"]
+        per = s.get("usage", {}).get("per_1000_messages", {})
+        tokens = per.get("prompt_tokens", 0) + per.get("completion_tokens", 0)
+        lines.append(
+            f"| LLM only (B2), `{b2['model']}` | {ci(s['p0'])} | {ci(s['requests'])} | {pct(s['p0']['read_share'])} "
+            f"| {per.get('llm_messages', 'n/a')} | {tokens:,} | ${per.get('cost_usd', 0):.4f} |"
+        )
+    if promotion:
+        for r in promotion["results"]:
+            a = f"{A} = {r['alpha']:.0%}"
+            per = r["usage_per_1000_messages"]
+            tokens = per["prompt_tokens"] + per["completion_tokens"]
+            lines.append(
+                f"| Siaga (B4) at {a} | {ci(r['p0']['gate'])} | {ci(r['requests']['gate'])} "
+                f"| {pct(r['read_share']['gate'])} | 0 | 0 | $0.0000 |"
+            )
+            lines.append(
+                f"| Siaga with LLM promotion at {a}, `{promotion['model']}` | {ci(r['p0']['gate_and_llm'])} "
+                f"| {ci(r['requests']['gate_and_llm'])} | {pct(r['read_share']['gate_and_llm'])} "
+                f"| {per['llm_messages']} | {tokens:,} | ${per['cost_usd']:.4f} |"
+            )
+    names = [name for name, doc in (("llm_only.json", b2), ("siaga_llm.json", promotion)) if doc]
+    docs = [doc for doc in (b2, promotion) if doc]
+    lines += ["", " ".join(source(doc, name) for doc, name in zip(docs, names, strict=True))]
+    return lines
+
+
 def eval_parts() -> list[list[str]]:
     parts: list[list[str]] = [[INTRO]]
     ind = load("in_distribution.json")
@@ -167,6 +205,9 @@ def eval_parts() -> list[list[str]]:
     lock = load("lockbox.json")
     if lock:
         parts.append(lockbox_table(lock))
+    b2, promotion = load("llm_only.json"), load("siaga_llm.json")
+    if b2 or promotion:
+        parts.append(llm_sample_table(b2, promotion))
     return parts
 
 

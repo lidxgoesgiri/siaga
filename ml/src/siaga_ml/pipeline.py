@@ -256,33 +256,43 @@ def write_baselines_status() -> None:
     write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(), prov)
 
 
-# Why B2 was not run, when its runner was not started at all (the owner's decision of Dec 4).
+# Why B2 was not run, when its runner was not started at all.
 B2_NOT_RUN = (
-    "A deviation from the pre-registration. The OpenRouter account stays on the free tier, 50 requests a day "
-    "shared with the live demo; even the pre-registered fallback of 150 messages would need every request "
-    "from Dec 5 to the deadline (Dec 7). The runner (siaga-eval b2) is built and tested against a mock."
+    "A deviation from the pre-registration, until it runs. The OpenRouter account is on the free tier: 50 "
+    "requests a day, shared with the live demo, so even the pre-registered fallback of 150 messages takes three "
+    "days of the whole quota. The runner (siaga-eval b2) is built and tested against a mock and records calls, "
+    "tokens and cost."
 )
 
 
-def baselines_status(b2_reason: str = B2_NOT_RUN) -> dict[str, Any]:
-    """Which baselines ran. `b2_reason` says why B2 did not, when eval/results/llm_only.json is absent."""
+# Why B4 with LLM promotion was not run, when eval/results/siaga_llm.json is absent.
+SIAGA_LLM_NOT_RUN = (
+    "Needs the LLM, like B2: on B2's 500-message sample it asks the model about every message in the "
+    "doubt band (0.8 <= g < 1). The runner (siaga-eval siaga-llm) is built and tested against a mock."
+)
+
+
+def baselines_status(b2_reason: str = B2_NOT_RUN, siaga_llm_reason: str = SIAGA_LLM_NOT_RUN) -> dict[str, Any]:
+    """Which baselines ran. The reasons say why B2 or B4 with LLM promotion did not, when
+    eval/results/llm_only.json or eval/results/siaga_llm.json is absent."""
     llm = paths.RESULTS_DIR / "llm_only.json"
     b2: dict[str, Any]
     if llm.exists():
         b2 = {"status": "run", "file": "eval/results/llm_only.json"}
     else:
         b2 = {"status": "not_run", "reason": b2_reason}
+    promotion: dict[str, Any]
+    if (paths.RESULTS_DIR / "siaga_llm.json").exists():
+        promotion = {"status": "run", "file": "eval/results/siaga_llm.json"}
+    else:
+        promotion = {"status": "not_run", "reason": siaga_llm_reason}
     return {
         "baselines": {
             "keyword": {"id": "B1", "status": "run", "file": "eval/results/loeo.json"},
             "llm_only": {"id": "B2"} | b2,
             "threshold_0_5": {"id": "B3", "status": "run", "file": "eval/results/loeo.json"},
             "siaga": {"id": "B4", "status": "run", "file": "eval/results/loeo.json"},
-            "siaga_llm": {
-                "id": "B4 with LLM promotion",
-                "status": "not_run",
-                "reason": "Needs the LLM, like B2.",
-            },
+            "siaga_llm": {"id": "B4 with LLM promotion"} | promotion,
         }
     }
 
@@ -377,6 +387,66 @@ def run_b2() -> None:
         "predictions": [p.__dict__ for p in predictions],
     }
     write_json(paths.RESULTS_DIR / "llm_only.json", payload, prov)
+    write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(), prov)
+
+
+def score_sample(sample: list[humaid.Message]) -> tuple[Any, dict[str, dict[str, Any]]]:
+    """Each sample message scored by the model trained without its event, and the fold
+    calibrations: what the server does when it replays that event."""
+    from . import embed, llm_promotion
+    from .model import LinearModel
+
+    s0 = np.zeros(len(sample))
+    s1 = np.zeros(len(sample))
+    calibrations: dict[str, dict[str, Any]] = {}
+    embedder = embed.Embedder()
+    for event in sorted({m.event for m in sample}):
+        idx = [i for i, m in enumerate(sample) if m.event == event]
+        model = json.loads((paths.MODELS_DIR / f"loeo-{event}.json").read_text(encoding="utf-8"))
+        cal = json.loads((paths.CALIBRATION_DIR / f"loeo-{event}.json").read_text(encoding="utf-8"))
+        msgs = [sample[i] for i in idx]
+        x = embed.cached_embeddings(f"sample-{event}", msgs, embedder)
+        _, a, b = LinearModel.from_json(model).scores(x)
+        s0[idx], s1[idx] = a, b
+        calibrations[event] = cal
+    scored = llm_promotion.Scored(sample, s0, s1)
+    llm_promotion.gate_values(scored, calibrations, calibrate.ALPHAS)
+    return scored, calibrations
+
+
+def run_siaga_llm() -> None:
+    """B4 with LLM promotion on B2's sample: eval/results/siaga_llm.json."""
+    from . import llm_baseline, llm_promotion
+
+    prov = Provenance.capture(repo=paths.REPO_ROOT)
+    try:
+        runner = llm_promotion.PromotionRunner()
+    except llm_baseline.NotRun as exc:
+        log(str(exc))
+        write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(siaga_llm_reason=str(exc)), prov)
+        raise SystemExit(3) from exc
+    all_msgs = humaid.load_all()
+    if not all_msgs:
+        raise SystemExit("No HumAID data in data/raw/humaid; run `uv run siaga-eval download` first.")
+    lockbox = events.draw_lockbox(list(all_msgs))
+    pool = [m for e, msgs in all_msgs.items() if e != lockbox for m in msgs]
+    sample = llm_baseline.stratified_sample(pool)
+    scored, _ = score_sample(sample)
+    comparisons = llm_promotion.run(runner, scored, calibrate.ALPHAS)
+    from datetime import UTC, datetime
+
+    payload = {
+        "preregistration_commit": preregistration_commit(),
+        "method": "siaga_llm",
+        "model": runner.model,
+        "run_date": datetime.now(UTC).date().isoformat(),
+        "sample": {"size": len(sample), "seed": llm_baseline.SAMPLE_SEED, "design": "proportional, event x P0"},
+        "doubt_band": llm_promotion.DOUBT_BAND,
+        "prompt": "backend/crates/llm/src/schema.rs (SYSTEM_PROMPT, answer_schema)",
+        "results": comparisons,
+    }
+    write_json(paths.RESULTS_DIR / "siaga_llm.json", payload, prov)
+    write_json(paths.RESULTS_DIR / "baselines_status.json", baselines_status(), prov)
 
 
 COMPACT_DIRS = (paths.REPLAY_DIR, paths.CALIBRATION_SCORES_DIR)

@@ -1,7 +1,8 @@
 """Write POST /v1/messages bodies for oha -Z, one JSON message per line.
 
 Every line differs (text and sent_at), so the server's per-run deduplication keeps all of them and
-"messages sent" can be compared with "decisions stored". Standard library only.
+"messages sent" can be compared with "decisions stored". oha -Z picks a line at random for every
+request, so run.sh writes ten lines per request to keep repeats near 5%. Standard library only.
 
 Usage: python3 loadtest/bodies.py --run-id <uuid> --count <n> --out <file>
 """
