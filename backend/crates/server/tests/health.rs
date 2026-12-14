@@ -186,3 +186,57 @@ fn config_reads_the_environment() {
     );
     assert!(!debug.contains("secret-value"));
 }
+
+#[tokio::test]
+async fn a_wrong_method_answers_405() {
+    let request = Request::builder()
+        .method("DELETE")
+        .uri("/healthz")
+        .body(Body::empty())
+        .unwrap();
+    let reply = common::send(app(None), request).await;
+    assert_eq!(reply.status, StatusCode::METHOD_NOT_ALLOWED);
+    let error: ApiError = serde_json::from_value(reply.body).expect("ApiError body");
+    assert_eq!(error.code, ErrorCode::BadRequest);
+}
+
+#[tokio::test]
+async fn metrics_ask_for_the_token_when_one_is_set() {
+    let pool = PgPoolOptions::new()
+        .connect_lazy("postgres://nobody@127.0.0.1:1/none")
+        .unwrap();
+    let router = router(AppState::new(Parts {
+        config: Config {
+            metrics_token: Some("scrape-me".into()),
+            ..Config::default()
+        },
+        pool,
+        catalog: common::catalog(1.0, |_| {}),
+        embedder: Arc::new(HashEmbedder::new(384)),
+        extractor: Arc::new(OffExtractor::new()),
+        geo: None,
+        metrics: None,
+    }));
+    let missing = common::send(router.clone(), common::get("/metrics")).await;
+    assert_eq!(missing.status, StatusCode::UNAUTHORIZED);
+    let wrong = Request::builder()
+        .uri("/metrics")
+        .header("authorization", "Bearer nope")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        common::send(router.clone(), wrong).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let right = Request::builder()
+        .uri("/metrics")
+        .header("authorization", "Bearer scrape-me")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(common::send(router, right).await.status, StatusCode::OK);
+    // Without a token the metrics stay public.
+    assert_eq!(
+        common::send(app(None), common::get("/metrics")).await.status,
+        StatusCode::OK
+    );
+}

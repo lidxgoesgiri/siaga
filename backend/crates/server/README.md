@@ -7,10 +7,12 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
 
 1. **In.** The replay driver (every 250 ms, per playing run), `POST /v1/messages` (webhook, bearer
    token) or `POST /v1/runs/{id}/messages` (console) store the message and a `gate` job in one
-   transaction. A message whose (run, SHA-256 of source, text and sent_at) or (run, source,
-   external_id) is already stored is a duplicate and maps to the stored id.
-2. **Gate.** Gate workers claim jobs with `FOR UPDATE SKIP LOCKED` and a lease, embed the batch,
-   score it with the run's model, decide at the run's alpha, draw the audit sample (deterministic
+   transaction. Only the text with phone numbers masked is stored. A message whose (run, SHA-256
+   of source, text as received and sent_at) or (run, source, external_id) is already stored is a
+   duplicate and maps to the stored id.
+2. **Gate.** Gate workers claim jobs with `FOR UPDATE SKIP LOCKED` and a lease, embed the masked
+   texts (what the classifier was trained and calibrated on),
+   score them with the run's model, decide at the run's alpha, draw the audit sample (deterministic
    from the run's seed and the message id), and write the receipt, the `message.decided` event and
    any follow-up `extract` job in one transaction. A job whose lease ran out (its worker died) is
    claimed again; receipts are inserted `ON CONFLICT DO NOTHING`, so the second run has no effect.
@@ -21,7 +23,8 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    `OPENROUTER_API_KEY` or `SIAGA_LLM_MODEL` every extraction reports status `breaker` (reason
    `auth`) and nothing is sent; the gate is unaffected.
 4. **Incidents.** With `SIAGA_GEONAMES_PATH`, queue cards with a place go through geocoding and
-   clustering (`cluster` jobs).
+   clustering (`cluster` jobs). The clustering reuses the gate's embedding of the message when it is
+   still in memory, and geocodes the whole text when the LLM's location names no known place.
 5. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
    SSE streams. `GET /v1/runs/{id}/stream` sends the current state first, then the log; with
    `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
@@ -29,6 +32,8 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
 
 The line is drawn at read time from the stored scores, so an alpha change re-gates every
 unactioned message without touching a receipt (receipts are immutable: a trigger refuses updates).
+The change is one transaction: the new alpha, an extraction job for every card that moved up, the
+new queue snapshot, the guarantee and every incident whose open urgent count changed.
 
 ## Configuration
 
@@ -41,6 +46,7 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 | `SIAGA_DATA_DIR` | `../data` | `events.json`, `replay/`, `models/`, `calibration/`; falls back to the fixtures when it has no replayable event |
 | `SIAGA_FIXTURE_DIR` | `../contracts/fixtures/data` | Fixture fallback |
 | `SIAGA_INGEST_TOKEN` | | Bearer token for `POST /v1/messages`; unset means 401 for all |
+| `SIAGA_METRICS_TOKEN` | | Bearer token for `GET /metrics`; unset keeps the metrics public (no message text, no secret) |
 | `SIAGA_ALLOWED_ORIGIN` | | The static site's origin for CORS; unset means same-origin only |
 | `SIAGA_TRUSTED_PROXIES` | 0 | Proxies whose `X-Forwarded-For` entry is trusted (1 on Render) |
 | `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |

@@ -198,9 +198,21 @@ pub async fn audit(
     kind: &str,
     payload: serde_json::Value,
 ) -> sqlx::Result<()> {
+    audit_as(conn, run_id, "operator", kind, payload).await
+}
+
+/// [`audit`] with another actor (`guardrail` for the server's own decisions).
+pub async fn audit_as(
+    conn: &mut sqlx::PgConnection,
+    run_id: Uuid,
+    actor: &str,
+    kind: &str,
+    payload: serde_json::Value,
+) -> sqlx::Result<()> {
     sqlx::query!(
-        "INSERT INTO audit_log (run_id, actor, kind, payload) VALUES ($1, 'operator', $2, $3)",
+        "INSERT INTO audit_log (run_id, actor, kind, payload) VALUES ($1, $2, $3, $4)",
         run_id,
+        actor,
         kind,
         payload
     )

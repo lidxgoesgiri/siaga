@@ -77,7 +77,6 @@ pub async fn store(conn: &mut PgConnection, messages: &[NewMessage]) -> sqlx::Re
     let mut run_ids = Vec::with_capacity(n);
     let mut sources = Vec::with_capacity(n);
     let mut external_ids = Vec::with_capacity(n);
-    let mut texts = Vec::with_capacity(n);
     let mut masked = Vec::with_capacity(n);
     let mut sent_ats = Vec::with_capacity(n);
     let mut ts = Vec::with_capacity(n);
@@ -109,7 +108,7 @@ pub async fn store(conn: &mut PgConnection, messages: &[NewMessage]) -> sqlx::Re
         run_ids.push(m.run_id);
         sources.push(m.source.clone());
         external_ids.push(m.external_id.clone());
-        texts.push(m.text.clone());
+        // Only the masked text is stored; the hash above covers the text as received.
         masked.push(mask_phones(&m.text));
         sent_ats.push(m.sent_at);
         ts.push(m.t.max(0.0));
@@ -120,11 +119,11 @@ pub async fn store(conn: &mut PgConnection, messages: &[NewMessage]) -> sqlx::Re
 
     let inserted: Vec<Uuid> = sqlx::query_scalar!(
         r#"
-        INSERT INTO messages (id, run_id, source, external_id, text, text_masked, content_hash,
+        INSERT INTO messages (id, run_id, source, external_id, text_masked, content_hash,
                               sent_at, t, origin, label, is_p0)
-        SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[],
-                             $7::bytea[], $8::timestamptz[], $9::float8[], $10::text[], $11::text[],
-                             $12::bool[])
+        SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::text[],
+                             $6::bytea[], $7::timestamptz[], $8::float8[], $9::text[], $10::text[],
+                             $11::bool[])
         ON CONFLICT DO NOTHING
         RETURNING id
         "#,
@@ -132,7 +131,6 @@ pub async fn store(conn: &mut PgConnection, messages: &[NewMessage]) -> sqlx::Re
         &run_ids,
         &sources,
         &external_ids as &[Option<String>],
-        &texts,
         &masked,
         &hashes,
         &sent_ats,

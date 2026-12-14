@@ -15,6 +15,7 @@ use siaga_contract::{
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
+use crate::alpha;
 use crate::body::{self, JsonBody};
 use crate::error::{AppError, AppResult};
 use crate::extract_worker::{refresh_open_urgent, stored_incident};
@@ -66,7 +67,12 @@ pub async fn readyz(State(state): State<SharedState>) -> Response {
     }
 }
 
-pub async fn metrics(State(state): State<SharedState>) -> Response {
+pub async fn metrics(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if state.config.metrics_token.is_some()
+        && !bearer_matches(&headers, state.config.metrics_token.as_deref())
+    {
+        return crate::error::error_response(ErrorCode::Unauthorized, "missing or wrong metrics token", None);
+    }
     let body = state.metrics.as_ref().map(|h| h.render()).unwrap_or_default();
     ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body).into_response()
 }
@@ -338,6 +344,7 @@ pub async fn set_alpha(
     JsonBody(body): JsonBody<SetAlpha>,
 ) -> AppResult<Json<Run>> {
     state.limits.check_control(id)?;
+    // One transaction from the check to the last event: the run row stays locked throughout.
     let mut tx = state.pool.begin().await?;
     let run = run::load(&mut *tx, id, true).await?;
     let entry = run::entry(&state, &run)?;
@@ -365,49 +372,21 @@ pub async fn set_alpha(
         tx.rollback().await?;
         return Ok(Json(run::to_api(&state, &run)?));
     }
-    sqlx::query!("UPDATE runs SET alpha = $2 WHERE id = $1", id, body.alpha.value())
-        .execute(&mut *tx)
-        .await?;
-    let thresholds = run::thresholds(entry.gate.as_ref(), body.alpha);
-    audit(
+    let changed = alpha::change(
+        &state,
         &mut tx,
-        id,
-        "alpha",
-        serde_json::json!({
-            "from": run.alpha().value(), "to": body.alpha.value(),
-            "tau0": thresholds.tau0, "tau1": thresholds.tau1,
-            "calibration_version": entry.gate.calibration_version(),
-        }),
+        &run,
+        body.alpha,
+        alpha::Actor::Operator,
+        serde_json::json!({}),
     )
     .await?;
-    tx.commit().await?;
-    // Re-gate from the stored scores. The run row stays locked from here to the append, and every
-    // append takes that lock first, so the snapshot holds exactly the decisions logged before it.
-    let mut tx = state.pool.begin().await?;
-    let updated = run::load(&mut *tx, id, true).await?;
-    let snapshot = view::snapshot(&state, &mut tx, &updated).await?;
-    let guarantee = view::guarantee(&state, &mut tx, &updated).await?;
-    let last = hub::append(
-        &mut tx,
-        id,
-        &[
-            SseEvent::QueueSnapshot(snapshot),
-            SseEvent::GuaranteeUpdated(guarantee),
-        ],
-    )
-    .await?;
-    // A snapshot replaces the client's whole queue, so only the newest one is needed: a client
-    // resuming before an older one still ends on the newest. Without this, toggling alpha would
-    // add a full copy of the queue to the log every time.
-    sqlx::query("DELETE FROM run_events WHERE run_id = $1 AND kind = 'queue.snapshot' AND seq < $2")
-        .bind(id)
-        .bind(last - 1)
-        .execute(&mut *tx)
-        .await?;
     tx.commit().await?;
     state.hub.notify(id);
-    metrics::counter!("siaga_alpha_changes_total").increment(1);
-    Ok(Json(run::to_api(&state, &updated)?))
+    if changed.queued {
+        state.jobs_ready.notify_waiters();
+    }
+    Ok(Json(run::to_api(&state, &changed.run)?))
 }
 
 pub async fn set_llm(
@@ -524,7 +503,12 @@ fn check_text(text: &str) -> AppResult<()> {
 }
 
 fn authorized(state: &SharedState, headers: &HeaderMap) -> bool {
-    let Some(expected) = state.config.ingest_token.as_deref() else {
+    bearer_matches(headers, state.config.ingest_token.as_deref())
+}
+
+/// The request's bearer token equals `expected`; never true when no token is expected.
+fn bearer_matches(headers: &HeaderMap, expected: Option<&str>) -> bool {
+    let Some(expected) = expected else {
         return false;
     };
     let given = headers
@@ -840,7 +824,9 @@ pub async fn apply_action(
     .fetch_optional(&mut *tx)
     .await?;
     if let Some(incident_id) = incident_id {
-        refresh_open_urgent(&mut tx, incident_id).await?;
+        let run = run::load(&mut *tx, run_id, false).await?;
+        let thresholds = run::thresholds(run::entry(&state, &run)?.gate.as_ref(), run.alpha());
+        refresh_open_urgent(&mut tx, run_id, Some(incident_id), &thresholds).await?;
         if let Some(incident) = stored_incident(&mut tx, run_id, incident_id).await? {
             events.push(SseEvent::IncidentUpserted(incident));
         }

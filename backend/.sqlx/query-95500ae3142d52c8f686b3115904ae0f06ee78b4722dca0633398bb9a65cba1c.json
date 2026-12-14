@@ -1,16 +1,17 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO audit_log (run_id, actor, kind, payload) VALUES ($1, 'operator', $2, $3)",
+  "query": "INSERT INTO audit_log (run_id, actor, kind, payload) VALUES ($1, $2, $3, $4)",
   "describe": {
     "columns": [],
     "parameters": {
       "Left": [
         "Uuid",
         "Text",
+        "Text",
         "Jsonb"
       ]
     },
     "nullable": []
   },
-  "hash": "e221fe9544596da4d9e4fb9c927f6076c8133330f213027f7d0bb59ef1c0af97"
+  "hash": "95500ae3142d52c8f686b3115904ae0f06ee78b4722dca0633398bb9a65cba1c"
 }

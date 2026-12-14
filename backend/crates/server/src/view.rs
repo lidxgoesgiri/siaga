@@ -369,7 +369,8 @@ pub async fn summary(
               JOIN messages m ON m.id = d.message_id
               LEFT JOIN extractions e ON e.message_id = d.message_id
              WHERE d.run_id = $1
-               AND NOT (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+               -- With no certified threshold every message goes to a human: nothing is below.
+               AND NOT ($8 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
                         OR coalesce(e.promoted, false)
                         OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))
                AND ($4::text IS NULL OR m.text_masked ILIKE $4 ESCAPE '\')
@@ -387,7 +388,8 @@ pub async fn summary(
         pattern,
         class,
         cursor,
-        limit + 1
+        limit + 1,
+        thresholds.tau0.is_none() && thresholds.tau1.is_none()
     )
     .fetch_all(&state.pool)
     .await?;
@@ -422,12 +424,13 @@ async fn count_below(state: &AppState, run: &RunRow, thresholds: &Thresholds) ->
     let n = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM decisions d LEFT JOIN extractions e ON e.message_id = d.message_id
             WHERE d.run_id = $1
-              AND NOT (coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+              AND NOT ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
                        OR coalesce(e.promoted, false)
                        OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))"#,
         run.id,
         thresholds.tau0,
-        thresholds.tau1
+        thresholds.tau1,
+        thresholds.tau0.is_none() && thresholds.tau1.is_none()
     )
     .fetch_one(&state.pool)
     .await?;

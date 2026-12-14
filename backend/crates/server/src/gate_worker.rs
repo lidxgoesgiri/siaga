@@ -88,7 +88,6 @@ pub async fn decide_now(state: SharedState, message_id: Uuid) {
 struct Msg {
     id: Uuid,
     run_id: Uuid,
-    text: String,
     text_masked: String,
     t: f64,
     received_at: chrono::DateTime<chrono::Utc>,
@@ -105,7 +104,7 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
     let message_ids: Vec<Uuid> = batch.iter().map(|j| j.message_id).collect();
     let messages: Vec<Msg> = sqlx::query_as!(
         Msg,
-        r#"SELECT m.id, m.run_id, m.text, m.text_masked, m.t, m.received_at, m.origin, m.label, m.is_p0
+        r#"SELECT m.id, m.run_id, m.text_masked, m.t, m.received_at, m.origin, m.label, m.is_p0
              FROM messages m
             WHERE m.id = ANY($1)
               AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.message_id = m.id)
@@ -140,7 +139,8 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         }
     }
 
-    let texts: Vec<String> = messages.iter().map(|m| m.text.clone()).collect();
+    // The masked text, exactly what the classifier was trained and calibrated on.
+    let texts: Vec<String> = messages.iter().map(|m| m.text_masked.clone()).collect();
     let embed_started = Instant::now();
     let embeddings = state
         .embedder
@@ -159,15 +159,16 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         msg_idx: usize,
         decided: MessageDecided,
         probs: serde_json::Value,
+        embedding: Vec<f32>,
     }
     let mut rows: Vec<Row> = Vec::with_capacity(messages.len());
     let score_started = Instant::now();
-    for (i, (m, embedding)) in messages.iter().zip(&embeddings).enumerate() {
+    for (i, (m, embedding)) in messages.iter().zip(embeddings).enumerate() {
         let Some((r, gate)) = runs.get(&m.run_id) else {
             continue;
         };
         let scores = gate
-            .score(embedding)
+            .score(&embedding)
             .map_err(|e| AppError::internal(format!("scoring: {e}")))?;
         let thresholds = run::thresholds(gate.as_ref(), r.alpha());
         let decision = gate.decide(&scores, &thresholds);
@@ -187,6 +188,7 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
             },
         );
         rows.push(Row {
+            embedding,
             msg_idx: i,
             probs: serde_json::to_value(scores.probs).map_err(|e| AppError::internal(e.to_string()))?,
             decided: MessageDecided {
@@ -322,6 +324,10 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
     }
     jobs::complete(&mut tx, &job_ids).await?;
     tx.commit().await?;
+    // The messages headed for extraction may be clustered next: keep their embeddings.
+    for r in rows.into_iter().filter(|r| x_msgs.contains(&r.decided.id)) {
+        state.embeddings.put(r.decided.id, r.embedding);
+    }
     for run_id in events.keys() {
         state.hub.notify(*run_id);
     }

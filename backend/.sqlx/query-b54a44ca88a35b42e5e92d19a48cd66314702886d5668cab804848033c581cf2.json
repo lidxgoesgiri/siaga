@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM decisions d LEFT JOIN extractions e ON e.message_id = d.message_id\n            WHERE d.run_id = $1\n              AND NOT ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)\n                       OR coalesce(e.promoted, false)\n                       OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b54a44ca88a35b42e5e92d19a48cd66314702886d5668cab804848033c581cf2"
+}

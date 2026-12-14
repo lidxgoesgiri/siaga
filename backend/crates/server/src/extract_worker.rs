@@ -10,7 +10,7 @@ use tokio::task::JoinHandle;
 use tracing::Instrument;
 
 use siaga_contract::{ExtractionDone, ExtractionStatus, IncidentPriority, SseEvent};
-use siaga_core::{ClusterInput, ExtractPurpose, ExtractRequest};
+use siaga_core::{ClusterInput, ExtractPurpose, ExtractRequest, Thresholds};
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -117,9 +117,11 @@ fn status_str(s: ExtractionStatus) -> &'static str {
 
 async fn extract(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let m = sqlx::query!(
-        r#"SELECT m.text_masked, d.passed,
+        r#"SELECT m.text_masked, d.passed, r.status = 'stopped' AS "stopped!",
                   EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = m.id) AS "done!"
-             FROM messages m JOIN decisions d ON d.message_id = m.id
+             FROM messages m
+             JOIN decisions d ON d.message_id = m.id
+             JOIN runs r ON r.id = m.run_id
             WHERE m.id = $1"#,
         job.message_id
     )
@@ -144,6 +146,8 @@ async fn extract(state: &SharedState, job: &Job) -> Result<(), AppError> {
         // Only the masked text leaves the server.
         text: m.text_masked,
         purpose,
+        // A stopped run still gets answers the cache holds, but no new call.
+        may_call: !m.stopped,
     };
     let started = Instant::now();
     let outcome = state.extractor.extract(&request).await;
@@ -201,7 +205,8 @@ async fn extract(state: &SharedState, job: &Job) -> Result<(), AppError> {
     if inserted.is_some() {
         let done = ExtractionDone::new(job.message_id, x.clone(), promoted);
         hub::append(&mut tx, job.run_id, &[SseEvent::ExtractionDone(done)]).await?;
-        if state.geo.is_some() && (m.passed || promoted) {
+        // A queue card (at decision time, or after a lower alpha moved it up) or a promotion.
+        if state.geo.is_some() && (purpose == ExtractPurpose::Queue || promoted) {
             jobs::enqueue(
                 &mut tx,
                 JobKind::Cluster,
@@ -231,7 +236,7 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
         return Ok(jobs::complete(&mut conn, &[job.id]).await?);
     };
     let m = sqlx::query!(
-        r#"SELECT m.text, m.text_masked, m.sent_at, e.location AS "location?",
+        r#"SELECT m.text_masked, m.sent_at, e.location AS "location?",
                   EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = m.id) AS "done!"
              FROM messages m LEFT JOIN extractions e ON e.message_id = m.id
             WHERE m.id = $1"#,
@@ -243,6 +248,8 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
         let mut conn = state.pool.acquire().await?;
         return Ok(jobs::complete(&mut conn, &[job.id]).await?);
     };
+    // Taken out whatever happens next, so a message that finds no place frees it too.
+    let gate_embedding = state.embeddings.take(job.message_id);
     let run = match run::load(&state.pool, job.run_id, false).await {
         Ok(r) => r,
         Err(AppError::Api { .. }) => {
@@ -251,20 +258,31 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
         }
         Err(e) => return Err(e),
     };
-    let bbox = run::entry(state, &run)?.event.bbox;
-    let query = m.location.as_deref().unwrap_or(&m.text_masked);
-    let Some(place) = geo.geocoder.geocode(query, &bbox) else {
+    let entry = run::entry(state, &run)?;
+    let bbox = entry.event.bbox;
+    let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
+    // The LLM's location first; when that names a building or a street the gazetteer does not
+    // know, the whole text may still name a town.
+    let place = m
+        .location
+        .as_deref()
+        .and_then(|location| geo.geocoder.geocode(location, &bbox))
+        .or_else(|| geo.geocoder.geocode(&m.text_masked, &bbox));
+    let Some(place) = place else {
         // "Location uncertain": no incident for this message.
         let mut conn = state.pool.acquire().await?;
         return Ok(jobs::complete(&mut conn, &[job.id]).await?);
     };
-    let embedding = state
-        .embedder
-        .embed(std::slice::from_ref(&m.text))
-        .await
-        .map_err(|e| AppError::internal(format!("embedding: {e}")))?
-        .pop()
-        .ok_or_else(|| AppError::internal("embedder returned nothing"))?;
+    let embedding = match gate_embedding {
+        Some(embedding) => embedding,
+        None => state
+            .embedder
+            .embed(std::slice::from_ref(&m.text_masked))
+            .await
+            .map_err(|e| AppError::internal(format!("embedding: {e}")))?
+            .pop()
+            .ok_or_else(|| AppError::internal("embedder returned nothing"))?,
+    };
     let incident = {
         let mut clusterers = geo.clusterers.lock().unwrap_or_else(|p| p.into_inner());
         let clusterer = clusterers
@@ -319,7 +337,7 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     )
     .execute(&mut *tx)
     .await?;
-    refresh_open_urgent(&mut tx, incident.id).await?;
+    refresh_open_urgent(&mut tx, job.run_id, Some(incident.id), &thresholds).await?;
     let stored = stored_incident(&mut tx, job.run_id, incident.id).await?;
     if let Some(stored) = stored {
         hub::append(&mut tx, job.run_id, &[SseEvent::IncidentUpserted(stored)]).await?;
@@ -330,22 +348,45 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Recounts the incident's urgent cards nobody has acted on, and its priority.
-pub async fn refresh_open_urgent(conn: &mut sqlx::PgConnection, incident_id: Uuid) -> sqlx::Result<()> {
-    sqlx::query!(
-        r#"UPDATE incidents i
+/// Recounts the urgent cards nobody has acted on, and the priority, of the run's incidents (or of
+/// `only`), at the run's current `thresholds`: a card in the queue counts, one that fell below the
+/// line after an alpha change does not. Returns the incidents whose count or priority changed.
+pub async fn refresh_open_urgent(
+    conn: &mut sqlx::PgConnection,
+    run_id: Uuid,
+    only: Option<Uuid>,
+    thresholds: &Thresholds,
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
+        r#"WITH s AS (
+               SELECT im.incident_id AS id,
+                      (count(*) FILTER (
+                           WHERE ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
+                                  OR coalesce(e.promoted, false))
+                             AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = im.message_id)
+                       ))::int AS open
+                 FROM incident_messages im
+                 JOIN decisions d ON d.message_id = im.message_id
+                 LEFT JOIN extractions e ON e.message_id = im.message_id
+                WHERE im.run_id = $1 AND ($5::uuid IS NULL OR im.incident_id = $5)
+                GROUP BY im.incident_id)
+           UPDATE incidents i
               SET open_urgent = s.open,
                   priority = CASE WHEN s.open > 0 THEN 'urgent' ELSE 'normal' END,
                   updated_at = now()
-             FROM (SELECT count(*)::int AS open FROM incident_messages im
-                    WHERE im.incident_id = $1
-                      AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = im.message_id)) s
-            WHERE i.id = $1"#,
-        incident_id
+             FROM s
+            WHERE i.id = s.id
+              AND (i.open_urgent <> s.open
+                   OR i.priority <> CASE WHEN s.open > 0 THEN 'urgent' ELSE 'normal' END)
+           RETURNING i.id"#,
+        run_id,
+        thresholds.tau0,
+        thresholds.tau1,
+        thresholds.tau0.is_none() && thresholds.tau1.is_none(),
+        only
     )
-    .execute(conn)
-    .await?;
-    Ok(())
+    .fetch_all(conn)
+    .await
 }
 
 /// The incident as stored, inside a transaction.

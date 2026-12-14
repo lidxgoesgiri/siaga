@@ -1,6 +1,6 @@
 //! State shared by handlers and workers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::AtomicI64;
 use std::sync::{Arc, Mutex};
 
@@ -33,6 +33,57 @@ impl std::fmt::Debug for Geo {
     }
 }
 
+/// Embeddings the gate computed for messages that may be clustered later, so the clustering does
+/// not embed the same text a second time on a small CPU. Bounded: the oldest entries go first, and
+/// a message whose embedding is gone is simply embedded again.
+#[derive(Debug, Default)]
+pub struct EmbeddingCache {
+    inner: Mutex<Embeddings>,
+}
+
+/// The vectors by message, and the message ids oldest first.
+type Embeddings = (HashMap<Uuid, Vec<f32>>, VecDeque<Uuid>);
+
+impl EmbeddingCache {
+    /// About 3 MB of 384-dimension vectors.
+    pub const CAPACITY: usize = 2048;
+
+    pub fn put(&self, message_id: Uuid, embedding: Vec<f32>) {
+        let mut guard = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let (map, order) = &mut *guard;
+        if map.insert(message_id, embedding).is_none() {
+            order.push_back(message_id);
+        }
+        while map.len() > Self::CAPACITY {
+            match order.pop_front() {
+                Some(oldest) => {
+                    map.remove(&oldest);
+                }
+                None => break,
+            }
+        }
+    }
+
+    /// Takes the embedding out: the clustering is its only reader.
+    pub fn take(&self, message_id: Uuid) -> Option<Vec<f32>> {
+        let mut guard = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let (map, order) = &mut *guard;
+        let found = map.remove(&message_id);
+        if found.is_some() {
+            order.retain(|id| *id != message_id);
+        }
+        found
+    }
+
+    pub fn len(&self) -> usize {
+        self.inner.lock().unwrap_or_else(|p| p.into_inner()).0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 /// Everything a handler or worker needs.
 pub struct AppState {
     pub config: Config,
@@ -42,6 +93,8 @@ pub struct AppState {
     pub extractor: Arc<dyn Extractor>,
     pub geo: Option<Geo>,
     pub hub: EventHub,
+    /// Gate embeddings waiting for the clustering of the same message.
+    pub embeddings: EmbeddingCache,
     /// Woken when jobs are enqueued (in this process or, through LISTEN, in another).
     pub jobs_ready: Notify,
     pub shutdown: CancellationToken,
@@ -99,11 +152,35 @@ impl AppState {
                 clusterers: Mutex::new(HashMap::new()),
             }),
             hub: EventHub::default(),
+            embeddings: EmbeddingCache::default(),
             jobs_ready: Notify::new(),
             shutdown: CancellationToken::new(),
             metrics: parts.metrics,
             queue_depth: AtomicI64::new(0),
             ip_salt: rand::random(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_embedding_cache_is_bounded_and_hands_each_vector_out_once() {
+        let cache = EmbeddingCache::default();
+        let ids: Vec<Uuid> = (0..EmbeddingCache::CAPACITY + 2)
+            .map(|_| Uuid::now_v7())
+            .collect();
+        for (i, id) in ids.iter().enumerate() {
+            cache.put(*id, vec![i as f32]);
+        }
+        assert_eq!(cache.len(), EmbeddingCache::CAPACITY);
+        // The two oldest went first.
+        assert_eq!(cache.take(ids[0]), None);
+        assert_eq!(cache.take(ids[1]), None);
+        assert_eq!(cache.take(ids[2]), Some(vec![2.0]));
+        assert_eq!(cache.take(ids[2]), None);
+        assert_eq!(cache.len(), EmbeddingCache::CAPACITY - 1);
     }
 }

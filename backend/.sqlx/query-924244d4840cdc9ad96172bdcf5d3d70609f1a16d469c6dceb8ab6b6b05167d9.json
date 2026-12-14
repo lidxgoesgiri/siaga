@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.message_id FROM decisions d\n            WHERE d.run_id = $1\n              AND ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false))\n              AND NOT EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = d.message_id)\n            ORDER BY d.decided_at, d.message_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "924244d4840cdc9ad96172bdcf5d3d70609f1a16d469c6dceb8ab6b6b05167d9"
+}

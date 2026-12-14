@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH s AS (\n               SELECT im.incident_id AS id,\n                      (count(*) FILTER (\n                           WHERE ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)\n                                  OR coalesce(e.promoted, false))\n                             AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = im.message_id)\n                       ))::int AS open\n                 FROM incident_messages im\n                 JOIN decisions d ON d.message_id = im.message_id\n                 LEFT JOIN extractions e ON e.message_id = im.message_id\n                WHERE im.run_id = $1 AND ($5::uuid IS NULL OR im.incident_id = $5)\n                GROUP BY im.incident_id)\n           UPDATE incidents i\n              SET open_urgent = s.open,\n                  priority = CASE WHEN s.open > 0 THEN 'urgent' ELSE 'normal' END,\n                  updated_at = now()\n             FROM s\n            WHERE i.id = s.id\n              AND (i.open_urgent <> s.open\n                   OR i.priority <> CASE WHEN s.open > 0 THEN 'urgent' ELSE 'normal' END)\n           RETURNING i.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "165dbedadc11be27311b23fd32c325413dbf13e4f86c535639df1d182dff89f9"
+}
