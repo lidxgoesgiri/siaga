@@ -299,6 +299,8 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       alpha = next
       emit(resnapshot(next))
     },
+    // The guardrail acts on the server's live evidence; a recording has none to act on.
+    setGuardrail: null,
     async setLlm(mode: SetLlm['mode']) {
       requireInteractive('The LLM switch')
       llmDown = mode === 'simulated_down'

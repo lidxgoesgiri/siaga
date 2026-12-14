@@ -11,6 +11,7 @@ import type {
   Extraction,
   ExtractionDone,
   GuaranteeUpdated,
+  GuardrailTightened,
   Incident,
   LlmState,
   MessageDecided,
@@ -46,6 +47,8 @@ export interface ConsoleState {
   arrivals: number
   /** How many queue.snapshot events were applied; a change marks an alpha re-sort. */
   snapshots: number
+  /** Every step the shift-response guardrail took in this run, oldest first. */
+  guardrail: GuardrailTightened[]
 }
 
 export const emptyClassCounts = (): ClassCounts => ({
@@ -76,6 +79,7 @@ export const initialConsoleState = (): ConsoleState => ({
   lastEventId: 0,
   arrivals: 0,
   snapshots: 0,
+  guardrail: [],
 })
 
 /**
@@ -284,6 +288,9 @@ function reduceEvent(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
       return { ...state, guarantee: envelope.data, alpha: envelope.data.alpha }
     case 'action.applied':
       return onAction(state, envelope.data)
+    case 'guardrail.tightened':
+      // The queue.snapshot and guarantee.updated at the new alpha follow on the stream.
+      return { ...state, guardrail: [...state.guardrail, envelope.data] }
   }
 }
 

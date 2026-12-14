@@ -47,8 +47,16 @@ export function GuaranteePanel({ guarantee: live, alphaOptions }: GuaranteePanel
           ))}
           <p className="text-xs text-ink-dim">
             Each bound holds with {formatPercent(1 - guarantee.delta, 0)} confidence while new posts resemble the
-            calibration data. The LLM is not part of it.
+            calibration data. The LLM is not part of it. The running bounds hold at every moment of the run, however
+            often they are read.
           </p>
+          {(guarantee.corrections ?? 0) > 0 && (
+            <p className="text-xs text-ink-dim">
+              <span className="font-mono text-ink tabular-nums">{guarantee.corrections}</span>{' '}
+              {guarantee.corrections === 1 ? 'label comes' : 'labels come'} from a dispatcher&apos;s &ldquo;wrong
+              class&rdquo;, which replaces the dataset label in the running miss rates.
+            </p>
+          )}
         </>
       )}
       <AlarmAnnouncer alarm={alarm} />
@@ -71,7 +79,7 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
     wasAlarm.current = alarm
   }, [alarm, animate, flash])
 
-  const labels = state.label_source === 'dataset' ? 'dataset labels' : 'audit labels'
+  const labels = state.label_source === 'dataset' ? 'dataset labels' : 'dispatcher labels'
 
   return (
     <div

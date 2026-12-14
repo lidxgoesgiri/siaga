@@ -1,10 +1,10 @@
-import { Cpu, Pause, Play, Square, Unplug } from 'lucide-react'
+import { Copy, Cpu, Pause, Play, ShieldCheck, ShieldOff, Square, Unplug } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Alpha, LlmState } from '@/contract'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { OriginLabel } from '@/shared/components/OriginLabel'
-import { formatPercent } from '@/shared/lib/labels'
+import { formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { useLatest } from '@/shared/hooks/use-latest'
@@ -26,6 +26,7 @@ export function ControlsPanel({ state, source, onNewRun }: ControlsPanelProps) {
     <div className="flex flex-col gap-6 px-4 py-4">
       <ReplayControls state={state} source={source} onNewRun={onNewRun} />
       <DialControl state={state} source={source} />
+      <GuardrailControl state={state} source={source} />
       <GuaranteePanel guarantee={state.guarantee} alphaOptions={source.info.alphaOptions} />
       <Metrics state={state} />
       <LlmControls llm={state.llm} source={source} />
@@ -64,6 +65,7 @@ function ReplayControls({ state, source, onNewRun }: ControlsPanelProps) {
         </h2>
         <span className="text-sm text-ink-dim">{source.info.eventName}</span>
       </div>
+      {source.kind === 'live' && <RunIdLine runId={source.info.runId} />}
       <div className="flex items-center gap-3 text-xs text-ink-dim">
         <span aria-live="polite">{statusText}</span>
         <div
@@ -163,6 +165,76 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
         />
         .
       </p>
+      {error && <p className="text-xs text-ink">{error}</p>}
+    </section>
+  )
+}
+
+/** The run's id, for the read-only MCP tools (POST /mcp) and the REST API. */
+function RunIdLine({ runId }: { runId: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
+      Run <code className="font-mono text-ink">{runId}</code>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Copy the run id"
+        onClick={() => {
+          void navigator.clipboard?.writeText(runId).then(() => setCopied(true), () => setCopied(false))
+        }}
+      >
+        <Copy aria-hidden="true" />
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
+      <span>Agents can read this run over MCP at /mcp.</span>
+    </p>
+  )
+}
+
+/** The shift-response guardrail: its switch, and the last step it took. */
+function GuardrailControl({ state, source }: { state: ConsoleState; source: RunSource }) {
+  const id = useId()
+  const { error, run } = useActionError()
+  const [auto, setAuto] = useState<boolean | undefined>(source.info.autoGuardrail)
+  const setGuardrail = source.setGuardrail
+  const last = state.guardrail.at(-1)
+  const stopped = state.run?.status === 'stopped'
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={`${id}-title`} className="font-display text-xl font-semibold">
+          Shift guardrail
+        </h2>
+        {setGuardrail && auto !== undefined && (
+          <Button
+            size="sm"
+            aria-pressed={auto}
+            inert={stopped}
+            aria-describedby={`${id}-note`}
+            onClick={() => void run(async () => setAuto(await setGuardrail(!auto)))}
+          >
+            {auto ? <ShieldCheck aria-hidden="true" /> : <ShieldOff aria-hidden="true" />}
+            {auto ? 'On' : 'Off'}
+          </Button>
+        )}
+      </div>
+      <p id={`${id}-note`} className="text-xs text-ink-dim">
+        When a guarantee&apos;s alarm fires, Siaga lowers α to the next certified step by itself and logs the evidence. It
+        never raises α, so it can only send more messages to people.
+        {setGuardrail ? '' : ' It runs on the live server, not in a recorded run.'}
+      </p>
+      {last && (
+        <p role="status" className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-ink">
+          <span className="font-semibold">
+            Lowered α from {formatAlpha(last.from)} to {formatAlpha(last.to)}
+          </span>
+          : the {last.score === 's0' ? 'urgent-message' : 'request'} miss rate&apos;s lower bound reached{' '}
+          {formatPercent(last.fnr_lcb)} ({last.running_missed} of {last.running_n} missed), above {formatAlpha(last.from)}.
+          {state.guardrail.length > 1 && ` ${state.guardrail.length} steps so far.`}
+        </p>
+      )}
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>
   )

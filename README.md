@@ -80,6 +80,8 @@ To set a threshold, Siaga scans upward from the lowest one and stops at the firs
 > [!IMPORTANT]
 > **The assumption.** New messages must resemble the calibration messages. A new disaster can break that, so the evaluation also holds out each disaster in turn (leave-one-event-out) and reports where the limit failed.
 
+**When the assumption breaks, Siaga notices and responds.** During a run the guarantee panel measures the miss rate on labelled messages: dataset labels in a replay, replaced by a dispatcher's "wrong class" wherever one is given, and dispatcher labels alone for messages with no dataset label. The bounds on that running rate are an *anytime-valid confidence sequence* (a beta-mixture test martingale with Ville's inequality), so they hold at every moment of the run however often they are read. A pointwise Clopper–Pearson bound checked after every message would cross α by chance in about 14% of runs instead of 2.5% (`backend/crates/core/src/stats.rs`, test `checking_after_every_positive_does_not_inflate_false_alarms`). When the lower bound rises above α, the alarm fires and the **shift guardrail** acts on its own: it lowers α to the next certified step, which can only send more messages to people, and writes the evidence to the audit log. Hurricane Dorian (2019) is the event where this matters: held out of training, it missed 16.3% of urgent messages at α = 5%.
+
 <!-- tables:begin headline -->
 - **The limit.** With α = 5%, at most 5% of urgent messages skip the dispatcher's queue, with 95% confidence, as long as new messages resemble the calibration data. On the held-out test split Siaga missed 1.8% [1.3%, 2.5%] of urgent messages and 3.5% [2.1%, 5.5%] of requests for help.
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
@@ -95,7 +97,9 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 |---|---|
 | 🎞️ **Replay** | Plays a real disaster in its original order and rhythm, sped up. Hurricane Maria (2017) at 300× is offered first; any other event or speed can be picked in the same form. |
 | 🎚️ **The α dial** | Moves the line between 2%, 5% and 10%. An α change re-gates every unactioned message without touching a receipt. α values the calibration data cannot certify are disabled, with the reason. |
-| **Guarantee panel** | Shows each guarantee's α, δ, τ, calibration counts and upper bound, next to the running miss rate. |
+| **Guarantee panel** | Shows each guarantee's α, δ, τ, calibration counts and upper bound, next to the running miss rate with its anytime-valid bounds and how many labels came from dispatcher corrections. |
+| 🛡️ **Shift guardrail** | When a guarantee's alarm fires, the server lowers α one certified step by itself, logs the evidence (`actor: guardrail`) and tells the console why. It never raises α. On by default; one switch per run. |
+| 🤖 **MCP server** | `POST /mcp` speaks the Model Context Protocol: seven read-only tools let an agent read events, a run, its guarantees, queue, incidents, receipts and summary. See [For agents](#-for-agents-the-mcp-server). |
 | **Receipts** | Every decision has a receipt with its scores, thresholds, model and calibration versions and audit draw. A receipt never changes. |
 | **Simulate LLM down** | Forces the LLM's circuit breaker open, on purpose. The badge changes and the guarantee panel still holds. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class. |
@@ -114,7 +118,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Messages | **Real** | 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://crisisnlp.qcri.org/humaid_dataset)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Nothing is read live from social media. |
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
-| Running miss rate in the console | **From dataset labels** | Computed from the dataset's labels, shown with the label "dataset label". In production, dispatcher labels and a random 3% audit sample below the line would take their place. |
+| Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels. A dispatcher's "wrong class" replaces the dataset label, and messages without one (webhook, typed) count only when a dispatcher labels them; a run with no dataset label reports "dispatcher labels". |
 | LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. The tests use a mock provider. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 requests a day could not cover them in the sprint week, Dec 1 to 7 (`eval/results/baselines_status.json`). |
@@ -276,12 +280,17 @@ flowchart LR
   L -.->|fields; promotion up only| Q
   Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
   PG -->|LISTEN/NOTIFY| E[SSE stream] --> UI[Console<br/>queue, map, α dial,<br/>guarantee panel]
+  PG --> M[Guarantee monitor<br/>anytime-valid bounds]
+  M -->|alarm| GR[Shift guardrail<br/>lower α one step, audit log]
+  GR -->|tighter line| G
+  PG --> MCP[MCP server<br/>POST /mcp, read-only tools] --> AG[Agents]
 ```
 
 Dashed lines are the LLM. It sits outside the decision path: the gate decides queue or summary without it.
 
 | Part | Where | Notes |
 |---|---|---|
+| Guardrail and MCP | `backend/crates/server` (`guardrail.rs`, `mcp.rs`) | The guardrail runs in the guarantee ticker and changes α in one transaction with its audit entry and events; the MCP server answers JSON-RPC 2.0 over Streamable HTTP from the same read models as `/v1`. |
 | API, workers, SSE | `backend/crates/server` (axum, tokio, sqlx) | One binary. Jobs use `FOR UPDATE SKIP LOCKED` with leases, so a crashed worker's job is claimed again; receipts are immutable and inserted idempotently. `/healthz`, `/readyz`, Prometheus `/metrics`, JSON logs with a trace id per message. |
 | Gate | `backend/crates/core` | fastembed (ONNX Runtime) on one dedicated thread with micro-batches, logistic regression and softmax, Clopper–Pearson bounds (statrs), audit draw recorded per receipt. |
 | LLM | `backend/crates/llm` | OpenRouter with a JSON schema, one repair attempt, circuit breaker, per-minute, per-run and per-day caps counted in Postgres, answers cached by text hash in memory and in Postgres; the message text is treated as data. |
@@ -321,6 +330,39 @@ Open the live URL in a private window. The landing explains the method with the 
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
 4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Actions are stored next to the gate's receipt, which never changes.
 5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line.
+6. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
+
+## 🤖 For agents: the MCP server
+
+`POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, JSON-RPC 2.0, protocol `2025-06-18`). Its seven tools read the same models as the REST API, share its per-IP rate limit, and never change a run or a receipt.
+
+| Tool | What it returns |
+|---|---|
+| `siaga_list_events` | The replayable events and the α options their calibration certifies |
+| `siaga_get_run` | A run's status, progress, α, LLM state and guardrail switch |
+| `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
+| `siaga_get_queue` | The top cards above the line in reading order, with the LLM's fields |
+| `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
+| `siaga_inspect_receipt` | The immutable receipt of one decision |
+| `siaga_search_summary` | Messages below the line, searchable and paged |
+
+A run id comes from `POST /v1/runs` or from the console's Replay panel.
+
+```bash
+API=https://siaga-api-p38h.onrender.com
+curl -s $API/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+curl -s $API/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"siaga_get_guarantee","arguments":{"run_id":"<run id>"}}}'
+```
+
+An MCP client that speaks Streamable HTTP connects with the URL alone, for example in an `mcp.json`:
+
+```json
+{ "mcpServers": { "siaga": { "type": "http", "url": "https://siaga-api-p38h.onrender.com/mcp" } } }
+```
+
+The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "Streamable HTTP", URL `…/mcp`.
 
 > [!TIP]
 > **Server asleep?** While the server wakes up (about a minute on the free tier), when every replay slot is taken, or when it cannot be reached, **Watch a recorded run** plays the recorded run described above.

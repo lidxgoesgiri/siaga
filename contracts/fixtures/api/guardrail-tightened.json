@@ -1,0 +1,18 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "sse/guardrail-tightened.schema.json",
+  "description": "guardrail.tightened: an active guarantee in alarm moved the run to the next certified alpha below.",
+  "examples": [
+    {
+      "score": "s0",
+      "from": 0.1,
+      "to": 0.05,
+      "running_n": 239,
+      "running_missed": 54,
+      "fnr_lcb": 0.140812,
+      "at": "2026-12-05T09:00:45.000Z"
+    }
+  ]
+}

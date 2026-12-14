@@ -193,6 +193,48 @@ def cp_lower(k: int, n: int, delta: float) -> float:
     return 0.0 if k <= 0 else betaincinv(k, n - k + 1, delta)
 
 
+def _ln_beta(a: float, b: float) -> float:
+    return math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b)
+
+
+def _ln_mixture(k: int, n: int, p: float, above: bool) -> float:
+    """ln of the beta-mixture test martingale against rate <= p (above) or rate >= p (below)."""
+    a, b = k + 1.0, n - k + 1.0
+    mass = 1.0 - betainc(a, b, p) if above else betainc(a, b, p)
+    if mass <= 0.0:
+        return -math.inf
+    norm = math.log1p(-p) if above else math.log(p)
+    return _ln_beta(a, b) + math.log(mass) - norm - k * math.log(p) - (n - k) * math.log1p(-p)
+
+
+def cs_lower(k: int, n: int, delta: float) -> float:
+    """Anytime-valid lower bound of the running miss rate (siaga_core::stats::cs_lower)."""
+    if k <= 0:
+        return 0.0
+    level, lo, hi = math.log(1.0 / delta), 1e-12, k / n
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if _ln_mixture(k, n, mid, above=True) >= level:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def cs_upper(k: int, n: int, delta: float) -> float:
+    """Anytime-valid upper bound of the running miss rate (siaga_core::stats::cs_upper)."""
+    if k >= n:
+        return 1.0
+    level, lo, hi = math.log(1.0 / delta), k / n, 1.0 - 1e-12
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if _ln_mixture(k, n, mid, above=False) >= level:
+            hi = mid
+        else:
+            lo = mid
+    return lo
+
+
 def cp_interval(k: int, n: int) -> tuple[float, float]:
     """Two-sided 95% Clopper-Pearson interval."""
     return cp_lower(k, n, 0.025), cp_upper(k, n, 0.025)
@@ -1383,7 +1425,7 @@ class MockRun:
             pos = [c for c in self.cards if is_pos(c.msg)]
             missed = sum(1 for c in pos if not c.passed)
             n = len(pos)
-            lcb = cp_lower(missed, n, DELTA_SCORE) if n else None
+            lcb = cs_lower(missed, n, DELTA_SCORE) if n else None
             states.append(
                 {
                     "score": score,
@@ -1399,7 +1441,7 @@ class MockRun:
                     "running_missed": missed,
                     "fnr_running": r6(missed / n) if n else None,
                     "fnr_lcb": None if lcb is None else r6(lcb),
-                    "fnr_ucb": r6(cp_upper(missed, n, DELTA_SCORE)) if n else None,
+                    "fnr_ucb": r6(cs_upper(missed, n, DELTA_SCORE)) if n else None,
                     "alarm": lcb is not None and lcb > self.alpha,
                 }
             )
@@ -1414,6 +1456,7 @@ class MockRun:
             "promoted": sum(1 for c in self.cards if c.promoted),
             "audited": sum(1 for c in self.cards if c.audit),
             "read_share": r6(queued / decided) if decided else None,
+            "corrections": 0,
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -1671,6 +1714,7 @@ def api_files(
         "audit_seed": AUDIT_SEED,
         "created_at": iso(created),
         "expires_at": iso(created + timedelta(hours=24)),
+        "auto_guardrail": True,
     }
     run_later = run_obj | {"status": "stopped", "progress": r6(run.final_progress), "alpha": 0.1, "llm": llm_down}
 
@@ -1786,6 +1830,26 @@ def api_files(
         ),
         "run-llm": collection(
             "api/run-llm.schema.json", "PUT /v1/runs/{run_id}/llm bodies.", [{"mode": "simulated_down"}, {"mode": "on"}]
+        ),
+        "run-guardrail": collection(
+            "api/run-guardrail.schema.json",
+            "PUT /v1/runs/{run_id}/guardrail bodies.",
+            [{"auto": False}, {"auto": True}],
+        ),
+        "guardrail-tightened": collection(
+            "sse/guardrail-tightened.schema.json",
+            "guardrail.tightened: an active guarantee in alarm moved the run to the next certified alpha below.",
+            [
+                {
+                    "score": "s0",
+                    "from": 0.1,
+                    "to": 0.05,
+                    "running_n": 239,
+                    "running_missed": 54,
+                    "fnr_lcb": r6(cs_lower(54, 239, DELTA_SCORE)),
+                    "at": iso_ms(int(RECORDED_AT.timestamp() * 1000) + 45_000),
+                }
+            ],
         ),
         "llm-state": collection(
             "sse/llm-state.schema.json", "PUT /v1/runs/{run_id}/llm responses.", [llm_on, llm_down]

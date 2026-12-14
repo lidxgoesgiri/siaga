@@ -136,4 +136,15 @@ describe('console store', () => {
     expect(hits.every((c) => c.text.toLowerCase().includes(word.toLowerCase()))).toBe(true)
     expect(searchBelowLine(state, '   ')).toEqual([])
   })
+
+  it('keeps every guardrail step', () => {
+    const step = (id: number, from: 0.1 | 0.05, to: 0.05 | 0.02): SseEnvelope => ({
+      id,
+      event: 'guardrail.tightened',
+      data: { score: 's0', from, to, running_n: 239, running_missed: 54, fnr_lcb: 0.14, at: '2026-12-05T09:00:45.000Z' },
+    })
+    const state = applyEnvelopes(initialConsoleState(), [step(1, 0.1, 0.05), step(2, 0.05, 0.02)])
+    expect(state.guardrail.map((g) => g.to)).toEqual([0.05, 0.02])
+    expect(applyEnvelope(state, step(2, 0.05, 0.02))).toBe(state)
+  })
 })

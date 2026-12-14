@@ -253,6 +253,12 @@ export interface RunCreate {
   start_paused?: boolean
 }
 /**
+ * PUT /v1/runs/{id}/guardrail body. With auto true, the server moves the run to the next certified alpha below whenever an active guarantee is in alarm (its running miss rate's anytime-valid lower bound is above alpha), and announces it with guardrail.tightened. It never loosens alpha. Written to the audit log.
+ */
+export interface SetGuardrail {
+  auto: boolean
+}
+/**
  * PUT /v1/runs/{id}/llm body: turn the LLM on, or simulate it being down for this run.
  */
 export interface SetLlm {
@@ -287,6 +293,10 @@ export interface Run {
   audit_seed: number
   created_at: Timestamp
   expires_at: Timestamp
+  /**
+   * The shift-response guardrail is on: on an alarm of an active guarantee the server moves the run to the next certified alpha below (guardrail.tightened). Absent in recordings made before it existed.
+   */
+  auto_guardrail?: boolean
 }
 /**
  * GET /v1/runs/{id}/summary: one page of below-line messages matching the search, newest first.
@@ -997,7 +1007,7 @@ export interface Extraction {
   model: string | null
 }
 /**
- * One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.
+ * One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). Labels: a dispatcher's correction (wrong_class) replaces the dataset label; a run without dataset labels reports label_source audit. The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.
  */
 export interface GuaranteeState {
   score: ScoreName
@@ -1034,11 +1044,11 @@ export interface GuaranteeState {
    */
   fnr_running: number | null
   /**
-   * Clopper-Pearson lower bound of the running miss rate.
+   * Anytime-valid lower bound of the running miss rate (a confidence sequence from a beta-mixture test martingale): it holds at every moment of the run at once, so reading it after every message does not raise the false-alarm rate above delta.
    */
   fnr_lcb: number | null
   /**
-   * Clopper-Pearson upper bound of the running miss rate, shown as uncertainty.
+   * Anytime-valid upper bound of the running miss rate (the mirror of fnr_lcb), shown as uncertainty.
    */
   fnr_ucb: number | null
   /**
@@ -1137,6 +1147,31 @@ export interface GuaranteeUpdated {
    * queued / decided; null while nothing is decided.
    */
   read_share: number | null
+  /**
+   * Messages whose label is a dispatcher's correction (action wrong_class); it replaces the dataset label in the running miss rates. Absent in recordings made before it existed.
+   */
+  corrections?: number
+}
+/**
+ * Payload of guardrail.tightened: an active guarantee was in alarm, so the server moved the run to the next certified alpha below (shift response). A queue.snapshot and a guarantee.updated at the new alpha follow. The guardrail only ever lowers alpha, so it can only add messages to the queue.
+ */
+export interface GuardrailTightened {
+  score: ScoreName
+  from: Alpha
+  to: Alpha
+  /**
+   * Labeled guarded messages seen at the old alpha.
+   */
+  running_n: number
+  /**
+   * Of those, the ones below the old line.
+   */
+  running_missed: number
+  /**
+   * The anytime-valid lower bound on the miss rate that rose above the old alpha.
+   */
+  fnr_lcb: number
+  at: Timestamp
 }
 /**
  * Payload of incident.upserted, sent whenever an incident changes, and an item of GET /v1/runs/{id}/incidents. The map marker is red while open_urgent > 0 and grey otherwise.
