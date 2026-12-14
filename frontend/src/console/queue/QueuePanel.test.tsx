@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording, type ActionRequest } from '@/contract'
+import { parseRecording, type ActionRequest, type Card, type Receipt } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
 import { applyEnvelopes, initialConsoleState } from '../data/store'
+import { QueueCard } from './QueueCard'
 import { QueuePanel } from './QueuePanel'
 
 const recording = parseRecording(mockRunText)
@@ -109,5 +110,48 @@ describe('QueuePanel', () => {
     fireEvent.keyDown(first, { key: 'a' })
     expect(applyAction).not.toHaveBeenCalled()
     expect(within(first).getByText('fallback: recorded run')).toBeDefined()
+  })
+})
+
+describe('QueueCard', () => {
+  it("shows the decision's g in its receipt, and the LLM's summary", () => {
+    const streamed = state.cards[0] as Card
+    // After an alpha change the card's g follows the dial; the receipt keeps the decision's.
+    const card: Card = {
+      ...streamed,
+      g: 0.8,
+      extraction: {
+        status: 'ok',
+        needs: ['rescue'],
+        location: 'Baytown, Texas',
+        people: 4,
+        urgency: 'high',
+        contact: false,
+        summary: 'A family of four is trapped on a roof.',
+        origin: 'live',
+        model: 'test-model',
+      },
+    }
+    const receipt = { ...state.receipts[streamed.id], g: 1.25 } as Receipt
+    render(
+      <QueueCard
+        card={card}
+        receipt={receipt}
+        recorded={false}
+        active
+        menu={null}
+        onMenuChange={() => {}}
+        onFocusCard={() => {}}
+        onAction={() => {}}
+        pending={false}
+        error={null}
+        actionsDisabledReason={null}
+        onLoadReceipt={null}
+      />,
+    )
+    expect(screen.getByText('A family of four is trapped on a roof.')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Receipt' }))
+    expect(screen.getByText('1.2500')).toBeDefined()
+    expect(screen.queryByText('0.8000')).toBeNull()
   })
 })

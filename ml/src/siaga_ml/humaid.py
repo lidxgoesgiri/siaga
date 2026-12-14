@@ -16,7 +16,9 @@ from .paths import HUMAID_DIR
 from .privacy import mask_phones
 
 DATASET = "QCRI/HumAID-events"
-HF_API = f"https://huggingface.co/api/datasets/{DATASET}"
+# The revision eval/PREREGISTRATION.md names: every result is computed on it, not on the latest.
+REVISION = "2e7ea23332006f075068b90d401b178d847b447a"
+HF_API = f"https://huggingface.co/api/datasets/{DATASET}/revision/{REVISION}"
 SPLITS = ("train", "dev", "test")
 
 CLASSES = (
@@ -70,10 +72,12 @@ def iso_ms(ms: int) -> str:
 
 
 def download(dest: Path = HUMAID_DIR) -> str:
-    """Downloads every event split; returns the dataset revision (commit sha) that was fetched."""
+    """Downloads every event split of the pinned revision; returns that revision (commit sha)."""
     with urllib.request.urlopen(HF_API, timeout=60) as resp:
         info = json.load(resp)
     sha = info["sha"]
+    if sha != REVISION:
+        raise RuntimeError(f"{DATASET}: asked for revision {REVISION}, got {sha}")
     files = [s["rfilename"] for s in info["siblings"] if s["rfilename"].endswith(".json")]
     for rel in files:
         target = dest / rel

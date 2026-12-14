@@ -5,6 +5,7 @@ import type {
   Alpha,
   ApiError,
   EventList,
+  IncidentList,
   LlmState,
   MessageDetail,
   Run,
@@ -75,7 +76,11 @@ export const api = {
   message: (messageId: string) => request<MessageDetail>(`/v1/messages/${messageId}`),
   applyAction: (messageId: string, action: ActionRequest, idempotencyKey: string) =>
     post<ActionApplied>(`/v1/messages/${messageId}/actions`, action, { 'Idempotency-Key': idempotencyKey }),
-  searchSummary: (runId: string, q: string) =>
-    request<SummaryPage>(`/v1/runs/${runId}/summary?${new URLSearchParams({ q, limit: '50' })}`),
+  /** One page of matches below the line; `cursor` is the previous page's next_cursor. */
+  searchSummary: (runId: string, q: string, cursor?: string) =>
+    request<SummaryPage>(
+      `/v1/runs/${runId}/summary?${new URLSearchParams({ q, limit: '20', ...(cursor ? { cursor } : {}) })}`,
+    ),
+  incidents: (runId: string) => request<IncidentList>(`/v1/runs/${runId}/incidents`),
   streamUrl: (runId: string) => apiUrl(`/v1/runs/${runId}/stream`),
 }

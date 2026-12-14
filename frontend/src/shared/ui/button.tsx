@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/utils'
   Disabled buttons use aria-disabled, not disabled, so they stay focusable and can explain why.
   Hover cross-fades an overlay and press scales to 0.98; only opacity and transform animate.
 */
-export const buttonVariants = cva(
+const buttonVariants = cva(
   [
     'relative inline-flex select-none items-center justify-center gap-2 overflow-hidden rounded-md',
     'border text-sm font-semibold leading-tight whitespace-nowrap',

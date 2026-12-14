@@ -36,10 +36,11 @@ function useNow(intervalMs: number) {
   return now
 }
 
-function RecordedButton({ onClick }: { onClick: () => void }) {
+/** "Watch a recorded run"; primary where it is the one way to see the console. */
+function RecordedButton({ onClick, primary = false }: { onClick: () => void; primary?: boolean }) {
   return (
     <>
-      <Button onClick={onClick} className="self-start">
+      <Button variant={primary ? 'primary' : 'secondary'} onClick={onClick} className="self-start">
         Watch a recorded run
       </Button>
       {MOCK_AVAILABLE && (
@@ -69,12 +70,15 @@ export function BootScreen({ phase, initialEvent, onStart, onWatchRecorded, onRe
       return <Waking startedAt={phase.startedAt} onWatchRecorded={onWatchRecorded} />
     case 'unreachable':
       return (
-        <Frame title="The demo server is not answering">
+        <Frame title="The live server is unavailable right now">
           <p className="text-ink-dim">
-            It did not wake within 90 seconds. You can watch a recorded run of the same console instead, or try again.
+            {phase.status === 503
+              ? 'It answers 503 (service unavailable), so no live replay can start.'
+              : 'It did not answer within 90 seconds, so no live replay can start.'}{' '}
+            A recorded run of the same console plays without it.
           </p>
           <div className="flex flex-wrap gap-2">
-            <RecordedButton onClick={onWatchRecorded} />
+            <RecordedButton primary onClick={onWatchRecorded} />
             <Button variant="ghost" onClick={onRetry}>
               Try again
             </Button>

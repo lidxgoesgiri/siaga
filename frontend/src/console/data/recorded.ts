@@ -1,5 +1,7 @@
 /* The recorded run: a real run's SSE log, played when the API cannot start a replay. */
 import { parseRecording } from '@/contract'
+import { eventName } from '@/landing/data/format'
+import { loadCatalog } from '@/landing/data/sources'
 import { createRecordingSource } from './recording-source'
 import type { RunSource } from './source'
 
@@ -27,13 +29,15 @@ export async function loadRecordedSource(url = RECORDED_RUN_URL): Promise<RunSou
     throw new NoRecordingError('The published recording is fixture data and is not shown.')
   }
   const { header } = recording
+  // The catalog's name ("Ecuador Earthquake 2016"); the id, tidied, when the catalog lacks the event.
+  const event = (await loadCatalog().catch(() => null))?.data.events.find((e) => e.id === header.event)
   return createRecordingSource({
     kind: 'recorded',
     recording,
     info: {
       runId: header.run_id,
       eventId: header.event,
-      eventName: header.event,
+      eventName: event ? `${event.name} ${event.year}` : eventName(header.event),
       // A recorded run plays at its recorded alpha; the dial is off.
       alphaOptions: [{ alpha: header.alpha, selectable: true, reason: null, entries: [] }],
       speed: header.speed,

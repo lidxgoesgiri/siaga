@@ -41,6 +41,21 @@ test('offers a recorded run while the server wakes, and plays it with actions of
   await expectNoSeriousA11yIssues(page, 'recorded run')
 })
 
+test('says at once when the live server answers 503, and leads to the recorded run', async ({ page }) => {
+  // A host suspended by its owner answers every request 503.
+  await page.route('**/healthz', (route) =>
+    route.fulfill({ status: 503, headers: { 'x-render-routing': 'suspend-by-user' }, body: '' }),
+  )
+  await page.route('**/data/recorded-run.ndjson', (route) =>
+    route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
+  )
+  await page.goto('/console')
+  await expect(page.getByRole('heading', { name: 'The live server is unavailable right now' })).toBeVisible()
+  await expectNoSeriousA11yIssues(page, 'unavailable')
+  await page.getByRole('button', { name: 'Watch a recorded run' }).click()
+  await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
+})
+
 test('says when no recorded run is published', async ({ page }) => {
   await page.route('**/data/recorded-run.ndjson', (route) => route.fulfill({ status: 404, body: 'not found' }))
   await page.goto('/console?source=recorded')

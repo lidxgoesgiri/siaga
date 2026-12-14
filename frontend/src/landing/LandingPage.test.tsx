@@ -71,6 +71,22 @@ describe('LandingPage', () => {
     expect(within(list).getByText(String(sample.messages.length))).toBeDefined()
   })
 
+  it('says when the live server answers 503 and links the recorded run', async () => {
+    // stubBrowser answers /healthz with 503, as a suspended host does.
+    stubBrowser(false)
+    renderLanding()
+    expect(await screen.findByText('The live server is unavailable right now.')).toBeDefined()
+    const link = screen.getByRole('link', { name: 'Watch a recorded run' })
+    expect(link.getAttribute('href')).toBe('/console?source=recorded')
+  })
+
+  it('links the demo video next to the console', async () => {
+    stubBrowser(false)
+    renderLanding()
+    const video = await screen.findByRole('link', { name: 'Watch the demo video' })
+    expect(video.getAttribute('href')).toBe('https://youtu.be/amLYY-qzO-o')
+  })
+
   it('has no pause buttons: motion follows the system reduced-motion setting', async () => {
     stubBrowser(false)
     renderLanding()
