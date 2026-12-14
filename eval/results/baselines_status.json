@@ -1,6 +1,6 @@
 {
-  "commit": "7a7a6586c2efa705e55fe2bb098ee76e65adf957",
-  "generated_at": "2026-12-04T22:20:56Z",
+  "commit": "3c885d879e3b0c773879ca49c43e751129ebf04c",
+  "generated_at": "2026-12-14T11:04:29Z",
   "fixture": false,
   "baselines": {
     "keyword": {
@@ -11,7 +11,7 @@
     "llm_only": {
       "id": "B2",
       "status": "not_run",
-      "reason": "A deviation from the pre-registration. The OpenRouter account stays on the free tier, 50 requests a day shared with the live demo; even the pre-registered fallback of 150 messages would need every request from Dec 5 to the deadline (Dec 7). The runner (siaga-eval b2) is built and tested against a mock."
+      "reason": "A deviation from the pre-registration, until it runs. The OpenRouter account is on the free tier: 50 requests a day, shared with the live demo, so even the pre-registered fallback of 150 messages takes three days of the whole quota. The runner (siaga-eval b2) is built and tested against a mock and records calls, tokens and cost."
     },
     "threshold_0_5": {
       "id": "B3",
@@ -26,7 +26,7 @@
     "siaga_llm": {
       "id": "B4 with LLM promotion",
       "status": "not_run",
-      "reason": "Needs the LLM, like B2."
+      "reason": "Needs the LLM, like B2: on B2's 500-message sample it asks the model about every message in the doubt band (0.8 <= g < 1). The runner (siaga-eval siaga-llm) is built and tested against a mock."
     }
   }
 }

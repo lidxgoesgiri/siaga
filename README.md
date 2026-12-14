@@ -190,8 +190,8 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 
-B2 (llm_only): not run. A deviation from the pre-registration. The OpenRouter account stays on the free tier, 50 requests a day shared with the live demo; even the pre-registered fallback of 150 messages would need every request from Dec 5 to the deadline (Dec 7). The runner (siaga-eval b2) is built and tested against a mock.
-B4 with LLM promotion (siaga_llm): not run. Needs the LLM, like B2.
+B2 (llm_only): not run. A deviation from the pre-registration, until it runs. The OpenRouter account is on the free tier: 50 requests a day, shared with the live demo, so even the pre-registered fallback of 150 messages takes three days of the whole quota. The runner (siaga-eval b2) is built and tested against a mock and records calls, tokens and cost.
+B4 with LLM promotion (siaga_llm): not run. Needs the LLM, like B2: on B2's 500-message sample it asks the model about every message in the doubt band (0.8 <= g < 1). The runner (siaga-eval siaga-llm) is built and tested against a mock.
 
 ### Siaga at α = 5%, per held-out event (P0)
 
