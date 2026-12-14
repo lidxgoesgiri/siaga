@@ -88,6 +88,36 @@
       "input": "Already masked: [phone]",
       "expected": "Already masked: [phone]",
       "why": "Masking is idempotent."
+    },
+    {
+      "input": "SOS at 18.4655 -66.1057, roof collapsed",
+      "expected": "SOS at 18.4655 -66.1057, roof collapsed",
+      "why": "Decimal coordinates are a place, not a phone number."
+    },
+    {
+      "input": "Pin: -6.2088 106.8456 near the river",
+      "expected": "Pin: -6.2088 106.8456 near the river",
+      "why": "A negative latitude and a three-digit longitude are coordinates too."
+    },
+    {
+      "input": "Stranded at (29.7604 -95.3698)",
+      "expected": "Stranded at (29.7604 -95.3698)",
+      "why": "Coordinates in parentheses stay."
+    },
+    {
+      "input": "Call 713.555.0188 or go to 29.7604 -95.3698",
+      "expected": "Call [phone] or go to 29.7604 -95.3698",
+      "why": "A number with dots between digit groups is still a phone number; the coordinates after it stay."
+    },
+    {
+      "input": "Water at 18.465 -66.105 now",
+      "expected": "Water at [phone] now",
+      "why": "Coordinates need at least 4 decimals; with fewer the run is masked, which is safer than leaking a number."
+    },
+    {
+      "input": "Ref 812.34567 12.34567",
+      "expected": "Ref [phone]",
+      "why": "A whole part above 180 is not a coordinate."
     }
   ]
 }

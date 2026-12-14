@@ -801,7 +801,7 @@ export interface LoeoEventResult {
   read_share: Probability
 }
 /**
- * Shared test vectors for phone-number masking. The Python data scripts and the Rust server must both turn every input into its expected output, so the UI, logs and committed data agree. Rule: candidates are the leftmost-first, non-overlapping matches of \+?\(?[0-9][0-9 ().-]*[0-9] (ASCII digits; the only separators are space, dot, hyphen and parentheses). A candidate becomes [phone] when it holds at least 9 digits and neither neighbouring character is an ASCII letter, digit or underscore. Masking is idempotent.
+ * Shared test vectors for phone-number masking. The Python data scripts and the Rust server must both turn every input into its expected output, so the UI, logs and committed data agree. Rule: candidates are the leftmost-first, non-overlapping matches of \+?\(?[0-9][0-9 ().-]*[0-9] (ASCII digits; the only separators are space, dot, hyphen and parentheses). A candidate becomes [phone] when it holds at least 9 digits and neither neighbouring character is an ASCII letter, digit or underscore, unless it reads as decimal coordinates: split at spaces, hyphens and parentheses, every part is 1 to 3 digits, a dot and at least 4 digits, with a whole part of at most 180 (18.4655 -66.1057 stays). Masking is idempotent.
  */
 export interface PhoneMaskCases {
   commit: CommitSha
