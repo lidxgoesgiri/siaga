@@ -43,6 +43,9 @@ pub struct ExtractOutcome {
     pub promote: bool,
     /// `None` when no model was called (cache hit, open breaker, quota exhausted).
     pub usage: Option<LlmUsage>,
+    /// The extractor stopped before asking because the server is shutting down: the caller records
+    /// nothing and hands the job back, so it runs again after the restart.
+    pub deferred: bool,
 }
 
 /// Asks an LLM for structured fields. Calls never fail: every problem (timeout, invalid JSON,

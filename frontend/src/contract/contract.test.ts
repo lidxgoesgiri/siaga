@@ -20,7 +20,11 @@ describe('parseRecording', () => {
     expect(header.kind).toBe('recording')
     expect(header.fixture).toBe(true)
     expect(events.length).toBe(mockRun.trim().split('\n').length - 1)
-    expect(new Set(events.map((e) => e.event))).toEqual(new Set(SSE_EVENT_NAMES))
+    // Every event but the guardrail's: the synthetic run never drifts from its calibration, so no
+    // alarm moves its line (the event has its own fixture, api/guardrail-tightened.json).
+    expect(new Set(events.map((e) => e.event))).toEqual(
+      new Set(SSE_EVENT_NAMES.filter((name) => name !== 'guardrail.tightened')),
+    )
   })
 
   it('narrows the payload by event name', () => {

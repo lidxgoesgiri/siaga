@@ -61,4 +61,47 @@ describe('ControlsPanel', () => {
     )
     expect(screen.getByText(/Below the line/).textContent).toContain('0.12')
   })
+
+  it('shows the guardrail step and turns the guardrail off', async () => {
+    const setGuardrail = vi.fn(async (auto: boolean) => auto)
+    const mock = createMockSource()
+    const source = { ...mock, kind: 'live' as const, info: { ...mock.info, autoGuardrail: true }, setGuardrail }
+    render(
+      wrap(
+        <ControlsPanel
+          state={{
+            ...initialConsoleState(),
+            guardrail: [
+              {
+                score: 's0',
+                from: 0.1,
+                to: 0.05,
+                running_n: 239,
+                running_missed: 54,
+                fnr_lcb: 0.140812,
+                at: '2026-12-05T09:00:45.000Z',
+              },
+            ],
+          }}
+          source={source}
+          onNewRun={() => {}}
+        />,
+      ),
+    )
+    const status = screen.getByText(/Lowered α from 10% to 5%/).closest('p') as HTMLElement
+    expect(status.textContent).toContain('54 of 239 missed')
+    expect(screen.getByText(source.info.runId)).toBeDefined()
+
+    const toggle = screen.getByRole('button', { name: 'Lower α on alarm' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(toggle)
+    expect(setGuardrail).toHaveBeenCalledWith(false)
+    await vi.waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'))
+  })
+
+  it('says the guardrail needs the live server in a recorded or mock run', () => {
+    render(wrap(<ControlsPanel state={initialConsoleState()} source={createMockSource()} onNewRun={() => {}} />))
+    expect(screen.getByText(/It runs on the live server/)).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Lower α on alarm' })).toBeNull()
+  })
 })

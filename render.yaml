@@ -24,6 +24,9 @@ services:
         sync: false
       - key: SIAGA_INGEST_TOKEN
         sync: false
+      # Key of the messages' dedup hash; Render generates it once.
+      - key: SIAGA_DEDUP_KEY
+        generateValue: true
       - key: OPENROUTER_API_KEY
         sync: false
       # Plain settings.

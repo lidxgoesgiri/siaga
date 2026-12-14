@@ -263,6 +263,32 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /v1/runs/{run_id}/guardrail:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    put:
+      tags: [runs]
+      operationId: setRunGuardrail
+      summary: Turn the shift-response guardrail on or off
+      description: |
+        With auto true (the default for a new run), the server lowers the run's alpha one certified
+        step whenever an active guarantee is in alarm, writes the change to the audit log with its
+        evidence, and sends guardrail.tightened, then queue.snapshot and guarantee.updated. It
+        never raises alpha.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/run-guardrail.schema.json' }
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /v1/runs/{run_id}/llm:
     parameters:
       - $ref: '#/components/parameters/RunId'
@@ -563,11 +589,16 @@ paths:
     post:
       tags: [mcp]
       operationId: mcp
-      summary: Read-only MCP endpoint (Could)
+      summary: Read-only MCP server
       description: |
-        Model Context Protocol over Streamable HTTP (JSON-RPC 2.0) with read-only tools over runs,
-        queues and guarantees. Optional: a server built without it answers 404. Its tool schemas are
-        defined by the server, not by these contracts.
+        Model Context Protocol over Streamable HTTP (JSON-RPC 2.0, protocol 2025-06-18; 2025-03-26
+        and 2024-11-05 are accepted too): initialize, ping, tools/list and tools/call, one message
+        per POST (no batches), answered as application/json. A notification answers 202 with no
+        body. Read-only tools: siaga_list_events, siaga_get_run, siaga_get_guarantee,
+        siaga_get_queue, siaga_get_incidents, siaga_inspect_receipt and siaga_search_summary. They
+        read the same models as the REST routes, share their per-IP rate limit and never change a
+        run or a receipt. A body that is not JSON answers 400 with a JSON-RPC parse error. The tool
+        schemas are defined by the server (tools/list), not by these contracts.
       security: []
       requestBody:
         required: true

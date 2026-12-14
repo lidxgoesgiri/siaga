@@ -139,6 +139,10 @@ pub struct Run {
     pub created_at: Timestamp,
     /// Runs are deleted 24 hours after creation.
     pub expires_at: Timestamp,
+    /// The shift-response guardrail: on an alarm the server moves the run to the next certified
+    /// alpha below. Absent in recordings made before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_guardrail: Option<bool>,
 }
 
 /// `POST /v1/runs` (`api/run-create`). Absent fields take the schema defaults.
@@ -183,6 +187,14 @@ pub struct SetSpeed {
 #[serde(deny_unknown_fields)]
 pub struct SetAlpha {
     pub alpha: Alpha,
+}
+
+/// `PUT /v1/runs/{run_id}/guardrail` (`api/run-guardrail`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetGuardrail {
+    /// Let the server tighten alpha on an alarm.
+    pub auto: bool,
 }
 
 /// `PUT /v1/runs/{run_id}/llm` (`api/run-llm`).

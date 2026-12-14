@@ -23,7 +23,7 @@
           "running_missed": 0,
           "fnr_running": 0.0,
           "fnr_lcb": 0.0,
-          "fnr_ucb": 0.195064,
+          "fnr_ucb": 0.266084,
           "alarm": false
         },
         {
@@ -40,7 +40,7 @@
           "running_missed": 0,
           "fnr_running": 0.0,
           "fnr_lcb": 0.0,
-          "fnr_ucb": 0.459258,
+          "fnr_ucb": 0.570944,
           "alarm": false
         }
       ],
@@ -48,7 +48,8 @@
       "queued": 31,
       "promoted": 1,
       "audited": 2,
-      "read_share": 0.244094
+      "read_share": 0.244094,
+      "corrections": 0
     }
   ]
 }

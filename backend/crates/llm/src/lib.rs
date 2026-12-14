@@ -279,6 +279,8 @@ enum Stop {
     Breaker,
     Quota,
     Failed,
+    /// The server is stopping: nothing was asked, the extraction is for after the restart.
+    Shutdown,
 }
 
 impl OpenRouterExtractor {
@@ -494,6 +496,35 @@ impl OpenRouterExtractor {
         Ok(())
     }
 
+    /// A refusal that needs no request: the run's or the day's count is used up, the run simulates
+    /// an outage, or the breaker is open. Checked before waiting for a minute slot, so a refused
+    /// extraction neither waits a minute nor takes a slot from one that would be sent. The counts
+    /// are the in-memory mirror of the ledger; [`Self::admit`] still has the last word.
+    fn refused_now(&self, run_id: Uuid) -> Option<Stop> {
+        let now = self.clock.now();
+        let mut s = self.shared();
+        let run = self.run(&s, run_id);
+        if run.mode == LlmMode::SimulatedDown {
+            return Some(Stop::Breaker);
+        }
+        if run.used >= u64::from(self.config.limits.per_run) {
+            return Some(Stop::Quota);
+        }
+        if s.daily.left(now) == 0 {
+            // As admit does when the day is spent: the breaker says so until the reset.
+            s.breaker.record_neutral();
+            s.breaker.open_until(next_utc_midnight(now), BreakerReason::Quota);
+            return Some(Stop::Quota);
+        }
+        s.breaker.peek(now).map(|r| {
+            if r.reason == BreakerReason::Quota {
+                Stop::Quota
+            } else {
+                Stop::Breaker
+            }
+        })
+    }
+
     /// Waits for a slot in the per-minute window. Called before [`Self::admit`], so a request that
     /// waits here holds no quota, and a shutdown meanwhile ends the wait without spending any.
     async fn wait_for_minute_slot(&self) -> Result<(), Stop> {
@@ -519,7 +550,7 @@ impl OpenRouterExtractor {
     async fn pause(&self, wait: Duration) -> Result<(), Stop> {
         tokio::select! {
             biased;
-            () = self.shutdown.cancelled() => Err(Stop::Failed),
+            () = self.shutdown.cancelled() => Err(Stop::Shutdown),
             () = self.clock.sleep(wait) => Ok(()),
         }
     }
@@ -553,6 +584,9 @@ impl OpenRouterExtractor {
             } else {
                 Mode::Strict
             };
+            if let Some(stop) = self.refused_now(request.run_id) {
+                return Err(stop);
+            }
             self.wait_for_minute_slot().await?;
             self.admit(request.run_id).await?;
             let chat = ChatRequest {
@@ -582,6 +616,9 @@ impl OpenRouterExtractor {
                             // The endpoint answered, so a probe has its verdict; the answer
                             // itself gets one correction before it counts as a failure.
                             self.shared().breaker.record_neutral();
+                            if let Some(stop) = self.refused_now(request.run_id) {
+                                return Err(stop);
+                            }
                             self.wait_for_minute_slot().await?;
                             self.admit(request.run_id).await?;
                             let repair = ChatRequest {
@@ -754,6 +791,7 @@ fn outcome_from(
         // Only a doubt-band message can be promoted; nothing is ever demoted.
         promote: purpose == ExtractPurpose::Promotion && a.emergency,
         usage,
+        deferred: false,
     }
 }
 
@@ -761,12 +799,13 @@ fn stopped(stop: Stop) -> ExtractOutcome {
     let status = match stop {
         Stop::Breaker => ExtractionStatus::Breaker,
         Stop::Quota => ExtractionStatus::Quota,
-        Stop::Failed => ExtractionStatus::Failed,
+        Stop::Failed | Stop::Shutdown => ExtractionStatus::Failed,
     };
     ExtractOutcome {
         extraction: empty_extraction(status),
         promote: false,
         usage: None,
+        deferred: matches!(stop, Stop::Shutdown),
     }
 }
 

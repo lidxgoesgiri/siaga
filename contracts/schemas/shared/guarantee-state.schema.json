@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/shared/guarantee-state.schema.json",
   "title": "GuaranteeState",
-  "description": "One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.",
+  "description": "One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). Labels: the running counts cover the messages that carry a dataset label, and a dispatcher's correction (wrong_class) replaces the label of its message. A run without dataset labels reports label_source audit and counts nothing: corrections alone are no random sample. The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -95,7 +95,7 @@
       "maximum": 1
     },
     "fnr_lcb": {
-      "description": "Clopper-Pearson lower bound of the running miss rate.",
+      "description": "Anytime-valid lower bound of the running miss rate (a confidence sequence from a beta-mixture test martingale): it holds at every moment of the run at once, so reading it after every message does not raise the false-alarm rate above delta.",
       "type": [
         "number",
         "null"
@@ -104,7 +104,7 @@
       "maximum": 1
     },
     "fnr_ucb": {
-      "description": "Clopper-Pearson upper bound of the running miss rate, shown as uncertainty.",
+      "description": "Anytime-valid upper bound of the running miss rate (the mirror of fnr_lcb), shown as uncertainty.",
       "type": [
         "number",
         "null"

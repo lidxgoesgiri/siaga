@@ -1169,7 +1169,8 @@ async fn a_promotion_or_an_action_does_not_undo_a_miss() {
     .await
     .unwrap();
     assert_eq!(below.len(), 3, "the run needs messages below the line");
-    sqlx::query("UPDATE messages SET is_p0 = true WHERE id = ANY($1)")
+    // Urgent, as a replayed post's dataset label says.
+    sqlx::query("UPDATE messages SET is_p0 = true, label = 'requests_or_urgent_needs' WHERE id = ANY($1)")
         .bind(&below)
         .execute(&app.state.pool)
         .await
@@ -1505,6 +1506,33 @@ async fn a_phone_number_never_reaches_the_database() {
     )
     .await;
     assert_eq!(raw_columns, 0);
+    // The dedup hash is keyed: an unkeyed SHA-256 of the text as received could be brute-forced
+    // back to the number from the masked text, the source and the send time stored beside it.
+    let (hash, source, sent_at): (Vec<u8>, String, chrono::DateTime<chrono::Utc>) =
+        sqlx::query_as("SELECT content_hash, source, sent_at FROM messages WHERE run_id = $1")
+            .bind(run)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    let plain = {
+        use sha2::Digest;
+        sha2::Sha256::new()
+            .chain_update(source.as_bytes())
+            .chain_update([0])
+            .chain_update("Trapped, call 0812-3456-7890, we are at 18.4655 -66.1057".as_bytes())
+            .chain_update([0])
+            .chain_update(
+                sent_at
+                    .to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
+                    .as_bytes(),
+            )
+            .finalize()
+            .to_vec()
+    };
+    assert_ne!(
+        hash, plain,
+        "the dedup hash must not be a plain hash of the raw text"
+    );
     // The same words again are still a duplicate: the hash covers the text as received.
     let again = send(
         app.router(),
@@ -1627,4 +1655,596 @@ async fn with_no_certified_threshold_nothing_is_below_the_line() {
     .unwrap();
     assert_eq!(queue.cards.len(), 30);
     assert_eq!(queue.summary.total, 0);
+}
+
+/// A paused run at `alpha` with `n` webhook messages decided: no dataset labels anywhere.
+async fn live_run_at(app: &common::TestApp, alpha: f64, n: usize) -> Uuid {
+    let created = common::create_run(
+        app,
+        serde_json::json!({ "event": common::event_id(), "alpha": alpha, "start_paused": true }),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
+    let texts: Vec<String> = (0..n)
+        .map(|i| format!("field report {i} near the bridge"))
+        .collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let reply = send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED);
+    loop {
+        let batch = siaga_server::jobs::claim(
+            &app.state.pool,
+            siaga_server::jobs::JobKind::Gate,
+            500,
+            Duration::from_secs(30),
+            "test",
+        )
+        .await
+        .unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        gate_worker::process(&app.state, &batch).await.unwrap();
+    }
+    run
+}
+
+/// A paused run at `alpha` with `n` decided messages that carry a dataset label (`label`), as a
+/// replay's do.
+async fn labelled_run_at(
+    app: &common::TestApp,
+    alpha: f64,
+    n: usize,
+    label: siaga_contract::HumaidClass,
+) -> Uuid {
+    let created = common::create_run(
+        app,
+        serde_json::json!({ "event": common::event_id(), "alpha": alpha, "start_paused": true }),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
+    let messages: Vec<siaga_server::ingest::NewMessage> = (0..n)
+        .map(|i| siaga_server::ingest::NewMessage {
+            id: Uuid::now_v7(),
+            run_id: run,
+            source: "replay".to_owned(),
+            external_id: Some(format!("post-{i}")),
+            text: format!("replayed post {i} about the storm"),
+            sent_at: chrono::Utc::now(),
+            t: i as f64,
+            origin: siaga_contract::Origin::Replay,
+            label: Some(label),
+        })
+        .collect();
+    let mut tx = app.state.pool.begin().await.unwrap();
+    siaga_server::ingest::store(&mut tx, &app.state.dedup_key, &messages)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    loop {
+        let batch = siaga_server::jobs::claim(
+            &app.state.pool,
+            siaga_server::jobs::JobKind::Gate,
+            500,
+            Duration::from_secs(30),
+            "test",
+        )
+        .await
+        .unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        gate_worker::process(&app.state, &batch).await.unwrap();
+    }
+    run
+}
+
+/// Marks `n` messages below the line as urgent requests, as a dispatcher reading the audit lane
+/// or the summary would: each one is a labelled miss of the gate.
+async fn correct_below_the_line(app: &common::TestApp, run: Uuid, n: usize) -> Vec<Uuid> {
+    let page: SummaryPage = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/summary?limit=100")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert!(page.items.len() >= n, "only {} below the line", page.items.len());
+    let ids: Vec<Uuid> = page.items.iter().take(n).map(|c| c.id).collect();
+    for (i, id) in ids.iter().enumerate() {
+        let mut request = json_request(
+            "POST",
+            &format!("/v1/messages/{id}/actions"),
+            &serde_json::json!({ "action": "wrong_class", "class": "requests_or_urgent_needs" }),
+        );
+        request
+            .headers_mut()
+            .insert("idempotency-key", format!("fix-{i}").parse().unwrap());
+        let reply = send(app.router(), request).await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    }
+    ids
+}
+
+#[tokio::test]
+async fn dispatcher_corrections_replace_dataset_labels_and_alone_measure_nothing() {
+    let app = app!();
+    // Webhook messages carry no dataset label. A dispatcher corrects only what they disagree with,
+    // so corrections alone are no random sample: they are counted, never turned into a rate.
+    let live = live_run_at(&app, 0.1, 60).await;
+    correct_below_the_line(&app, live, 12).await;
+    let g: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{live}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(g.corrections, Some(12));
+    for s in &g.guarantees {
+        assert_eq!(s.label_source, siaga_contract::LabelSource::Audit);
+        assert_eq!(
+            (s.running_n, s.running_missed, s.alarm),
+            (0, 0, false),
+            "{:?}",
+            s.score
+        );
+    }
+
+    // Replayed messages carry dataset labels; a correction replaces the label of its message.
+    let replay = labelled_run_at(&app, 0.1, 60, siaga_contract::HumaidClass::SympathyAndSupport).await;
+    let before: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{replay}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(
+        before.guarantees[0].label_source,
+        siaga_contract::LabelSource::Dataset
+    );
+    assert_eq!(
+        before.guarantees[0].running_n, 0,
+        "no dataset label is urgent yet"
+    );
+    correct_below_the_line(&app, replay, 12).await;
+    let after: GuaranteeUpdated = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{replay}/guarantee")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(after.corrections, Some(12));
+    for s in &after.guarantees {
+        assert_eq!((s.running_n, s.running_missed), (12, 12), "{:?}", s.score);
+        assert!(s.alarm, "twelve corrected misses in twelve: {:?}", s.fnr_lcb);
+    }
+}
+
+#[tokio::test]
+async fn the_guardrail_lowers_alpha_on_an_alarm_and_only_then() {
+    let app = app!();
+    let run = labelled_run_at(&app, 0.1, 60, siaga_contract::HumaidClass::SympathyAndSupport).await;
+    let state = &app.state;
+    let guarantee = |run: Uuid| async move {
+        let mut conn = state.pool.acquire().await.unwrap();
+        let row = siaga_server::api::load_run(state, run).await.unwrap();
+        siaga_server::view::guarantee(state, &mut conn, &row)
+            .await
+            .unwrap()
+    };
+    // No alarm, no response.
+    let calm = guarantee(run).await;
+    assert_eq!(
+        siaga_server::guardrail::respond(state, run, &calm).await.unwrap(),
+        siaga_server::guardrail::Response::Held
+    );
+
+    correct_below_the_line(&app, run, 12).await;
+    let alarmed = guarantee(run).await;
+    let siaga_server::guardrail::Response::Tightened { event, .. } =
+        siaga_server::guardrail::respond(state, run, &alarmed)
+            .await
+            .unwrap()
+    else {
+        panic!("an alarm at 10% must tighten");
+    };
+    assert_eq!((event.from.value(), event.to.value()), (0.1, 0.05));
+    assert!(event.fnr_lcb > 0.1);
+    let row = siaga_server::api::load_run(state, run).await.unwrap();
+    assert_eq!(row.alpha, 0.05);
+    // The reason went out first, then the queue and the guarantee at the new alpha.
+    let kinds: Vec<String> = sqlx::query_scalar(
+        "SELECT kind FROM run_events WHERE run_id = $1 AND kind IN ('guardrail.tightened', 'queue.snapshot', 'guarantee.updated') ORDER BY seq DESC LIMIT 3",
+    )
+    .bind(run)
+    .fetch_all(&state.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        kinds,
+        ["guarantee.updated", "queue.snapshot", "guardrail.tightened"]
+    );
+    // The audit log keeps the evidence, under the guardrail's name.
+    let entry: serde_json::Value = sqlx::query_scalar(
+        "SELECT payload FROM audit_log WHERE run_id = $1 AND actor = 'guardrail' AND kind = 'alpha'",
+    )
+    .bind(run)
+    .fetch_one(&state.pool)
+    .await
+    .unwrap();
+    assert_eq!(entry["reason"], "alarm");
+    assert_eq!(entry["from"], 0.1);
+    assert_eq!(entry["to"], 0.05);
+    assert_eq!(entry["running_missed"], 12);
+    // The receipts are untouched: every one still says the alpha it was decided at.
+    assert_eq!(
+        count(
+            state,
+            "SELECT count(*) FROM decisions WHERE run_id = $1 AND alpha = 0.1",
+            run
+        )
+        .await,
+        60
+    );
+    // A guarantee read before the change no longer counts: the operator or the guardrail moved on.
+    assert_eq!(
+        siaga_server::guardrail::respond(state, run, &alarmed)
+            .await
+            .unwrap(),
+        siaga_server::guardrail::Response::Held
+    );
+    // Turned off, it holds even in alarm.
+    let off = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/guardrail"),
+            &serde_json::json!({ "auto": false }),
+        ),
+    )
+    .await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    assert_eq!(off.body["auto_guardrail"], false);
+    let now = guarantee(run).await;
+    if now.guarantees.iter().any(|g| g.active && g.alarm) {
+        assert_eq!(
+            siaga_server::guardrail::respond(state, run, &now).await.unwrap(),
+            siaga_server::guardrail::Response::Held
+        );
+    }
+    assert_eq!(siaga_server::api::load_run(state, run).await.unwrap().alpha, 0.05);
+}
+
+#[tokio::test]
+async fn the_ticker_runs_the_guardrail() {
+    let app = app!();
+    let run = labelled_run_at(&app, 0.1, 60, siaga_contract::HumaidClass::SympathyAndSupport).await;
+    correct_below_the_line(&app, run, 12).await;
+    let mut workers = only_gate(0);
+    workers.tickers = true;
+    let mut tasks = spawn_workers(&app.state, workers);
+    assert!(
+        eventually(10, || async {
+            siaga_server::api::load_run(&app.state, run).await.unwrap().alpha < 0.1
+        })
+        .await,
+        "the guardrail did not act"
+    );
+    app.state.shutdown.cancel();
+    while tasks.join_next().await.is_some() {}
+    assert_eq!(
+        count(
+            &app.state,
+            "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'guardrail.tightened'",
+            run
+        )
+        .await
+        .min(1),
+        1
+    );
+}
+
+/// One JSON-RPC call to the MCP endpoint.
+async fn mcp(app: &common::TestApp, method: &str, params: serde_json::Value) -> serde_json::Value {
+    let reply = send(
+        app.router(),
+        json_request(
+            "POST",
+            "/mcp",
+            &serde_json::json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }),
+        ),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["id"], 7);
+    reply.body
+}
+
+#[tokio::test]
+async fn mcp_tools_read_the_same_models_as_the_api() {
+    let app = app!();
+    let run = decided_run(&app, 30).await;
+    let call = |name: &'static str, arguments: serde_json::Value| {
+        let app = &app;
+        async move {
+            mcp(
+                app,
+                "tools/call",
+                serde_json::json!({ "name": name, "arguments": arguments }),
+            )
+            .await
+        }
+    };
+
+    let g = call("siaga_get_guarantee", serde_json::json!({ "run_id": run })).await;
+    assert_eq!(g["result"]["isError"], false);
+    let rest = send(app.router(), get(&format!("/v1/runs/{run}/guarantee")))
+        .await
+        .body;
+    assert_eq!(g["result"]["structuredContent"], rest);
+    assert!(
+        g["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("\"decided\": 30")
+    );
+
+    let q = call(
+        "siaga_get_queue",
+        serde_json::json!({ "run_id": run, "limit": 3 }),
+    )
+    .await;
+    let queue = &q["result"]["structuredContent"];
+    assert!(queue["cards"].as_array().unwrap().len() <= 3);
+    assert_eq!(queue["decided"], 30);
+
+    let first: Uuid = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1 LIMIT 1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let r = call(
+        "siaga_inspect_receipt",
+        serde_json::json!({ "message_id": first }),
+    )
+    .await;
+    assert_eq!(r["result"]["structuredContent"]["receipt"]["alpha"], 0.05);
+
+    let s = call(
+        "siaga_search_summary",
+        serde_json::json!({ "run_id": run, "limit": 5 }),
+    )
+    .await;
+    assert!(
+        s["result"]["structuredContent"]["items"]
+            .as_array()
+            .unwrap()
+            .len()
+            <= 5
+    );
+    let i = call("siaga_get_incidents", serde_json::json!({ "run_id": run })).await;
+    assert_eq!(
+        i["result"]["structuredContent"]["incidents"],
+        serde_json::json!([])
+    );
+    let e = call("siaga_list_events", serde_json::json!({})).await;
+    assert_eq!(
+        e["result"]["structuredContent"]["events"][0]["id"],
+        common::event_id()
+    );
+    let got = call("siaga_get_run", serde_json::json!({ "run_id": run })).await;
+    assert_eq!(got["result"]["structuredContent"]["auto_guardrail"], true);
+
+    // An unknown run is the tool's error; a malformed id or an unknown tool is the caller's.
+    let missing = call("siaga_get_run", serde_json::json!({ "run_id": Uuid::now_v7() })).await;
+    assert_eq!(missing["result"]["isError"], true);
+    let bad = call("siaga_get_run", serde_json::json!({ "run_id": "nope" })).await;
+    assert_eq!(bad["error"]["code"], -32602);
+    let unknown = call("siaga_delete_everything", serde_json::json!({})).await;
+    assert_eq!(unknown["error"]["code"], -32602);
+    // Nothing changed.
+    assert_eq!(count(&app.state, DECISIONS, run).await, 30);
+}
+
+/// Says the server is stopping, as the extractor does when shutdown ends a wait for a slot.
+#[derive(Debug, Default)]
+struct StopsForShutdown {
+    off: OffExtractor,
+}
+
+#[async_trait]
+impl Extractor for StopsForShutdown {
+    async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome {
+        ExtractOutcome {
+            deferred: true,
+            ..self.off.extract(request).await
+        }
+    }
+
+    fn state(&self, run_id: Uuid) -> LlmState {
+        self.off.state(run_id)
+    }
+
+    fn set_mode(&self, run_id: Uuid, mode: LlmMode) -> LlmState {
+        self.off.set_mode(run_id, mode)
+    }
+}
+
+#[tokio::test]
+async fn a_deferred_extraction_leaves_its_job_for_after_the_restart() {
+    let app = app!(Options {
+        extractor: Arc::new(StopsForShutdown::default()),
+        ..Options::default()
+    });
+    let run = decided_run(&app, 20).await;
+    let queued = count(
+        &app.state,
+        "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'extract'",
+        run,
+    )
+    .await;
+    assert!(queued > 0);
+    let batch = siaga_server::jobs::claim(
+        &app.state.pool,
+        siaga_server::jobs::JobKind::Extract,
+        1,
+        Duration::from_secs(30),
+        "test",
+    )
+    .await
+    .unwrap();
+    let job = batch.first().unwrap().clone();
+    siaga_server::extract_worker::extract_job(&app.state, &job)
+        .await
+        .unwrap();
+    // Nothing recorded, and the job is queued again rather than failed or done.
+    assert_eq!(count(&app.state, EXTRACTED, run).await, 0);
+    let status: String = sqlx::query_scalar("SELECT status FROM jobs WHERE id = $1")
+        .bind(job.id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(status, "queued");
+}
+
+#[tokio::test]
+async fn the_gate_decides_at_the_alpha_the_run_has_when_it_stores_the_receipts() {
+    let app = app!();
+    let created = common::create_run(
+        &app,
+        serde_json::json!({ "event": common::event_id(), "alpha": 0.1, "start_paused": true }),
+    )
+    .await;
+    let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
+    let texts: Vec<String> = (0..20).map(|i| format!("message {i} from the coast")).collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let reply = send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED);
+    let batch = siaga_server::jobs::claim(
+        &app.state.pool,
+        siaga_server::jobs::JobKind::Gate,
+        500,
+        Duration::from_secs(30),
+        "test",
+    )
+    .await
+    .unwrap();
+    // An alpha change holds the run row while the batch is being decided.
+    let mut change = app.state.pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM runs WHERE id = $1 FOR UPDATE")
+        .bind(run)
+        .execute(&mut *change)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE runs SET alpha = 0.05 WHERE id = $1")
+        .bind(run)
+        .execute(&mut *change)
+        .await
+        .unwrap();
+    let state = app.state.clone();
+    let gate = tokio::spawn(async move { gate_worker::process(&state, &batch).await });
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    change.commit().await.unwrap();
+    gate.await.unwrap().unwrap();
+    // Every receipt carries the alpha the run had when it was stored, so the stream's
+    // message.decided events agree with the snapshot that announced the change.
+    let at_new = count(
+        &app.state,
+        "SELECT count(*) FROM decisions WHERE run_id = $1 AND alpha = 0.05",
+        run,
+    )
+    .await;
+    assert_eq!(at_new, 20);
+}
+
+#[tokio::test]
+async fn a_checked_doubt_band_card_that_moves_up_gets_its_place_on_the_map() {
+    let app = app!(Options {
+        geo: true,
+        ..Options::default()
+    });
+    let run = live_run_at(&app, 0.1, 120).await;
+    // The extraction worker answers every job: queue cards, and the doubt band's promotion checks
+    // (the stand-in LLM promotes nothing).
+    loop {
+        let batch = siaga_server::jobs::claim(
+            &app.state.pool,
+            siaga_server::jobs::JobKind::Extract,
+            50,
+            Duration::from_secs(30),
+            "test",
+        )
+        .await
+        .unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        for job in &batch {
+            siaga_server::extract_worker::extract_job(&app.state, job)
+                .await
+                .unwrap();
+        }
+    }
+    let put = send(
+        app.router(),
+        json_request(
+            "PUT",
+            &format!("/v1/runs/{run}/alpha"),
+            &serde_json::json!({ "alpha": 0.05 }),
+        ),
+    )
+    .await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    // Checked below the line at 10%, in the queue at 5%.
+    const CHECKED_AND_UP: &str =
+        "SELECT count(*) FROM decisions d JOIN extractions e ON e.message_id = d.message_id
+         WHERE d.run_id = $1 AND NOT d.passed AND NOT e.promoted
+           AND d.s0 >= (SELECT tau FROM calibrations c JOIN runs r ON r.model_id = c.model_id
+                         AND r.calibration_version = c.version
+                        WHERE r.id = d.run_id AND c.score = 's0' AND c.alpha = 0.05)";
+    let moved = count(&app.state, CHECKED_AND_UP, run).await;
+    assert!(
+        moved > 0,
+        "the data must have a checked doubt-band card that moves up"
+    );
+    let unplaced = count(
+        &app.state,
+        format!(
+            "{CHECKED_AND_UP} AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'cluster' AND j.message_id = d.message_id)"
+        )
+        .leak(),
+        run,
+    )
+    .await;
+    assert_eq!(unplaced, 0, "every such card waits for its place on the map");
+}
+
+#[tokio::test]
+async fn a_cursor_past_the_last_match_keeps_the_filtered_total() {
+    let app = app!();
+    let run = live_run_at(&app, 0.1, 60).await;
+    let all: SummaryPage = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/summary")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert!(all.total > 0, "the run needs messages below the line");
+    // A search that matches nothing, read from a cursor: the page is empty and so is the count.
+    let cursor = Uuid::now_v7();
+    let none: SummaryPage = serde_json::from_value(
+        send(
+            app.router(),
+            get(&format!("/v1/runs/{run}/summary?q=no-such-words&cursor={cursor}")),
+        )
+        .await
+        .body,
+    )
+    .unwrap();
+    assert!(none.items.is_empty());
+    assert_eq!(
+        none.total, 0,
+        "the total counts the matches, not everything below the line"
+    );
 }

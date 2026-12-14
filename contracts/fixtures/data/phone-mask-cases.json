@@ -118,6 +118,26 @@
       "input": "Ref 812.34567 12.34567",
       "expected": "Ref [phone]",
       "why": "A whole part above 180 is not a coordinate."
+    },
+    {
+      "input": "Telp 021.5551234 atau 0812-3456-7890",
+      "expected": "Telp [phone] atau [phone]",
+      "why": "One decimal on its own is a phone number written with a dot, not a coordinate pair."
+    },
+    {
+      "input": "WA 62.81234567890",
+      "expected": "WA [phone]",
+      "why": "A country code and a dot do not make a coordinate."
+    },
+    {
+      "input": "Kantor 021.2934 5678.1234",
+      "expected": "Kantor [phone]",
+      "why": "A whole part with a leading zero is a phone prefix, not a degree."
+    },
+    {
+      "input": "Help near 0.1807 -78.4678 in Quito",
+      "expected": "Help near 0.1807 -78.4678 in Quito",
+      "why": "A latitude of 0 degrees is still a coordinate."
     }
   ]
 }

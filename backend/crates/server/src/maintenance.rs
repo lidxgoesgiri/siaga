@@ -2,12 +2,13 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use siaga_contract::{LlmState, SseEvent};
+use siaga_contract::{LlmState, RunStatus, SseEvent};
 use uuid::Uuid;
 
 use crate::error::AppError;
+use crate::guardrail;
 use crate::hub;
 use crate::jobs;
 use crate::run;
@@ -23,6 +24,7 @@ type Inputs = (i64, i64, i64, i64);
 pub async fn tickers(state: SharedState) {
     let mut last_decided: HashMap<Uuid, Inputs> = HashMap::new();
     let mut last_llm: HashMap<Uuid, LlmState> = HashMap::new();
+    let mut last_tightened: HashMap<Uuid, Instant> = HashMap::new();
     let mut interval = tokio::time::interval(Duration::from_millis(250));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -30,7 +32,9 @@ pub async fn tickers(state: SharedState) {
             _ = interval.tick() => {}
             () = state.shutdown.cancelled() => break,
         }
-        if let Err(error) = guarantee_tick(&state, &mut last_decided, &mut last_llm).await {
+        if let Err(error) =
+            guarantee_tick(&state, &mut last_decided, &mut last_llm, &mut last_tightened).await
+        {
             tracing::warn!(%error, "guarantee tick failed");
         }
     }
@@ -40,6 +44,7 @@ async fn guarantee_tick(
     state: &SharedState,
     last_decided: &mut HashMap<Uuid, Inputs>,
     last_llm: &mut HashMap<Uuid, LlmState>,
+    last_tightened: &mut HashMap<Uuid, Instant>,
 ) -> Result<(), AppError> {
     // Runs that are live, or stopped less than a minute ago (their last decisions still land).
     let runs = sqlx::query!(
@@ -57,35 +62,77 @@ async fn guarantee_tick(
     let live: Vec<Uuid> = runs.iter().map(|r| r.id).collect();
     last_decided.retain(|id, _| live.contains(id));
     last_llm.retain(|id, _| live.contains(id));
+    last_tightened.retain(|id, _| live.contains(id));
     for r in runs {
-        let mut events = Vec::new();
         let inputs = (r.decided, r.promoted, r.actions, r.labels);
-        if last_decided.get(&r.id) != Some(&inputs) {
-            let mut conn = state.pool.acquire().await?;
-            let run = run::load(&mut *conn, r.id, false).await?;
-            events.push(SseEvent::GuaranteeUpdated(
-                view::guarantee(state, &mut conn, &run).await?,
-            ));
-            last_decided.insert(r.id, inputs);
+        // One run's trouble does not hold up the others.
+        if last_decided.get(&r.id) != Some(&inputs)
+            && let Err(error) = guarantee_for(state, r.id, inputs, last_decided, last_tightened).await
+        {
+            tracing::warn!(%error, run_id = %r.id, "guarantee tick failed for a run");
         }
         let llm = state.extractor.state(r.id);
-        match last_llm.get(&r.id) {
+        let changed = match last_llm.get(&r.id) {
             None => {
                 last_llm.insert(r.id, llm);
+                None
             }
             Some(prev) if *prev != llm => {
-                events.push(SseEvent::LlmState(llm.clone()));
-                last_llm.insert(r.id, llm);
+                last_llm.insert(r.id, llm.clone());
+                Some(llm)
             }
-            Some(_) => {}
-        }
-        if !events.is_empty() {
+            Some(_) => None,
+        };
+        if let Some(llm) = changed {
             let mut tx = state.pool.begin().await?;
-            hub::append(&mut tx, r.id, &events).await?;
+            hub::append(&mut tx, r.id, &[SseEvent::LlmState(llm)]).await?;
             tx.commit().await?;
             state.hub.notify(r.id);
         }
     }
+    Ok(())
+}
+
+/// Computes the run's guarantee and appends it, with the run row locked from the read to the
+/// append: an alpha change cannot land in between, so the log never shows a guarantee at an alpha
+/// the run has already left. When it is in alarm, the guardrail answers in the same transaction.
+async fn guarantee_for(
+    state: &SharedState,
+    run_id: Uuid,
+    inputs: Inputs,
+    last_decided: &mut HashMap<Uuid, Inputs>,
+    last_tightened: &mut HashMap<Uuid, Instant>,
+) -> Result<(), AppError> {
+    let mut tx = state.pool.begin().await?;
+    let run = run::load(&mut *tx, run_id, true).await?;
+    let guarantee = view::guarantee(state, &mut tx, &run).await?;
+    if guardrail::in_alarm(&guarantee).is_some() && run.auto_guardrail && run.status() != RunStatus::Stopped {
+        let cooling = last_tightened
+            .get(&run_id)
+            .is_some_and(|at| at.elapsed() < guardrail::COOLDOWN);
+        if cooling {
+            // Not recorded as seen: the next tick looks again once the cooldown is over.
+            tx.rollback().await?;
+            return Ok(());
+        }
+        if let guardrail::Response::Tightened { queued, .. } =
+            guardrail::respond_locked(state, &mut tx, &run, &guarantee).await?
+        {
+            tx.commit().await?;
+            state.hub.notify(run_id);
+            if queued {
+                state.jobs_ready.notify_waiters();
+            }
+            // The change sent the guarantee at the new alpha; read it again next tick.
+            last_tightened.insert(run_id, Instant::now());
+            last_decided.remove(&run_id);
+            return Ok(());
+        }
+    }
+    hub::append(&mut tx, run_id, &[SseEvent::GuaranteeUpdated(guarantee)]).await?;
+    tx.commit().await?;
+    state.hub.notify(run_id);
+    last_decided.insert(run_id, inputs);
     Ok(())
 }
 

@@ -240,3 +240,44 @@ async fn metrics_ask_for_the_token_when_one_is_set() {
         StatusCode::OK
     );
 }
+
+async fn post_mcp(body: &str) -> common::Reply {
+    let request = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_owned()))
+        .unwrap();
+    common::send(app(None), request).await
+}
+
+#[tokio::test]
+async fn mcp_speaks_json_rpc() {
+    let init = post_mcp(
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#,
+    )
+    .await;
+    assert_eq!(init.status, StatusCode::OK);
+    assert_eq!(init.body["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(init.body["result"]["serverInfo"]["name"], "siaga");
+    assert_eq!(init.body["result"]["capabilities"]["tools"]["listChanged"], false);
+
+    let notified = post_mcp(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).await;
+    assert_eq!(notified.status, StatusCode::ACCEPTED);
+
+    let list = post_mcp(r#"{"jsonrpc":"2.0","id":"a","method":"tools/list"}"#).await;
+    assert_eq!(list.body["id"], "a");
+    let tools = list.body["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 7);
+    assert!(tools.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
+
+    let ping = post_mcp(r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#).await;
+    assert_eq!(ping.body["result"], serde_json::json!({}));
+    let missing = post_mcp(r#"{"jsonrpc":"2.0","id":3,"method":"resources/list"}"#).await;
+    assert_eq!(missing.body["error"]["code"], -32601);
+    let garbage = post_mcp("{not json").await;
+    assert_eq!(garbage.status, StatusCode::BAD_REQUEST);
+    assert_eq!(garbage.body["error"]["code"], -32700);
+    let batch = post_mcp(r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]"#).await;
+    assert_eq!(batch.status, StatusCode::BAD_REQUEST);
+}

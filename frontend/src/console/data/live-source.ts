@@ -18,6 +18,7 @@ export function createLiveSource(run: Run): RunSource {
       eventName: run.event_name,
       alphaOptions: run.alpha_options,
       speed: run.speed,
+      autoGuardrail: run.auto_guardrail,
     },
     actionsDisabledReason: null,
     tryMessageDisabledReason: null,
@@ -113,6 +114,7 @@ export function createLiveSource(run: Run): RunSource {
     setAlpha: async (alpha) => {
       await api.setAlpha(runId, alpha)
     },
+    setGuardrail: async (auto) => (await api.setGuardrail(runId, auto)).auto_guardrail ?? auto,
     setLlm: async (mode) => {
       await api.setLlm(runId, mode)
     },

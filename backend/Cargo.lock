@@ -2843,6 +2843,7 @@ dependencies = [
  "futures-util",
  "governor",
  "hex",
+ "hmac",
  "http-body-util",
  "metrics",
  "metrics-exporter-prometheus",

@@ -24,6 +24,9 @@ pub struct Config {
     pub production: bool,
     /// Bearer token for `POST /v1/messages` (`SIAGA_INGEST_TOKEN`). Without it ingest answers 401.
     pub ingest_token: Option<String>,
+    /// Key of the messages' dedup hash (`SIAGA_DEDUP_KEY`). Without it each process draws a random
+    /// key, so a duplicate sent across a restart is stored twice.
+    pub dedup_key: Option<String>,
     /// Bearer token for `GET /metrics` (`SIAGA_METRICS_TOKEN`). Without it the metrics are public:
     /// they hold no message text and no secret, only counts and latencies.
     pub metrics_token: Option<String>,
@@ -93,6 +96,7 @@ impl std::fmt::Debug for Config {
             .field("production", &self.production)
             .field("ingest_token", &self.ingest_token.as_ref().map(|_| "<set>"))
             .field("metrics_token", &self.metrics_token.as_ref().map(|_| "<set>"))
+            .field("dedup_key", &self.dedup_key.as_ref().map(|_| "<set>"))
             .field("allowed_origin", &self.allowed_origin)
             .field("max_runs", &self.max_runs)
             .field("audit_rate", &self.audit_rate)
@@ -115,6 +119,7 @@ impl Default for Config {
             production: false,
             ingest_token: None,
             metrics_token: None,
+            dedup_key: None,
             allowed_origin: None,
             max_runs: 5,
             run_ttl: Duration::from_secs(24 * 3600),
@@ -162,6 +167,7 @@ impl Config {
             production: get("SIAGA_ENV").is_some_and(|v| v == "production"),
             ingest_token: get("SIAGA_INGEST_TOKEN"),
             metrics_token: get("SIAGA_METRICS_TOKEN"),
+            dedup_key: get("SIAGA_DEDUP_KEY"),
             allowed_origin: get("SIAGA_ALLOWED_ORIGIN"),
             max_runs: parse(&get, "SIAGA_MAX_RUNS", d.max_runs)?,
             run_ttl: Duration::from_secs(parse(&get, "SIAGA_RUN_TTL_S", d.run_ttl.as_secs())?),

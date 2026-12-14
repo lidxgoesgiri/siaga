@@ -26,6 +26,7 @@
     "audit_rate": { "$ref": "../common.schema.json#/$defs/Probability" },
     "audit_seed": { "type": "integer", "minimum": 0 },
     "created_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
-    "expires_at": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+    "expires_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "auto_guardrail": { "description": "The shift-response guardrail is on: on an alarm of an active guarantee the server moves the run to the next certified alpha below (guardrail.tightened). Absent in recordings made before it existed.", "type": "boolean" }
   }
 }

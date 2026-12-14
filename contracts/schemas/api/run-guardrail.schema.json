@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run-guardrail.schema.json",
+  "title": "SetGuardrail",
+  "description": "PUT /v1/runs/{id}/guardrail body. With auto true, the server moves the run to the next certified alpha below whenever an active guarantee is in alarm (its running miss rate's anytime-valid lower bound is above alpha), and announces it with guardrail.tightened. It never loosens alpha. Written to the audit log.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "auto"
+  ],
+  "properties": {
+    "auto": {
+      "type": "boolean"
+    }
+  }
+}

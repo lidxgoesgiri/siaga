@@ -25,6 +25,7 @@ function fakeSource(overrides: Partial<RunSource> = {}): RunSource {
     setSpeed: vi.fn(),
     setAlpha: vi.fn(),
     setLlm: vi.fn(),
+    setGuardrail: null,
     applyAction: vi.fn(async () => {}),
     tryMessage: vi.fn(),
     searchSummary: null,

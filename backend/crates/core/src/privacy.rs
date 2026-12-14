@@ -43,14 +43,16 @@ fn wordish(c: Option<char>) -> bool {
 }
 
 /// A candidate such as `18.4655 -66.1057` is a place, not a phone number: split at spaces,
-/// hyphens and parentheses, every part is a decimal with 1 to 3 digits, a dot and at least 4
-/// digits, and a whole part of at most 180.
+/// hyphens and parentheses, it is exactly two decimals, each with 1 to 3 digits, a dot and at
+/// least 4 digits, and a whole part of at most 180 that starts with 0 only when it is 0. One
+/// decimal alone (`021.5551234`) or a leading zero (`081.2345`) is a phone number written with a
+/// dot.
 fn is_coordinates(candidate: &str) -> bool {
-    let mut parts = candidate
+    let parts: Vec<&str> = candidate
         .split([' ', '-', '(', ')'])
         .filter(|p| !p.is_empty())
-        .peekable();
-    parts.peek().is_some() && parts.all(is_coordinate)
+        .collect();
+    parts.len() == 2 && parts.iter().all(|p| is_coordinate(p))
 }
 
 fn is_coordinate(part: &str) -> bool {
@@ -58,6 +60,7 @@ fn is_coordinate(part: &str) -> bool {
         return false;
     };
     (1..=3).contains(&whole.len())
+        && (whole == "0" || !whole.starts_with('0'))
         && fraction.len() >= 4
         && whole.bytes().chain(fraction.bytes()).all(|b| b.is_ascii_digit())
         && whole.parse::<u16>().is_ok_and(|w| w <= 180)
@@ -84,5 +87,10 @@ mod tests {
         assert!(!is_coordinates("12.3456 7890"));
         assert!(!is_coordinates("+18.4655 -66.1057"));
         assert!(!is_coordinates(" - "));
+        assert!(is_coordinates("0.1807 -78.4678"));
+        assert!(!is_coordinates("021.5551234"));
+        assert!(!is_coordinates("62.81234567890"));
+        assert!(!is_coordinates("021.2934 5678.1234"));
+        assert!(!is_coordinates("18.4655 -66.1057 18.4700"));
     }
 }

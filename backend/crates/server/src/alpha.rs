@@ -42,7 +42,8 @@ impl Actor {
 pub struct Changed {
     /// The run after the change.
     pub run: RunRow,
-    /// Extraction jobs were queued for cards that moved up; the caller wakes the workers.
+    /// Extraction or clustering jobs were queued for cards that moved up; the caller wakes the
+    /// workers.
     pub queued: bool,
 }
 
@@ -105,6 +106,38 @@ pub async fn change(
         .await?;
         added > 0
     };
+    // A doubt-band card the LLM checked and did not promote has its extraction already, but was
+    // never placed on the map: it is a queue card now.
+    let placed = if state.geo.is_some() {
+        let to_place: Vec<Uuid> = sqlx::query_scalar!(
+            r#"SELECT d.message_id FROM decisions d
+                 JOIN extractions e ON e.message_id = d.message_id
+                WHERE d.run_id = $1 AND NOT d.passed AND NOT e.promoted
+                  AND ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false))
+                  AND NOT EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = d.message_id)
+                  AND NOT EXISTS (SELECT 1 FROM places p WHERE p.message_id = d.message_id)
+                ORDER BY d.decided_at, d.message_id"#,
+            run.id,
+            thresholds.tau0,
+            thresholds.tau1,
+            thresholds.tau0.is_none() && thresholds.tau1.is_none()
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        let runs = vec![run.id; to_place.len()];
+        jobs::enqueue(
+            &mut *tx,
+            JobKind::Cluster,
+            &runs,
+            &to_place,
+            &vec![None; to_place.len()],
+        )
+        .await?
+            > 0
+    } else {
+        false
+    };
+    let queued = queued || placed;
 
     let updated = run::load(&mut *tx, run.id, false).await?;
     let snapshot = view::snapshot(state, &mut *tx, &updated).await?;

@@ -113,9 +113,19 @@ main results.
 
 - **Dec 14, 2026: phone masking keeps decimal coordinates.** `mask_phones` no longer masks a run
   that reads as a coordinate pair such as `18.4655 -66.1057`: split at spaces, hyphens and
-  parentheses, every part is 1 to 3 digits, a dot and at least 4 digits, with a whole part of at
-  most 180. Reason: the earlier rule replaced GPS positions in rescue requests with `[phone]`, and a
+  parentheses, exactly two decimals, each 1 to 3 digits, a dot and at least 4 digits, with a whole
+  part of at most 180 that starts with 0 only when it is 0 (a single decimal such as `021.5551234`
+  is a phone number and stays masked). Reason: the earlier rule replaced GPS positions in rescue requests with `[phone]`, and a
   dispatcher needs the position. The rule and its test cases are in
   `contracts/fixtures/data/phone-mask-cases.json`; Python and Rust pass the same cases. The result
   files committed before this date were produced with the earlier rule and are not regenerated: the
   change touches only texts that contain such a coordinate run.
+- **Dec 14, 2026: how B4 with LLM promotion is measured.** The protocol above only said "with LLM
+  promotion only if the LLM is available". Fixed before any LLM run: on B2's sample (the same 500
+  messages, seed 20261205), each message is scored by the leave-one-event-out model of its event and
+  gated at each alpha with that fold's calibration; every message below the line with g >= 0.8 (the
+  server's doubt band) goes to the LLM with the server's prompt and schema
+  (`backend/crates/llm/src/schema.rs`), and is read when the answer says `emergency`. A failed call
+  promotes nothing. Reported next to the gate alone and B2 on the same messages, with model calls,
+  tokens and cost per 1,000 messages (`siaga_ml.llm_promotion`, `siaga-eval siaga-llm`). B2's request
+  now also turns reasoning off and records usage; its prompt is unchanged.

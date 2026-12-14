@@ -20,7 +20,8 @@
     { "properties": { "event": { "const": "incident.upserted" }, "data": { "$ref": "incident-upserted.schema.json" } } },
     { "properties": { "event": { "const": "guarantee.updated" }, "data": { "$ref": "guarantee-updated.schema.json" } } },
     { "properties": { "event": { "const": "llm.state" }, "data": { "$ref": "llm-state.schema.json" } } },
-    { "properties": { "event": { "const": "action.applied" }, "data": { "$ref": "action-applied.schema.json" } } }
+    { "properties": { "event": { "const": "action.applied" }, "data": { "$ref": "action-applied.schema.json" } } },
+    { "properties": { "event": { "const": "guardrail.tightened" }, "data": { "$ref": "guardrail-tightened.schema.json" } } }
   ],
   "$defs": {
     "SseEventName": {
@@ -34,7 +35,8 @@
         "incident.upserted",
         "guarantee.updated",
         "llm.state",
-        "action.applied"
+        "action.applied",
+        "guardrail.tightened"
       ]
     }
   }

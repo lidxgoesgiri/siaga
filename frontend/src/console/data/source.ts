@@ -26,6 +26,8 @@ export interface RunInfo {
   alphaOptions: AlphaOption[]
   /** Speed-up over the event's original timing. */
   speed: number
+  /** The shift-response guardrail is on; absent when the source has none (mock and recorded runs). */
+  autoGuardrail?: boolean
 }
 
 export interface RunSource {
@@ -43,6 +45,8 @@ export interface RunSource {
   setSpeed: (speed: number) => Promise<void>
   setAlpha: (alpha: Alpha) => Promise<void>
   setLlm: (mode: SetLlm['mode']) => Promise<void>
+  /** Turns the shift-response guardrail on or off; resolves to its new state. Null without a server. */
+  setGuardrail: ((auto: boolean) => Promise<boolean>) | null
   applyAction: (messageId: string, action: ActionRequest) => Promise<void>
   /** Sends a message to the gate; resolves to its id, which its card on the stream carries. */
   tryMessage: (text: string) => Promise<string>

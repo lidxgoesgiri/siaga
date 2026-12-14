@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use siaga_contract::{MessageDecided, SseEvent};
+use siaga_contract::{Alpha, MessageDecided, SseEvent};
 use siaga_core::Gate;
 use uuid::Uuid;
 
@@ -162,15 +162,28 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         embedding: Vec<f32>,
     }
     let mut rows: Vec<Row> = Vec::with_capacity(messages.len());
+    // The batch's runs stay locked, in id order, until its receipts are stored: an alpha change
+    // waits for this batch, and the batch decides at the alpha it finds, so a receipt never carries
+    // an alpha the run had already left when the receipt was written.
+    let mut tx = state.pool.begin().await?;
+    let alphas: HashMap<Uuid, f64> = sqlx::query!(
+        "SELECT id, alpha FROM runs WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE",
+        &run_ids
+    )
+    .fetch_all(&mut *tx)
+    .await?
+    .into_iter()
+    .map(|r| (r.id, r.alpha))
+    .collect();
     let score_started = Instant::now();
     for (i, (m, embedding)) in messages.iter().zip(embeddings).enumerate() {
-        let Some((r, gate)) = runs.get(&m.run_id) else {
+        let (Some((r, gate)), Some(alpha)) = (runs.get(&m.run_id), alphas.get(&m.run_id)) else {
             continue;
         };
         let scores = gate
             .score(&embedding)
             .map_err(|e| AppError::internal(format!("scoring: {e}")))?;
-        let thresholds = run::thresholds(gate.as_ref(), r.alpha());
+        let thresholds = run::thresholds(gate.as_ref(), Alpha::from_value(*alpha).unwrap_or(Alpha::Five));
         let decision = gate.decide(&scores, &thresholds);
         let seed = r.audit_seed.max(0) as u64;
         let audit = !decision.passed && audit_draw(seed, m.id, r.audit_rate);
@@ -210,7 +223,6 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
     metrics::histogram!("siaga_stage_seconds", "stage" => "score")
         .record(score_started.elapsed().as_secs_f64());
 
-    let mut tx = state.pool.begin().await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.decided.id).collect();
     let run_col: Vec<Uuid> = rows.iter().map(|r| messages[r.msg_idx].run_id).collect();
     let col = |f: fn(&Row) -> f64| rows.iter().map(f).collect::<Vec<f64>>();

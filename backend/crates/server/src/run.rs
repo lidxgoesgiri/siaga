@@ -28,6 +28,8 @@ pub struct RunRow {
     pub last_seq: i64,
     pub created_at: Timestamp,
     pub expires_at: Timestamp,
+    /// The shift-response guardrail may lower alpha on an alarm.
+    pub auto_guardrail: bool,
 }
 
 impl RunRow {
@@ -98,7 +100,7 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
             RunRow,
             "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
                     model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,
-                    created_at, expires_at
+                    created_at, expires_at, auto_guardrail
                FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
             id
         )
@@ -109,7 +111,7 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
             RunRow,
             "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
                     model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,
-                    created_at, expires_at
+                    created_at, expires_at, auto_guardrail
                FROM runs WHERE id = $1 AND expires_at > now()",
             id
         )
@@ -155,5 +157,6 @@ pub fn to_api(state: &AppState, run: &RunRow) -> AppResult<Run> {
         audit_seed: run.audit_seed.max(0) as u64,
         created_at: run.created_at,
         expires_at: run.expires_at,
+        auto_guardrail: Some(run.auto_guardrail),
     })
 }
