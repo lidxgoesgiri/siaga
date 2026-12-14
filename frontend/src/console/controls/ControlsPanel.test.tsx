@@ -92,16 +92,16 @@ describe('ControlsPanel', () => {
     expect(status.textContent).toContain('54 of 239 missed')
     expect(screen.getByText(source.info.runId)).toBeDefined()
 
-    const toggle = screen.getByRole('button', { name: 'On' })
+    const toggle = screen.getByRole('button', { name: 'Lower α on alarm' })
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(toggle)
     expect(setGuardrail).toHaveBeenCalledWith(false)
-    expect(await screen.findByRole('button', { name: 'Off' })).toBeDefined()
+    await vi.waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'))
   })
 
   it('says the guardrail needs the live server in a recorded or mock run', () => {
     render(wrap(<ControlsPanel state={initialConsoleState()} source={createMockSource()} onNewRun={() => {}} />))
     expect(screen.getByText(/It runs on the live server/)).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'On' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lower α on alarm' })).toBeNull()
   })
 })

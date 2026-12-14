@@ -4,6 +4,7 @@ import type { Alpha, LlmState } from '@/contract'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { OriginLabel } from '@/shared/components/OriginLabel'
+import { apiUrl } from '@/shared/api/config'
 import { formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -174,21 +175,30 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
 function RunIdLine({ runId }: { runId: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <p className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
-      Run <code className="font-mono text-ink">{runId}</code>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Copy the run id"
-        onClick={() => {
-          void navigator.clipboard?.writeText(runId).then(() => setCopied(true), () => setCopied(false))
-        }}
-      >
-        <Copy aria-hidden="true" />
-        {copied ? 'Copied' : 'Copy'}
-      </Button>
-      <span>Agents can read this run over MCP at /mcp.</span>
-    </p>
+    <div className="flex flex-col gap-1 text-xs text-ink-dim">
+      <p className="flex flex-wrap items-center gap-2">
+        Run <code className="font-mono text-ink">{runId}</code>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Copy the run id"
+          onClick={() => {
+            void navigator.clipboard?.writeText(runId).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }}
+        >
+          <Copy aria-hidden="true" />
+          Copy
+        </Button>
+        <span role="status">{copied ? 'Copied' : ''}</span>
+      </p>
+      <p>
+        Agents can read this run with the read-only MCP tools at{' '}
+        <code className="font-mono text-ink">{apiUrl('/mcp')}</code>.
+      </p>
+    </div>
   )
 }
 
@@ -216,13 +226,14 @@ function GuardrailControl({ state, source }: { state: ConsoleState; source: RunS
             onClick={() => void run(async () => setAuto(await setGuardrail(!auto)))}
           >
             {auto ? <ShieldCheck aria-hidden="true" /> : <ShieldOff aria-hidden="true" />}
-            {auto ? 'On' : 'Off'}
+            Lower α on alarm
           </Button>
         )}
       </div>
       <p id={`${id}-note`} className="text-xs text-ink-dim">
-        When a guarantee&apos;s alarm fires, Siaga lowers α to the next certified step by itself and logs the evidence. It
-        never raises α, so it can only send more messages to people.
+        {setGuardrail && auto !== undefined && (auto ? 'On. ' : 'Off. ')}
+        When a guarantee&apos;s alarm fires on the dataset&apos;s labels, Siaga lowers α to the next certified step by
+        itself and logs the evidence. It never raises α, so it can only send more messages to people.
         {setGuardrail ? '' : ' It runs on the live server, not in a recorded run.'}
       </p>
       {last && (

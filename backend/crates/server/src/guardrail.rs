@@ -11,13 +11,17 @@
 
 use std::time::Duration;
 
-use siaga_contract::{Alpha, GuaranteeState, GuaranteeUpdated, GuardrailTightened, RunStatus, SseEvent};
+use siaga_contract::{
+    Alpha, GuaranteeState, GuaranteeUpdated, GuardrailTightened, LabelSource, RunStatus, SseEvent,
+};
 use uuid::Uuid;
+
+use sqlx::PgConnection;
 
 use crate::alpha::{self, Actor};
 use crate::error::AppResult;
 use crate::hub;
-use crate::run;
+use crate::run::{self, RunRow};
 use crate::state::AppState;
 
 /// Least time between two tightenings of one run, so each step is visible on its own and the
@@ -33,12 +37,13 @@ pub fn tighter(options: impl IntoIterator<Item = (Alpha, bool)>, current: Alpha)
         .max_by(|a, b| a.value().total_cmp(&b.value()))
 }
 
-/// The guarantee that calls for a response: active and in alarm, the strongest evidence first.
+/// The guarantee that calls for a response: active and in alarm on dataset labels, the strongest
+/// evidence first. Never on dispatcher labels alone, which are no random sample.
 pub fn in_alarm(guarantee: &GuaranteeUpdated) -> Option<&GuaranteeState> {
     guarantee
         .guarantees
         .iter()
-        .filter(|g| g.active && g.alarm)
+        .filter(|g| g.active && g.alarm && g.label_source == LabelSource::Dataset)
         .max_by(|a, b| {
             let excess = |g: &GuaranteeState| g.fnr_lcb.unwrap_or(0.0) - g.alpha.value();
             excess(a).total_cmp(&excess(b))
@@ -48,32 +53,66 @@ pub fn in_alarm(guarantee: &GuaranteeUpdated) -> Option<&GuaranteeState> {
 /// What [`respond`] did.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Response {
-    /// The run moved to a lower alpha.
-    Tightened(GuardrailTightened),
+    /// The run moved to a lower alpha; `queued` when extraction jobs were queued for the cards that
+    /// moved up (the caller wakes the workers after the commit).
+    Tightened { event: GuardrailTightened, queued: bool },
     /// Nothing to do: no alarm, the guardrail is off, the run is stopped, alpha changed meanwhile,
     /// or there is no certified alpha below.
     Held,
 }
 
-/// Lowers `run_id`'s alpha one step when `seen`, the guarantee the monitor just computed, is in
-/// alarm. Rechecks everything under the run's row lock, so an operator's change in between wins.
+/// Lowers `run_id`'s alpha one step when `seen`, a guarantee read earlier, is in alarm. Takes the
+/// run's row lock and rechecks everything under it, so an operator's change in between wins.
 pub async fn respond(state: &AppState, run_id: Uuid, seen: &GuaranteeUpdated) -> AppResult<Response> {
+    if in_alarm(seen).is_none() {
+        return Ok(Response::Held);
+    }
+    let mut tx = state.pool.begin().await?;
+    let run = run::load(&mut *tx, run_id, true).await?;
+    if run.alpha() != seen.alpha {
+        tx.rollback().await?;
+        return Ok(Response::Held);
+    }
+    let response = respond_locked(state, &mut tx, &run, seen).await?;
+    match &response {
+        Response::Tightened { queued, .. } => {
+            tx.commit().await?;
+            state.hub.notify(run_id);
+            if *queued {
+                state.jobs_ready.notify_waiters();
+            }
+        }
+        Response::Held => tx.rollback().await?,
+    }
+    Ok(response)
+}
+
+/// [`respond`] inside the caller's transaction: the caller holds `run`'s row locked and computed
+/// `seen` at the run's alpha in the same transaction, then commits and notifies.
+pub async fn respond_locked(
+    state: &AppState,
+    tx: &mut PgConnection,
+    run: &RunRow,
+    seen: &GuaranteeUpdated,
+) -> AppResult<Response> {
     let Some(alarm) = in_alarm(seen) else {
         return Ok(Response::Held);
     };
-    let mut tx = state.pool.begin().await?;
-    let run = run::load(&mut *tx, run_id, true).await?;
-    let entry = run::entry(state, &run)?;
+    let entry = run::entry(state, run)?;
     let options = entry.gate.alpha_options();
-    let to = tighter(options.iter().map(|o| (o.alpha, o.selectable)), run.alpha());
+    // Only to an alpha where both guarantees are certified: with a threshold missing there, a
+    // message the other threshold let through could fall below the line.
+    let to = tighter(
+        options
+            .iter()
+            .map(|o| (o.alpha, o.entries.iter().all(|e| e.certifiable))),
+        run.alpha(),
+    );
     let to = match to {
         Some(to) if run.auto_guardrail && run.status() != RunStatus::Stopped && run.alpha() == seen.alpha => {
             to
         }
-        _ => {
-            tx.rollback().await?;
-            return Ok(Response::Held);
-        }
+        _ => return Ok(Response::Held),
     };
     let fnr_lcb = alarm.fnr_lcb.unwrap_or(0.0);
     let event = GuardrailTightened {
@@ -86,11 +125,11 @@ pub async fn respond(state: &AppState, run_id: Uuid, seen: &GuaranteeUpdated) ->
         at: chrono::Utc::now(),
     };
     // The reason first, then the queue, the guarantee and the incidents at the new alpha.
-    hub::append(&mut tx, run.id, &[SseEvent::GuardrailTightened(event.clone())]).await?;
+    hub::append(&mut *tx, run.id, &[SseEvent::GuardrailTightened(event.clone())]).await?;
     let changed = alpha::change(
         state,
-        &mut tx,
-        &run,
+        &mut *tx,
+        run,
         to,
         Actor::Guardrail,
         serde_json::json!({
@@ -104,14 +143,9 @@ pub async fn respond(state: &AppState, run_id: Uuid, seen: &GuaranteeUpdated) ->
         }),
     )
     .await?;
-    tx.commit().await?;
-    state.hub.notify(run.id);
-    if changed.queued {
-        state.jobs_ready.notify_waiters();
-    }
     metrics::counter!("siaga_guardrail_tightenings_total").increment(1);
     tracing::info!(
-        %run_id,
+        run_id = %run.id,
         from = event.from.value(),
         to = event.to.value(),
         running_n = event.running_n,
@@ -119,7 +153,10 @@ pub async fn respond(state: &AppState, run_id: Uuid, seen: &GuaranteeUpdated) ->
         fnr_lcb,
         "guardrail lowered alpha"
     );
-    Ok(Response::Tightened(event))
+    Ok(Response::Tightened {
+        event,
+        queued: changed.queued,
+    })
 }
 
 #[cfg(test)]

@@ -104,6 +104,8 @@ pub struct AppState {
     pub queue_depth: AtomicI64,
     /// Salt for the IP hashes stored with runs; random per process.
     pub ip_salt: [u8; 32],
+    /// Key of the messages' dedup hash: SHA-256 of `SIAGA_DEDUP_KEY`, or random per process.
+    pub dedup_key: [u8; 32],
 }
 
 impl std::fmt::Debug for AppState {
@@ -139,6 +141,13 @@ impl std::fmt::Debug for Parts {
 impl AppState {
     pub fn new(parts: Parts) -> SharedState {
         let limits = Arc::new(RateLimits::new(&parts.config));
+        let dedup_key = match parts.config.dedup_key.as_deref() {
+            Some(key) => {
+                use sha2::Digest;
+                sha2::Sha256::digest(key.as_bytes()).into()
+            }
+            None => rand::random(),
+        };
         Arc::new(Self {
             limits,
             config: parts.config,
@@ -158,6 +167,7 @@ impl AppState {
             metrics: parts.metrics,
             queue_depth: AtomicI64::new(0),
             ip_salt: rand::random(),
+            dedup_key,
         })
     }
 }

@@ -774,9 +774,36 @@ async fn a_shutdown_ends_the_wait_for_a_slot_before_any_quota_is_taken() {
     );
     assert_eq!(e.state(run).quota_left, Some(9));
     token.cancel();
-    // The minute window is full: the second request would wait, but the server is stopping.
+    // The minute window is full: the second request would wait, but the server is stopping. It is
+    // deferred, not failed: the job runs again after the restart.
     let out = e.extract(&queue(run, "second")).await;
-    assert_eq!(out.extraction.status, ExtractionStatus::Failed);
+    assert!(out.deferred);
     assert_eq!(mock.count(), 1);
     assert_eq!(e.state(run).quota_left, Some(9));
+}
+
+#[tokio::test]
+async fn a_spent_quota_is_refused_at_once_without_waiting_for_a_slot() {
+    let limits = Limits {
+        per_minute: 1,
+        per_run: 1,
+        ..Limits::default()
+    };
+    let (mock, e, clock) = setup(Some(limits)).await;
+    let run = Uuid::now_v7();
+    assert_eq!(
+        e.extract(&queue(run, "first")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    let before = clock.now();
+    // The run's one request is spent and the minute window is full: refused now, no slot taken.
+    let out = e.extract(&queue(run, "second")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Quota);
+    assert_eq!(clock.now(), before, "a refusal must not wait for a minute slot");
+    // Another run still gets the next slot as soon as it frees.
+    assert_eq!(
+        e.extract(&queue(Uuid::now_v7(), "third")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.count(), 2);
 }

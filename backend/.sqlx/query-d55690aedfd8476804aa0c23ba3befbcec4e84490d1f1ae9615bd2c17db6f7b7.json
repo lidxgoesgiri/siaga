@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH corrected AS (\n            SELECT DISTINCT ON (l.message_id) l.message_id, l.class, l.is_p0\n              FROM audit_labels l\n             WHERE l.run_id = $1 AND l.source = 'dispatcher'\n             ORDER BY l.message_id, l.id DESC\n        ), q AS (\n            SELECT CASE WHEN m.label IS NOT NULL THEN coalesce(c.is_p0, m.is_p0) END AS is_p0,\n                   CASE WHEN m.label IS NOT NULL THEN coalesce(c.class, m.label) END AS label,\n                   c.message_id IS NOT NULL AS corrected,\n                   m.label IS NOT NULL AS dataset,\n                   d.audit,\n                   coalesce(e.promoted, false) AS promoted,\n                   -- The gate alone; with no certified threshold every message goes to a human.\n                   ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)) AS passed,\n                   ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)\n                    OR coalesce(e.promoted, false)\n                    OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue\n              FROM decisions d\n              JOIN messages m ON m.id = d.message_id\n              LEFT JOIN extractions e ON e.message_id = d.message_id\n              LEFT JOIN corrected c ON c.message_id = d.message_id\n             WHERE d.run_id = $1\n        )\n        SELECT count(*) AS \"decided!\",\n               count(*) FILTER (WHERE in_queue) AS \"queued!\",\n               count(*) FILTER (WHERE promoted) AS \"promoted!\",\n               count(*) FILTER (WHERE audit AND NOT in_queue) AS \"audited!\",\n               count(*) FILTER (WHERE is_p0) AS \"p0_n!\",\n               -- A miss is the gate's: a later LLM promotion or dispatcher action does not undo it.\n               count(*) FILTER (WHERE is_p0 AND NOT passed) AS \"p0_missed!\",\n               count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS \"req_n!\",\n               count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS \"req_missed!\",\n               count(*) FILTER (WHERE corrected) AS \"corrections!\",\n               count(*) FILTER (WHERE dataset) AS \"dataset_labels!\"\n          FROM q\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "decided!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "queued!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "promoted!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "audited!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "p0_n!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "p0_missed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "req_n!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "req_missed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "corrections!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "dataset_labels!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d55690aedfd8476804aa0c23ba3befbcec4e84490d1f1ae9615bd2c17db6f7b7"
+}

@@ -89,7 +89,7 @@ async fn handle(state: &SharedState, worker: &str, kind: JobKind, job: &Job) {
         tracing::info_span!("job", kind = kind.as_str(), message_id = %job.message_id, run_id = %job.run_id);
     let result = match kind {
         JobKind::Cluster => cluster(state, job).instrument(span).await,
-        _ => extract(state, job).instrument(span).await,
+        _ => extract_job(state, job).instrument(span).await,
     };
     if let Err(error) = result {
         tracing::warn!(%worker, %error, message_id = %job.message_id, "job failed");
@@ -115,7 +115,9 @@ fn status_str(s: ExtractionStatus) -> &'static str {
     }
 }
 
-async fn extract(state: &SharedState, job: &Job) -> Result<(), AppError> {
+/// Runs one extraction job: asks the extractor, stores the extraction and its event, and queues the
+/// clustering of a queue card or a promotion.
+pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let m = sqlx::query!(
         r#"SELECT m.text_masked, d.passed, r.status = 'stopped' AS "stopped!",
                   EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = m.id) AS "done!"
@@ -152,6 +154,11 @@ async fn extract(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let started = Instant::now();
     let outcome = state.extractor.extract(&request).await;
     metrics::histogram!("siaga_stage_seconds", "stage" => "extract").record(started.elapsed().as_secs_f64());
+    if outcome.deferred {
+        // The server is stopping: the job goes back to the queue and runs after the restart.
+        jobs::release(&state.pool, &[job.id]).await?;
+        return Ok(());
+    }
     // The LLM may only add to the queue: promotion needs a below-the-line message and an ok status.
     let promoted = purpose == ExtractPurpose::Promotion
         && outcome.promote

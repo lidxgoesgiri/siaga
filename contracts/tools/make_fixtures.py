@@ -1160,6 +1160,26 @@ def file_phone_cases() -> dict[str, Any]:
             "Ref [phone]",
             "A whole part above 180 is not a coordinate.",
         ),
+        (
+            "Telp 021.5551234 atau 0812-3456-7890",
+            "Telp [phone] atau [phone]",
+            "One decimal on its own is a phone number written with a dot, not a coordinate pair.",
+        ),
+        (
+            "WA 62.81234567890",
+            "WA [phone]",
+            "A country code and a dot do not make a coordinate.",
+        ),
+        (
+            "Kantor 021.2934 5678.1234",
+            "Kantor [phone]",
+            "A whole part with a leading zero is a phone prefix, not a degree.",
+        ),
+        (
+            "Help near 0.1807 -78.4678 in Quito",
+            "Help near 0.1807 -78.4678 in Quito",
+            "A latitude of 0 degrees is still a coordinate.",
+        ),
     ]
     for given, want, _ in cases:
         assert mask_phones(given) == want, (given, mask_phones(given), want)
@@ -1190,7 +1210,12 @@ def _wordish(ch: str) -> bool:
 
 def _is_coordinates(candidate: str) -> bool:
     parts = [p for p in re.split(r"[ ()\-]", candidate) if p]
-    return bool(parts) and all(re.fullmatch(r"[0-9]{1,3}\.[0-9]{4,}", p) and int(p.split(".")[0]) <= 180 for p in parts)
+    return len(parts) == 2 and all(
+        re.fullmatch(r"[0-9]{1,3}\.[0-9]{4,}", p)
+        and (p.split(".")[0] == "0" or not p.startswith("0"))
+        and int(p.split(".")[0]) <= 180
+        for p in parts
+    )
 
 
 # ------------------------------------------------------------------- leave-one-event-out

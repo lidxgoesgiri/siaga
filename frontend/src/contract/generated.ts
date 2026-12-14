@@ -811,7 +811,7 @@ export interface LoeoEventResult {
   read_share: Probability
 }
 /**
- * Shared test vectors for phone-number masking. The Python data scripts and the Rust server must both turn every input into its expected output, so the UI, logs and committed data agree. Rule: candidates are the leftmost-first, non-overlapping matches of \+?\(?[0-9][0-9 ().-]*[0-9] (ASCII digits; the only separators are space, dot, hyphen and parentheses). A candidate becomes [phone] when it holds at least 9 digits and neither neighbouring character is an ASCII letter, digit or underscore, unless it reads as decimal coordinates: split at spaces, hyphens and parentheses, every part is 1 to 3 digits, a dot and at least 4 digits, with a whole part of at most 180 (18.4655 -66.1057 stays). Masking is idempotent.
+ * Shared test vectors for phone-number masking. The Python data scripts and the Rust server must both turn every input into its expected output, so the UI, logs and committed data agree. Rule: candidates are the leftmost-first, non-overlapping matches of \+?\(?[0-9][0-9 ().-]*[0-9] (ASCII digits; the only separators are space, dot, hyphen and parentheses). A candidate becomes [phone] when it holds at least 9 digits and neither neighbouring character is an ASCII letter, digit or underscore, unless it reads as a coordinate pair: split at spaces, hyphens and parentheses, it is exactly two decimals, each 1 to 3 digits, a dot and at least 4 digits, with a whole part of at most 180 that starts with 0 only when it is 0 (18.4655 -66.1057 stays; 021.5551234 is masked). Masking is idempotent.
  */
 export interface PhoneMaskCases {
   commit: CommitSha
@@ -1007,7 +1007,7 @@ export interface Extraction {
   model: string | null
 }
 /**
- * One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). Labels: a dispatcher's correction (wrong_class) replaces the dataset label; a run without dataset labels reports label_source audit. The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.
+ * One of the two guarantees at the run's alpha: the calibrated bound (n, k, ucb, tau) and the running miss rate measured on labeled messages (dataset labels in a replay, audit labels in production). Labels: the running counts cover the messages that carry a dataset label, and a dispatcher's correction (wrong_class) replaces the label of its message. A run without dataset labels reports label_source audit and counts nothing: corrections alone are no random sample. The alarm fires only when the running lower bound exceeds alpha, i.e. on evidence of a violation.
  */
 export interface GuaranteeState {
   score: ScoreName
@@ -1148,7 +1148,7 @@ export interface GuaranteeUpdated {
    */
   read_share: number | null
   /**
-   * Messages whose label is a dispatcher's correction (action wrong_class); it replaces the dataset label in the running miss rates. Absent in recordings made before it existed.
+   * Messages with a dispatcher's correction (action wrong_class). On a message with a dataset label it replaces that label in the running miss rates; on one without, it is only counted. Absent in recordings made before it existed.
    */
   corrections?: number
 }

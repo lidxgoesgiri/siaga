@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use chrono::SecondsFormat;
-use sha2::{Digest, Sha256};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use siaga_contract::{HumaidClass, Origin, Timestamp};
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -32,21 +33,23 @@ pub struct NewMessage {
 }
 
 impl NewMessage {
-    /// Dedup key: SHA-256 of source, text and send time.
-    pub fn content_hash(&self) -> Vec<u8> {
-        content_hash(&self.source, &self.text, &self.sent_at)
+    /// Dedup key of the message under the server's `key` (see [`content_hash`]).
+    pub fn content_hash(&self, key: &[u8]) -> Vec<u8> {
+        content_hash(key, &self.source, &self.text, &self.sent_at)
     }
 }
 
-pub fn content_hash(source: &str, text: &str, sent_at: &Timestamp) -> Vec<u8> {
-    Sha256::new()
-        .chain_update(source.as_bytes())
-        .chain_update([0])
-        .chain_update(text.as_bytes())
-        .chain_update([0])
-        .chain_update(sent_at.to_rfc3339_opts(SecondsFormat::Micros, true).as_bytes())
-        .finalize()
-        .to_vec()
+/// Dedup key: HMAC-SHA256 of source, text as received and send time, under the server's dedup key
+/// (`SIAGA_DEDUP_KEY`). Keyed, because the masked text, the source and the send time are stored
+/// next to it: an unkeyed hash could be brute-forced back to the phone number the text masks.
+pub fn content_hash(key: &[u8], source: &str, text: &str, sent_at: &Timestamp) -> Vec<u8> {
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes a key of any length");
+    mac.update(source.as_bytes());
+    mac.update(&[0]);
+    mac.update(text.as_bytes());
+    mac.update(&[0]);
+    mac.update(sent_at.to_rfc3339_opts(SecondsFormat::Micros, true).as_bytes());
+    mac.finalize().into_bytes().to_vec()
 }
 
 pub fn origin_str(origin: Origin) -> &'static str {
@@ -68,9 +71,9 @@ pub struct Stored {
 }
 
 /// Stores `messages` and enqueues a gate job for every new one, in the caller's transaction.
-/// A message whose (run, content hash) or (run, source, external id) is already stored is a
-/// duplicate: nothing is stored and its id is the stored one.
-pub async fn store(conn: &mut PgConnection, messages: &[NewMessage]) -> sqlx::Result<Stored> {
+/// A message whose (run, content hash under `key`) or (run, source, external id) is already stored
+/// is a duplicate: nothing is stored and its id is the stored one.
+pub async fn store(conn: &mut PgConnection, key: &[u8], messages: &[NewMessage]) -> sqlx::Result<Stored> {
     let n = messages.len();
     let mut ids = Vec::with_capacity(n);
     let mut hashes = Vec::with_capacity(n);
@@ -89,7 +92,7 @@ pub async fn store(conn: &mut PgConnection, messages: &[NewMessage]) -> sqlx::Re
     let mut first_of_ext: HashMap<(Uuid, &str, &str), Uuid> = HashMap::new();
     let mut resolved: Vec<Option<Uuid>> = Vec::with_capacity(n);
     for m in messages {
-        let hash = m.content_hash();
+        let hash = m.content_hash(key);
         let ext_key = m.external_id.as_deref().map(|e| (m.run_id, m.source.as_str(), e));
         if let Some(id) = first_of
             .get(&(m.run_id, hash.clone()))

@@ -160,8 +160,8 @@ def llm_sample_table(b2: dict[str, Any] | None, promotion: dict[str, Any] | None
     lines = [
         "### The LLM on the same 500 messages (B2 and B4 with LLM promotion)",
         "",
-        "| Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | LLM calls per 1,000 | "
-        "Tokens per 1,000 | Cost per 1,000 |",
+        "| Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | Messages sent to the LLM "
+        "per 1,000 | Tokens per 1,000 | Cost per 1,000 |",
         "|---|---|---|---|---|---|---|",
     ]
     if b2:

@@ -21,6 +21,6 @@
     "promoted": { "type": "integer", "minimum": 0 },
     "audited": { "type": "integer", "minimum": 0 },
     "read_share": { "description": "queued / decided; null while nothing is decided.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },
-    "corrections": { "description": "Messages whose label is a dispatcher's correction (action wrong_class); it replaces the dataset label in the running miss rates. Absent in recordings made before it existed.", "type": "integer", "minimum": 0 }
+    "corrections": { "description": "Messages with a dispatcher's correction (action wrong_class). On a message with a dataset label it replaces that label in the running miss rates; on one without, it is only counted. Absent in recordings made before it existed.", "type": "integer", "minimum": 0 }
   }
 }

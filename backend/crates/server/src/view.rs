@@ -250,11 +250,14 @@ pub async fn snapshot(state: &AppState, conn: &mut PgConnection, run: &RunRow) -
 
 /// Both guarantees with their running miss rates (`guarantee.updated`).
 ///
-/// A message's label is the dispatcher's correction when there is one (action `wrong_class`, the
-/// newest wins), otherwise the dataset label of a replayed message. A message with neither (typed,
-/// or sent through the webhook, and not corrected) is unlabelled. A run with no dataset label at
-/// all reports `label_source: audit`: its miss rates come from dispatchers alone, as they would in
-/// production.
+/// The rates are measured on the messages that carry a dataset label (a replay labels every one):
+/// that population is not chosen by anyone, so the rate on it estimates the miss rate. A
+/// dispatcher's correction (action `wrong_class`, the newest wins) replaces the dataset label of
+/// its message. A message without a dataset label (typed, or sent through the webhook) is not
+/// measured even when corrected: dispatchers correct only what they disagree with, so corrections
+/// alone are no random sample and would read as a miss rate near 100%. They are counted
+/// (`corrections`), and a run with no dataset label reports `label_source: audit` with nothing
+/// measured.
 pub async fn guarantee(
     state: &AppState,
     conn: &mut PgConnection,
@@ -271,8 +274,8 @@ pub async fn guarantee(
              WHERE l.run_id = $1 AND l.source = 'dispatcher'
              ORDER BY l.message_id, l.id DESC
         ), q AS (
-            SELECT coalesce(c.is_p0, m.is_p0) AS is_p0,
-                   coalesce(c.class, m.label) AS label,
+            SELECT CASE WHEN m.label IS NOT NULL THEN coalesce(c.is_p0, m.is_p0) END AS is_p0,
+                   CASE WHEN m.label IS NOT NULL THEN coalesce(c.class, m.label) END AS label,
                    c.message_id IS NOT NULL AS corrected,
                    m.label IS NOT NULL AS dataset,
                    d.audit,
@@ -425,9 +428,9 @@ pub async fn summary(
     } else {
         None
     };
-    // A run with nothing below the line but a cursor past the end still reports the total.
+    // A page past the last match still reports how many matches there are.
     let total = if rows.is_empty() && cursor.is_some() {
-        count_below(state, run, &thresholds).await?
+        count_below(state, run, &thresholds, pattern.as_deref(), class.as_deref()).await?
     } else {
         total
     };
@@ -444,17 +447,30 @@ pub async fn summary(
     })
 }
 
-async fn count_below(state: &AppState, run: &RunRow, thresholds: &Thresholds) -> AppResult<u64> {
+/// Messages below the line that match the search (`pattern` for ILIKE, `class`).
+async fn count_below(
+    state: &AppState,
+    run: &RunRow,
+    thresholds: &Thresholds,
+    pattern: Option<&str>,
+    class: Option<&str>,
+) -> AppResult<u64> {
     let n = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM decisions d LEFT JOIN extractions e ON e.message_id = d.message_id
+        r#"SELECT count(*) AS "n!" FROM decisions d
+              JOIN messages m ON m.id = d.message_id
+              LEFT JOIN extractions e ON e.message_id = d.message_id
             WHERE d.run_id = $1
               AND NOT ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
                        OR coalesce(e.promoted, false)
-                       OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))"#,
+                       OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))
+              AND ($5::text IS NULL OR m.text_masked ILIKE $5 ESCAPE '\')
+              AND ($6::text IS NULL OR d.class = $6)"#,
         run.id,
         thresholds.tau0,
         thresholds.tau1,
-        thresholds.tau0.is_none() && thresholds.tau1.is_none()
+        thresholds.tau0.is_none() && thresholds.tau1.is_none(),
+        pattern,
+        class
     )
     .fetch_one(&state.pool)
     .await?;

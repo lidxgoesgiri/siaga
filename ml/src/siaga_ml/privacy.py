@@ -38,7 +38,15 @@ def _wordish(ch: str) -> bool:
 
 
 def _is_coordinates(candidate: str) -> bool:
-    """18.4655 -66.1057 is a place: split at spaces, hyphens and parentheses, every part is a
-    decimal with 1 to 3 digits, a dot and at least 4 digits, and a whole part of at most 180."""
+    """18.4655 -66.1057 is a place: split at spaces, hyphens and parentheses, it is exactly two
+    decimals, each with 1 to 3 digits, a dot and at least 4 digits, and a whole part of at most 180
+    that starts with 0 only when it is 0. One decimal alone (021.5551234) is a phone number."""
     parts = [p for p in re.split(r"[ ()\-]", candidate) if p]
-    return bool(parts) and all(_COORDINATE.fullmatch(p) and int(p.split(".")[0]) <= 180 for p in parts)
+    return len(parts) == 2 and all(_coordinate(p) for p in parts)
+
+
+def _coordinate(part: str) -> bool:
+    if not _COORDINATE.fullmatch(part):
+        return False
+    whole = part.split(".")[0]
+    return (whole == "0" or not whole.startswith("0")) and int(whole) <= 180

@@ -113,8 +113,9 @@ main results.
 
 - **Dec 14, 2026: phone masking keeps decimal coordinates.** `mask_phones` no longer masks a run
   that reads as a coordinate pair such as `18.4655 -66.1057`: split at spaces, hyphens and
-  parentheses, every part is 1 to 3 digits, a dot and at least 4 digits, with a whole part of at
-  most 180. Reason: the earlier rule replaced GPS positions in rescue requests with `[phone]`, and a
+  parentheses, exactly two decimals, each 1 to 3 digits, a dot and at least 4 digits, with a whole
+  part of at most 180 that starts with 0 only when it is 0 (a single decimal such as `021.5551234`
+  is a phone number and stays masked). Reason: the earlier rule replaced GPS positions in rescue requests with `[phone]`, and a
   dispatcher needs the position. The rule and its test cases are in
   `contracts/fixtures/data/phone-mask-cases.json`; Python and Rust pass the same cases. The result
   files committed before this date were produced with the earlier rule and are not regenerated: the

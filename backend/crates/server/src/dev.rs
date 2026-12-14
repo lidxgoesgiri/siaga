@@ -100,6 +100,7 @@ impl Extractor for OffExtractor {
             },
             promote: false,
             usage: None,
+            deferred: false,
         }
     }
 

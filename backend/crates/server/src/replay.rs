@@ -122,7 +122,7 @@ async fn advance(
         event_t = corpus.messages[pos - 1].t;
     }
     if !batch.is_empty() {
-        ingest::store(&mut tx, &batch).await?;
+        ingest::store(&mut tx, &state.dedup_key, &batch).await?;
     }
     let finished = pos >= total;
     let event_t = if finished {

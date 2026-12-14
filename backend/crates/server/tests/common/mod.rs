@@ -93,6 +93,17 @@ pub struct Options {
     pub catalog: Catalog,
     pub embedder: Arc<dyn Embedder>,
     pub extractor: Arc<dyn Extractor>,
+    /// Geocoding on, with a gazetteer that knows no place: clustering jobs are queued and complete.
+    pub geo: bool,
+}
+
+/// A gazetteer that finds nothing.
+pub struct NoPlace;
+
+impl siaga_core::Geocoder for NoPlace {
+    fn geocode(&self, _text: &str, _bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+        None
+    }
 }
 
 impl Default for Options {
@@ -102,6 +113,7 @@ impl Default for Options {
             catalog: catalog(1000.0, |_| {}),
             embedder: Arc::new(HashEmbedder::new(384)),
             extractor: Arc::new(OffExtractor::new()),
+            geo: false,
         }
     }
 }
@@ -160,7 +172,16 @@ pub async fn app(options: Options) -> Option<TestApp> {
         catalog: options.catalog,
         embedder: options.embedder,
         extractor: options.extractor,
-        geo: None,
+        geo: options.geo.then(|| {
+            (
+                Arc::new(NoPlace) as Arc<dyn siaga_core::Geocoder>,
+                Box::new(|| {
+                    Box::new(siaga_geo::OnlineClusterer::new(
+                        siaga_geo::ClusterConfig::default(),
+                    )) as Box<dyn siaga_core::Clusterer>
+                }) as Box<siaga_server::state::ClustererFactory>,
+            )
+        }),
         metrics: None,
     });
     siaga_server::sync_reference_data(&state).await.unwrap();

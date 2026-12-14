@@ -644,7 +644,7 @@ pub async fn ingest_messages(
         })
         .collect();
     let mut tx = state.pool.begin().await?;
-    let stored = ingest::store(&mut tx, &new).await?;
+    let stored = ingest::store(&mut tx, &state.dedup_key, &new).await?;
     tx.commit().await?;
     state.jobs_ready.notify_waiters();
     Ok((
@@ -691,7 +691,7 @@ pub async fn try_message(
         label: None,
     };
     let mut tx = state.pool.begin().await?;
-    let stored = ingest::store(&mut tx, std::slice::from_ref(&message)).await?;
+    let stored = ingest::store(&mut tx, &state.dedup_key, std::slice::from_ref(&message)).await?;
     tx.commit().await?;
     state.jobs_ready.notify_waiters();
     let id = stored.ids.first().copied().unwrap_or(message.id);
