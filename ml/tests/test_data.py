@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
@@ -45,6 +46,30 @@ def test_load_masks_phones_and_keeps_splits(tmp_path: Path) -> None:
     assert [m.split for m in msgs] == ["train", "dev", "test"]
     assert msgs[0].text == "call [phone] now" and msgs[0].is_p0 and msgs[0].is_request
     assert humaid.list_events(tmp_path) == ["hurricane_harvey_2017"]
+
+
+def test_download_fetches_the_preregistered_revision(
+    tmp_path: Path, repo_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert humaid.REVISION in (repo_root / "eval/PREREGISTRATION.md").read_text(encoding="utf-8")
+    listing = {"sha": humaid.REVISION, "siblings": [{"rfilename": "x_2017/train.json"}, {"rfilename": "README.md"}]}
+    urls: list[str] = []
+
+    def urlopen(url: str, timeout: float) -> io.BytesIO:
+        urls.append(url)
+        return io.BytesIO(json.dumps(listing if "/api/" in url else []).encode())
+
+    monkeypatch.setattr(humaid.urllib.request, "urlopen", urlopen)
+    assert humaid.download(tmp_path) == humaid.REVISION
+    assert urls == [
+        f"https://huggingface.co/api/datasets/{humaid.DATASET}/revision/{humaid.REVISION}",
+        f"https://huggingface.co/datasets/{humaid.DATASET}/resolve/{humaid.REVISION}/x_2017/train.json",
+    ]
+    assert humaid.revision(tmp_path) == humaid.REVISION
+
+    listing["sha"] = "0" * 40
+    with pytest.raises(RuntimeError, match="asked for revision"):
+        humaid.download(tmp_path / "other")
 
 
 def test_unknown_label_is_refused(tmp_path: Path) -> None:
