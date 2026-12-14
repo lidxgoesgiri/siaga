@@ -3,7 +3,7 @@
   from the fixtures (development and tests only) and a recorded run (the fallback). The console
   code above this line does not know which one it talks to.
 */
-import type { ActionRequest, Alpha, AlphaOption, Card, Receipt, SetLlm, SseEnvelope } from '@/contract'
+import type { ActionRequest, Alpha, AlphaOption, Incident, Receipt, SetLlm, SseEnvelope, SummaryPage } from '@/contract'
 
 export type SourceKind = 'live' | 'mock' | 'recorded'
 
@@ -15,6 +15,8 @@ export interface RunSourceListener {
   onStatus: (status: ConnectionStatus) => void
   /** A new connection without Last-Event-ID starts over at a fresh snapshot: forget the last id. */
   onResync?: () => void
+  /** The run's incidents from GET /incidents, to merge as if each came as incident.upserted. */
+  onIncidents?: (incidents: Incident[]) => void
 }
 
 export interface RunInfo {
@@ -42,9 +44,10 @@ export interface RunSource {
   setAlpha: (alpha: Alpha) => Promise<void>
   setLlm: (mode: SetLlm['mode']) => Promise<void>
   applyAction: (messageId: string, action: ActionRequest) => Promise<void>
-  tryMessage: (text: string) => Promise<void>
-  /** Server-side search of the summary; null means search the client's own cache. */
-  searchSummary: ((query: string) => Promise<Card[]>) | null
+  /** Sends a message to the gate; resolves to its id, which its card on the stream carries. */
+  tryMessage: (text: string) => Promise<string>
+  /** Server-side search of the summary, a page at a time; null means search the client's own cache. */
+  searchSummary: ((query: string, cursor?: string) => Promise<SummaryPage>) | null
   /** Fetches a receipt the stream did not carry (cards from a snapshot); null when unavailable. */
   fetchReceipt: ((messageId: string) => Promise<Receipt>) | null
 }

@@ -287,10 +287,11 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
 function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSource }) {
   const id = useId()
   const [text, setText] = useState('')
-  const [sent, setSent] = useState<string | null>(null)
+  // The id the API gave the message: its card's text may be masked or match another post.
+  const [sentId, setSentId] = useState<string | null>(null)
   const { error, run } = useActionError()
   const reason = source.tryMessageDisabledReason
-  const sentCard = sent ? [...state.cards, ...state.audit, ...state.below].find((c) => c.text === sent) : undefined
+  const sentCard = sentId ? [...state.cards, ...state.audit, ...state.below].find((c) => c.id === sentId) : undefined
 
   return (
     <details className="group rounded-lg border border-border bg-surface">
@@ -304,8 +305,7 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
           const body = text.trim()
           if (!body || reason) return
           void run(async () => {
-            await source.tryMessage(body)
-            setSent(body)
+            setSentId(await source.tryMessage(body))
             setText('')
           })
         }}
@@ -334,7 +334,7 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
           </p>
         )}
         {error && <p className="text-xs text-ink">{error}</p>}
-        {sent && (
+        {sentId && (
           <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
             {sentCard ? (
               <>

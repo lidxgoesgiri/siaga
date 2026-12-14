@@ -150,6 +150,12 @@ export function QueueCard({
 
       {extraction && extraction.status === 'ok' && (
         <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-dim">
+          {extraction.summary && (
+            <div className="flex basis-full gap-1">
+              <dt>Summary</dt>
+              <dd className="text-ink">{extraction.summary}</dd>
+            </div>
+          )}
           {extraction.needs.length > 0 && (
             <div className="flex gap-1">
               <dt>Needs</dt>
@@ -296,7 +302,8 @@ export function QueueCard({
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
             <ReceiptRow label="s0 (combined)" value={formatScore(receipt?.s0 ?? card.s0, 4)} />
             <ReceiptRow label="s1 (request)" value={formatScore(receipt?.s1 ?? card.s1, 4)} />
-            <ReceiptRow label="g" value={formatScore(card.g, 4)} />
+            {/* The g of the decision, at its α; card.g follows the dial. */}
+            <ReceiptRow label="g" value={formatScore(receipt?.g ?? card.g, 4)} />
             {receipt ? (
               <>
                 <ReceiptRow label="α at decision" value={formatAlpha(receipt.alpha)} />

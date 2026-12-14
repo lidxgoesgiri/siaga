@@ -1,0 +1,110 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import runFixture from '@fixtures/api/run.json'
+import incidentsFixture from '@fixtures/api/incidents.json'
+import type { Incident, IncidentList, Run } from '@/contract'
+import { api } from './api'
+import { createLiveSource } from './live-source'
+import type { RunSourceListener } from './source'
+
+const run = runFixture.examples[0] as Run
+const [first, second] = (incidentsFixture.examples[0] as IncidentList).incidents as [Incident, Incident]
+
+/** EventSource as a test drives it: it opens, sends an event, or is closed the way a browser does. */
+class FakeEventSource {
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSED = 2
+  static all: FakeEventSource[] = []
+  readyState = FakeEventSource.CONNECTING
+  onopen: (() => void) | null = null
+  onerror: (() => void) | null = null
+  private readonly listeners = new Map<string, (message: MessageEvent<string>) => void>()
+
+  constructor() {
+    FakeEventSource.all.push(this)
+  }
+  addEventListener(name: string, listener: (message: MessageEvent<string>) => void) {
+    this.listeners.set(name, listener)
+  }
+  close() {
+    this.readyState = FakeEventSource.CLOSED
+  }
+  open() {
+    this.readyState = FakeEventSource.OPEN
+    this.onopen?.()
+  }
+  send(event: string, id: number, data: unknown) {
+    this.listeners.get(event)?.({ lastEventId: String(id), data: JSON.stringify(data) } as MessageEvent<string>)
+  }
+}
+
+const latest = () => FakeEventSource.all.at(-1) as FakeEventSource
+const disconnects: (() => void)[] = []
+
+function connect() {
+  const listener = {
+    onEvents: vi.fn(),
+    onStatus: vi.fn(),
+    onResync: vi.fn(),
+    onIncidents: vi.fn(),
+  } satisfies RunSourceListener
+  disconnects.push(createLiveSource(run).connect(listener))
+  return listener
+}
+
+beforeEach(() => {
+  FakeEventSource.all = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+  vi.spyOn(api, 'incidents').mockResolvedValue({ incidents: [] })
+  vi.spyOn(api, 'stopOnLeave').mockImplementation(() => {})
+})
+afterEach(() => {
+  for (const disconnect of disconnects.splice(0)) disconnect()
+  vi.useRealTimers()
+})
+
+describe('live source', () => {
+  it('loads the incidents each time the stream opens, a resync included', async () => {
+    vi.useFakeTimers()
+    const incidents = vi.mocked(api.incidents).mockResolvedValue({ incidents: [first] })
+    const listener = connect()
+    latest().open()
+    await vi.waitFor(() => expect(listener.onIncidents).toHaveBeenCalledWith([first]))
+    expect(incidents).toHaveBeenCalledWith(run.id)
+
+    // The browser gives up on the stream; 3 s later a new one starts over at a snapshot, which
+    // carries no incidents.
+    const dropped = latest()
+    dropped.close()
+    dropped.onerror?.()
+    vi.advanceTimersByTime(3_000)
+    expect(latest()).not.toBe(dropped)
+    expect(listener.onResync).toHaveBeenCalledTimes(1)
+    incidents.mockResolvedValue({ incidents: [first, second] })
+    latest().open()
+    await vi.waitFor(() => expect(listener.onIncidents).toHaveBeenLastCalledWith([first, second]))
+    expect(incidents).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the stream's copy of an incident that changed while the list loaded", async () => {
+    let answer: (list: IncidentList) => void = () => {}
+    vi.mocked(api.incidents).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const listener = connect()
+    latest().open()
+    const newer = { ...first, open_urgent: 0 }
+    latest().send('incident.upserted', 7, newer)
+    answer({ incidents: [first, second] })
+    await vi.waitFor(() => expect(listener.onIncidents).toHaveBeenCalledWith([second]))
+    expect(listener.onEvents).toHaveBeenCalledWith([{ id: 7, event: 'incident.upserted', data: newer }])
+  })
+
+  it('returns the id the API gave a tried message, and pages the summary by cursor', async () => {
+    vi.spyOn(api, 'tryMessage').mockResolvedValue({ id: 'message-1' })
+    const page = { items: [], total: 41, next_cursor: null }
+    const search = vi.spyOn(api, 'searchSummary').mockResolvedValue(page)
+    const source = createLiveSource(run)
+    await expect(source.tryMessage('help, we are on the roof')).resolves.toBe('message-1')
+    await expect(source.searchSummary?.('flood', 'cursor-2')).resolves.toBe(page)
+    expect(search).toHaveBeenCalledWith(run.id, 'flood', 'cursor-2')
+  })
+})

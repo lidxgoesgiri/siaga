@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording, type SseEnvelope } from '@/contract'
+import { parseRecording, type ActionApplied, type Card, type Incident, type SseEnvelope } from '@/contract'
 import {
   applyEnvelope,
   applyEnvelopes,
+  applyIncidents,
   compareCards,
   initialConsoleState,
   searchBelowLine,
@@ -79,6 +80,46 @@ describe('console store', () => {
     expect(state.llm).not.toBeNull()
     expect(state.guarantee).not.toBeNull()
     expect(state.snapshots).toBe(1)
+  })
+
+  it('keeps an actioned message in the queue, as the server does', () => {
+    const before = foldUntil((e) => e.event === 'llm.state' && e.data.breaker === 'open')
+    const act = (state: ConsoleState, card: Card, data: Partial<ActionApplied>): ConsoleState =>
+      applyEnvelope(state, {
+        id: state.lastEventId + 1,
+        event: 'action.applied',
+        data: { id: `a-${card.id}`, message_id: card.id, action: 'acknowledge', role: null, class: null, at: '2026-12-05T09:01:00Z', ...data },
+      })
+    const audit = before.audit[0] as Card
+    const below = before.below[0] as Card
+    const once = act(before, audit, { action: 'wrong_class', class: 'caution_and_advice' })
+    const state = act(once, below, {})
+
+    for (const card of [audit, below]) {
+      expect(state.cards.find((c) => c.id === card.id)?.action).not.toBeNull()
+      expect([...state.audit, ...state.below].some((c) => c.id === card.id)).toBe(false)
+    }
+    const by_class = { ...before.summary.by_class }
+    by_class[audit.class] -= 1
+    by_class[below.class] -= 1
+    expect(state.summary).toEqual({ total: before.summary.total - 2, by_class })
+    expect(state.cards.map((c) => c.id)).toEqual([...state.cards].sort(compareCards).map((c) => c.id))
+    // Not a new urgent message: the live region stays quiet.
+    expect(state.arrivals).toBe(before.arrivals)
+  })
+
+  it('merges the incidents from GET /incidents like incident.upserted', () => {
+    const full = applyEnvelopes(initialConsoleState(), recording.events)
+    const [first, second] = full.incidents as [Incident, Incident]
+    // A resync after a long gap: the cards came back with the snapshot, the incidents did not.
+    const resynced = { ...full, incidents: [first], cards: full.cards.map((c) => ({ ...c, incident_id: null })) }
+    const updated = { ...first, open_urgent: 0 }
+    const state = applyIncidents(resynced, [updated, second])
+    expect(state.incidents).toEqual([updated, second])
+    const linked = state.cards.filter((c) => second.message_ids.includes(c.id))
+    expect(linked.length).toBeGreaterThan(0)
+    expect(linked.every((c) => c.incident_id === second.id)).toBe(true)
+    expect(applyIncidents(state, [])).toBe(state)
   })
 
   it('links cards to incidents', () => {

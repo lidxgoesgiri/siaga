@@ -173,9 +173,7 @@ function onExtraction(state: ConsoleState, done: ExtractionDone): ConsoleState {
     const updated = { ...withExtraction(inQueue), promoted: inQueue.promoted || done.promoted }
     return { ...state, cards: insertSorted(state.cards, updated) }
   }
-  const fromAudit = state.audit.find((c) => c.id === done.id)
-  const fromBelow = fromAudit ? undefined : state.below.find((c) => c.id === done.id)
-  const known = fromAudit ?? fromBelow
+  const known = findBelow(state, done.id)
   if (!known) return state
   if (!done.promoted) {
     return {
@@ -186,20 +184,29 @@ function onExtraction(state: ConsoleState, done: ExtractionDone): ConsoleState {
   }
   // The LLM moved a below-the-line message into the queue. Its g stays as it was.
   const promoted: Card = { ...withExtraction(known), promoted: true }
+  return { ...intoQueue(state, promoted), arrivals: state.arrivals + 1 }
+}
+
+/** A message below the line this client holds: an audit sample or one in the local cache. */
+function findBelow(state: ConsoleState, id: string): Card | undefined {
+  return state.audit.find((c) => c.id === id) ?? state.below.find((c) => c.id === id)
+}
+
+/** Moves a below-the-line message into the queue, so the summary no longer counts it. */
+function intoQueue(state: ConsoleState, card: Card): ConsoleState {
   const summary = {
     total: Math.max(0, state.summary.total - 1),
     by_class: {
       ...state.summary.by_class,
-      [known.class]: Math.max(0, state.summary.by_class[known.class] - 1),
+      [card.class]: Math.max(0, state.summary.by_class[card.class] - 1),
     },
   }
   return {
     ...state,
     summary,
-    audit: state.audit.filter((c) => c.id !== done.id),
-    below: state.below.filter((c) => c.id !== done.id),
-    cards: insertSorted(state.cards, promoted),
-    arrivals: state.arrivals + 1,
+    audit: state.audit.filter((c) => c.id !== card.id),
+    below: state.below.filter((c) => c.id !== card.id),
+    cards: insertSorted(state.cards, card),
   }
 }
 
@@ -219,12 +226,13 @@ function onIncident(state: ConsoleState, incident: Incident): ConsoleState {
 
 function onAction(state: ConsoleState, action: ActionApplied): ConsoleState {
   const apply = (card: Card): Card => ({ ...card, action })
-  return {
-    ...state,
-    cards: updateIn(state.cards, action.message_id, apply),
-    audit: updateIn(state.audit, action.message_id, apply),
-    below: updateIn(state.below, action.message_id, apply),
+  if (state.cards.some((c) => c.id === action.message_id)) {
+    return { ...state, cards: updateIn(state.cards, action.message_id, apply) }
   }
+  // An actioned message stays in the queue, as the server's next snapshot will have it
+  // (in_queue = passed || promoted || action).
+  const known = findBelow(state, action.message_id)
+  return known ? intoQueue(state, apply(known)) : state
 }
 
 function onSnapshot(state: ConsoleState, snapshot: QueueSnapshot): ConsoleState {
@@ -281,6 +289,11 @@ function reduceEvent(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
 
 export function applyEnvelopes(state: ConsoleState, envelopes: readonly SseEnvelope[]): ConsoleState {
   return envelopes.reduce(applyEnvelope, state)
+}
+
+/** The run's incidents from GET /v1/runs/{id}/incidents, applied as if each came as incident.upserted. */
+export function applyIncidents(state: ConsoleState, incidents: readonly Incident[]): ConsoleState {
+  return incidents.reduce(onIncident, state)
 }
 
 /** Case-insensitive search of the below-the-line messages this client holds, newest first. */
