@@ -1,0 +1,15 @@
+# Siaga
+
+> Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, and it states how many urgent messages it may miss. A small classifier sends every message it cannot safely set aside to the dispatcher's queue; the thresholds are certified with Clopper–Pearson bounds, so with 95% confidence at most α of urgent messages (2%, 5% or 10%) skip the queue while new messages resemble the calibration data. An LLM adds detail and may move a message up, never down. When the running miss rate shows that the guarantee no longer holds, a shift guardrail lowers α by itself.
+
+## For agents
+
+- [MCP server](https://siaga-api-p38h.onrender.com/mcp): read-only Model Context Protocol tools over Streamable HTTP (JSON-RPC 2.0): siaga_list_events, siaga_get_run, siaga_get_guarantee, siaga_get_queue, siaga_get_incidents, siaga_inspect_receipt, siaga_search_summary.
+- [OpenAPI description](https://github.com/lidxgoesgiri/siaga/blob/main/contracts/openapi.yaml): the REST API for runs, the queue, guarantees, the summary, incidents, messages and dispatcher actions.
+- [AsyncAPI description](https://github.com/lidxgoesgiri/siaga/blob/main/contracts/asyncapi.yaml): the server-sent event stream of a run.
+
+## Documentation
+
+- [README](https://github.com/lidxgoesgiri/siaga#readme): the method, the evaluation results, the architecture and how to reproduce them.
+- [Pre-registration](https://github.com/lidxgoesgiri/siaga/blob/main/eval/PREREGISTRATION.md): the evaluation protocol, written before any model was trained.
+- [Live console](https://siaga-three.vercel.app/console): replay a real disaster through the gate.

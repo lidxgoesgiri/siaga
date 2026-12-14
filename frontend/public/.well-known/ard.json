@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:siaga-three.vercel.app:mcp:siaga",
+      "displayName": "Siaga MCP server (read-only)",
+      "type": "application/mcp-server-card+json",
+      "url": "https://siaga-three.vercel.app/.well-known/mcp/server-card.json",
+      "representativeQueries": [
+        "how many urgent messages is this disaster replay missing right now",
+        "what should a dispatcher read first in this run",
+        "why did this message go below the line"
+      ],
+      "capabilities": ["siaga_get_guarantee", "siaga_get_queue", "siaga_inspect_receipt", "siaga_search_summary"]
+    },
+    {
+      "identifier": "urn:air:siaga-three.vercel.app:docs:siaga",
+      "displayName": "Siaga overview for language models",
+      "type": "text/markdown",
+      "url": "https://siaga-three.vercel.app/llms.txt"
+    }
+  ]
+}
