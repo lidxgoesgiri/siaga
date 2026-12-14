@@ -8,8 +8,8 @@ export const LINKS = {
   credits: `${REPO_URL}/blob/main/CREDITS.md`,
   humaid: 'https://crisisnlp.qcri.org/humaid_dataset',
   humaidLicense: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-  /** The demo video on YouTube. Set when the video is published. */
-  video: null as string | null,
+  /** The demo video on YouTube, as README links it; null hides its links. */
+  video: 'https://youtu.be/amLYY-qzO-o' as string | null,
 } as const
 
 /** The console. Without an event in the address it offers the featured replay first. */

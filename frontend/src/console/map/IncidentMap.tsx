@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AttributionControl, LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Incident } from '@/contract'
 import { useLatest } from '@/shared/hooks/use-latest'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
@@ -52,7 +52,42 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
     instance.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: animate ? 600 : 0 })
   })
   const onSelectRef = useLatest(onSelect)
-  const [ready, setReady] = useState(false)
+  // Adds, moves, restyles and removes markers to match the incidents; nothing until the map exists.
+  const syncMarkers = useLatest(() => {
+    const instance = map.current
+    if (!instance) return
+    const seen = new Set<string>()
+    for (const incident of incidents) {
+      seen.add(incident.id)
+      const existing = markers.current.get(incident.id)
+      if (existing) {
+        existing.marker.setLngLat([incident.lon, incident.lat])
+        styleMarker(existing.element, incident, incident.id === selectedId)
+        continue
+      }
+      // Pointer only: markers of nearby incidents overlap, which fails WCAG 2.5.8 for a control.
+      // The incident list next to the map is the equivalent control (same action, full-size
+      // buttons) for keyboards and screen readers, so markers stay out of the tab order and the
+      // accessibility tree.
+      const element = document.createElement('div')
+      element.setAttribute('aria-hidden', 'true')
+      element.className = `siaga-marker${animate ? ' siaga-marker-enter' : ''}`
+      element.addEventListener('click', (event) => {
+        event.stopPropagation()
+        onSelectRef.current(incident.id)
+      })
+      styleMarker(element, incident, incident.id === selectedId)
+      const marker = new Marker({ element }).setLngLat([incident.lon, incident.lat]).addTo(instance)
+      markers.current.set(incident.id, { marker, element })
+    }
+    for (const [id, { marker }] of markers.current) {
+      if (!seen.has(id)) {
+        marker.remove()
+        markers.current.delete(id)
+      }
+    }
+    fit.current()
+  })
 
   useEffect(() => {
     const node = container.current
@@ -96,7 +131,7 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       if (event.originalEvent) following.current = false
     })
     map.current = instance
-    setReady(true)
+    syncMarkers.current()
     const resize = new ResizeObserver(() => {
       instance.resize()
       // The last fit was for the old size.
@@ -114,43 +149,11 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       following.current = true
       fittedTo.current = ''
     }
-  }, [onUnavailable, fit])
+  }, [onUnavailable, fit, syncMarkers])
 
   useEffect(() => {
-    const instance = map.current
-    if (!ready || !instance) return
-    const seen = new Set<string>()
-    for (const incident of incidents) {
-      seen.add(incident.id)
-      const existing = markers.current.get(incident.id)
-      if (existing) {
-        existing.marker.setLngLat([incident.lon, incident.lat])
-        styleMarker(existing.element, incident, incident.id === selectedId)
-        continue
-      }
-      // Pointer only: markers of nearby incidents overlap, which fails WCAG 2.5.8 for a control.
-      // The incident list next to the map is the equivalent control (same action, full-size
-      // buttons) for keyboards and screen readers, so markers stay out of the tab order and the
-      // accessibility tree.
-      const element = document.createElement('div')
-      element.setAttribute('aria-hidden', 'true')
-      element.className = `siaga-marker${animate ? ' siaga-marker-enter' : ''}`
-      element.addEventListener('click', (event) => {
-        event.stopPropagation()
-        onSelectRef.current(incident.id)
-      })
-      styleMarker(element, incident, incident.id === selectedId)
-      const marker = new Marker({ element }).setLngLat([incident.lon, incident.lat]).addTo(instance)
-      markers.current.set(incident.id, { marker, element })
-    }
-    for (const [id, { marker }] of markers.current) {
-      if (!seen.has(id)) {
-        marker.remove()
-        markers.current.delete(id)
-      }
-    }
-    fit.current()
-  }, [incidents, selectedId, ready, animate, onSelectRef, fit])
+    syncMarkers.current()
+  }, [incidents, selectedId, animate, syncMarkers])
 
   const fitAll = () => {
     following.current = true

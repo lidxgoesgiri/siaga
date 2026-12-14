@@ -46,6 +46,8 @@ export function createLiveSource(run: Run): RunSource {
 
       let first = true
       const open = () => {
+        clearTimeout(retryTimer)
+        source?.close()
         listener.onStatus('connecting')
         if (!first) listener.onResync?.()
         first = false
@@ -75,13 +77,22 @@ export function createLiveSource(run: Run): RunSource {
       }
       open()
       // A reload or a closed tab would otherwise leave the run playing for up to an hour, holding
-      // one of the client's two run slots and one of the five shared ones.
-      const stopOnLeave = () => api.stopOnLeave(runId)
+      // one of the client's two run slots and one of the five shared ones. A page kept in the
+      // back/forward cache (a quick app switch on a phone) may come back, so its run plays on.
+      const stopOnLeave = (event: PageTransitionEvent) => {
+        if (!event.persisted) api.stopOnLeave(runId)
+      }
+      // A page restored from that cache can find its stream closed by the browser: open a new one.
+      const reopenOnShow = (event: PageTransitionEvent) => {
+        if (event.persisted && source?.readyState === EventSource.CLOSED) open()
+      }
       window.addEventListener('pagehide', stopOnLeave)
+      window.addEventListener('pageshow', reopenOnShow)
 
       return () => {
         closed = true
         window.removeEventListener('pagehide', stopOnLeave)
+        window.removeEventListener('pageshow', reopenOnShow)
         clearTimeout(retryTimer)
         source?.close()
         listener.onStatus('closed')

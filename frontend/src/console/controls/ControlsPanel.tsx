@@ -130,9 +130,8 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
   const value = pendingAlpha ?? current
   const disabledReason = source.kind === 'recorded' ? 'The dial is off while a recorded run plays.' : null
 
-  useEffect(() => {
-    if (pendingAlpha !== null && state.alpha === pendingAlpha) setPendingAlpha(null)
-  }, [state.alpha, pendingAlpha])
+  // Once the server confirms the choice, its alpha shows again (and any later change with it).
+  if (pendingAlpha !== null && state.alpha === pendingAlpha) setPendingAlpha(null)
 
   const shareAt = state.guarantee?.read_share ?? null
   return (

@@ -1,7 +1,7 @@
 /*
   How the console gets to a running replay, including the failure states of the UI spec:
   waking the API (/healthz every 5 s for up to 90 s), all five run slots busy (429 with
-  Retry-After), an API that stays unreachable, and the recorded run as the fallback.
+  Retry-After), an API that stays unreachable or answers 503, and the recorded run as the fallback.
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EventSummary } from '@/contract'
@@ -21,7 +21,8 @@ export type SessionMode = 'live' | 'mock'
 export type Phase =
   | { kind: 'checking' }
   | { kind: 'waking'; startedAt: number }
-  | { kind: 'unreachable' }
+  /** No live replay: the API answered 503 (unavailable), or never answered (status null). */
+  | { kind: 'unreachable'; status: 503 | null }
   | { kind: 'setup'; mode: SessionMode; events: EventSummary[] }
   | { kind: 'starting'; mode: SessionMode; events: EventSummary[] }
   | { kind: 'busy'; retryAt: number; events: EventSummary[] }
@@ -46,6 +47,9 @@ const withTimeout = async <T,>(task: (signal: AbortSignal) => Promise<T>, ms: nu
     clearTimeout(timer)
   }
 }
+
+/** A 503 means the API is up but turned away (for example a suspended host): waiting does not help. */
+const unavailable = (error: unknown) => error instanceof ApiRequestError && error.status === 503
 
 export function useConsoleSession({ requested, rate }: SessionOptions) {
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' })
@@ -84,10 +88,11 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
       try {
         await withTimeout((signal) => api.health(signal), 4_000)
         break
-      } catch {
+      } catch (error) {
         if (gen !== generation.current) return
+        if (unavailable(error)) return void safeSet(gen, { kind: 'unreachable', status: 503 })
         if (Date.now() - startedAt >= WAKE_LIMIT_MS) {
-          safeSet(gen, { kind: 'unreachable' })
+          safeSet(gen, { kind: 'unreachable', status: null })
           return
         }
         safeSet(gen, { kind: 'waking', startedAt })
@@ -99,6 +104,7 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
       const { events } = await api.events()
       safeSet(gen, { kind: 'setup', mode: 'live', events })
     } catch (error) {
+      if (unavailable(error)) return void safeSet(gen, { kind: 'unreachable', status: 503 })
       safeSet(gen, { kind: 'failed', message: error instanceof Error ? error.message : 'Could not load the events.', events: [] })
     }
   }, [safeSet])
@@ -139,6 +145,7 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
           safeSet(gen, { kind: 'busy', retryAt: Date.now() + seconds * 1000, events })
           return
         }
+        if (unavailable(error)) return void safeSet(gen, { kind: 'unreachable', status: 503 })
         safeSet(gen, {
           kind: 'failed',
           message: error instanceof Error ? error.message : 'The replay could not start.',

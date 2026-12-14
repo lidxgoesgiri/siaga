@@ -107,4 +107,21 @@ describe('live source', () => {
     await expect(source.searchSummary?.('flood', 'cursor-2')).resolves.toBe(page)
     expect(search).toHaveBeenCalledWith(run.id, 'flood', 'cursor-2')
   })
+
+  it('stops the run when the page goes away, not when it goes into the back/forward cache', () => {
+    const listener = connect()
+    latest().open()
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+    expect(api.stopOnLeave).not.toHaveBeenCalled()
+
+    // Back from the cache with its stream closed by the browser: a new stream starts over.
+    const closed = latest()
+    closed.close()
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    expect(latest()).not.toBe(closed)
+    expect(listener.onResync).toHaveBeenCalledTimes(1)
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
+    expect(api.stopOnLeave).toHaveBeenCalledWith(run.id)
+  })
 })

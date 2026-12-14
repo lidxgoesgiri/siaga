@@ -1,6 +1,6 @@
 import { AlertOctagon, ShieldCheck, ShieldOff } from 'lucide-react'
 import { motion, useAnimationControls } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { AlphaOption, GuaranteeState, GuaranteeUpdated } from '@/contract'
 import { useThrottledValue } from '@/shared/hooks/use-throttled-value'
 import { formatAlpha, formatPercent } from '@/shared/lib/labels'
@@ -144,18 +144,11 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** Announces a new alarm once with role="alert". */
+/** Announces a new alarm once with role="alert": the text appears when the alarm starts. */
 function AlarmAnnouncer({ alarm }: { alarm: boolean }) {
-  const [message, setMessage] = useState('')
-  const was = useRef(alarm)
-  useEffect(() => {
-    if (alarm && !was.current) setMessage('Guarantee alarm: the running miss rate is above the limit.')
-    if (!alarm) setMessage('')
-    was.current = alarm
-  }, [alarm])
   return (
     <div role="alert" className="sr-only">
-      {message}
+      {alarm ? 'Guarantee alarm: the running miss rate is above the limit.' : ''}
     </div>
   )
 }
