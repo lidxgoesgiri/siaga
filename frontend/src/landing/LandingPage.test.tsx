@@ -48,8 +48,15 @@ describe('LandingPage', () => {
     stubBrowser(false)
     renderLanding()
     expect(screen.getByRole('heading', { level: 1, name: 'The calls for help, found in the flood.' })).toBeDefined()
-    const link = await screen.findByRole('link', { name: 'Open live console' })
+    // The footer links the console too, so ask for the one in the hero.
+    const link = within(screen.getByRole('main')).getByRole('link', { name: 'Open live console' })
     expect(link.getAttribute('href')).toBe('/console')
+  })
+
+  it('shows the footer as a page landmark outside main from the first render', () => {
+    stubBrowser(false)
+    renderLanding()
+    expect(screen.getByRole('contentinfo').closest('main')).toBeNull()
   })
 
   it('gives screen readers the final hero numbers, read from the sample', async () => {

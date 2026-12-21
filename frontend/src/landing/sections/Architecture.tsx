@@ -1,7 +1,6 @@
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { Reveal } from '../components/Reveal'
-import { LINKS } from '../links'
 
 interface Node {
   id: string
@@ -159,23 +158,6 @@ export function Architecture() {
           </li>
         ))}
       </ol>
-      <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <li>
-          <a href={LINKS.repo} className="text-ink underline underline-offset-4 hover:text-signal">
-            Source code
-          </a>
-        </li>
-        <li>
-          <a href={LINKS.readme} className="text-ink underline underline-offset-4 hover:text-signal">
-            README
-          </a>
-        </li>
-        <li>
-          <a href={LINKS.preregistration} className="text-ink underline underline-offset-4 hover:text-signal">
-            PREREGISTRATION.md
-          </a>
-        </li>
-      </ul>
     </Section>
   )
 }

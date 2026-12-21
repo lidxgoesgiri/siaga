@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight } from 'lucide-react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { useMotion } from '../hooks/useMotion'
+import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { HERO_MAX_DPR } from '@/shared/motion/tokens'
-import { LINKS } from '../links'
+import { useMotion } from '../hooks/useMotion'
+import { CONSOLE_HREF, LINKS } from '../links'
 
 const WORD = 'siaga'
 const FONT = '600 1000px "Barlow Condensed"'
-const SIGNAL = '#FFD23F'
-const PUSH_RADIUS = 80
-const PUSH = 24
-/** Width over height of the word's ink in Barlow Condensed 600, until the font is measured. */
-const FALLBACK_RATIO = 1.96
+const PUSH_RADIUS = 36
+const PUSH = 10
 
 interface Ink {
   /** Distances from the alphabetic baseline origin to the ink edges, at the 1000px reference size. */
@@ -57,27 +56,28 @@ function measureInk(): Ink | null {
 }
 
 /**
- * The word "siaga" as halftone dots in signal yellow, exactly as wide as the footer: the ink of
- * the first and last letter touches the page gutters, and the box is as tall as the ink. The dots
- * come in from below, left to right, as the footer scrolls into view, and go back out when it
- * scrolls away. They step aside from the pointer and spring back. With reduced motion the word is
- * simply there.
+ * The word "siaga" as halftone dots in the quiet text gray, centered in a box at most 120px tall.
+ * The dots come in from below, left to right, as the footer scrolls into view, and go back out
+ * when it scrolls away. They step aside from the pointer and spring back. With reduced motion the
+ * word is simply there. Decorative: the logo above it carries the name.
  */
 function HalftoneWordmark() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { reducedMotion } = useMotion()
-  const [ratio, setRatio] = useState(FALLBACK_RATIO)
 
   useEffect(() => {
     const wrap = wrapRef.current
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!wrap || !canvas || !ctx) return
+    const color = getComputedStyle(wrap).getPropertyValue('--ink-dim').trim() || '#9AA3AF'
+    // The box in page coordinates and the screen height, read when something resizes and never
+    // while scrolling.
+    let box = { left: 0, top: 0, width: 0, height: 0 }
+    let screenHeight = 0
     let ink: Ink | null = null
     let dots: Dot[] = []
-    let width = 0
-    let height = 0
     let progress = reducedMotion ? 1 : 0
     let pointer: { x: number; y: number } | null = null
     let springing = false
@@ -85,18 +85,26 @@ function HalftoneWordmark() {
     let visible = false
     let cancelled = false
 
+    /** Reads the box again. True when its size changed, so the dots have to be sampled again. */
+    const measure = () => {
+      const { left, top, width, height } = wrap.getBoundingClientRect()
+      const changed = width !== box.width || height !== box.height
+      box = { left: left + window.scrollX, top: top + window.scrollY, width, height }
+      screenHeight = window.innerHeight
+      return changed
+    }
+
     const sample = () => {
-      if (!ink) return
-      const rect = wrap.getBoundingClientRect()
-      width = rect.width
-      height = rect.height
-      if (width < 1 || height < 1) return
+      const { width, height } = box
+      if (!ink || width < 1 || height < 1) return
       const dpr = Math.min(window.devicePixelRatio || 1, HERO_MAX_DPR)
       canvas.width = Math.max(1, Math.round(width * dpr))
       canvas.height = Math.max(1, Math.round(height * dpr))
 
-      // The word scaled so its ink spans the box exactly, drawn once off screen to sample.
-      const scale = width / (ink.left + ink.right)
+      // The word scaled so its ink fits the box, drawn once off screen to sample.
+      const inkWidth = ink.left + ink.right
+      const inkHeight = ink.ascent + ink.descent
+      const scale = Math.min(width / inkWidth, height / inkHeight)
       const off = document.createElement('canvas')
       off.width = Math.ceil(width)
       off.height = Math.ceil(height)
@@ -106,11 +114,15 @@ function HalftoneWordmark() {
       octx.textAlign = 'left'
       octx.textBaseline = 'alphabetic'
       octx.fillStyle = '#fff'
-      octx.fillText(WORD, ink.left * scale, ink.ascent * scale)
+      octx.fillText(
+        WORD,
+        (width - inkWidth * scale) / 2 + ink.left * scale,
+        (height - inkHeight * scale) / 2 + ink.ascent * scale,
+      )
       const data = octx.getImageData(0, 0, off.width, off.height).data
 
-      // A grid that tiles the box exactly, so the outer dots sit on the edges.
-      const target = Math.min(14, Math.max(6, Math.round(width / 150)))
+      // About 28 dots over the height, so a letter stem is at least two dots wide.
+      const target = Math.max(3, height / 28)
       const cols = Math.max(1, Math.round(width / target))
       const rows = Math.max(1, Math.round(height / target))
       const sx = width / cols
@@ -153,10 +165,11 @@ function HalftoneWordmark() {
     }
 
     const draw = () => {
-      const scale = canvas.width / Math.max(width, 1)
+      const scale = canvas.width / Math.max(box.width, 1)
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
-      ctx.clearRect(0, 0, width, height)
-      ctx.fillStyle = SIGNAL
+      ctx.clearRect(0, 0, box.width, box.height)
+      ctx.globalAlpha = 0.72
+      ctx.fillStyle = color
       ctx.beginPath()
       for (const d of dots) {
         // Each dot arrives over 45% of the scroll range, after its own delay, easing out.
@@ -174,9 +187,8 @@ function HalftoneWordmark() {
 
     const readProgress = () => {
       if (reducedMotion) return 1
-      const rect = wrap.getBoundingClientRect()
       // 0 when the top of the word reaches the bottom of the screen, 1 when its bottom does.
-      return Math.min(1, Math.max(0, (window.innerHeight - rect.top) / Math.max(rect.height, 1)))
+      return Math.min(1, Math.max(0, (window.scrollY + screenHeight - box.top) / Math.max(box.height, 1)))
     }
 
     const spring = () => {
@@ -223,8 +235,7 @@ function HalftoneWordmark() {
       if (visible) kick()
     }
     const onMove = (event: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect()
-      pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      pointer = { x: event.pageX - box.left, y: event.pageY - box.top }
       springing = true
       kick()
     }
@@ -233,6 +244,12 @@ function HalftoneWordmark() {
       springing = true
       kick()
     }
+    const onResize = () => {
+      const changed = measure()
+      progress = readProgress()
+      if (changed) sample()
+      else draw()
+    }
 
     void document.fonts
       .load(FONT)
@@ -240,15 +257,15 @@ function HalftoneWordmark() {
       .then(() => {
         if (cancelled) return
         ink = measureInk()
-        if (!ink) return
-        const measured = (ink.left + ink.right) / (ink.ascent + ink.descent)
-        // A new ratio resizes the box, and the observer below samples again.
-        setRatio(measured)
+        measure()
         progress = readProgress()
         sample()
       })
-    const resize = new ResizeObserver(() => sample())
+    // The page is watched too: a section that opens or loads above moves the footer.
+    const resize = new ResizeObserver(onResize)
     resize.observe(wrap)
+    resize.observe(document.body)
+    window.addEventListener('resize', onResize)
     const io = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting
@@ -268,92 +285,107 @@ function HalftoneWordmark() {
       io.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerleave', onLeave)
     }
   }, [reducedMotion])
 
   return (
-    <div ref={wrapRef} className="relative w-full" style={{ aspectRatio: ratio }}>
-      <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 block size-full" />
-      <span className="sr-only">siaga</span>
+    <div
+      ref={wrapRef}
+      data-testid="footer-wordmark"
+      aria-hidden="true"
+      className="relative mx-auto h-[clamp(56px,9vw,120px)] max-h-[120px] w-full max-w-[260px] sm:max-w-[300px]"
+    >
+      <canvas ref={canvasRef} className="absolute inset-0 block size-full" />
     </div>
   )
 }
 
-const linkClass = 'text-ink underline-offset-4 hover:underline'
+const linkClass =
+  'inline-flex min-h-7 items-center gap-1 text-sm text-ink underline-offset-4 hover:underline pointer-coarse:min-h-11'
 
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <h2 className="mb-2 text-sm font-semibold text-ink-dim">{title}</h2>
+      <ul className="flex flex-col gap-1 pointer-coarse:gap-0">{children}</ul>
+    </div>
+  )
+}
+
+/** A page of this site, or a section of this page. */
+function SiteLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <li>
+      <a className={linkClass} href={href}>
+        {children}
+      </a>
+    </li>
+  )
+}
+
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <li>
+      <a className={linkClass} href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+        <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-ink-dim" />
+      </a>
+    </li>
+  )
+}
+
+/** Outside <main>, on an opaque canvas, so the backdrop never shows through it. */
 export function Footer() {
   return (
-    <footer className="border-t border-border px-4 pt-16 pb-8 sm:px-6 sm:pt-20 lg:px-8">
-      <div className="grid gap-10 text-sm sm:grid-cols-3">
-        <nav aria-label="Project">
-          <h2 className="mb-3 font-semibold text-ink-dim">Project</h2>
-          <ul className="flex flex-col gap-2">
-            <li>
-              <a className={linkClass} href={LINKS.repo}>
-                Repository
-              </a>
-            </li>
-            <li>
-              <a className={linkClass} href={LINKS.readme}>
-                README
-              </a>
-            </li>
-            <li>
-              <a className={linkClass} href={LINKS.preregistration}>
-                Pre-registration
-              </a>
-            </li>
-            <li>
-              <a className={linkClass} href={LINKS.credits}>
-                CREDITS.md
-              </a>
-            </li>
-          </ul>
-        </nav>
-        <nav aria-label="Data">
-          <h2 className="mb-3 font-semibold text-ink-dim">Data</h2>
-          <ul className="flex flex-col gap-2">
-            <li>
-              <a className={linkClass} href={LINKS.humaid}>
-                HumAID dataset
-              </a>
-            </li>
-            <li className="text-ink-dim">
-              Labeled tweets used under{' '}
-              <a className="text-ink underline underline-offset-4" href={LINKS.humaidLicense}>
-                CC BY-NC-SA 4.0
-              </a>
-            </li>
-          </ul>
-        </nav>
-        <nav aria-label="Demo">
-          <h2 className="mb-3 font-semibold text-ink-dim">Demo</h2>
-          <ul className="flex flex-col gap-2">
-            <li>
-              <Link className={linkClass} to="/console" viewTransition>
-                Open console
-              </Link>
-            </li>
-            {LINKS.video ? (
+    <footer className="relative z-10 border-t border-border bg-canvas">
+      <div className="mx-auto max-w-6xl px-4 pt-14 pb-10 sm:px-6 lg:px-8">
+        <div className="grid gap-10 md:grid-cols-[minmax(0,1.45fr)_repeat(3,minmax(0,1fr))]">
+          <div className="flex flex-col items-start gap-4">
+            <SiagaLogo size="md" />
+            <p className="max-w-xs text-sm text-ink-dim">
+              Disaster-message triage with calibrated recall bounds, checked live.
+            </p>
+            <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-ink-dim">
+              Research demo, not an emergency service.
+            </p>
+          </div>
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:col-span-3">
+            <Group title="Product">
               <li>
-                <a className={linkClass} href={LINKS.video}>
-                  Demo video
-                </a>
+                <Link className={linkClass} to={CONSOLE_HREF} viewTransition>
+                  Open live console
+                </Link>
               </li>
-            ) : null}
-          </ul>
-        </nav>
-      </div>
+              <SiteLink href="#how-it-works">How it works</SiteLink>
+              <SiteLink href="#guarantee">Guarantee</SiteLink>
+              <SiteLink href="#evidence">Evidence</SiteLink>
+              {LINKS.video ? <ExternalLink href={LINKS.video}>Demo video</ExternalLink> : null}
+            </Group>
+            <Group title="Project">
+              <ExternalLink href={LINKS.repo}>Repository</ExternalLink>
+              <ExternalLink href={LINKS.readme}>README</ExternalLink>
+              <ExternalLink href={LINKS.preregistration}>Pre-registration</ExternalLink>
+              <ExternalLink href={LINKS.credits}>Credits</ExternalLink>
+            </Group>
+            <Group title="Data and agents">
+              <ExternalLink href={LINKS.humaid}>HumAID dataset</ExternalLink>
+              <ExternalLink href={LINKS.humaidLicense}>CC BY-NC-SA 4.0</ExternalLink>
+              <SiteLink href="/llms.txt">Agent manifest (llms.txt)</SiteLink>
+            </Group>
+          </nav>
+        </div>
 
-      <div className="mt-16 sm:mt-20">
-        <HalftoneWordmark />
-      </div>
+        <div className="mt-10 border-t border-border/70 pt-8">
+          <HalftoneWordmark />
+        </div>
 
-      <div className="mt-8 flex flex-col gap-1 border-t border-border pt-6 text-sm text-ink-dim sm:flex-row sm:justify-between">
-        <p>Built by Ida Bagus Giri Krisnabhawa.</p>
-        <p className="text-ink">Research demo, not an emergency service.</p>
+        <div className="mt-8 flex flex-col gap-2 border-t border-border pt-6 text-xs text-ink-dim sm:flex-row sm:items-center sm:justify-between">
+          <p>Built by Ida Bagus Giri Krisnabhawa · Dec 2026</p>
+          <p>Labeled tweets from HumAID under CC BY-NC-SA 4.0</p>
+        </div>
       </div>
     </footer>
   )

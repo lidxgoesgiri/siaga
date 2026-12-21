@@ -7,6 +7,7 @@ import { Hero } from './hero/Hero'
 import { useIntent } from './hooks/useIntent'
 import { useLenis } from './hooks/useLenis'
 import { CONSOLE_HREF } from './links'
+import { Footer } from './sections/Footer'
 
 // Everything below the hero is one chunk, fetched when the visitor nears it. GSAP and the charts
 // live there, so the first load carries only the hero.
@@ -25,6 +26,7 @@ export function LandingPage() {
           <Sections hero={hero} />
         </BelowTheFold>
       </main>
+      <Footer />
     </div>
   )
 }

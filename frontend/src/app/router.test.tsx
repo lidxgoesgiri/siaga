@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
@@ -39,7 +39,8 @@ describe('routes', () => {
   it('renders the landing page at /', () => {
     renderAt('/')
     expect(screen.getByRole('heading', { level: 1, name: 'The calls for help, found in the flood.' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Open live console' }).getAttribute('href')).toBe('/console')
+    const hero = within(screen.getByRole('main'))
+    expect(hero.getByRole('link', { name: 'Open live console' }).getAttribute('href')).toBe('/console')
     expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
   })
 
