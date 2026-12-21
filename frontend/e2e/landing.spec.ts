@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectNoSeriousA11yIssues } from './helpers'
 
 /** The page's `scroll-padding-top`: where a section starts, just below the 57px header. */
 const SECTION_TOP = 72
@@ -30,6 +31,21 @@ test('nothing loops or travels under reduced motion, and short fades stay', asyn
   await expect.poll(() => styles(page.locator('.landing-strip'))).toMatchObject({ animationName: 'none' })
   const press = await styles(page.getByRole('main').getByRole('link', { name: 'Open live console' }).first())
   expect(press).toMatchObject({ moves: false, transitionDuration: '0.12s' })
+})
+
+test('every section passes axe once it has been seen', async ({ page, reducedMotion }) => {
+  // With motion allowed the post strip never comes to rest, which this check waits for.
+  test.skip(reducedMotion !== 'reduce')
+  await page.goto('/#architecture')
+  await expect(page.locator('#architecture')).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  const sections = page.locator('main section')
+  expect(await sections.count()).toBeGreaterThan(6)
+  for (const section of await sections.all()) {
+    await section.evaluate((node) => node.scrollIntoView())
+    await page.waitForTimeout(100)
+  }
+  await expectNoSeriousA11yIssues(page, 'landing')
 })
 
 test.describe('on a touch screen', () => {
