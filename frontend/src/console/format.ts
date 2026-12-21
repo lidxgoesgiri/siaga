@@ -7,11 +7,13 @@ export function formatEventTime(t: number): string {
   return `T+${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
+const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', timeZone: 'UTC' })
+
 /** An RFC 3339 time as "09:00:07 UTC". */
 export function formatClock(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return `${date.toISOString().slice(11, 19)} UTC`
+  return `${clock.format(date)} UTC`
 }
 
 /** A score or gate value with three decimals. */

@@ -22,20 +22,25 @@ test('plays a mock replay end to end', async ({ page }) => {
   await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('α 5%')
   await expect(above.getByRole('listitem').first().getByText('Data origin:')).toHaveCount(1)
   await expect(above.getByText('Urgent').first()).toBeVisible()
-  await expectNoSeriousA11yIssues(page, 'queue')
 
   // The run plays to its end; the queue keeps its cards for the dispatcher.
   await showSection(page, 'Controls')
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Stopped', { exact: true })).toBeVisible()
   await showSection(page, 'Queue')
+  // Only now: a card that is still fading in has no contrast to judge.
+  await expectNoSeriousA11yIssues(page, 'queue')
 
-  // Shortcuts work while the queue has focus: a acknowledges, t opens Assign.
+  // Shortcuts work while the queue has focus: a acknowledges, u takes it back, t opens Assign.
   const firstUrgent = above.locator('article').filter({ hasText: 'Urgent' }).first()
   const firstId = await firstUrgent.getAttribute('data-card-id')
   await firstUrgent.focus()
   await page.keyboard.press('a')
   const acknowledged = page.locator(`article[data-card-id="${firstId}"]`)
+  await expect(acknowledged).toContainText('Acknowledged')
+  await page.keyboard.press('u')
+  await expect(acknowledged).toContainText('Urgent')
+  await page.keyboard.press('a')
   await expect(acknowledged).toContainText('Acknowledged')
 
   const second = above.locator('article').filter({ hasText: 'Urgent' }).first()
@@ -132,6 +137,16 @@ test('pauses, resumes and keeps actioned cards in place after an alpha change', 
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible()
+})
+
+test('lets a keyboard skip the header', async ({ page }) => {
+  await page.goto(MOCK_URL)
+  await expect(page.getByRole('heading', { name: 'Replay a disaster' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to console' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1)
 })
 
 test('announces new urgent cards in a polite live region', async ({ page }) => {

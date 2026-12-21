@@ -2,8 +2,9 @@ import { Menu, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
+import { SkipLink } from '@/shared/components/SkipLink'
+import { useDismiss } from '@/shared/hooks/use-dismiss'
 import { Button } from '@/shared/ui/button'
-import { useDismiss } from '../hooks/useDismiss'
 
 const SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
@@ -61,12 +62,7 @@ export function Nav({
     // Fixed, not sticky: Chrome scrolls the page up by the scroll padding each time a control inside
     // a sticky header gets the focus. The page leaves 57px free for it.
     <header ref={headerRef} className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-canvas">
-      <a
-        href="#main"
-        className="sr-only rounded-md bg-signal px-3 py-2 font-semibold text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
-      >
-        Skip to content
-      </a>
+      <SkipLink href="#main">Skip to content</SkipLink>
       <nav
         aria-label="Main"
         className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8"

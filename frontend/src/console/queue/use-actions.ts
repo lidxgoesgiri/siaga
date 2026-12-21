@@ -1,0 +1,87 @@
+/*
+  Dispatcher actions with a way back. The API cannot take an action back, so "Undo" works before
+  the request leaves: an action shows on its card at once, waits UNDO_MS and is then sent.
+  Leaving the run or the page sends what still waits.
+*/
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ActionApplied, ActionRequest, Card } from '@/contract'
+import { appliedAction, type RunSource } from '../data/source'
+import type { ConsoleState } from '../data/store'
+
+export const UNDO_MS = 5_000
+
+export interface QueueActions {
+  act: (card: Card, request: ActionRequest) => void
+  undo: (id: string) => void
+  /** Cards whose last action can still be undone. */
+  waiting: ReadonlySet<string>
+  /** Why a card's action was not saved, by card id. */
+  errors: Readonly<Record<string, string>>
+}
+
+const without = <T,>(record: Record<string, T>, id: string): Record<string, T> => {
+  const { [id]: _dropped, ...rest } = record
+  return rest
+}
+
+/** The run with this dispatcher's actions on its cards, and what the queue needs to act. */
+export function useActions(run: ConsoleState, source: RunSource): { state: ConsoleState; actions: QueueActions } {
+  const [given, setGiven] = useState<Record<string, { action: ActionApplied; waiting: boolean }>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const unsent = useRef(new Map<string, { send: () => void; timer: ReturnType<typeof setTimeout> }>())
+
+  const act = useCallback(
+    (card: Card, request: ActionRequest) => {
+      if (source.actionsDisabledReason) return
+      const { id } = card
+      // A second action settles the first one.
+      unsent.current.get(id)?.send()
+      const action = appliedAction(id, request)
+      const send = () => {
+        clearTimeout(timer)
+        unsent.current.delete(id)
+        setGiven((all) => ({ ...all, [id]: { action, waiting: false } }))
+        source.applyAction(id, request).catch((error: unknown) => {
+          setGiven((all) => (all[id]?.action === action ? without(all, id) : all))
+          setErrors((all) => ({ ...all, [id]: `Not saved: ${error instanceof Error ? error.message : 'request failed'}` }))
+        })
+      }
+      const timer = setTimeout(send, UNDO_MS)
+      unsent.current.set(id, { send, timer })
+      setErrors((all) => without(all, id))
+      setGiven((all) => ({ ...all, [id]: { action, waiting: true } }))
+    },
+    [source],
+  )
+
+  const undo = useCallback((id: string) => {
+    clearTimeout(unsent.current.get(id)?.timer)
+    unsent.current.delete(id)
+    setGiven((all) => without(all, id))
+  }, [])
+
+  useEffect(() => {
+    const waiting = unsent.current
+    const sendAll = () => {
+      for (const { send } of waiting.values()) send()
+    }
+    window.addEventListener('pagehide', sendAll)
+    return () => {
+      window.removeEventListener('pagehide', sendAll)
+      sendAll()
+    }
+  }, [])
+
+  const state = useMemo(() => {
+    if (Object.keys(given).length === 0) return run
+    const show = (card: Card): Card => {
+      const own = given[card.id]?.action
+      // Once the stream brings the same action, its copy counts: it has the server's time.
+      return own && own.action !== card.action?.action ? { ...card, action: own } : card
+    }
+    return { ...run, cards: run.cards.map(show), audit: run.audit.map(show) }
+  }, [run, given])
+
+  const waiting = useMemo(() => new Set(Object.keys(given).filter((id) => given[id]?.waiting)), [given])
+  return { state, actions: { act, undo, waiting, errors } }
+}

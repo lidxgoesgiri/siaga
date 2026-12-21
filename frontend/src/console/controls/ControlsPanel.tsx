@@ -13,6 +13,7 @@ import { DURATION_MS } from '@/shared/motion/tokens'
 import { formatScore } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import type { ConsoleState } from '../data/store'
+import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
 
 export interface ControlsPanelProps {
@@ -24,7 +25,7 @@ export interface ControlsPanelProps {
 /** Right column: guarantees, the α dial, replay controls, metrics, the LLM switch and "Try a message". */
 export function ControlsPanel({ state, source, onNewRun }: ControlsPanelProps) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-4">
+    <div className="divide-y divide-border px-4 *:py-4">
       <ReplayControls state={state} source={source} onNewRun={onNewRun} />
       <DialControl state={state} source={source} />
       <GuardrailControl state={state} source={source} />
@@ -57,18 +58,30 @@ function ReplayControls({ state, source, onNewRun }: ControlsPanelProps) {
   const progress = state.run?.progress ?? 0
   const speeds: number[] = SPEEDS.includes(speed as (typeof SPEEDS)[number]) ? [...SPEEDS] : [...SPEEDS, speed].sort((a, b) => a - b)
   const statusText = { playing: 'Playing', paused: 'Paused', stopped: 'Stopped' }[status]
+  const leave = () => {
+    // A live run left playing would hold one of the five shared slots. Leaving does not wait for it.
+    if (source.kind === 'live') source.stop().catch(() => undefined)
+    onNewRun()
+  }
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id={`${id}-title`} className="font-display text-xl font-semibold">
           Replay
         </h2>
-        <span className="text-sm text-ink-dim">{source.info.eventName}</span>
+        {status !== 'stopped' && (
+          <Button size="sm" onClick={leave}>
+            {source.kind === 'recorded' ? 'Try the live server' : 'Switch event'}
+          </Button>
+        )}
+        <p className="w-full text-sm text-ink-dim">{source.info.eventName}</p>
       </div>
       {source.kind === 'live' && <RunIdLine runId={source.info.runId} />}
       <div className="flex items-center gap-3 text-xs text-ink-dim">
-        <span aria-live="polite">{statusText}</span>
+        <span id={`${id}-status`} aria-live="polite">
+          {statusText}
+        </span>
         <div
           role="progressbar"
           aria-label="Replay progress"
@@ -101,25 +114,32 @@ function ReplayControls({ state, source, onNewRun }: ControlsPanelProps) {
             Pause
           </Button>
         )}
-        <Button inert={status === 'stopped'} onClick={() => void run(source.stop)}>
+        <Button
+          softDisabled={status === 'stopped'}
+          aria-describedby={status === 'stopped' ? `${id}-status` : undefined}
+          onClick={() => void run(source.stop)}
+        >
           <Square aria-hidden="true" />
           Stop
         </Button>
-        <label className="ml-auto flex flex-col gap-1 text-xs text-ink-dim">
-          Speed
-          <select
-            value={speed}
-            disabled={status === 'stopped'}
-            onChange={(event) => void run(() => source.setSpeed(Number(event.target.value)))}
-            className="h-9 rounded-md border border-input bg-canvas px-2 font-mono text-sm text-ink tabular-nums disabled:border-border disabled:text-ink-dim pointer-coarse:min-h-11"
-          >
-            {speeds.map((value) => (
-              <option key={value} value={value}>
-                {value}×
-              </option>
-            ))}
-          </select>
-        </label>
+        {status !== 'stopped' && (
+          <label className="ml-auto flex flex-col gap-1 text-xs text-ink-dim">
+            Speed
+            <select
+              name="replay-speed"
+              autoComplete="off"
+              value={speed}
+              onChange={(event) => void run(() => source.setSpeed(Number(event.target.value)))}
+              className="h-9 rounded-md border border-input bg-canvas px-2 font-mono text-base text-ink tabular-nums sm:text-sm pointer-coarse:min-h-11"
+            >
+              {speeds.map((value) => (
+                <option key={value} value={value}>
+                  {value}×
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>
@@ -129,7 +149,7 @@ function ReplayControls({ state, source, onNewRun }: ControlsPanelProps) {
 function DialControl({ state, source }: { state: ConsoleState; source: RunSource }) {
   const { error, run } = useActionError()
   const [pendingAlpha, setPendingAlpha] = useState<Alpha | null>(null)
-  const current = state.alpha ?? source.info.alphaOptions[0]?.alpha ?? 0.05
+  const current = state.alpha ?? source.info.alphaOptions.find((o) => o.selectable)?.alpha ?? 0.05
   const value = pendingAlpha ?? current
   const disabledReason = source.kind === 'recorded' ? 'The dial is off while a recorded run plays.' : null
 
@@ -174,6 +194,11 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
 /** The run's id, for the read-only MCP tools (POST /mcp) and the REST API. */
 function RunIdLine({ runId }: { runId: string }) {
   const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 2_000)
+    return () => clearTimeout(timer)
+  }, [copied])
   return (
     <div className="flex flex-col gap-1 text-xs text-ink-dim">
       <p className="flex flex-wrap items-center gap-2">
@@ -210,32 +235,47 @@ function GuardrailControl({ state, source }: { state: ConsoleState; source: RunS
   const setGuardrail = source.setGuardrail
   const last = state.guardrail.at(-1)
   const stopped = state.run?.status === 'stopped'
+  const title = (
+    <h2 id={`${id}-title`} className="font-display text-xl font-semibold">
+      Shift guardrail
+    </h2>
+  )
+  const what =
+    'When a guarantee’s alarm fires on the dataset’s labels, Siaga lowers α to the next certified step by itself and logs the evidence. It never raises α, so it can only send more messages to people.'
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${id}-title`} className="font-display text-xl font-semibold">
-          Shift guardrail
-        </h2>
-        {setGuardrail && auto !== undefined && (
-          <Button
-            size="sm"
-            aria-pressed={auto}
-            inert={stopped}
-            aria-describedby={`${id}-note`}
-            onClick={() => void run(async () => setAuto(await setGuardrail(!auto)))}
-          >
-            {auto ? <ShieldCheck aria-hidden="true" /> : <ShieldOff aria-hidden="true" />}
-            Lower α on alarm
-          </Button>
-        )}
-      </div>
-      <p id={`${id}-note`} className="text-xs text-ink-dim">
-        {setGuardrail && auto !== undefined && (auto ? 'On. ' : 'Off. ')}
-        When a guarantee&apos;s alarm fires on the dataset&apos;s labels, Siaga lowers α to the next certified step by
-        itself and logs the evidence. It never raises α, so it can only send more messages to people.
-        {setGuardrail ? '' : ' It runs on the live server, not in a recorded run.'}
-      </p>
+      {setGuardrail && auto !== undefined ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {title}
+            <Button
+              size="sm"
+              aria-pressed={auto}
+              softDisabled={stopped}
+              aria-describedby={`${id}-note`}
+              onClick={() => void run(async () => setAuto(await setGuardrail(!auto)))}
+            >
+              {auto ? <ShieldCheck aria-hidden="true" /> : <ShieldOff aria-hidden="true" />}
+              Lower α on alarm
+            </Button>
+          </div>
+          <p id={`${id}-note`} className="text-xs text-ink-dim">
+            {stopped ? 'The run has stopped.' : auto ? 'On.' : 'Off.'} {what}
+          </p>
+        </>
+      ) : (
+        <Fold
+          summary={
+            <>
+              {title}
+              <span className="text-xs text-ink-dim">Live server only</span>
+            </>
+          }
+        >
+          <p className="mt-2 text-xs text-ink-dim">{what}</p>
+        </Fold>
+      )}
       {last && (
         <p role="status" className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-ink">
           <span className="font-semibold">
@@ -276,14 +316,8 @@ function Metrics({ state }: { state: ConsoleState }) {
   const items = [
     { label: 'Messages per second', value: rate, format: (n: number) => n.toFixed(1) },
     { label: 'Decided', value: state.decided },
-    { label: 'Read by people', value: g?.read_share ?? 0, format: (n: number) => (g?.read_share == null ? '–' : formatPercent(n)) },
     { label: 'Promoted by the LLM', value: g?.promoted ?? state.cards.filter((c) => c.promoted).length },
     { label: 'Audit samples', value: g?.audited ?? state.audit.length },
-    {
-      label: 'Combined miss rate upper bound',
-      value: g?.guarantees[0]?.fnr_ucb ?? 0,
-      format: (n: number) => (g?.guarantees[0]?.fnr_ucb == null ? '–' : formatPercent(n)),
-    },
   ]
   return (
     <section aria-labelledby="metrics-title" className="flex flex-col gap-2">
@@ -317,7 +351,7 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
   const open = llm?.breaker === 'open'
   const simulated = llm?.mode === 'simulated_down'
   const downText = `LLM down${llm?.reason ? ` (${BREAKER_REASON[llm.reason] ?? llm.reason})` : ''}`
-  const inertReason = source.kind === 'recorded' ? 'The LLM switch is off while a recorded run plays.' : null
+  const offReason = source.kind === 'recorded' ? 'The LLM switch is off while a recorded run plays.' : null
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
@@ -348,7 +382,7 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
       </div>
       <Button
         aria-pressed={simulated}
-        inert={inertReason !== null}
+        softDisabled={offReason !== null}
         aria-describedby={`${id}-note`}
         onClick={() => void run(() => source.setLlm(simulated ? 'on' : 'simulated_down'))}
         className="self-start"
@@ -356,7 +390,7 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
         Simulate LLM down
       </Button>
       <p id={`${id}-note`} className="text-xs text-ink-dim">
-        {inertReason ??
+        {offReason ??
           (open
             ? 'Extraction has stopped. The gate still filters every message and both guarantees still apply; new cards show no extracted fields.'
             : 'The LLM fills in needs, place and people for queued messages and can move a message up, never down.')}
@@ -371,66 +405,82 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
   const [text, setText] = useState('')
   // The id the API gave the message: its card's text may be masked or match another post.
   const [sentId, setSentId] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const { error, run } = useActionError()
-  const reason = source.tryMessageDisabledReason
+  const offReason = source.tryMessageDisabledReason
+  // What the button still waits for.
+  const reason = offReason ?? (text.trim() === '' ? 'Write a message first.' : null)
   const sentCard = sentId ? [...state.cards, ...state.audit, ...state.below].find((c) => c.id === sentId) : undefined
 
   return (
-    <details className="group rounded-lg border border-border bg-surface">
-      <summary className="cursor-pointer list-none rounded-lg px-4 py-3 text-sm font-semibold pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-        Try a message
-      </summary>
-      <form
-        className="flex flex-col gap-2 border-t border-border px-4 py-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const body = text.trim()
-          if (!body || reason) return
-          void run(async () => {
-            setSentId(await source.tryMessage(body))
-            setText('')
-          })
-        }}
+    <section aria-labelledby={`${id}-title`}>
+      <Fold
+        summary={
+          <h2 id={`${id}-title`} className="font-display text-xl font-semibold">
+            Try a message
+          </h2>
+        }
       >
-        <p id={`${id}-warning`} className="text-xs text-ink">
-          Sent to a free LLM provider that may log text. Do not enter personal data.
-        </p>
-        <label htmlFor={`${id}-text`} className="text-xs font-semibold text-ink-dim">
-          Message
-        </label>
-        <textarea
-          id={`${id}-text`}
-          value={text}
-          maxLength={4096}
-          rows={3}
-          aria-describedby={`${id}-warning${reason ? ` ${id}-reason` : ''}`}
-          onChange={(event) => setText(event.target.value)}
-          className="rounded-md border border-input bg-canvas px-3 py-2 text-sm text-ink"
-        />
-        <Button type="submit" inert={reason !== null || text.trim() === ''} aria-describedby={reason ? `${id}-reason` : undefined} className="self-start">
-          Send to the gate
-        </Button>
-        {reason && (
-          <p id={`${id}-reason`} className="text-xs text-ink-dim">
-            {reason}
+        <form
+          className="mt-2 flex flex-col gap-2"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (reason || submitting) return
+            setSubmitting(true)
+            await run(async () => {
+              setSentId(await source.tryMessage(text.trim()))
+              setText('')
+            })
+            setSubmitting(false)
+          }}
+        >
+          <p id={`${id}-warning`} className="text-xs text-ink">
+            Sent to a free LLM provider that may log text. Do not enter personal data.
           </p>
-        )}
-        {error && <p className="text-xs text-ink">{error}</p>}
-        {sentId && (
-          <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
-            {sentCard ? (
-              <>
-                {sentCard.passed ? 'Passed the gate' : sentCard.promoted ? 'Promoted by the LLM' : 'Below the line'} (g{' '}
-                <span className="font-mono tabular-nums">{formatScore(sentCard.g, 2)}</span>)
-                <OriginLabel origin={sentCard.origin} />
-                {sentCard.extraction?.status === 'quota' && <span>no extraction: quota</span>}
-              </>
-            ) : (
-              'Sent. Waiting for the decision on the stream.'
-            )}
-          </p>
-        )}
-      </form>
-    </details>
+          <label htmlFor={`${id}-text`} className="text-xs font-semibold text-ink-dim">
+            Message
+          </label>
+          <textarea
+            id={`${id}-text`}
+            name="try-message"
+            autoComplete="off"
+            value={text}
+            maxLength={4096}
+            rows={3}
+            aria-describedby={`${id}-warning${offReason ? ` ${id}-reason` : ''}`}
+            onChange={(event) => setText(event.target.value)}
+            className="rounded-md border border-input bg-canvas px-3 py-2 text-base sm:text-sm text-ink"
+          />
+          <Button
+            type="submit"
+            softDisabled={reason !== null || submitting}
+            aria-describedby={reason ? `${id}-reason` : undefined}
+            className="self-start"
+          >
+            {submitting ? 'Sending…' : 'Send to the gate'}
+          </Button>
+          {reason && (
+            <p id={`${id}-reason`} className="text-xs text-ink-dim">
+              {reason}
+            </p>
+          )}
+          {error && <p className="text-xs text-ink">{error}</p>}
+          {sentId && (
+            <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
+              {sentCard ? (
+                <>
+                  {sentCard.passed ? 'Passed the gate' : sentCard.promoted ? 'Promoted by the LLM' : 'Below the line'} (g{' '}
+                  <span className="font-mono tabular-nums">{formatScore(sentCard.g, 2)}</span>)
+                  <OriginLabel origin={sentCard.origin} />
+                  {sentCard.extraction?.status === 'quota' && <span>no extraction: quota</span>}
+                </>
+              ) : (
+                'Sent. Waiting for the decision on the stream.'
+              )}
+            </p>
+          )}
+        </form>
+      </Fold>
+    </section>
   )
 }

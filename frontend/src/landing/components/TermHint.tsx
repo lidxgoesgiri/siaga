@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useDismiss } from '../hooks/useDismiss'
+import { useDismiss } from '@/shared/hooks/use-dismiss'
 
 /**
  * A term inside a sentence that opens its definition. The definition opens under the term's line

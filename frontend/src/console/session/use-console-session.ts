@@ -4,6 +4,7 @@
   Retry-After), an API that stays unreachable or answers 503, and the recorded run as the fallback.
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import type { EventSummary } from '@/contract'
 import { ApiRequestError, api } from '../data/api'
 import { createLiveSource } from '../data/live-source'
@@ -52,6 +53,7 @@ const withTimeout = async <T,>(task: (signal: AbortSignal) => Promise<T>, ms: nu
 const unavailable = (error: unknown) => error instanceof ApiRequestError && error.status === 503
 
 export function useConsoleSession({ requested, rate }: SessionOptions) {
+  const [, setParams] = useSearchParams()
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' })
   const alive = useRef(true)
   const generation = useRef(0)
@@ -156,8 +158,20 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
     [phase, rate, safeSet],
   )
 
-  /** Back to choosing an event, after a run stopped. */
-  const reset = useCallback(() => begin(), [begin])
+  /**
+   * Starts over: checks the live server and offers its events. An address that asks for the
+   * recorded run would only play it again, so that part goes first.
+   */
+  const reset = useCallback(() => {
+    if (requested !== 'recorded') return begin()
+    setParams(
+      (params) => {
+        params.delete('source')
+        return params
+      },
+      { replace: true },
+    )
+  }, [requested, begin, setParams])
 
-  return { phase, start, watchRecorded, reset, retry: begin }
+  return { phase, start, watchRecorded, reset }
 }

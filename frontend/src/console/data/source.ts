@@ -3,7 +3,17 @@
   from the fixtures (development and tests only) and a recorded run (the fallback). The console
   code above this line does not know which one it talks to.
 */
-import type { ActionRequest, Alpha, AlphaOption, Incident, Receipt, SetLlm, SseEnvelope, SummaryPage } from '@/contract'
+import type {
+  ActionApplied,
+  ActionRequest,
+  Alpha,
+  AlphaOption,
+  Incident,
+  Receipt,
+  SetLlm,
+  SseEnvelope,
+  SummaryPage,
+} from '@/contract'
 
 export type SourceKind = 'live' | 'mock' | 'recorded'
 
@@ -66,4 +76,16 @@ export const FEATURED_EVENT = 'hurricane_maria_2017'
 export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
+
+/** An action as the server answers it, taken now. */
+export function appliedAction(messageId: string, request: ActionRequest): ActionApplied {
+  return {
+    id: newIdempotencyKey(),
+    message_id: messageId,
+    action: request.action,
+    role: request.action === 'assign' ? request.role : null,
+    class: request.action === 'wrong_class' ? request.class : null,
+    at: new Date().toISOString(),
+  }
 }

@@ -37,17 +37,17 @@ const buttonVariants = cva(
 )
 
 export interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
-  /** Keeps the button focusable but inert; say why in nearby text linked with aria-describedby. */
-  inert?: boolean
+  /** Turns the button off but keeps it focusable; say why in nearby text linked with aria-describedby. */
+  softDisabled?: boolean
 }
 
-export function Button({ className, variant, size, inert = false, onClick, type = 'button', ...props }: ButtonProps) {
+export function Button({ className, variant, size, softDisabled = false, onClick, type = 'button', ...props }: ButtonProps) {
   return (
     <button
       type={type}
-      aria-disabled={inert || undefined}
+      aria-disabled={softDisabled || undefined}
       className={cn(buttonVariants({ variant, size }), className)}
-      onClick={inert ? (event) => event.preventDefault() : onClick}
+      onClick={softDisabled ? (event) => event.preventDefault() : onClick}
       {...props}
     />
   )

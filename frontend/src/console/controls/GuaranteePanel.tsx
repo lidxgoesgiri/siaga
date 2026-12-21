@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/utils'
 import { COUNTER_MAX_HZ } from '@/shared/motion/tokens'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { formatScore } from '../format'
+import { Fold } from './Fold'
 
 const TITLES = {
   s0: { title: 'Urgent messages, combined', score: 's₀' },
@@ -86,8 +87,6 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
     wasAlarm.current = alarm
   }, [alarm, animate, flash])
 
-  const labels = state.label_source === 'dataset' ? 'dataset labels' : 'no dataset labels'
-
   return (
     <div
       data-alarm={alarm || undefined}
@@ -135,17 +134,36 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
         </p>
       )}
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-        <Stat label="α" value={formatAlpha(state.alpha)} />
-        <Stat label="δ" value={formatScore(state.delta, 3)} />
-        <Stat label="n calibration" value={state.n.toLocaleString('en-US')} />
-        <Stat label="k missed in calibration" value={state.k === null ? '–' : String(state.k)} />
-        <Stat label="τ" value={state.tau === null ? '–' : formatScore(state.tau, 4)} />
-        <Stat label="Upper bound (calibration)" value={formatPercent(state.ucb, 2)} />
-        <Stat label={`Running, ${labels}`} value={`${state.running_missed}/${state.running_n} missed`} />
-        <Stat label="Running miss rate" value={formatPercent(state.fnr_running)} />
-        <Stat label="Lower bound" value={formatPercent(state.fnr_lcb)} />
-        <Stat label="Upper bound" value={formatPercent(state.fnr_ucb)} />
+        <Stat label="Running miss rate vs α" value={`${formatPercent(state.fnr_running)} vs ${formatAlpha(state.alpha)}`} />
+        {/* Each running bound is held at its own δ, so the two together leave out 2δ. */}
+        <Stat
+          label={`${formatPercent(1 - state.delta * 2, 0)} CI`}
+          value={state.fnr_lcb === null ? '–' : `${formatPercent(state.fnr_lcb)}–${formatPercent(state.fnr_ucb)}`}
+        />
       </dl>
+      <p className="mt-1 text-xs text-ink-dim">
+        {state.label_source === 'dataset' ? (
+          <>
+            <span className="font-mono tabular-nums">
+              {state.running_missed.toLocaleString('en-US')} of {state.running_n.toLocaleString('en-US')}
+            </span>{' '}
+            missed, by the dataset’s labels.
+          </>
+        ) : (
+          'Not measured: these messages have no dataset labels.'
+        )}
+      </p>
+      <div className="mt-3 border-t border-border pt-3">
+        <Fold summary={<span className="text-xs font-semibold">Calibration details</span>}>
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            <Stat label="δ" value={formatScore(state.delta, 3)} />
+            <Stat label="n calibration" value={state.n.toLocaleString('en-US')} />
+            <Stat label="k missed in calibration" value={state.k === null ? '–' : String(state.k)} />
+            <Stat label="τ" value={state.tau === null ? '–' : formatScore(state.tau, 4)} />
+            <Stat label="Upper bound (calibration)" value={formatPercent(state.ucb, 2)} />
+          </dl>
+        </Fold>
+      </div>
     </div>
   )
 }

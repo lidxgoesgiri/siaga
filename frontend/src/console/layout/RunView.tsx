@@ -1,6 +1,8 @@
 import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useMediaQuery } from '@/shared/hooks/use-media-query'
+import { useThrottledValue } from '@/shared/hooks/use-throttled-value'
 import { cn } from '@/shared/lib/utils'
+import { COUNTER_MAX_HZ } from '@/shared/motion/tokens'
 import { ControlsPanel } from '../controls/ControlsPanel'
 import type { RunSource } from '../data/source'
 import { useRun } from '../data/use-run'
@@ -8,6 +10,7 @@ import { LiveAnnouncer } from '../feedback/LiveAnnouncer'
 import { ReconnectBanner } from '../feedback/ReconnectBanner'
 import { MapPanel } from '../map/MapPanel'
 import { QueuePanel } from '../queue/QueuePanel'
+import { useActions } from '../queue/use-actions'
 
 type Tab = 'queue' | 'map' | 'controls'
 const TABS: { id: Tab; label: string }[] = [
@@ -26,7 +29,8 @@ export interface RunViewProps {
  * stack over the map; below 768 px the three are tabs.
  */
 export function RunView({ source, onNewRun }: RunViewProps) {
-  const { state, connection } = useRun(source)
+  const { state: run, connection } = useRun(source)
+  const { state, actions } = useActions(run, source)
   const wide = useMediaQuery('(min-width: 768px)')
   const [tab, setTab] = useState<Tab>('queue')
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null)
@@ -46,7 +50,9 @@ export function RunView({ source, onNewRun }: RunViewProps) {
     document.getElementById(`console-tab-${next.id}`)?.focus()
   }
 
-  const urgentOpen = state.cards.filter((c) => c.action === null).length
+  // One pair of numbers for the tab and the queue header, so the two never differ.
+  const counted = useThrottledValue(state.cards, 1000 / COUNTER_MAX_HZ)
+  const counts = { unactioned: counted.filter((c) => c.action === null).length, above: counted.length }
 
   const panel = (id: Tab, className: string, children: ReactNode) => (
     <div
@@ -83,9 +89,9 @@ export function RunView({ source, onNewRun }: RunViewProps) {
               )}
             >
               {t.label}
-              {t.id === 'queue' && urgentOpen > 0 && (
+              {t.id === 'queue' && counts.unactioned > 0 && (
                 <span className="ml-1.5 font-mono text-xs text-emergency tabular-nums">
-                  {urgentOpen}
+                  {counts.unactioned.toLocaleString('en-US')}
                   <span className="sr-only"> urgent to act on</span>
                 </span>
               )}
@@ -107,7 +113,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'queue',
           'flex-1 md:row-span-2 md:border-r md:border-border lg:row-span-1',
-          <QueuePanel state={state} source={source} focusRequest={focusRequest} />,
+          <QueuePanel state={state} source={source} actions={actions} counts={counts} focusRequest={focusRequest} />,
         )}
         {panel(
           'map',

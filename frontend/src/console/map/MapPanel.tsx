@@ -22,7 +22,13 @@ export interface MapPanelProps {
 export function MapPanel({ state, onShowCard }: MapPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mapFailed, setMapFailed] = useState(false)
+  const [tiles, setTiles] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
   const onUnavailable = useCallback(() => setMapFailed(true), [])
+  const onTileError = useCallback(() => setTiles('failed'), [])
+  // The rest of the map settling does not bring a failed tile back; "Retry tiles" does.
+  const onTilesReady = useCallback(() => setTiles((now) => (now === 'loading' ? 'ready' : now)), [])
+  const tilesFailed = !mapFailed && tiles === 'failed'
   const selected = state.incidents.find((i) => i.id === selectedId) ?? null
   const sorted = [...state.incidents].sort((a, b) => b.open_urgent - a.open_urgent || b.count - a.count)
 
@@ -37,14 +43,40 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
           grey ring: all actioned
         </p>
       </header>
+      <div className={cn(tilesFailed && 'flex items-center gap-3 border-b border-border px-4 py-2')}>
+        {/* On the page before its text, so a screen reader announces the outage. */}
+        <p role="status" className="flex-1 text-xs text-ink">
+          {tilesFailed && 'Basemap tiles unavailable. Incident coordinates and list shown below.'}
+        </p>
+        {tilesFailed && (
+          <Button
+            size="sm"
+            onClick={() => {
+              setTiles('loading')
+              setAttempt(attempt + 1)
+            }}
+          >
+            Retry tiles
+          </Button>
+        )}
+      </div>
       {!mapFailed && (
         <div className="relative min-h-[260px] flex-[3]">
-          <Suspense fallback={<p className="p-4 text-xs text-ink-dim">Loading the map…</p>}>
+          {tiles === 'loading' && (
+            // Beside the zoom buttons, in the margin that the fitted view keeps free of markers.
+            <p className="pointer-events-none absolute top-3 right-14 z-10 rounded-md bg-canvas px-2 py-1 text-xs text-ink-dim">
+              Loading map tiles…
+            </p>
+          )}
+          <Suspense fallback={null}>
             <IncidentMap
               incidents={state.incidents}
               selectedId={selectedId}
               onSelect={setSelectedId}
               onUnavailable={onUnavailable}
+              attempt={attempt}
+              onTileError={onTileError}
+              onTilesReady={onTilesReady}
             />
           </Suspense>
         </div>
@@ -84,7 +116,14 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
                   >
                     {incident.count}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{incidentLabel(incident)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{incidentLabel(incident)}</span>
+                    {(mapFailed || tilesFailed) && (
+                      <span className="block font-mono text-xs text-ink-dim tabular-nums">
+                        {incident.lat.toFixed(2)}, {incident.lon.toFixed(2)}
+                      </span>
+                    )}
+                  </span>
                 </button>
               </li>
             ))}

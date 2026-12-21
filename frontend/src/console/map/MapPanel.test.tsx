@@ -1,0 +1,64 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
+import { parseRecording } from '@/contract'
+import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
+import { applyEnvelopes, initialConsoleState } from '../data/store'
+import type { IncidentMapProps } from './IncidentMap'
+import { MapPanel } from './MapPanel'
+
+// Stands in for MapLibre, which needs WebGL: the buttons report what the basemap did.
+vi.mock('./IncidentMap', () => ({
+  default: ({ attempt, onTileError, onTilesReady }: IncidentMapProps) => (
+    <div>
+      <p>attempt {attempt}</p>
+      <button onClick={onTileError}>tiles fail</button>
+      <button onClick={onTilesReady}>tiles arrive</button>
+    </div>
+  ),
+}))
+
+const state = applyEnvelopes(initialConsoleState(), parseRecording(mockRunText).events)
+const FAILED = 'Basemap tiles unavailable. Incident coordinates and list shown below.'
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+})
+
+describe('MapPanel', () => {
+  it('says that the basemap is missing, lists the coordinates and loads it again on request', async () => {
+    render(
+      <MotionPreferenceProvider>
+        <MapPanel state={state} onShowCard={() => {}} />
+      </MotionPreferenceProvider>,
+    )
+    const { lat, lon } = state.incidents[0] as (typeof state.incidents)[number]
+    const coordinates = `${lat.toFixed(2)}, ${lon.toFixed(2)}`
+    const list = screen.getByRole('list', { name: 'Incident list' })
+    expect(await screen.findByText('attempt 0')).toBeDefined()
+    expect(screen.getByText('Loading map tiles…')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Retry tiles' })).toBeNull()
+    expect(within(list).queryByText(coordinates)).toBeNull()
+
+    fireEvent.click(screen.getByText('tiles fail'))
+    expect(screen.getByText(FAILED).getAttribute('role')).toBe('status')
+    expect(screen.queryByText('Loading map tiles…')).toBeNull()
+    expect(within(list).getAllByText(coordinates).length).toBeGreaterThan(0)
+    // The rest of the map settling does not take the missing tiles off the list.
+    fireEvent.click(screen.getByText('tiles arrive'))
+    expect(screen.getByText(FAILED)).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry tiles' }))
+    expect(screen.getByText('attempt 1')).toBeDefined()
+    expect(screen.getByText('Loading map tiles…')).toBeDefined()
+    expect(screen.queryByText(FAILED)).toBeNull()
+    fireEvent.click(screen.getByText('tiles arrive'))
+    expect(screen.queryByText('Loading map tiles…')).toBeNull()
+    expect(within(list).queryByText(coordinates)).toBeNull()
+  })
+})

@@ -1,5 +1,5 @@
 import { ChevronDown, Search } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type Ref } from 'react'
 import type { SummaryPage } from '@/contract'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { OriginLabel } from '@/shared/components/OriginLabel'
@@ -18,7 +18,16 @@ const PAGE = 20
 type Remote = { query: string; page: SummaryPage | null; more: 'idle' | 'loading' | 'failed' }
 
 /** The folded low-priority summary below the τ line: counts per class and "Search the summary". */
-export function SummaryFold({ state, source }: { state: ConsoleState; source: RunSource }) {
+export function SummaryFold({
+  state,
+  source,
+  ref,
+}: {
+  state: ConsoleState
+  source: RunSource
+  /** The button that opens the summary. */
+  ref?: Ref<HTMLButtonElement>
+}) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -72,11 +81,12 @@ export function SummaryFold({ state, source }: { state: ConsoleState; source: Ru
   return (
     <div className="rounded-lg border border-border bg-surface">
       <button
+        ref={ref}
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-body`}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-left text-sm pointer-coarse:min-h-11"
+        className="flex w-full scroll-mt-14 items-center gap-2 rounded-lg px-4 py-3 text-left text-sm pointer-coarse:min-h-11"
       >
         <span className="font-semibold">Summary below the line</span>
         <span className="text-ink-dim">
@@ -109,10 +119,12 @@ export function SummaryFold({ state, source }: { state: ConsoleState; source: Ru
             <input
               id={`${id}-q`}
               type="search"
+              name="summary-search"
+              autoComplete="off"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Words in the message"
-              className="h-9 w-full rounded-md border border-input bg-canvas pr-3 pl-8 text-sm text-ink placeholder:text-ink-dim pointer-coarse:min-h-11"
+              className="h-9 w-full rounded-md border border-input bg-canvas pr-3 pl-8 text-base text-ink placeholder:text-ink-dim sm:text-sm pointer-coarse:min-h-11"
             />
           </div>
           {!server && trimmed !== '' && (
@@ -140,7 +152,7 @@ export function SummaryFold({ state, source }: { state: ConsoleState; source: Ru
               ))}
             </ul>
             {results.more && (
-              <Button size="sm" className="mt-2" inert={page !== null && remote.more === 'loading'} onClick={loadMore}>
+              <Button size="sm" className="mt-2" softDisabled={page !== null && remote.more === 'loading'} onClick={loadMore}>
                 {page !== null && remote.more === 'loading' ? 'Loading…' : 'Load more'}
               </Button>
             )}

@@ -391,16 +391,18 @@ The τ line is a solid 2px rule with square ends, always horizontal. Buttons are
 ### Buttons
 - **`button-primary`**: `{colors.signal}` fill, `{colors.on-signal}` text, 36px tall, `{rounded.md}`. One per view: "Open live console" on the landing page, the button that starts the replay in the console. Hover fades in a 12% ink overlay over `--dur-micro`; press scales to 0.98.
 - **`button-secondary`**: `{colors.surface-1}`, `{colors.ink}` text, 1px `{colors.control-border}`. Every other action: "Watch the demo video", "Acknowledge", "Assign", "Wrong class", "View as table", "Watch a recorded run".
-- **`button-secondary-disabled`**: `{colors.canvas}`, `{colors.ink-dim}` text, `{colors.hairline}` edge, `aria-disabled` with the reason in text nearby. Used for the actions of a recorded run.
+- **`button-secondary-disabled`**: `{colors.canvas}`, `{colors.ink-dim}` text, `{colors.hairline}` edge, `aria-disabled` and linked by `aria-describedby` to the reason in text nearby. Used where the button explains itself, such as "Try again" during a countdown or "Stop" after the end. The buttons on the cards of a recorded run are left out, not disabled.
 
 ### Queue Card
-**`queue-card`**: `{colors.surface-1}`, 1px `{colors.hairline}`, `{rounded.lg}`, message text in `{typography.body-sm}`. The top row holds the status, a `class-chip`, an `llm-urgency-chip` when there is one and an `origin-label`; g and the time sit at the right in mono. Opening a card shows its decision receipt, numbers in mono. Above the line, cards are ordered by g from high to low; an LLM urgency of "high" can only move a card up. `edgeColor` is a 3px left edge.
+**`queue-card`**: `{colors.surface-1}`, 1px `{colors.hairline}`, `{rounded.lg}`, message text in `{typography.body-sm}`. The first row holds the status, with the `llm-badge`, g and the time at the right in mono; the second a `class-chip`, an `llm-urgency-chip` when there is one and an `origin-label`. Opening a card shows its decision receipt, numbers in mono. Above the line, cards are ordered by g from high to low; an LLM urgency of "high" can only move a card up. `edgeColor` is a 3px left edge.
 - **New urgent** (`queue-card-urgent`): passed the gate, not yet actioned. A `{colors.emergency}` edge and "Urgent" in red with an alert icon.
 - **Actioned** (`queue-card-actioned`): after Acknowledge or Assign the card drops to `{colors.canvas}`, its edge turns `{colors.control-border}`, its text `{colors.ink-dim}`, and the status reads "Acknowledged" or "Assigned: SAR" with a check icon and the time. It keeps its place in the queue.
 - **LLM-promoted** (`queue-card-promoted`): above the line with the `llm-badge` beside its g, which stays below 1 because promotion does not change g. Red means "passed the gate", so its edge is `{colors.ink-dim}`; "Urgent", the badge and the urgency chip say why it is there.
 - **Audit sample** (`queue-card-audit`): below the line, part of the 3% audit sample: 1px `{colors.verify}` border and edge, "Audit sample" in cyan with an icon.
 
-Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Medical, Logistics), labelled "demo roles"; "Wrong class" opens the 10 HumAID classes and saves the choice as an audit label.
+Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Medical, Logistics), labelled "demo roles"; "Wrong class" opens the 10 HumAID classes and saves the choice as an audit label. "Undo" stands at the end of the row for 5 seconds after an action, and only then does the action go to the server; an action that could not be saved leaves the card, which says why. A recorded run takes no actions: its cards keep "Receipt" only, and the queue header says so once.
+
+The queue header counts the cards to act on and the cards above the line; on a phone the Queue tab repeats the first number. "Unactioned only" hides the actioned cards, except one that can still be undone and the one that has the focus.
 
 ### Chips and Badges
 - **`class-chip`**: `{colors.surface-2}`, ink `{typography.label}`, `{rounded.sm}`. One of the three urgent classes: request for help, casualties, missing people. Other classes appear only in the summary.
@@ -408,16 +410,16 @@ Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Me
 - **`llm-badge`**: "LLM" in `{typography.label}`, canvas text on an `{colors.ink}` fill. The only inverted label in the system, so a promoted card reads at a glance.
 
 ### Threshold Line
-**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, cards that passed the gate or were promoted. The label is ink, never yellow: only the rule itself carries the signal color. Below it, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
+**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, cards that passed the gate or were promoted. The label is ink, never yellow: only the rule itself carries the signal color. While its place in the list is further down, the line stays at the bottom edge of the queue on `{colors.canvas}`, and a button at its right end, e.g. "Summary (309) · Audit (52) ↓", goes to what is below it. The bar keeps 12px above and below the button, so it never crowds a card's buttons that scroll under it. Below the line, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
 
 ### α Dial
-**`alpha-option`**, **`alpha-option-selected`**, **`alpha-option-unavailable`**: one component for the landing page and the console. A `role="radiogroup"` with one radio per α in the calibration file, values in `{typography.numeral}`. Tab enters at the selected option; arrow keys move and select. Selected: `{colors.surface-2}`, ink text and a 2px signal edge along the bottom, the τ line in miniature. Unselected: `{colors.surface-1}`, ink-dim text, control border. Unavailable (not certifiable): `aria-disabled="true"`, not `disabled`, so it stays focusable in the arrow-key order. It shows a lock icon, focusing it leaves the selection unchanged, and the calibration file's `reason` appears under the dial, linked with `aria-describedby`.
+**`alpha-option`**, **`alpha-option-selected`**, **`alpha-option-unavailable`**: one component for the landing page and the console. A `role="radiogroup"` with one radio per α in the calibration file, values in `{typography.numeral}`. Tab enters at the selected option; arrow keys move and select. Selected: `{colors.surface-2}`, ink text and a 2px signal edge along the bottom, the τ line in miniature. Unselected: `{colors.surface-1}`, ink-dim text, control border. Unavailable (not certifiable): `aria-disabled="true"`, not `disabled`, so it stays focusable in the arrow-key order. It shows a lock icon, focusing it leaves the selection unchanged, and the calibration file's `reason` appears under the dial, linked with `aria-describedby`. A recorded run shows every α of the dial, locked at the one it was recorded with.
 
 ### Charts
 Charts draw on the surface they sit on, with labels at 12px or more at every width. Ink marks the series the chart is about, ink-dim the ones it is compared with, `{colors.emergency}` only P0 posts, `{colors.verify}` only audit samples, and `{colors.hairline}` the grid. A rate is printed beside its mark, and an outline in the surface color keeps the lines behind it out of the digits. τ is the one yellow line; α, the limit on missed posts, is a dashed ink line.
 
 ### Guarantee Panel
-- **`guarantee-panel`**: the combined guarantee (s₀) and the request-for-help guarantee (s₁), each with α, δ, n, k, the upper bound, the running FNR and its lower bound in mono, updated at most 4 times a second. Status in cyan with an icon, e.g. "Guarantee holds"; a guarantee inactive at the selected α says so in ink-dim with its reason. The LLM state badge below it swaps text and icon when the breaker opens; an open breaker leaves the guarantee status untouched.
+- **`guarantee-panel`**: the combined guarantee (s₀) and the request-for-help guarantee (s₁), each with its status, the running miss rate against α and its confidence interval in mono, updated at most 4 times a second. δ, n, k, τ and the upper bound of the calibration are folded under "Calibration details". Status in cyan with an icon, e.g. "Guarantee holds"; a guarantee inactive at the selected α says so in ink-dim with its reason. The LLM state badge below it swaps text and icon when the breaker opens; an open breaker leaves the guarantee status untouched.
 - **`guarantee-panel-alarm`**: when the FNR lower bound exceeds α the panel flashes once (2 × 300 ms) and stays red: 1px emergency border, 3px emergency top edge, an alarm icon, "Alarm" in red and one sentence in ink saying what crossed. It never pulses.
 
 ### Origin Label and Status Pill
@@ -427,16 +429,17 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 
 ### Banner, Markers and Timeline
 - **`reconnect-banner`**: when SSE drops, a `{colors.surface-2}` bar with a static icon and "Reconnecting" slides down from the top of the console and leaves once the stream resumes with `Last-Event-ID`. Neutral, never red.
-- **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a canvas-colored report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The popup says the same in words. MapLibre with a dark basemap, no API key and OpenStreetMap attribution.
+- **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a canvas-colored report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The incident list under the map says the same in words. MapLibre with a dark basemap, no API key and OpenStreetMap attribution.
 - **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside its real commit date and hash in mono, linking to the commit. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
 
 ### Terms, Sources and Missing Results
 - **`term-hint`**: α, τ and P0 carry a dotted underline where the text first uses them. A press opens a short definition under that line in `{colors.surface-2}`, as wide as the paragraph, so it fits a 320px screen. Escape, a press elsewhere or moving the keyboard focus away closes it.
+- **`help-popover`**: a "?" in the console header opens the queue's shortcuts and the meaning of α, τ and g, α and τ in the words of `term-hint`. It closes the same way.
 - **`source-note`**: the last line of a card with results, in ink-dim 12px: its file in mono and its commit, linked to GitHub.
 - **`not-run-note`**: a method without a result is named in a folded note, with the reason from `eval/results/baselines_status.json`. No number stands in for it.
 
 ### Inputs and Footer
-- **`text-input`**: "Search the summary", and the collapsed "Try a message" box in the right panel, headed "Sent to a free LLM provider that may log text. Do not enter personal data." Its results are labelled "live", or "no extraction: quota".
+- **`text-input`**: "Search the summary", and the message box of the folded section "Try a message" at the end of the right panel, headed "Sent to a free LLM provider that may log text. Do not enter personal data." Its results are labelled "live", or "no extraction: quota".
 - **`footer-wordmark`**: "siaga" drawn in ink-dim halftone dots, at most 120px tall, that step aside from the pointer and settle back; static under reduced motion and `aria-hidden`, because the logo above it carries the name. The footer is opaque canvas, outside `<main>`, on the same column as the sections: the logo with one sentence and "Research demo, not an emergency service", then three groups of real links in sentence case (product, project, data and agents), and a last line with the author, the date and the HumAID attribution (CC BY-NC-SA 4.0).
 
 ### Failure States
@@ -447,7 +450,9 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 | All five run slots busy (`429` with `Retry-After`) | A mono countdown from `Retry-After` and "Watch a recorded run" |
 | API still unreachable after 90 s | "Watch a recorded run" |
 | SSE dropped | `reconnect-banner`, then resume with `Last-Event-ID` |
-| Recorded run playing | Every card labelled "fallback: recorded run"; actions use `button-secondary-disabled` |
+| Recorded run playing | Every card labelled "fallback: recorded run"; no action buttons, and one line in the queue header says so. "Try the live server" and "New replay" leave it |
+| Basemap tiles missing | A line above the map with "Retry tiles", and coordinates in the incident list. When not one tile loaded, the markers stand on a labelled grid of latitudes and longitudes |
+| Action not saved | The card returns to its earlier state with "Not saved" and the reason, and the queue header counts such cards |
 
 ## Motion
 
@@ -526,11 +531,11 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 | Mobile | < 768px | Console tabs: Queue, Map, Controls. Landing pins off; display-xl clamps toward 44px |
 
 ### Touch Targets
-- Buttons and α options are 36px tall with a fine pointer and at least 44px with a coarse one; tabs are at least 44px, and card actions keep 8px between them. Fields use 16px text below 640px, so iOS does not zoom the page.
+- Buttons and α options are 36px tall with a fine pointer and at least 44px with a coarse one; tabs are at least 44px, and card actions keep 8px between them, 12px where they wrap. Fields use 16px text below 640px, so iOS does not zoom the page.
 - A tap dims links and buttons to 80% while it is held, in place of the browser's own flash.
 
 ### Collapsing Strategy
-- Console: the Queue tab keeps the threshold line, the summary fold and the audit cards together.
+- Console: the Queue tab keeps the threshold line, the summary fold and the audit cards together. While a run plays on a phone, the header is one row and its title is there for screen readers only.
 - Landing: the architecture diagram shows from 1280px, where its labels keep their size, and the same steps are a list below that; two-column sections stack; "How it works" shows its four visuals in sequence; the first screen still holds "Open live console" and the hero's τ line.
 - Images: the console preview is a real Playwright screenshot of the same build, AVIF or WebP at its own aspect ratio, never cropped; the hero canvas redraws on resize at no more than DPR 2.
 
@@ -551,7 +556,8 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 
 - **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a canvas gap around the yellow button.
 - **Color**: never the only signal. Markers add shape, a count and words; card states add status text and icons.
-- **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, only while the queue has focus (WCAG 2.1.4).
+- **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, `u` undoes an action within its 5 seconds, only while the queue has focus (WCAG 2.1.4).
+- **Skip links**: the first Tab shows "Skip to content" on the landing page and "Skip to console" in the console.
 - **α dial**: a radiogroup driven by arrow keys; unavailable options stay focusable and announce their reason.
 - **Announcements**: new urgent cards go to a polite live region, batched; the reconnect banner is `role="status"`; the guarantee alarm is announced once with `role="alert"`.
 - **Canvas and charts**: the hero canvas is `aria-hidden`, with a text summary carrying the same numbers; every chart has a "View as table" button.

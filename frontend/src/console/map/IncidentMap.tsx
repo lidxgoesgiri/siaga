@@ -5,8 +5,9 @@ import { useEffect, useRef } from 'react'
 import type { Incident } from '@/contract'
 import { useLatest } from '@/shared/hooks/use-latest'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { Button } from '@/shared/ui/button'
 import { incidentLabel } from './incident-label'
-import { BASEMAP_ATTRIBUTION, BASEMAP_STYLE_URL } from './basemap'
+import { BASEMAP_ATTRIBUTION, BASEMAP_STYLE_URL, gridStyle } from './basemap'
 
 // MapLibre loads its tile worker from a separate file; point it at the copy Vite emits.
 setWorkerUrl(workerUrl)
@@ -17,8 +18,13 @@ export interface IncidentMapProps {
   onSelect: (id: string) => void
   /** Called once when WebGL or the map cannot start; the incident list then stands alone. */
   onUnavailable: () => void
+  /** Counts up to load the basemap again. */
+  attempt: number
+  /** Part of the basemap, or all of it, did not load. */
+  onTileError: () => void
+  /** The basemap shows. */
+  onTilesReady: () => void
 }
-
 
 function styleMarker(element: HTMLElement, incident: Incident, selected: boolean) {
   const urgent = incident.open_urgent > 0
@@ -30,12 +36,22 @@ function styleMarker(element: HTMLElement, incident: Incident, selected: boolean
 
 /**
  * MapLibre map of the run's incidents. A marker is a red disc with the report count while the
- * incident has unactioned urgent cards, and a hollow grey ring once all are actioned.
+ * incident has unactioned urgent cards, and a hollow grey ring once all are actioned. When no
+ * part of the basemap loads, a coordinate grid takes its place.
  */
-export default function IncidentMap({ incidents, selectedId, onSelect, onUnavailable }: IncidentMapProps) {
+export default function IncidentMap({
+  incidents,
+  selectedId,
+  onSelect,
+  onUnavailable,
+  attempt,
+  onTileError,
+  onTilesReady,
+}: IncidentMapProps) {
   const { animate } = useMotionPreference()
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
+  const basemap = useRef<'loading' | 'drawn' | 'grid'>('loading')
   const markers = useRef(new Map<string, { marker: Marker; element: HTMLElement }>())
   // The view follows the incidents until the reader moves the map; "Fit to incidents" follows again.
   const following = useRef(true)
@@ -124,6 +140,22 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       instance.addControl(new AttributionControl({ compact: false }), 'bottom-right')
     }
     instance.on('sourcedata', useSourceCredit)
+    instance.on('sourcedata', (event) => {
+      if (!event.tile || basemap.current !== 'loading') return
+      basemap.current = 'drawn'
+      onTilesReady()
+    })
+    instance.on('idle', () => {
+      if (basemap.current !== 'grid') onTilesReady()
+    })
+    instance.on('error', () => {
+      // A basemap with some tiles missing is still better than the grid.
+      if (basemap.current === 'loading') {
+        basemap.current = 'grid'
+        instance.setStyle(gridStyle(), { diff: false })
+      }
+      onTileError()
+    })
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     instance.touchZoomRotate.disableRotation()
     // Only a move made by hand carries the DOM event that started it.
@@ -149,7 +181,17 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
       following.current = true
       fittedTo.current = ''
     }
-  }, [onUnavailable, fit, syncMarkers])
+  }, [onUnavailable, onTileError, onTilesReady, fit, syncMarkers])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || attempt === 0) return
+    basemap.current = 'loading'
+    // Without diff: false an unchanged style would keep its failed tiles.
+    instance.setStyle(BASEMAP_STYLE_URL, { diff: false })
+    // The button that was pressed is gone.
+    instance.getCanvas().focus()
+  }, [attempt])
 
   useEffect(() => {
     syncMarkers.current()
@@ -168,13 +210,9 @@ export default function IncidentMap({ incidents, selectedId, onSelect, onUnavail
         <div ref={container} className="h-full w-full" role="region" aria-label="Incident map" />
       </div>
       {incidents.length > 0 && (
-        <button
-          type="button"
-          onClick={fitAll}
-          className="absolute top-2 left-2 z-10 rounded-md border border-input bg-surface px-3 py-1.5 text-xs font-semibold text-ink pointer-coarse:min-h-11"
-        >
+        <Button size="sm" onClick={fitAll} className="absolute top-2 left-2 z-10">
           Fit to incidents
-        </button>
+        </Button>
       )}
     </div>
   )
