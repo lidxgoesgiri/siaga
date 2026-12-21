@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import './landing.css'
 import { Backdrop } from './backdrop/Backdrop'
 import { Nav } from './components/Nav'
@@ -13,34 +13,31 @@ import { Footer } from './sections/Footer'
 // live there, so the first load carries only the hero.
 const Sections = lazy(() => import('./sections/Sections'))
 
+const PLACEHOLDER = <div className="min-h-[100dvh]" />
+
 export function LandingPage() {
   const hero = useHeroSample()
+  // The sections load on the first sign of use, on interest in a link to one of them, or once the
+  // hero has been up for a moment, so find-in-page and screen readers reach them too.
+  const { ready, trigger } = useIntent({ idleMs: 1500 })
+  const [sectionsMounted, setSectionsMounted] = useState(false)
+  const onSectionsMount = useCallback(() => setSectionsMounted(true), [])
   useLenis()
   return (
-    <div className="landing relative isolate min-h-dvh">
+    <div className="landing relative isolate min-h-dvh pt-[57px]">
       <Backdrop />
-      <Nav consoleHref={CONSOLE_HREF} />
+      <Nav consoleHref={CONSOLE_HREF} onIntent={trigger} sectionsMounted={sectionsMounted} />
       <main id="main">
         <Hero state={hero} />
-        <BelowTheFold>
-          <Sections hero={hero} />
-        </BelowTheFold>
+        {ready ? (
+          <Suspense fallback={PLACEHOLDER}>
+            <Sections hero={hero} onMount={onSectionsMount} />
+          </Suspense>
+        ) : (
+          PLACEHOLDER
+        )}
       </main>
-      <Footer />
+      <Footer onIntent={trigger} />
     </div>
-  )
-}
-
-/**
- * Loads the sections once the visitor shows intent to go past the hero: the first scroll, key
- * press or touch, or a link to an anchor further down. A page that is only opened (a link
- * preview, a lab test) runs the hero alone.
- */
-function BelowTheFold({ children }: { children: React.ReactNode }) {
-  const near = useIntent()
-  return near ? (
-    <Suspense fallback={<div className="min-h-[100dvh]" />}>{children}</Suspense>
-  ) : (
-    <div className="min-h-[100dvh]" />
   )
 }

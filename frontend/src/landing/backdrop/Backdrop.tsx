@@ -7,10 +7,10 @@ const GlyphBackdrop = lazy(() => import('./GlyphBackdrop'))
 
 /** The glyph sea behind the whole landing page, fixed to the viewport. */
 export function Backdrop() {
-  const intent = useIntent({ pointer: true })
+  const { ready } = useIntent({ pointer: true })
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
-      {intent ? (
+      {ready ? (
         <Suspense fallback={null}>
           <GlyphBackdrop />
         </Suspense>

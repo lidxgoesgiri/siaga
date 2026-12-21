@@ -338,7 +338,7 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
 }
 
 /** Outside <main>, on an opaque canvas, so the backdrop never shows through it. */
-export function Footer() {
+export function Footer({ onIntent }: { /** As in Nav: the sections should load. */ onIntent?: () => void }) {
   return (
     <footer className="relative z-10 border-t border-border bg-canvas">
       <div className="mx-auto max-w-6xl px-4 pt-14 pb-10 sm:px-6 lg:px-8">
@@ -352,7 +352,13 @@ export function Footer() {
               Research demo, not an emergency service.
             </p>
           </div>
-          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:col-span-3">
+          <nav
+            aria-label="Footer"
+            className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:col-span-3"
+            onPointerOver={onIntent}
+            onFocus={onIntent}
+            onClick={onIntent}
+          >
             <Group title="Product">
               <li>
                 <Link className={linkClass} to={CONSOLE_HREF} viewTransition>

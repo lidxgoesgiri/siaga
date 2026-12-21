@@ -66,6 +66,8 @@
 
   html {
     color-scheme: dark;
+    /* Clears the 57px landing header for anchor links and for controls focused with the keyboard. */
+    scroll-padding-top: 4.5rem;
   }
 
   body {

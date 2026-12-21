@@ -1,9 +1,15 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import sample from '@fixtures/data/hero-sample.json'
 import { LandingPage } from './LandingPage'
+
+afterEach(async () => {
+  window.history.replaceState(null, '', '/')
+  // jsdom sends hashchange a tick after the click; let it pass before the next page is up.
+  await new Promise((resolve) => setTimeout(resolve))
+})
 
 function stubBrowser(reduced: boolean) {
   vi.stubGlobal('scrollTo', vi.fn())
@@ -58,6 +64,30 @@ describe('LandingPage', () => {
     renderLanding()
     expect(screen.getByRole('contentinfo').closest('main')).toBeNull()
   })
+
+  it('jumps to a section on the first click, before the sections are on the page', async () => {
+    stubBrowser(true)
+    const scrolled = vi.fn()
+    // jsdom does not implement scrollIntoView.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.id)
+    }
+    renderLanding()
+    expect(document.getElementById('guarantee')).toBeNull()
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Guarantee' }))
+    // The sections are their own chunk; importing it can take longer than the default one second.
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith('guarantee'), { timeout: 8000 })
+    expect(document.getElementById('guarantee')).not.toBeNull()
+  }, 10_000)
+
+  it('loads the sections for a link in the footer too', async () => {
+    stubBrowser(true)
+    renderLanding()
+    expect(document.getElementById('evidence')).toBeNull()
+    fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Evidence' }))
+    await waitFor(() => expect(document.getElementById('evidence')).not.toBeNull(), { timeout: 8000 })
+    expect(window.location.hash).toBe('#evidence')
+  }, 10_000)
 
   it('gives screen readers the final hero numbers, read from the sample', async () => {
     stubBrowser(true)

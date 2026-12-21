@@ -16,7 +16,7 @@ export function Section({
   inner?: string
 }) {
   return (
-    <section id={id} aria-labelledby={labelledBy} className={cn('relative scroll-mt-16 py-24 sm:py-32', className)}>
+    <section id={id} aria-labelledby={labelledBy} className={cn('relative py-24 sm:py-32', className)}>
       <div className={cn('relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8', inner)}>{children}</div>
     </section>
   )
