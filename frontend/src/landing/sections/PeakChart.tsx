@@ -4,7 +4,7 @@ import type { EventStats } from '@/contract'
 import { EASE } from '@/shared/motion/tokens'
 import { useMotion } from '../hooks/useMotion'
 import { CountUp } from '../components/CountUp'
-import { count } from '../data/format'
+import { count, hourLabel } from '../data/format'
 import { useElementSize } from '../hooks/useElementSize'
 
 const HEIGHT = 260
@@ -16,12 +16,6 @@ function niceMax(value: number): number {
   const steps = [1, 2, 2.5, 5, 10]
   for (const step of steps) if (step * exp >= value) return step * exp
   return 10 * exp
-}
-
-function hourLabel(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', hourCycle: 'h23', minute: '2-digit', timeZone: 'UTC' })
 }
 
 /**

@@ -35,7 +35,7 @@ test('nothing loops or travels under reduced motion, and short fades stay', asyn
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true })
 
-  test('controls are at least 44px tall, and lists do not zoom a phone', async ({ page, viewport }) => {
+  test('controls are at least 44px each way, and lists do not zoom a phone', async ({ page, viewport }) => {
     await page.goto('/#evidence')
     await expect(page.getByRole('combobox', { name: 'Event' })).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -43,18 +43,51 @@ test.describe('on a touch screen', () => {
       .locator('main :is(button, select, label:has([type="radio"]), label:has([role="switch"]))')
       .evaluateAll((nodes) =>
         nodes
-          .filter((node) => !(node.getAttribute('role') === 'switch' && node.closest('label')))
+          // The switch is pressed through its label, and terms inside a sentence follow its line height.
+          .filter((node) => !(node.getAttribute('role') === 'switch' && node.closest('label')) && !node.closest('p'))
           .map((node) => ({
             name: `${node.tagName.toLowerCase()} "${(node.textContent ?? '').trim().slice(0, 30)}"`,
             height: (node as HTMLElement).offsetHeight,
+            width: (node as HTMLElement).offsetWidth,
             field: node.tagName === 'SELECT',
             text: parseFloat(getComputedStyle(node).fontSize),
           })),
       )
     expect(controls.length).toBeGreaterThan(8)
-    expect(controls.filter((control) => control.height < 44)).toEqual([])
+    expect(controls.filter((control) => Math.min(control.height, control.width) < 44)).toEqual([])
     if ((viewport?.width ?? 0) < 640) expect(controls.filter((control) => control.field && control.text < 16)).toEqual([])
   })
+})
+
+test('a term opens its definition from the keyboard, inside the screen, and closes on Escape', async ({ page, viewport }) => {
+  await page.goto('/')
+  const width = viewport?.width ?? 0
+  for (const name of ['α', 'τ', 'P0']) {
+    const term = page.getByRole('main').getByRole('button', { name, exact: true }).first()
+    await term.focus()
+    await page.keyboard.press('Enter')
+    await expect(term).toHaveAttribute('aria-expanded', 'true')
+    const definition = term.locator('xpath=following-sibling::*[@role="status"]/*')
+    const [box, line] = await Promise.all([definition.boundingBox(), term.boundingBox()])
+    expect(box?.x).toBeGreaterThanOrEqual(0)
+    expect((box?.x ?? width) + (box?.width ?? width)).toBeLessThanOrEqual(width)
+    // Under the term, not over it.
+    expect(box?.y).toBeGreaterThan((line?.y ?? 0) + (line?.height ?? 0) / 2)
+    await page.keyboard.press('Escape')
+    await expect(definition).toHaveCount(0)
+    await expect(term).toBeFocused()
+  }
+})
+
+test('the numbers beside the pinned drawing go straight to their step', async ({ page, viewport, reducedMotion }) => {
+  test.skip((viewport?.width ?? 0) < 768 || reducedMotion === 'reduce')
+  await page.goto('/#how-it-works')
+  const numbers = page.getByRole('list', { name: 'Go to step' }).getByRole('button')
+  for (const index of [2, 0, 3]) {
+    await numbers.nth(index).click()
+    await expect(numbers.nth(index)).toHaveAttribute('aria-current', 'step')
+    await expect(page.locator(`#how-it-works li[data-step="${index}"] h3`)).toBeInViewport()
+  }
 })
 
 test('moving focus through the header leaves the page where it is', async ({ page }) => {

@@ -6,12 +6,14 @@
   Rewritten for Siaga as the landing page's only pinned section: the page itself scrolls (no
   inner scroll box), the visual on the right sticks while the steps on the left pass, and the
   active step comes from an IntersectionObserver band in the middle of the screen. No colour
-  cycling or gradients. Below 768 px and with reduced motion there is no pin: each step is
-  followed by its own visual, in order, without transitions.
+  cycling or gradients. Numbers under the visual go straight to a step. Below 768 px and with
+  reduced motion there is no pin: each step is followed by its own visual, in order, without
+  transitions.
 */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils'
 import { PIN_MIN_WIDTH_PX } from '@/shared/motion/tokens'
+import { lenisControl } from '../../../hooks/useLenis'
 
 export interface StickyStep {
   title: string
@@ -60,6 +62,12 @@ export function StickyScroll({
     return () => io.disconnect()
   }, [pin, steps.length])
 
+  const goTo = (index: number) => {
+    // A smooth scroll under way would carry on and leave the step.
+    lenisControl.current?.reset()
+    stepRefs.current[index]?.scrollIntoView({ block: 'center' })
+  }
+
   if (!pin) {
     return (
       <ol className="flex flex-col gap-14">
@@ -93,20 +101,34 @@ export function StickyScroll({
         <div className="sticky top-[max(4.5rem,calc(50vh-13rem))] rounded-xl border border-border bg-surface p-3">
           {/* One visual stays mounted, so its parts move between steps instead of cross-fading. */}
           {visual(active, false)}
-          <p className="mt-2 px-1 font-mono text-xs text-ink-dim tabular-nums" aria-hidden="true">
-            Step {active + 1} of {steps.length}
-          </p>
+          <ol aria-label="Go to step" className="mt-2 flex gap-1">
+            {steps.map((step, index) => (
+              <li key={step.title}>
+                <button
+                  type="button"
+                  aria-current={index === active ? 'step' : undefined}
+                  onClick={() => goTo(index)}
+                  className="size-9 rounded-md border border-transparent font-mono text-sm text-ink-dim tabular-nums transition-colors duration-(--dur-micro) hover:text-ink aria-[current=step]:border-input aria-[current=step]:bg-surface-raised aria-[current=step]:text-ink pointer-coarse:size-11"
+                >
+                  {stepNumber(index)}
+                  <span className="sr-only"> {step.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </div>
   )
 }
 
+const stepNumber = (index: number) => String(index + 1).padStart(2, '0')
+
 function StepText({ index, step, active }: { index: number; step: StickyStep; active: boolean }) {
   return (
     <div className="max-w-md">
       <p className={cn('font-mono text-sm tabular-nums', active ? 'text-ink' : 'text-ink-dim')}>
-        {String(index + 1).padStart(2, '0')}
+        {stepNumber(index)}
       </p>
       <h3
         className={cn(

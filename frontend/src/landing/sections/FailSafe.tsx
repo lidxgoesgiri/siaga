@@ -1,89 +1,36 @@
-import { AnimatePresence, m } from 'motion/react'
-import { useState } from 'react'
+import { Cpu, Lock, Unplug } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import type { LoeoResult, LoeoResults } from '@/contract'
-import { useMotion } from '../hooks/useMotion'
-import { DURATION_MS, EASE, exitDuration } from '@/shared/motion/tokens'
 import { cn } from '@/shared/lib/utils'
-import { NotRun, Pending, Section } from '../components/Section'
+import { NotRun } from '../components/NotRun'
+import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
-import { alphaLabel, percent } from '../data/format'
+import { alphaLabel, count, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadBaselines, loadLoeo } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
+import { CONSOLE_HREF } from '../links'
 
-interface Pair {
-  alpha: number
-  on: LoeoResult
-  off: LoeoResult
-}
+/** What the LLM reads out of a post, under the names the console's cards use. */
+const FIELDS = [
+  { name: 'Needs', value: 'rescue, medical, food, water, shelter and more' },
+  { name: 'Location', value: 'the place the post names' },
+  { name: 'People', value: 'how many the post mentions' },
+]
 
-function pickPair(loeo: LoeoResults): Pair | null {
-  const p0 = loeo.results.filter((r) => r.target === 'p0')
-  const alphas = loeo.alphas.includes(0.05) ? [0.05, ...loeo.alphas] : loeo.alphas
-  for (const alpha of alphas) {
-    const on = p0.find((r) => r.method === 'siaga_llm' && r.alpha === alpha)
-    const off = p0.find((r) => r.method === 'siaga' && r.alpha === alpha)
-    if (on && off) return { alpha, on, off }
-  }
-  return null
-}
-
-function StateCard({
-  llmOn,
-  result,
-  alpha,
-  source,
-}: {
-  llmOn: boolean
-  result: LoeoResult
-  alpha: number
-  source: Sourced<LoeoResults>
-}) {
-  const title = sourceTitle(source)
-  return (
-    <div className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5">
-      <p
-        className={cn(
-          'inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold',
-          llmOn ? 'border-input text-ink' : 'border-ink-dim text-ink-dim',
-        )}
-      >
-        <span aria-hidden="true" className={cn('size-2 rounded-full', llmOn ? 'bg-ink' : 'border border-ink-dim')} />
-        {llmOn ? 'Extracting needs, places, people' : 'Breaker open: posts queue without extraction'}
-      </p>
-      <dl className="grid grid-cols-2 gap-4">
-        <div>
-          <dt className="text-xs text-ink-dim">P0 posts missed, all events</dt>
-          <dd className="font-mono text-3xl font-medium text-ink tabular-nums" title={title}>
-            {result.fnr === null ? 'n/a' : percent(result.fnr)}
-          </dd>
-          {result.fnr_ci_low !== null && result.fnr_ci_high !== null ? (
-            <dd className="font-mono text-xs text-ink-dim tabular-nums" title={title}>
-              95% CI {percent(result.fnr_ci_low)} to {percent(result.fnr_ci_high)}
-            </dd>
-          ) : null}
-        </div>
-        <div>
-          <dt className="text-xs text-ink-dim">Read by people</dt>
-          <dd className="font-mono text-3xl font-medium text-ink tabular-nums" title={title}>
-            {percent(result.read_share)}
-          </dd>
-          <dd className="text-xs text-ink-dim">bound α = {alphaLabel(alpha)}</dd>
-        </div>
-      </dl>
-    </div>
-  )
+/** Siaga's gate on its own, which is what runs while the LLM is down. */
+function gateAlone(loeo: LoeoResults): LoeoResult | undefined {
+  const rows = loeo.results.filter((r) => r.method === 'siaga' && r.target === 'p0')
+  return rows.find((r) => r.alpha === 0.05) ?? rows[0]
 }
 
 export function FailSafe() {
-  const state = useAsyncData(loadLoeo)
+  const loeo = useAsyncData(loadLoeo)
   const baselines = useAsyncData(loadBaselines)
-  const llmStatus = baselines.status === 'ready' ? baselines.value?.data.baselines.siaga_llm : undefined
-  const { reducedMotion } = useMotion()
-  const [llmOn, setLlmOn] = useState(true)
-  const source = state.status === 'ready' ? state.value : null
-  const pair = source ? pickPair(source.data) : null
+  const source = loeo.status === 'ready' ? loeo.value : null
+  const gate = source ? gateAlone(source.data) : undefined
 
   return (
     <Section id="fail-safe" labelledBy="fail-safe-title">
@@ -92,59 +39,140 @@ export function FailSafe() {
         title="LLM down? The guarantee still holds."
         lead="The LLM reads queued posts for needs, places and head counts. It can move a post up into the queue, never down, so the classifier gate keeps its bound when the LLM is slow, wrong or off. Only the reading load changes."
       />
-      <div className="mt-12">
-        {state.status === 'loading' ? null : source && !pair && llmStatus?.status === 'not_run' && baselines.status === 'ready' && baselines.value ? (
-          <NotRun
-            name={`The LLM on and off comparison (${llmStatus.id})`}
-            reason={llmStatus.reason}
-            file={baselines.value.file}
-          />
-        ) : !source || !pair ? (
-          <Pending file="eval/results/loeo.json" what="The LLM on and off comparison" />
-        ) : reducedMotion ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            <StateCard llmOn result={pair.on} alpha={pair.alpha} source={source} />
-            <StateCard llmOn={false} result={pair.off} alpha={pair.alpha} source={source} />
-          </div>
+      <div className="mt-12 flex flex-col gap-4">
+        {loeo.status === 'loading' ? null : source && gate ? (
+          <Walkthrough source={source} gate={gate} />
         ) : (
-          <div className="flex max-w-2xl flex-col gap-4">
-            <label className="inline-flex w-fit cursor-pointer items-center gap-3 text-sm font-semibold text-ink pointer-coarse:min-h-11">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={llmOn}
-                onClick={() => setLlmOn((v) => !v)}
-                className={cn(
-                  'relative h-6 w-11 rounded-full border border-input transition-colors duration-(--dur-micro)',
-                  llmOn ? 'bg-surface-raised' : 'bg-canvas',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'absolute top-0.5 left-0.5 size-4 rounded-full bg-ink transition-transform duration-(--dur-ui) ease-out',
-                    llmOn ? 'translate-x-5' : 'translate-x-0',
-                  )}
-                />
-              </button>
-              LLM extraction
-              <span className="font-normal text-ink-dim">{llmOn ? 'on' : 'off, breaker open'}</span>
-            </label>
-            <AnimatePresence mode="wait" initial={false}>
-              <m.div
-                key={llmOn ? 'on' : 'off'}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0, transition: { duration: DURATION_MS.ui / 1000, ease: EASE.out } }}
-                exit={{ opacity: 0, y: -6, transition: { duration: exitDuration(DURATION_MS.ui) / 1000 } }}
-                aria-live="polite"
-              >
-                <StateCard llmOn={llmOn} result={llmOn ? pair.on : pair.off} alpha={pair.alpha} source={source} />
-              </m.div>
-            </AnimatePresence>
-          </div>
+          <Pending file="eval/results/loeo.json" what="What the gate keeps without the LLM" />
         )}
-        {source ? <SourceNote source={source} className="mt-4" /> : null}
+        {baselines.status === 'ready' && baselines.value ? (
+          <NotRun
+            summary="How many posts the LLM moves up is not measured yet"
+            methods={['siaga_llm']}
+            source={baselines.value}
+          />
+        ) : null}
       </div>
     </Section>
+  )
+}
+
+function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: LoeoResult }) {
+  const [llmOn, setLlmOn] = useState(true)
+  const title = sourceTitle(source)
+  const StateIcon = llmOn ? Cpu : Unplug
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <label className="inline-flex cursor-pointer items-center gap-3 font-semibold text-ink pointer-coarse:min-h-11">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={llmOn}
+            onClick={() => setLlmOn(!llmOn)}
+            className={cn(
+              'relative h-6 w-11 rounded-full border border-input transition-colors duration-(--dur-micro)',
+              llmOn ? 'bg-surface-raised' : 'bg-canvas',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute top-0.5 left-0.5 size-4 rounded-full bg-ink transition-transform duration-(--dur-ui) ease-out',
+                llmOn ? 'translate-x-5' : 'translate-x-0',
+              )}
+            />
+          </button>
+          LLM extraction
+        </label>
+        <p role="status" className="inline-flex items-center gap-1.5 text-ink-dim">
+          <StateIcon aria-hidden="true" className="size-4" />
+          {llmOn ? 'LLM on' : 'LLM down, breaker open'}
+        </p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="What the LLM adds" className={llmOn ? undefined : 'border-dashed'}>
+          <dl className="flex flex-col gap-3 text-sm">
+            {FIELDS.map(({ name, value }) => (
+              <Field key={name} name={name} on={llmOn} value={value} off="not extracted" />
+            ))}
+            <Field name="Queue" on={llmOn} value="can move a post up, never down" off="moves nothing" />
+          </dl>
+        </Card>
+
+        <Card title="What the gate decides" icon={<Lock aria-hidden="true" className="size-4 text-ink-dim" />}>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5" title={title}>
+            <Stat label="Limit on missed urgent posts" value={alphaLabel(gate.alpha ?? 0)} note="α" />
+            <Stat label="Threshold" value="τ" note="set before the first post" />
+            <Stat
+              label="Urgent posts missed"
+              value={gate.fnr === null ? '—' : percent(gate.fnr)}
+              note={
+                gate.fnr_ci_low === null || gate.fnr_ci_high === null
+                  ? undefined
+                  : `95% interval ${percent(gate.fnr_ci_low)}–${percent(gate.fnr_ci_high)}`
+              }
+            />
+            <Stat label="Read by people" value={percent(gate.read_share)} note={`of ${count(gate.n_messages)} posts`} />
+          </dl>
+          <p className="text-sm text-ink-dim">
+            The gate never asks the LLM, so the switch changes nothing here. Measured with the LLM off, on{' '}
+            {count(gate.n_events)} events the model had not seen.
+          </p>
+          <SourceNote source={source} />
+        </Card>
+      </div>
+
+      <Link
+        to={CONSOLE_HREF}
+        viewTransition
+        className="inline-flex w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11"
+      >
+        Press “Simulate LLM down” in the live console
+      </Link>
+    </>
+  )
+}
+
+function Card({ title, icon, className, children }: { title: string; icon?: ReactNode; className?: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div
+      role="group"
+      aria-labelledby={id}
+      className={cn('flex flex-col gap-5 rounded-xl border border-border bg-surface p-5', className)}
+    >
+      <h3 id={id} className="flex items-center gap-2 font-display text-2xl leading-tight font-semibold text-ink">
+        {title}
+        {icon}
+      </h3>
+      {children}
+    </div>
+  )
+}
+
+function Field({ name, on, value, off }: { name: string; on: boolean; value: string; off: string }) {
+  return (
+    <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
+      <dt className="text-ink-dim">{name}</dt>
+      {/* A new element for each state, so its text fades in. */}
+      <dd
+        key={String(on)}
+        className={cn('transition-opacity duration-(--dur-ui) starting:opacity-0', on ? 'text-ink' : 'text-ink-dim')}
+      >
+        {on ? value : off}
+      </dd>
+    </div>
+  )
+}
+
+function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs text-ink-dim">{label}</dt>
+      <dd className="font-mono text-3xl font-medium text-ink tabular-nums">{value}</dd>
+      {note ? <dd className="text-xs text-ink-dim">{note}</dd> : null}
+    </div>
   )
 }

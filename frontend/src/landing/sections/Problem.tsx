@@ -6,7 +6,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { Reveal } from '../components/Reveal'
-import { count, percent } from '../data/format'
+import { count, hourLabel, percent } from '../data/format'
 import type { Sourced } from '../data/provenance'
 import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
@@ -126,7 +126,7 @@ function HourTable({ stats }: { stats: EventStats }) {
       caption={`Labeled and P0 tweets per hour, ${stats.event_name}`}
       head={['Hour (UTC)', 'Labeled tweets', 'P0 tweets']}
       rows={stats.per_hour.map((v, i) => [
-        new Date(stats.hour_labels[i]).toISOString().slice(0, 16).replace('T', ' '),
+        hourLabel(stats.hour_labels[i]),
         count(v),
         count(stats.per_hour_p0[i] ?? 0),
       ])}

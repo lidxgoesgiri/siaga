@@ -121,7 +121,20 @@ describe('LandingPage', () => {
     expect(toggle.className).toContain('pointer-coarse:min-h-11')
     fireEvent.click(toggle)
     expect(problem.getByRole('region', { name: /^Labeled tweets per hour/ }).tabIndex).toBe(0)
+    expect(problem.getAllByRole('cell')[0].textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{2}:00$/)
   }, 10_000)
+
+  it('explains α, τ and P0 where the hero first uses them', async () => {
+    stubBrowser(false)
+    renderLanding()
+    // Later sections explain α and τ again.
+    const hero = within(screen.getByRole('region', { name: 'The calls for help, found in the flood.' }))
+    for (const name of ['α', 'τ', 'P0']) {
+      const term = await hero.findByRole('button', { name })
+      fireEvent.click(term)
+      expect(term.getAttribute('aria-expanded')).toBe('true')
+    }
+  })
 
   it('opens the hero with posts already counted, not at zero', async () => {
     stubBrowser(false)

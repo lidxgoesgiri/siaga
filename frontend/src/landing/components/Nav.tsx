@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { Button } from '@/shared/ui/button'
+import { useDismiss } from '../hooks/useDismiss'
 
 const SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
@@ -51,35 +52,15 @@ export function Nav({
   const toggleRef = useRef<HTMLButtonElement>(null)
   const active = useActiveSection(sectionsMounted)
 
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setOpen(false)
-      toggleRef.current?.focus()
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      if (!headerRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('pointerdown', onPointerDown)
-    }
-  }, [open])
+  useDismiss(headerRef, open, (byEscape) => {
+    setOpen(false)
+    if (byEscape) toggleRef.current?.focus()
+  })
 
   return (
     // Fixed, not sticky: Chrome scrolls the page up by the scroll padding each time a control inside
     // a sticky header gets the focus. The page leaves 57px free for it.
-    <header
-      ref={headerRef}
-      className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-canvas"
-      onBlur={(event) => {
-        // Safari reports no next element when a link is pressed; closing then would swallow the press.
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-      }}
-    >
+    <header ref={headerRef} className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-canvas">
       <a
         href="#main"
         className="sr-only rounded-md bg-signal px-3 py-2 font-semibold text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2"

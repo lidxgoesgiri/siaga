@@ -414,7 +414,7 @@ Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Me
 **`alpha-option`**, **`alpha-option-selected`**, **`alpha-option-unavailable`**: one component for the landing page and the console. A `role="radiogroup"` with one radio per α in the calibration file, values in `{typography.numeral}`. Tab enters at the selected option; arrow keys move and select. Selected: `{colors.surface-2}`, ink text and a 2px signal edge along the bottom, the τ line in miniature. Unselected: `{colors.surface-1}`, ink-dim text, control border. Unavailable (not certifiable): `aria-disabled="true"`, not `disabled`, so it stays focusable in the arrow-key order. It shows a lock icon, focusing it leaves the selection unchanged, and the calibration file's `reason` appears under the dial, linked with `aria-describedby`.
 
 ### Charts
-Charts draw on the surface they sit on, with labels at 12px or more at every width. Ink marks the series the chart is about, ink-dim the ones it is compared with, `{colors.emergency}` only P0 posts, `{colors.verify}` only audit samples, and `{colors.hairline}` the grid. τ is the one yellow line; α, the limit on missed posts, is a dashed ink line.
+Charts draw on the surface they sit on, with labels at 12px or more at every width. Ink marks the series the chart is about, ink-dim the ones it is compared with, `{colors.emergency}` only P0 posts, `{colors.verify}` only audit samples, and `{colors.hairline}` the grid. A rate is printed beside its mark, and an outline in the surface color keeps the lines behind it out of the digits. τ is the one yellow line; α, the limit on missed posts, is a dashed ink line.
 
 ### Guarantee Panel
 - **`guarantee-panel`**: the combined guarantee (s₀) and the request-for-help guarantee (s₁), each with α, δ, n, k, the upper bound, the running FNR and its lower bound in mono, updated at most 4 times a second. Status in cyan with an icon, e.g. "Guarantee holds"; a guarantee inactive at the selected α says so in ink-dim with its reason. The LLM state badge below it swaps text and icon when the breaker opens; an open breaker leaves the guarantee status untouched.
@@ -429,6 +429,11 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 - **`reconnect-banner`**: when SSE drops, a `{colors.surface-2}` bar with a static icon and "Reconnecting" slides down from the top of the console and leaves once the stream resumes with `Last-Event-ID`. Neutral, never red.
 - **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a canvas-colored report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The popup says the same in words. MapLibre with a dark basemap, no API key and OpenStreetMap attribution.
 - **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside its real commit date and hash in mono, linking to the commit. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
+
+### Terms, Sources and Missing Results
+- **`term-hint`**: α, τ and P0 carry a dotted underline where the text first uses them. A press opens a short definition under that line in `{colors.surface-2}`, as wide as the paragraph, so it fits a 320px screen. Escape, a press elsewhere or moving the keyboard focus away closes it.
+- **`source-note`**: the last line of a card with results, in ink-dim 12px: its file in mono and its commit, linked to GitHub.
+- **`not-run-note`**: a method without a result is named in a folded note, with the reason from `eval/results/baselines_status.json`. No number stands in for it.
 
 ### Inputs and Footer
 - **`text-input`**: "Search the summary", and the collapsed "Try a message" box in the right panel, headed "Sent to a free LLM provider that may log text. Do not enter personal data." Its results are labelled "live", or "no extraction: quota".
@@ -467,7 +472,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 - Automatic motion on the landing page (hero stream, post strip, glyph backdrop, architecture packets) stops under `prefers-reduced-motion`, and the scripted parts also stop off-screen or when `document.hidden` is true. The hero stream and the post strip pause under the pointer, and the strip also while it has keyboard focus. There are no pause buttons, a known deviation from WCAG 2.2.2 for motion longer than 5 s. The console has no looping motion.
 - The glyph backdrop sits behind the "Problem" section only, faded out at its top and bottom edges: ink-dim glyphs at 4% with a 25% haze, and one red ring per real P0 post. Every other section and the footer sit on plain canvas.
 - Under `prefers-reduced-motion` every section shows its final state. Nothing loops, travels or scales; short fades and color changes stay, because they move nothing.
-- At most two pinned sections; today only "How it works". Below 768px pins are off and become plain reveals.
+- At most two pinned sections; today only "How it works", where the numbers 01 to 04 beside the drawing go straight to a step. Below 768px pins are off and become plain reveals.
 - Lenis runs on the landing page only, with `respectReducedMotion` on; the console scrolls natively. GSAP goes through `useGSAP` with `scope`, split by `gsap.matchMedia()` into desktop, mobile and reduced motion. `motion` and GSAP never animate the same element.
 
 ### Console Motion
@@ -495,7 +500,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 - Spend red only on P0 messages (in the console, cards that passed the gate) and the guarantee alarm; cyan only on audit samples, guarantee status and data-origin labels.
 - Pair every color with text or an icon.
 - Set headings in Barlow Condensed 600, sentence case, and every number in JetBrains Mono with tabular figures.
-- Import every number at build time from committed files (`eval/results/`, the calibration files, `loadtest/results/`, `data/stats/`); hovering a number shows its file and commit. Fixtures carry `"fixture": true` and fail a production build.
+- Import every number at build time from committed files (`eval/results/`, the calibration files, `loadtest/results/`, `data/stats/`); each card with results names its file and links its commit. Fixtures carry `"fixture": true` and fail a production build.
 - Use the allowed claim as written: "at most α of urgent posts missed, with 95% confidence, while new posts resemble the calibration data".
 - Call HumAID counts "labeled tweets", and cite a source for any real-world social media volume.
 

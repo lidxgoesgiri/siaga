@@ -28,18 +28,6 @@ export function Section({
   )
 }
 
-/** A method the evaluation did not run, with the reason recorded in the results. Never a number. */
-export function NotRun({ name, reason, file }: { name: string; reason: string | undefined; file: string }) {
-  return (
-    <div
-      className="rounded-lg border border-dashed border-input bg-surface p-5 text-sm text-ink-dim"
-      title={`Source: ${file}`}
-    >
-      <span className="font-semibold text-ink">{name}: not run.</span> {reason ?? 'No result was recorded.'}
-    </div>
-  )
-}
-
 /** Shown where a committed result file does not exist yet. Never a placeholder number. */
 export function Pending({ file, what }: { file: string; what: string }) {
   return (

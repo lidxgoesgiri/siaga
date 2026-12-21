@@ -9,10 +9,12 @@ import { Reveal } from '../components/Reveal'
 import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
+import { TermHint } from '../components/TermHint'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { alphaLabel, count, percent, score } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadCalibration } from '../data/sources'
+import { TERMS } from '../data/terms'
 import { useAsyncData } from '../data/useAsyncData'
 import { useElementSize } from '../hooks/useElementSize'
 
@@ -30,10 +32,10 @@ export function Guarantee({ modelId }: { modelId?: string }) {
           id="guarantee-title"
           title="Pick how many urgent posts you can afford to miss."
           lead={
-            <p>
-              The threshold is the largest score cut whose upper bound on missed urgent posts stays under α,
-              with 95% confidence, computed on calibration posts the model never trained on. Every post above it is
-              read by a person. The bound holds{' '}
+            <p className="relative">
+              The threshold <TermHint term="τ" definition={TERMS.tau} /> is the largest score cut whose upper bound on
+              missed urgent posts stays under <TermHint term="α" definition={TERMS.alpha} />, with 95% confidence, computed
+              on calibration posts the model never trained on. Every post above it is read by a person. The bound holds{' '}
               <strong className="font-medium text-ink">while new posts resemble the calibration data</strong>; the audit
               sample checks that live.
             </p>
