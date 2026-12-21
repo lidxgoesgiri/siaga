@@ -82,8 +82,8 @@ html.lenis body {
 
 /*
   Scroll-driven, without JavaScript: the reading progress under the nav follows the page scroll,
-  and the hero moves off as it leaves the screen. Browsers without scroll-driven animations show
-  neither; with reduced motion the hero stays put.
+  and the hero moves off as it leaves the screen, without fading, so its text keeps its contrast.
+  Browsers without scroll-driven animations show neither; with reduced motion the hero stays put.
 */
 .landing-progress {
   display: none;
@@ -100,14 +100,12 @@ html.lenis body {
 
 @keyframes landing-hero-copy {
   to {
-    opacity: 0;
     transform: translate3d(0, -14vh, 0);
   }
 }
 
 @keyframes landing-hero-figure {
   to {
-    opacity: 0.25;
     transform: translate3d(0, -6vh, 0) scale(0.94);
   }
 }

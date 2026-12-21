@@ -1,10 +1,11 @@
+import { readToken } from '@/shared/styles/read-token'
 import { GlyphBackground } from '../vendor/animate-ui/glyph'
 import { backdropControl } from './control'
 
 /**
- * Glyphs that drift behind every section, brighter where the haze passes and around the pointer.
- * The haze trails the scroll, and the Problem section adds one red ring per real P0 post. With
- * reduced motion the field is drawn once and stays still.
+ * Faint glyphs that drift behind the Problem section, brighter where the haze passes and around
+ * the pointer, so the red ring the section adds for each real P0 post stands out. With reduced
+ * motion the field is drawn once and stays still.
  */
 export default function GlyphBackdrop() {
   return (
@@ -13,12 +14,11 @@ export default function GlyphBackdrop() {
         controlRef={backdropControl}
         interactive={false}
         windowPointer
-        followScroll
         fontSize={12}
-        rest={0.1}
-        haze={0.5}
-        glowColor="#5A6473"
-        shapeColor="#FF5B3A"
+        rest={0.04}
+        haze={0.25}
+        glowColor={readToken('--ink-dim', '#9AA3AF')}
+        shapeColor={readToken('--emergency', '#FF5B3A')}
       />
     </div>
   )

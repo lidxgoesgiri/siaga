@@ -12,6 +12,7 @@ import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import type { HeroState } from '../data/useHeroSample'
 import { InfiniteMovingCards } from '../vendor/aceternity/infinite-moving-cards/infinite-moving-cards'
+import { Backdrop } from '../backdrop/Backdrop'
 import { backdropControl } from '../backdrop/control'
 import { PeakChart } from './PeakChart'
 import { decodeEntities } from '@/shared/lib/entities'
@@ -27,8 +28,17 @@ export function Problem({ hero }: { hero: HeroState }) {
   const selected = all.find((s) => s.data.event === chosen) ?? all.find((s) => s.data.event === heroEvent) ?? all[0]
 
   return (
-    <Section id="problem" labelledBy="problem-title" className="overflow-hidden">
-      {selected ? <P0Rings key={selected.data.event} stats={selected.data} /> : null}
+    <Section
+      id="problem"
+      labelledBy="problem-title"
+      className="isolate overflow-hidden"
+      backdrop={
+        <>
+          <Backdrop />
+          {selected ? <P0Rings key={selected.data.event} stats={selected.data} /> : null}
+        </>
+      }
+    >
       <div className="relative flex flex-col gap-12">
         <SectionHeading
           id="problem-title"
@@ -80,7 +90,7 @@ function ChartHeader({
         <h3 className="font-display text-2xl font-semibold">Labeled tweets per hour</h3>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-dim">
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-0.5 w-4 bg-verify" /> all labeled tweets
+            <span aria-hidden="true" className="h-0.5 w-4 bg-ink" /> all labeled tweets
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="size-2.5 bg-emergency" /> P0 tweets
@@ -124,7 +134,7 @@ function HourTable({ stats }: { stats: EventStats }) {
 }
 
 /**
- * Red rings in the page's glyph backdrop, one for each real P0 post, at the post's time in the
+ * Red rings in the section's glyph backdrop, one for each real P0 post, at the post's time in the
  * event, sped up so the whole event takes a minute. Each post has a fixed spot behind the top of
  * this section, and its ring starts only while that spot is on screen. With reduced motion there
  * are no rings.
@@ -157,9 +167,11 @@ function P0Rings({ stats }: { stats: EventStats }) {
           const fx = h - Math.floor(h)
           const h2 = Math.sin((next + 1) * 78.233) * 12345.6789
           const fy = h2 - Math.floor(h2)
-          const x = rect.left + fx * rect.width
-          const y = rect.top + fy * rect.height
-          if (y > 0 && y < window.innerHeight) handle.spawn(x, y)
+          // The area and the backdrop share the section's top left corner.
+          const x = fx * rect.width
+          const y = fy * rect.height
+          const onScreen = rect.top + y > 0 && rect.top + y < window.innerHeight
+          if (onScreen) handle.spawn(x, y)
         }
         next += 1
       }

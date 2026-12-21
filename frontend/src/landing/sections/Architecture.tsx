@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { Reveal } from '../components/Reveal'
@@ -11,18 +12,18 @@ interface Node {
   tone?: 'gate' | 'side' | 'audit'
 }
 
-const W = 142
+const W = 156
 const H = 76
 
 const NODES: Node[] = [
   { id: 'sources', title: 'Posts', detail: 'replay or API', x: 10, y: 70 },
-  { id: 'ingest', title: 'axum ingest', detail: 'dedup, idempotency', x: 174, y: 70 },
-  { id: 'queue', title: 'Postgres queue', detail: 'SKIP LOCKED', x: 338, y: 70 },
-  { id: 'gate', title: 'Gate worker', detail: 'ONNX embed, τ₀ τ₁', x: 502, y: 70, tone: 'gate' },
-  { id: 'sse', title: 'SSE stream', detail: 'decisions, bound', x: 666, y: 70 },
-  { id: 'console', title: 'Console', detail: 'queue and summary', x: 830, y: 70 },
-  { id: 'audit', title: 'Audit sample', detail: '3% under the line', x: 338, y: 240, tone: 'audit' },
-  { id: 'llm', title: 'LLM extraction', detail: 'OpenRouter, breaker', x: 666, y: 240, tone: 'side' },
+  { id: 'ingest', title: 'axum ingest', detail: 'dedup, idempotency', x: 189, y: 70 },
+  { id: 'queue', title: 'Postgres queue', detail: 'SKIP LOCKED', x: 368, y: 70 },
+  { id: 'gate', title: 'Gate worker', detail: 'ONNX embed, τ₀ τ₁', x: 546, y: 70, tone: 'gate' },
+  { id: 'sse', title: 'SSE stream', detail: 'decisions, bound', x: 725, y: 70 },
+  { id: 'console', title: 'Console', detail: 'queue and summary', x: 904, y: 70 },
+  { id: 'audit', title: 'Audit sample', detail: '3% under the line', x: 368, y: 240, tone: 'audit' },
+  { id: 'llm', title: 'LLM extraction', detail: 'OpenRouter, breaker', x: 725, y: 240, tone: 'side' },
 ]
 
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<string, Node>
@@ -76,17 +77,38 @@ const STEPS = [
   ['Console', 'shows the queue above the line and the summary below it.'],
 ] as const
 
+/** Drawn at its own size inside the page column, so its 12px labels are 12px on screen. */
 function Diagram() {
+  const arrow = useId()
   return (
-    <svg viewBox="0 0 982 330" className="h-auto w-full" aria-hidden="true">
+    <svg viewBox="0 60 1070 266" className="h-auto w-full" aria-hidden="true">
+      <defs>
+        {(['audit', 'data'] as const).map((tone) => (
+          <marker
+            key={tone}
+            id={`${arrow}-${tone}`}
+            viewBox="0 0 8 8"
+            refX={8}
+            refY={4}
+            markerWidth={8}
+            markerHeight={8}
+            markerUnits="userSpaceOnUse"
+            orient="auto"
+          >
+            <path d="M0,0 L8,4 L0,8 Z" fill={tone === 'audit' ? 'var(--verify)' : 'var(--ink-dim)'} />
+          </marker>
+        ))}
+      </defs>
       {WIRES.map((wire, i) => (
         <g key={i}>
           <path
             d={wire.d}
             fill="none"
-            stroke={wire.tone === 'audit' ? 'rgba(92,200,224,0.45)' : 'var(--input)'}
+            stroke={wire.tone === 'audit' ? 'var(--verify)' : 'var(--input)'}
+            strokeOpacity={wire.tone === 'audit' ? 0.45 : undefined}
             strokeWidth={1.5}
             strokeDasharray={wire.tone === 'side' ? '4 4' : undefined}
+            markerEnd={`url(#${arrow}-${wire.tone === 'audit' ? 'audit' : 'data'})`}
           />
           <path
             d={wire.d}
@@ -107,14 +129,14 @@ function Diagram() {
             height={H}
             rx={8}
             fill="var(--surface)"
-            stroke={node.tone === 'gate' ? 'var(--signal)' : node.tone === 'audit' ? 'var(--verify)' : 'var(--input)'}
+            stroke={node.tone === 'gate' ? 'var(--ink)' : node.tone === 'audit' ? 'var(--verify)' : 'var(--input)'}
             strokeWidth={node.tone === 'gate' ? 1.5 : 1}
             strokeDasharray={node.tone === 'side' ? '4 4' : undefined}
           />
-          <text x={12} y={30} fill="var(--ink)" fontSize={15} fontWeight={600} fontFamily="'Public Sans Variable', system-ui, sans-serif">
+          <text x={10} y={30} fill="var(--ink)" fontSize={15} fontWeight={600} fontFamily="'Public Sans Variable', system-ui, sans-serif">
             {node.title}
           </text>
-          <text x={12} y={52} fill="var(--ink-dim)" fontSize={11} fontFamily="'JetBrains Mono Variable', ui-monospace, monospace">
+          <text x={10} y={52} fill="var(--ink-dim)" fontSize={12} fontFamily="'JetBrains Mono Variable', ui-monospace, monospace">
             {node.detail}
           </text>
         </g>
@@ -140,16 +162,16 @@ export function Architecture() {
         title="One Rust binary on the live path."
         lead="Ingest, the gate, extraction and the stream run in Rust. Training and evaluation run offline in Python, and their outputs are committed files the server loads."
       />
-      <Reveal className="mt-12 hidden rounded-xl border border-border bg-canvas p-4 md:block">
+      <Reveal className="mt-12 hidden rounded-xl border border-border bg-canvas p-2 xl:block">
         <Diagram />
       </Reveal>
-      <ol className="mt-10 flex flex-col gap-0 md:sr-only">
+      <ol className="mt-10 flex flex-col gap-0 xl:sr-only">
         {STEPS.map(([title, text], i) => (
           <li key={title} className="relative border-l-2 border-input pb-6 pl-5 last:pb-0">
             <span
               aria-hidden="true"
               className={`absolute top-1 -left-[7px] size-3 rounded-full border-2 bg-canvas ${
-                i === 3 ? 'border-signal' : i === 4 ? 'border-verify' : 'border-input'
+                i === 3 ? 'border-ink' : i === 4 ? 'border-verify' : 'border-input'
               }`}
             />
             <p className="text-ink">

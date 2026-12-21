@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { HeroMessage } from '@/contract'
 import sample from '@fixtures/data/hero-sample.json'
-import { buildDots, computeLayout, countsAt, dotAt, FINAL_MS, finalCounts, gDomain, PLAY_MS, TRAVEL_MS, yOfG } from './flow'
+import {
+  buildDots,
+  computeLayout,
+  countsAt,
+  dotAt,
+  FINAL_MS,
+  finalCounts,
+  gDomain,
+  INITIAL_ELAPSED_MS,
+  PLAY_MS,
+  TRAVEL_MS,
+  yOfG,
+} from './flow'
 
 const messages = sample.messages as HeroMessage[]
 
@@ -25,6 +37,13 @@ describe('hero flow', () => {
   it('counts nothing at the start and the file totals once every post has settled', () => {
     expect(countsAt(dots, 0)).toEqual({ scanned: 0, read: 0, missed: 0 })
     expect(countsAt(dots, FINAL_MS)).toEqual(finalCounts(messages))
+  })
+
+  it('opens on a stream that is already running: posts scanned, some of them read', () => {
+    const opening = countsAt(dots, INITIAL_ELAPSED_MS)
+    expect(opening.scanned).toBeGreaterThan(0)
+    expect(opening.read).toBeGreaterThan(0)
+    expect(opening.scanned).toBeLessThan(messages.length)
   })
 
   it('counts monotonically while the event plays', () => {

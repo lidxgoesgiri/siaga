@@ -14,7 +14,7 @@ colors:
   emergency: "#FF5B3A"
   on-emergency: "#0B0D10"
   verify: "#5CC8E0"
-  hairline: "#2B2D30"
+  hairline: "#2A3039"
   control-border: "#686F77"
 
 typography:
@@ -120,6 +120,14 @@ spacing:
   section: 96px
 
 components:
+  brand-mark:
+    backgroundColor: "{colors.surface-1}"
+    borderColor: "{colors.hairline}"
+    textColor: "{colors.ink}"
+    lineColor: "{colors.signal}"
+    edgeColor: "{colors.emergency}"
+    rounded: "{rounded.md}"
+    size: 26px
   button-primary:
     backgroundColor: "{colors.signal}"
     textColor: "{colors.on-signal}"
@@ -284,7 +292,7 @@ In every visual that plots messages, the vertical axis is the gate score g = max
 
 ## Colors
 
-> Source: the Siaga UI specification (dark mode). `hairline` and `control-border` are derived here from palette mixes.
+> Source: the Siaga UI specification (dark mode). `hairline` and `control-border` are set here; `src/shared/styles/tokens.css` holds the same values as `--border` and `--input`, and a test compares the two files.
 
 ### Signal Colors
 - **Signal yellow** (`{colors.signal}` #FFD23F): the τ line, the primary action and the focus ring. Nothing else. Text on it is `{colors.on-signal}`.
@@ -295,7 +303,7 @@ In every visual that plots messages, the vertical axis is the gate score g = max
 - **Canvas** (`{colors.canvas}` #0B0D10): page background on both screens.
 - **Surface 1** (`{colors.surface-1}` #12151A): cards, panels, chart frames.
 - **Surface 2** (`{colors.surface-2}` #191D24): chips, selected and hovered items, the banner, map popups.
-- **Hairline** (`{colors.hairline}` #2B2D30): ink mixed 14% into canvas. 1px card edges and dividers; decorative, never the only boundary of a control.
+- **Hairline** (`{colors.hairline}` #2A3039): 1px card edges, dividers, chart grid lines and the frame of the brand mark; decorative, never the only boundary of a control.
 - **Control border** (`{colors.control-border}` #686F77): ink-dim mixed 65% into canvas. The 1px boundary of buttons, inputs and α options, at least 3:1 against every surface.
 
 ### Text
@@ -341,7 +349,7 @@ All three are OFL-licensed and self-hosted through Fontsource; no request goes t
 - Landing: figure frames pad 24px; sections sit 96px apart.
 
 ### Grid & Container
-- **Landing** (`/`): content up to 1200px on a 12-column grid with 24px gutters; prose stays under about 68 characters a line. The first screen holds the headline, "Open live console", "Watch the demo video", the status pill and the hero data canvas with its τ line, "Read by people" column, three counters (scanned, read by people, P0 missed) and a Pause button. The landing page never stands between a visitor and the console.
+- **Landing** (`/`): content up to 1152px on a 12-column grid with 24px gutters; prose stays under about 68 characters a line. The first screen holds the headline, "Open live console", "Watch the demo video", the status pill and the hero data canvas with its τ line, "Read by people" column, and three counters (scanned, read by people, P0 missed). The hero opens 14 s into its replay, so the first frame already shows posts and counts. The landing page never stands between a visitor and the console.
 - **Console** (`/console`): three columns on desktop. Queue left (starting width 400px), map center (fills), controls right (starting width 340px) with the two guarantees, the α dial, replay controls (event, speed, play, pause, stop), the LLM state badge and the "Simulate LLM down" button. Phones get tabs.
 
 ### Whitespace Philosophy
@@ -377,6 +385,9 @@ The τ line is a solid 2px rule with square ends, always horizontal. Buttons are
 
 ## Components
 
+### Brand Mark
+**`brand-mark`**: an S cut in two by the τ line: the upper arm in ink with a red end for the urgent posts above the line, the lower arm in ink-dim for the summary below it, on a `{colors.surface-1}` tile with a `{colors.hairline}` frame. It stands left of the lowercase wordmark "siaga" in Barlow Condensed 600, and the two look the same in the landing header, the console header, the footer and the social image. The favicon is the mark alone. Where only one color is available, the bare mark is drawn in `currentColor`.
+
 ### Buttons
 - **`button-primary`**: `{colors.signal}` fill, `{colors.on-signal}` text, 36px tall, `{rounded.md}`. One per view: "Open live console" on the landing page, the button that starts the replay in the console. Hover fades in a 12% ink overlay over `--dur-micro`; press scales to 0.98.
 - **`button-secondary`**: `{colors.surface-1}`, `{colors.ink}` text, 1px `{colors.control-border}`. Every other action: "Watch the demo video", "Acknowledge", "Assign", "Wrong class", "View as table", "Watch a recorded run".
@@ -397,10 +408,13 @@ Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Me
 - **`llm-badge`**: "LLM" in `{typography.label}`, canvas text on an `{colors.ink}` fill. The only inverted label in the system, so a promoted card reads at a glance.
 
 ### Threshold Line
-**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, cards that passed the gate or were promoted. Below it, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
+**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, cards that passed the gate or were promoted. The label is ink, never yellow: only the rule itself carries the signal color. Below it, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
 
 ### α Dial
 **`alpha-option`**, **`alpha-option-selected`**, **`alpha-option-unavailable`**: one component for the landing page and the console. A `role="radiogroup"` with one radio per α in the calibration file, values in `{typography.numeral}`. Tab enters at the selected option; arrow keys move and select. Selected: `{colors.surface-2}`, ink text and a 2px signal edge along the bottom, the τ line in miniature. Unselected: `{colors.surface-1}`, ink-dim text, control border. Unavailable (not certifiable): `aria-disabled="true"`, not `disabled`, so it stays focusable in the arrow-key order. It shows a lock icon, focusing it leaves the selection unchanged, and the calibration file's `reason` appears under the dial, linked with `aria-describedby`.
+
+### Charts
+Charts draw on the surface they sit on, with labels at 12px or more at every width. Ink marks the series the chart is about, ink-dim the ones it is compared with, `{colors.emergency}` only P0 posts, `{colors.verify}` only audit samples, and `{colors.hairline}` the grid. τ is the one yellow line; α, the limit on missed posts, is a dashed ink line.
 
 ### Guarantee Panel
 - **`guarantee-panel`**: the combined guarantee (s₀) and the request-for-help guarantee (s₁), each with α, δ, n, k, the upper bound, the running FNR and its lower bound in mono, updated at most 4 times a second. Status in cyan with an icon, e.g. "Guarantee holds"; a guarantee inactive at the selected α says so in ink-dim with its reason. The LLM state badge below it swaps text and icon when the breaker opens; an open breaker leaves the guarantee status untouched.
@@ -418,7 +432,7 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 
 ### Inputs and Footer
 - **`text-input`**: "Search the summary", and the collapsed "Try a message" box in the right panel, headed "Sent to a free LLM provider that may log text. Do not enter personal data." Its results are labelled "live", or "no extraction: quota".
-- **`footer-wordmark`**: "siaga" drawn in halftone dots that step aside from the pointer and settle back; static under reduced motion, `aria-hidden` with the name in text. The columns hold real links in sentence case (repo, README, pre-registration, `CREDITS.md`, HumAID, video), the team, the HumAID attribution (CC BY-NC-SA 4.0), "Built Dec 1–7, 2026" and "Research demo, not an emergency service".
+- **`footer-wordmark`**: "siaga" drawn in ink-dim halftone dots, at most 120px tall, that step aside from the pointer and settle back; static under reduced motion and `aria-hidden`, because the logo above it carries the name. The footer is opaque canvas, outside `<main>`, on the same column as the sections: the logo with one sentence and "Research demo, not an emergency service", then three groups of real links in sentence case (product, project, data and agents), and a last line with the author, the date and the HumAID attribution (CC BY-NC-SA 4.0).
 
 ### Failure States
 
@@ -449,7 +463,8 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 ### Rules
 - Every animation shows a mechanism or real data. The landing page may be dramatic; the console moves only to mark a change of state.
 - Only `transform` and `opacity` animate. Layout changes use the layout animation (FLIP) from `motion`; color swaps are cross-fades between two layers.
-- Nothing loops forever. Automatic motion longer than 5 s (hero stream, problem-section background, message strip) has a pause control and stops on hover or focus (WCAG 2.2.2); the hero loop also stops off-screen (`IntersectionObserver`) or when `document.hidden` is true. The global "Pause motion" toggle in the landing nav (`aria-pressed`, kept in `localStorage`) stops all of it; the hero keeps its own Pause.
+- Automatic motion on the landing page (hero stream, post strip, glyph backdrop, architecture packets) stops under `prefers-reduced-motion`, and the scripted parts also stop off-screen or when `document.hidden` is true. The hero stream and the post strip pause under the pointer. There are no pause buttons, a known deviation from WCAG 2.2.2 for motion longer than 5 s. The console has no looping motion.
+- The glyph backdrop sits behind the "Problem" section only, faded out at its top and bottom edges: ink-dim glyphs at 4% with a 25% haze, and one red ring per real P0 post. Every other section and the footer sit on plain canvas.
 - Under `prefers-reduced-motion` every section shows its final state.
 - At most two pinned sections; today only "How it works". Below 768px pins are off and become plain reveals.
 - Lenis runs on the landing page only, with `respectReducedMotion` on; the console scrolls natively. GSAP goes through `useGSAP` with `scope`, split by `gsap.matchMedia()` into desktop, mobile and reduced motion. `motion` and GSAP never animate the same element.
@@ -489,7 +504,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 - Don't claim "never misses", "100%" or "saves lives", and don't show user counts that are not real.
 - Don't use red for form errors, connection trouble or decoration; don't use yellow for links, hover highlights or chart lines other than τ.
 - Don't add shadows, and don't put light text on red or cyan fills (2.65:1 and 1.67:1).
-- Don't animate layout properties or colors directly, loop anything forever, or pulse a status dot.
+- Don't animate layout properties or colors directly, loop anything in the console, or pulse a status dot.
 - Don't pill-round buttons; the pill shape belongs to the status pill.
 - Don't let the client compute the gate; it animates what `queue.snapshot` says.
 
@@ -509,7 +524,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 
 ### Collapsing Strategy
 - Console: the Queue tab keeps the threshold line, the summary fold and the audit cards together.
-- Landing: two-column sections stack; "How it works" shows its four visuals in sequence; the first screen still holds "Open live console" and the hero's τ line.
+- Landing: the architecture diagram shows from 1280px, where its labels keep their size, and the same steps are a list below that; two-column sections stack; "How it works" shows its four visuals in sequence; the first screen still holds "Open live console" and the hero's τ line.
 - Images: the console preview is a real Playwright screenshot of the same build, AVIF or WebP at its own aspect ratio, never cropped; the hero canvas redraws on resize at no more than DPR 2.
 
 ## Accessibility
@@ -533,7 +548,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - **α dial**: a radiogroup driven by arrow keys; unavailable options stay focusable and announce their reason.
 - **Announcements**: new urgent cards go to a polite live region, batched; the reconnect banner is `role="status"`; the guarantee alarm is announced once with `role="alert"`.
 - **Canvas and charts**: the hero canvas is `aria-hidden`, with a text summary carrying the same numbers; every chart has a "View as table" button.
-- **Motion**: pause controls as in Motion; Playwright runs every landing section with `prefers-reduced-motion: reduce` emulated.
+- **Motion**: follows `prefers-reduced-motion`, with no pause buttons (see Motion); Playwright runs every landing section with `prefers-reduced-motion: reduce` emulated.
 
 ## Known Gaps
 
@@ -541,7 +556,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - Open: the specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and leaves the underline undecided.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
 - Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
-- Not covered yet: marker contrast against the basemap tiles (style not chosen), chart styling beyond the τ line (histograms, CI whiskers, the peak chart), form error states, and a light mode (the palette is dark mode only).
+- Not covered yet: marker contrast against the basemap tiles (style not chosen), form error states, and a light mode (the palette is dark mode only).
 
 ## Sources
 

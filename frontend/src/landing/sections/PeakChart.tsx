@@ -6,7 +6,7 @@ import { count } from '../data/format'
 import { useElementSize } from '../hooks/useElementSize'
 
 const HEIGHT = 260
-const PAD = { top: 28, right: 16, bottom: 30, left: 40 }
+const PAD = { top: 28, right: 16, bottom: 30, left: 48 }
 
 function niceMax(value: number): number {
   if (value <= 0) return 1
@@ -62,15 +62,15 @@ export function PeakChart({ stats }: { stats: EventStats }) {
           </title>
           {[0, 0.5, 1].map((f) => (
             <g key={f}>
-              <line x1={PAD.left} x2={PAD.left + innerW} y1={y(yMax * f)} y2={y(yMax * f)} stroke="#2A3039" />
-              <text x={PAD.left - 8} y={y(yMax * f) + 4} textAnchor="end" className="fill-ink-dim font-mono text-[11px]">
+              <line x1={PAD.left} x2={PAD.left + innerW} y1={y(yMax * f)} y2={y(yMax * f)} stroke="var(--border)" />
+              <text x={PAD.left - 8} y={y(yMax * f) + 4} textAnchor="end" className="fill-ink-dim font-mono text-xs">
                 {count(yMax * f)}
               </text>
             </g>
           ))}
           {p0.map((v, i) =>
             v > 0 ? (
-              <rect key={i} x={x(i) - barW / 2} y={y(v)} width={barW} height={y(0) - y(v)} fill="#FF5B3A" opacity={0.75} />
+              <rect key={i} x={x(i) - barW / 2} y={y(v)} width={barW} height={y(0) - y(v)} fill="var(--emergency)" opacity={0.75} />
             ) : null,
           )}
           {draw ? (
@@ -78,7 +78,7 @@ export function PeakChart({ stats }: { stats: EventStats }) {
               <m.path
                 d={toPeak}
                 fill="none"
-                stroke="#5CC8E0"
+                stroke="var(--ink)"
                 strokeWidth={2}
                 strokeLinejoin="round"
                 initial={{ pathLength: 0 }}
@@ -89,7 +89,7 @@ export function PeakChart({ stats }: { stats: EventStats }) {
               <m.path
                 d={afterPeak}
                 fill="none"
-                stroke="#5CC8E0"
+                stroke="var(--ink)"
                 strokeWidth={2}
                 strokeLinejoin="round"
                 initial={{ opacity: 0 }}
@@ -101,7 +101,7 @@ export function PeakChart({ stats }: { stats: EventStats }) {
                 cx={x(peakIndex)}
                 cy={y(peak)}
                 r={4.5}
-                fill="#5CC8E0"
+                fill="var(--ink)"
                 initial={{ opacity: 0, scale: 0 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true, margin: '0px 0px -15% 0px' }}
@@ -111,14 +111,14 @@ export function PeakChart({ stats }: { stats: EventStats }) {
             </>
           ) : (
             <>
-              <path d={toPeak + afterPeak} fill="none" stroke="#5CC8E0" strokeWidth={2} strokeLinejoin="round" />
-              <circle cx={x(peakIndex)} cy={y(peak)} r={4.5} fill="#5CC8E0" />
+              <path d={toPeak + afterPeak} fill="none" stroke="var(--ink)" strokeWidth={2} strokeLinejoin="round" />
+              <circle cx={x(peakIndex)} cy={y(peak)} r={4.5} fill="var(--ink)" />
             </>
           )}
-          <text x={PAD.left} y={HEIGHT - 8} className="fill-ink-dim text-[11px]">
+          <text x={PAD.left} y={HEIGHT - 8} className="fill-ink-dim text-xs">
             {hourLabel(stats.hour_labels[0])}
           </text>
-          <text x={PAD.left + innerW} y={HEIGHT - 8} textAnchor="end" className="fill-ink-dim text-[11px]">
+          <text x={PAD.left + innerW} y={HEIGHT - 8} textAnchor="end" className="fill-ink-dim text-xs">
             {hourLabel(stats.hour_labels[n - 1])} UTC
           </text>
         </svg>
@@ -132,7 +132,7 @@ export function PeakChart({ stats }: { stats: EventStats }) {
           }}
           aria-hidden="true"
         >
-          <span className="font-mono text-lg font-medium text-verify tabular-nums">
+          <span className="font-mono text-lg font-medium text-ink tabular-nums">
             <CountUp value={peak} format={count} duration={1.3} />
           </span>
           <span className="ml-1.5 text-ink-dim">in the peak hour</span>

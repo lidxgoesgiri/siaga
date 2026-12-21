@@ -10,7 +10,7 @@ export function SourceNote({ source, className }: { source: Sourced<Provenance>;
   if (!fixture) return null
   return (
     <p className={cn('text-xs text-ink-dim', className)} title={`${source.file} at commit ${commit}`}>
-      <span className="rounded-sm border border-ink-dim px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+      <span className="rounded-sm border border-ink-dim px-1.5 py-0.5 font-semibold text-ink">
         Fixture data, development only
       </span>
     </p>

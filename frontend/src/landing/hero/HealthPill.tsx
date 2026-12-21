@@ -79,7 +79,7 @@ export function HealthPill() {
               ? 'size-2 rounded-full bg-verify'
               : down
                 ? 'size-2 rounded-full border border-ink-dim'
-                : 'size-2 rounded-full bg-ink-dim'
+                : 'size-2 rounded-full border border-verify'
           }
         />
         <span className={status === 'online' ? 'text-verify' : undefined}>{TEXT[status]}</span>

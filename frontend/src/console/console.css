@@ -55,7 +55,7 @@
 
 /* Dark attribution and controls, so they sit on the basemap without a white slab. */
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: rgb(11 13 16 / 0.88);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
   color: var(--ink-dim);
 }
 

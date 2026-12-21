@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { HERO_MAX_DPR } from '@/shared/motion/tokens'
+import { readToken } from '@/shared/styles/read-token'
 import { useMotion } from '../hooks/useMotion'
 import { CONSOLE_HREF, LINKS } from '../links'
 
@@ -71,7 +72,7 @@ function HalftoneWordmark() {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!wrap || !canvas || !ctx) return
-    const color = getComputedStyle(wrap).getPropertyValue('--ink-dim').trim() || '#9AA3AF'
+    const color = readToken('--ink-dim', '#9AA3AF')
     // The box in page coordinates and the screen height, read when something resizes and never
     // while scrolling.
     let box = { left: 0, top: 0, width: 0, height: 0 }

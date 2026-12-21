@@ -70,9 +70,9 @@ export function HowItWorks({ hero }: { hero: HeroState }) {
 }
 
 const W = 520
-const H = 360
-const TOP = 30
-const BOTTOM = H - 30
+const H = 320
+const TOP = 10
+const BOTTOM = H - 10
 
 interface VisualDot {
   m: HeroMessage
@@ -131,64 +131,56 @@ function StepVisual({ step, messages, still }: { step: number; messages: readonl
     })
   }, [dots, gated, lineY, step])
 
+  // The labels are HTML around the drawing, so they keep their size where the drawing shrinks.
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={STEPS[step].title}>
-      {gated ? (
-        <g className="text-[11px]">
-          <text x={W - 12} y={18} textAnchor="end" className="fill-ink">
-            Dispatcher queue
-          </text>
-          <text x={W - 12} y={H - 8} textAnchor="end" className="fill-ink-dim">
-            Summary
-          </text>
-        </g>
-      ) : null}
-      <text x={12} y={18} className="fill-ink-dim text-[11px]">
-        gate score, log scale
-      </text>
-      {dots.map((d, i) => {
-        const { x: tx, y: ty, lifted } = targets[i]
-        const fill = d.m.is_p0 ? '#FF5B3A' : '#9AA3AF'
-        return (
-          <m.g key={d.m.id} initial={false} animate={{ x: tx, y: ty }} transition={transition}>
-            <circle r={d.m.is_p0 ? 4 : 3.4} fill={fill} opacity={gated && !d.m.passed && !lifted ? 0.45 : 1} />
-            {gated && d.audit ? <circle r={7.5} fill="none" stroke="#5CC8E0" strokeWidth={1.5} /> : null}
-            {lifted ? (
-              <g>
-                <circle r={7.5} fill="none" stroke="#ECEEF1" strokeWidth={1} />
-              </g>
+    <div role="img" aria-label={STEPS[step].title} className="flex flex-col gap-2 text-xs">
+      <p className="flex justify-between gap-4">
+        <span className="text-ink-dim">gate score, log scale</span>
+        {gated ? <span className="text-ink">Dispatcher queue</span> : null}
+      </p>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full">
+          {dots.map((d, i) => {
+            const { x: tx, y: ty, lifted } = targets[i]
+            const fill = d.m.is_p0 ? 'var(--emergency)' : 'var(--ink-dim)'
+            return (
+              <m.g key={d.m.id} initial={false} animate={{ x: tx, y: ty }} transition={transition}>
+                <circle r={d.m.is_p0 ? 4 : 3.4} fill={fill} opacity={gated && !d.m.passed && !lifted ? 0.45 : 1} />
+                {gated && d.audit ? <circle r={7.5} fill="none" stroke="var(--verify)" strokeWidth={1.5} /> : null}
+                {lifted ? <circle r={7.5} fill="none" stroke="var(--ink)" strokeWidth={1} /> : null}
+              </m.g>
+            )
+          })}
+        </svg>
+        {/* As tall as the drawing, so moving it by a percentage puts its top edge at g = 1. */}
+        {showLine ? (
+          <m.div
+            className="pointer-events-none absolute inset-0"
+            initial={still ? false : { y: '0%' }}
+            animate={{ y: `${(lineY / H) * 100}%` }}
+            transition={still ? { duration: 0 } : { duration: 1.1, ease: EASE.out, delay: step === 1 ? 0.15 : 0 }}
+          >
+            <div className="absolute inset-x-0 -top-px h-0.5 bg-signal" />
+            <span className="absolute -top-5 left-2 font-mono text-ink">τ</span>
+          </m.div>
+        ) : null}
+      </div>
+      {/* Keeps its line while empty: the pinned frame must not change height between steps. */}
+      <p className="flex min-h-4 flex-wrap items-center gap-x-4 gap-y-1">
+        {gated ? (
+          <>
+            <span className="inline-flex items-center gap-1.5 text-verify">
+              <span className="size-2.5 rounded-full border-[1.5px] border-verify" /> audit sample
+            </span>
+            {step >= 3 ? (
+              <span className="inline-flex items-center gap-1.5 text-ink">
+                <span className="size-2.5 rounded-full border border-ink" /> lifted by LLM, never lowered
+              </span>
             ) : null}
-          </m.g>
-        )
-      })}
-      {showLine ? (
-        <m.g
-          initial={still ? false : { y: TOP - 10 }}
-          animate={{ y: lineY }}
-          transition={still ? { duration: 0 } : { duration: 1.1, ease: EASE.out, delay: step === 1 ? 0.15 : 0 }}
-        >
-          <line x1={0} x2={W} y1={0} y2={0} stroke="#FFD23F" strokeWidth={2} />
-          <text x={8} y={-7} className="fill-signal font-mono text-[12px]">
-            τ
-          </text>
-        </m.g>
-      ) : null}
-      {gated ? (
-        <g className="text-[11px]">
-          <circle cx={16} cy={H - 12} r={5} fill="none" stroke="#5CC8E0" strokeWidth={1.5} />
-          <text x={26} y={H - 8} className="fill-verify">
-            audit sample
-          </text>
-          {step >= 3 ? (
-            <>
-              <circle cx={130} cy={H - 12} r={5} fill="none" stroke="#ECEEF1" />
-              <text x={140} y={H - 8} className="fill-ink">
-                lifted by LLM, never lowered
-              </text>
-            </>
-          ) : null}
-        </g>
-      ) : null}
-    </svg>
+            <span className="ml-auto text-ink-dim">Summary</span>
+          </>
+        ) : null}
+      </p>
+    </div>
   )
 }

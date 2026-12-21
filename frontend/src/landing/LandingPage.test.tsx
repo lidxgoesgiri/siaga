@@ -5,6 +5,9 @@ import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import sample from '@fixtures/data/hero-sample.json'
 import { LandingPage } from './LandingPage'
 
+// The glyphs are WebGL; what matters here is where on the page they are drawn.
+vi.mock('./backdrop/GlyphBackdrop', () => ({ default: () => <div data-testid="glyphs" /> }))
+
 afterEach(async () => {
   window.history.replaceState(null, '', '/')
   // jsdom sends hashchange a tick after the click; let it pass before the next page is up.
@@ -88,6 +91,23 @@ describe('LandingPage', () => {
     await waitFor(() => expect(document.getElementById('evidence')).not.toBeNull(), { timeout: 8000 })
     expect(window.location.hash).toBe('#evidence')
   }, 10_000)
+
+  it('draws the glyph backdrop behind the problem section only', async () => {
+    stubBrowser(false)
+    renderLanding()
+    fireEvent.wheel(window)
+    await waitFor(() => expect(document.getElementById('problem')).not.toBeNull(), { timeout: 8000 })
+    fireEvent.pointerMove(window)
+    const glyphs = await screen.findAllByTestId('glyphs')
+    expect(glyphs.map((node) => node.closest('section')?.id)).toEqual(['problem'])
+  }, 10_000)
+
+  it('opens the hero with posts already counted, not at zero', async () => {
+    stubBrowser(false)
+    renderLanding()
+    const scanned = await screen.findByText('Scanned')
+    expect(Number(scanned.nextElementSibling?.textContent)).toBeGreaterThan(0)
+  })
 
   it('gives screen readers the final hero numbers, read from the sample', async () => {
     stubBrowser(true)

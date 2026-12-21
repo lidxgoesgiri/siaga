@@ -231,8 +231,15 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
           </defs>
           {[0, 0.01, 0.05, 0.1, 0.25, 0.5, 1].map((s) => (
             <g key={s}>
-              <line x1={cx - PAD.mid + 12} x2={cx + PAD.mid - 12} y1={yOf(s)} y2={yOf(s)} stroke="#2A3039" />
-              <text x={cx} y={yOf(s) + 4} textAnchor="middle" className="fill-ink-dim font-mono text-[10px]">
+              <line x1={cx - PAD.mid + 12} x2={cx + PAD.mid - 12} y1={yOf(s)} y2={yOf(s)} stroke="var(--border)" />
+              {/* The outline in the panel's color keeps the tick line out of the digits. */}
+              <text
+                x={cx}
+                y={yOf(s) + 4}
+                textAnchor="middle"
+                strokeWidth={6}
+                className="fill-ink-dim stroke-surface font-mono text-xs [paint-order:stroke]"
+              >
                 {s}
               </text>
             </g>
@@ -240,8 +247,8 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
           <g clipPath="url(#above-tau)">
             {bars.map((b, i) => (
               <g key={i}>
-                <rect x={cx - PAD.mid - lenPos(b.pos)} y={b.yTop} width={lenPos(b.pos)} height={b.h} fill="#FF5B3A" />
-                <rect x={cx + PAD.mid} y={b.yTop} width={lenNeg(b.neg)} height={b.h} fill="#9AA3AF" />
+                <rect x={cx - PAD.mid - lenPos(b.pos)} y={b.yTop} width={lenPos(b.pos)} height={b.h} fill="var(--emergency)" />
+                <rect x={cx + PAD.mid} y={b.yTop} width={lenNeg(b.neg)} height={b.h} fill="var(--ink-dim)" />
               </g>
             ))}
           </g>
@@ -254,17 +261,17 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
                   width={Math.max(lenPos(b.pos) - 1.5, 0)}
                   height={Math.max(b.h - 1.5, 0)}
                   fill="none"
-                  stroke="#FF5B3A"
+                  stroke="var(--emergency)"
                   strokeWidth={1.5}
                 />
-                <rect x={cx + PAD.mid} y={b.yTop} width={lenNeg(b.neg)} height={b.h} fill="#9AA3AF" opacity={0.3} />
+                <rect x={cx + PAD.mid} y={b.yTop} width={lenNeg(b.neg)} height={b.h} fill="var(--ink-dim)" opacity={0.3} />
               </g>
             ))}
           </g>
           {yTau === null ? null : (
             <m.g initial={false} animate={{ y: yTau }} transition={{ duration: reducedMotion ? 0 : DURATION_MS.emph / 1000, ease: EASE.inOut }}>
-              <line x1={0} x2={width} y1={0} y2={0} stroke="#FFD23F" strokeWidth={2} />
-              <text x={width - 4} y={-6} textAnchor="end" className="fill-signal font-mono text-[11px]">
+              <line x1={0} x2={width} y1={0} y2={0} stroke="var(--signal)" strokeWidth={2} />
+              <text x={width - 4} y={-6} textAnchor="end" className="fill-ink font-mono text-xs">
                 τ
               </text>
             </m.g>

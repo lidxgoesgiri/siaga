@@ -192,7 +192,7 @@ const ROW_H = 46
 const LABEL_W = 210
 
 /**
- * Miss rate with its 95% interval per method, on a shared axis, with α as a yellow reference
+ * Miss rate with its 95% interval per method, on a shared axis, with α as a dashed reference
  * line. Read share sits in its own column on the right, since a method can only look safe by
  * sending everything to people. Whiskers grow once when the chart enters the screen.
  */
@@ -213,23 +213,23 @@ function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
     <div ref={ref} className="w-full">
       {width > 0 ? (
         <svg width={width} height={height} role="img" aria-label="Miss rate with 95% interval for each method, against alpha">
-          <line x1={x(alpha)} x2={x(alpha)} y1={4} y2={height - 26} stroke="#FFD23F" strokeWidth={1.5} strokeDasharray="4 4" />
-          <text x={x(alpha)} y={height - 10} textAnchor="middle" className="fill-signal font-mono text-[11px]">
+          <line x1={x(alpha)} x2={x(alpha)} y1={4} y2={height - 26} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 4" />
+          <text x={x(alpha)} y={height - 10} textAnchor="middle" className="fill-ink font-mono text-xs">
             α {alphaLabel(alpha)}
           </text>
-          <text x={plotX0} y={height - 10} className="fill-ink-dim font-mono text-[11px]">
+          <text x={plotX0} y={height - 10} className="fill-ink-dim font-mono text-xs">
             0%
           </text>
-          <text x={plotX1} y={height - 10} textAnchor="end" className="fill-ink-dim font-mono text-[11px]">
+          <text x={plotX1} y={height - 10} textAnchor="end" className="fill-ink-dim font-mono text-xs">
             {percent(maxX, 0)}
           </text>
-          <text x={width - 4} y={12} textAnchor="end" className="fill-ink-dim text-[11px]">
+          <text x={width - 4} y={12} textAnchor="end" className="fill-ink-dim text-xs">
             read
           </text>
           {rows.map((r, i) => {
             const cy = i * rowH + (narrow ? 38 : 26)
             const isSiaga = r.method.startsWith('siaga')
-            const color = isSiaga ? '#ECEEF1' : '#9AA3AF'
+            const color = isSiaga ? 'var(--ink)' : 'var(--ink-dim)'
             const lo = r.fnr_ci_low
             const hi = r.fnr_ci_high
             const delay = reducedMotion ? 0 : Math.min(i, STAGGER.maxItems - 1) * (STAGGER.maxGapMs / 1000)
@@ -269,11 +269,11 @@ function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
                     transition={{ duration: 0.3, delay }}
                   />
                 ) : (
-                  <text x={plotX0} y={cy + 4} className="fill-ink-dim text-[12px]">
+                  <text x={plotX0} y={cy + 4} className="fill-ink-dim text-xs">
                     no estimate
                   </text>
                 )}
-                <text x={width - 4} y={cy + 4} textAnchor="end" className="fill-ink font-mono text-[12px]">
+                <text x={width - 4} y={cy + 4} textAnchor="end" className="fill-ink font-mono text-xs">
                   {percent(r.read_share, 0)}
                 </text>
               </g>

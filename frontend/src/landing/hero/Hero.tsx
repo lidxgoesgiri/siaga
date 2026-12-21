@@ -8,7 +8,7 @@ import { Underline } from '../components/Underline'
 import { CONSOLE_HREF, LINKS } from '../links'
 import { HealthPill } from './HealthPill'
 import { HeroFlow } from './HeroFlow'
-import { finalCounts, type FlowCounts } from './flow'
+import { buildDots, countsAt, finalCounts, INITIAL_ELAPSED_MS, type FlowCounts } from './flow'
 
 export function Hero({ state }: { state: HeroState }) {
   return (
@@ -53,7 +53,7 @@ export function Hero({ state }: { state: HeroState }) {
 
 function HeroFigure({ state }: { state: HeroState }) {
   const { animate, reducedMotion } = useMotion()
-  const [counts, setCounts] = useState<FlowCounts>({ scanned: 0, read: 0, missed: 0 })
+  const [counts, setCounts] = useState<FlowCounts | null>(null)
   const [lineY, setLineY] = useState<number | null>(null)
 
   if (state.status !== 'ready') {
@@ -76,7 +76,8 @@ function HeroFigure({ state }: { state: HeroState }) {
   const sample = source.data
   const messages = sample.messages
   const total = finalCounts(messages)
-  const shown = reducedMotion ? total : counts
+  // Until the canvas reports its own, the counters are those of the frame it opens on.
+  const shown = reducedMotion ? total : (counts ?? countsAt(buildDots(messages), INITIAL_ELAPSED_MS))
   const nP0 = messages.filter((m) => m.is_p0).length
   const name = sample.event_name || eventName(sample.event)
 
@@ -143,7 +144,7 @@ function ThresholdLine({ y }: { y: number }) {
   return (
     <div className="threshold-line absolute inset-x-0" style={{ top: y - 1 }}>
       <div className="h-0.5 w-full bg-signal" />
-      <span className="absolute -top-5 left-3 font-mono text-xs text-signal">τ</span>
+      <span className="absolute -top-5 left-3 font-mono text-xs text-ink">τ</span>
     </div>
   )
 }

@@ -90,7 +90,7 @@ export function StickyScroll({
         ))}
       </ol>
       <div className="relative">
-        <div className="sticky top-[calc(50vh-13rem)] rounded-xl border border-border bg-surface p-3">
+        <div className="sticky top-[max(4.5rem,calc(50vh-13rem))] rounded-xl border border-border bg-surface p-3">
           {/* One visual stays mounted, so its parts move between steps instead of cross-fading. */}
           {visual(active, false)}
           <p className="mt-2 px-1 font-mono text-xs text-ink-dim tabular-nums" aria-hidden="true">
@@ -105,7 +105,7 @@ export function StickyScroll({
 function StepText({ index, step, active }: { index: number; step: StickyStep; active: boolean }) {
   return (
     <div className="max-w-md">
-      <p className={cn('font-mono text-sm tabular-nums', active ? 'text-signal' : 'text-ink-dim')}>
+      <p className={cn('font-mono text-sm tabular-nums', active ? 'text-ink' : 'text-ink-dim')}>
         {String(index + 1).padStart(2, '0')}
       </p>
       <h3

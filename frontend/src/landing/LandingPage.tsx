@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import './landing.css'
-import { Backdrop } from './backdrop/Backdrop'
 import { Nav } from './components/Nav'
 import { useHeroSample } from './data/useHeroSample'
 import { Hero } from './hero/Hero'
@@ -25,7 +24,6 @@ export function LandingPage() {
   useLenis()
   return (
     <div className="landing relative isolate min-h-dvh pt-[57px]">
-      <Backdrop />
       <Nav consoleHref={CONSOLE_HREF} onIntent={trigger} sectionsMounted={sectionsMounted} />
       <main id="main">
         <Hero state={hero} />
