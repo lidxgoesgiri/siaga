@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { OriginLabel } from '@/shared/components/OriginLabel'
+import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { BootScreen } from './session/BootScreen'
 import { MOCK_AVAILABLE, useConsoleSession } from './session/use-console-session'
@@ -32,9 +33,14 @@ export default function ConsolePage() {
     <MotionConfig reducedMotion={animate ? 'never' : 'always'}>
       <div className="flex h-dvh flex-col overflow-hidden">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2">
-          <Link to="/" className="font-display text-lg font-semibold text-ink hover:text-ink-dim">
-            Siaga
+          <Link
+            to="/"
+            aria-label="Siaga home"
+            className="inline-flex min-h-9 items-center hover:opacity-85 pointer-coarse:min-h-11"
+          >
+            <SiagaLogo size="sm" />
           </Link>
+          <span aria-hidden="true" className="h-4 w-px bg-border" />
           <h1 className="font-display text-lg font-semibold text-ink-dim">Operations console</h1>
           {source && (
             <p className="ml-auto flex items-center gap-2 text-xs text-ink-dim">

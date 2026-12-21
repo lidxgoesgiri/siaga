@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { SiagaLogo } from '@/shared/components/SiagaLogo'
 
 const SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
@@ -16,8 +17,8 @@ export function Nav({ consoleHref }: { consoleHref: string }) {
         Skip to content
       </a>
       <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="font-display text-2xl leading-none font-semibold text-ink">
-          siaga
+        <Link to="/" aria-label="Siaga home" className="inline-flex min-h-9 items-center pointer-coarse:min-h-11">
+          <SiagaLogo size="md" />
         </Link>
         <ul className="ml-4 hidden items-center gap-5 text-sm text-ink-dim md:flex">
           {SECTIONS.map((section) => (

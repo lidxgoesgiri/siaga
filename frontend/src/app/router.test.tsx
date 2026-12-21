@@ -40,6 +40,7 @@ describe('routes', () => {
     renderAt('/')
     expect(screen.getByRole('heading', { level: 1, name: 'The calls for help, found in the flood.' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Open live console' }).getAttribute('href')).toBe('/console')
+    expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
   })
 
   it('shows a loading status, then the lazily loaded console at /console', async () => {
@@ -49,7 +50,7 @@ describe('routes', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Operations console' }, { timeout: 4000 }),
     ).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Siaga' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
     expect(await screen.findByRole('heading', { name: 'Connecting to the demo server' })).toBeDefined()
   })
 
