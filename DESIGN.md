@@ -462,10 +462,11 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 
 ### Rules
 - Every animation shows a mechanism or real data. The landing page may be dramatic; the console moves only to mark a change of state.
+- What is tied to the scroll position moves and scales but never fades body text, because a page can stop anywhere. Section titles start at 45% ink, which keeps 3:1 at their size.
 - Only `transform` and `opacity` animate. Layout changes use the layout animation (FLIP) from `motion`; color swaps are cross-fades between two layers.
-- Automatic motion on the landing page (hero stream, post strip, glyph backdrop, architecture packets) stops under `prefers-reduced-motion`, and the scripted parts also stop off-screen or when `document.hidden` is true. The hero stream and the post strip pause under the pointer. There are no pause buttons, a known deviation from WCAG 2.2.2 for motion longer than 5 s. The console has no looping motion.
+- Automatic motion on the landing page (hero stream, post strip, glyph backdrop, architecture packets) stops under `prefers-reduced-motion`, and the scripted parts also stop off-screen or when `document.hidden` is true. The hero stream and the post strip pause under the pointer, and the strip also while it has keyboard focus. There are no pause buttons, a known deviation from WCAG 2.2.2 for motion longer than 5 s. The console has no looping motion.
 - The glyph backdrop sits behind the "Problem" section only, faded out at its top and bottom edges: ink-dim glyphs at 4% with a 25% haze, and one red ring per real P0 post. Every other section and the footer sit on plain canvas.
-- Under `prefers-reduced-motion` every section shows its final state.
+- Under `prefers-reduced-motion` every section shows its final state. Nothing loops, travels or scales; short fades and color changes stay, because they move nothing.
 - At most two pinned sections; today only "How it works". Below 768px pins are off and become plain reveals.
 - Lenis runs on the landing page only, with `respectReducedMotion` on; the console scrolls natively. GSAP goes through `useGSAP` with `scope`, split by `gsap.matchMedia()` into desktop, mobile and reduced motion. `motion` and GSAP never animate the same element.
 
@@ -520,7 +521,8 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 | Mobile | < 768px | Console tabs: Queue, Map, Controls. Landing pins off; display-xl clamps toward 44px |
 
 ### Touch Targets
-- Buttons and α options are 36px tall with a fine pointer and at least 44px with a coarse one; tabs are at least 44px, and card actions keep 8px between them.
+- Buttons and α options are 36px tall with a fine pointer and at least 44px with a coarse one; tabs are at least 44px, and card actions keep 8px between them. Fields use 16px text below 640px, so iOS does not zoom the page.
+- A tap dims links and buttons to 80% while it is held, in place of the browser's own flash.
 
 ### Collapsing Strategy
 - Console: the Queue tab keeps the threshold line, the summary fold and the audit cards together.
@@ -553,7 +555,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 ## Known Gaps
 
 - The Siaga UI specification fixes the palette, families, weights and motion tokens. The type scale, spacing, radii, breakpoints, column widths and the two derived border colors are set in this document.
-- Open: the specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and leaves the underline undecided.
+- The specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and marks key phrases with ink at weight 500, with no line.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
 - Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
 - Not covered yet: marker contrast against the basemap tiles (style not chosen), form error states, and a light mode (the palette is dark mode only).

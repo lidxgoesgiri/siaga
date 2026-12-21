@@ -4,7 +4,6 @@ import { useMotion } from '../hooks/useMotion'
 import { alphaLabel, count, eventName, percent } from '../data/format'
 import type { HeroState } from '../data/useHeroSample'
 import { SourceNote } from '../components/SourceNote'
-import { Underline } from '../components/Underline'
 import { CONSOLE_HREF, LINKS } from '../links'
 import { HealthPill } from './HealthPill'
 import { HeroFlow } from './HeroFlow'
@@ -23,7 +22,7 @@ export function Hero({ state }: { state: HeroState }) {
           </h1>
           <p className="max-w-[34rem] text-lg leading-relaxed text-ink-dim sm:text-xl">
             Siaga sorts disaster posts as they arrive and bounds how many urgent ones it misses:{' '}
-            <Underline className="text-ink">at most α, with 95% confidence</Underline>, checked live.
+            <strong className="font-medium text-ink">at most α, with 95% confidence</strong>, checked live.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -65,7 +64,7 @@ function HeroFigure({ state }: { state: HeroState }) {
         </div>
         <figcaption className="min-h-[13.5rem] text-sm text-ink-dim sm:min-h-[11rem]">
           {state.status === 'loading'
-            ? 'Loading the hero sample.'
+            ? 'Loading the hero sample…'
             : 'The hero sample (frontend/public/data/hero-sample.json) is not published yet.'}
         </figcaption>
       </figure>

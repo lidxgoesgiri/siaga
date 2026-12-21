@@ -108,7 +108,7 @@ export function FailSafe() {
           </div>
         ) : (
           <div className="flex max-w-2xl flex-col gap-4">
-            <label className="inline-flex w-fit cursor-pointer items-center gap-3 text-sm font-semibold text-ink">
+            <label className="inline-flex w-fit cursor-pointer items-center gap-3 text-sm font-semibold text-ink pointer-coarse:min-h-11">
               <button
                 type="button"
                 role="switch"

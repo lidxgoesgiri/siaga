@@ -101,9 +101,10 @@ function ChartHeader({
         <label className="flex items-center gap-2 text-sm text-ink-dim">
           Event
           <select
+            name="event"
             value={selected.data.event}
             onChange={(e) => onChange(e.target.value)}
-            className="h-9 rounded-md border border-input bg-surface-raised px-2 text-sm text-ink"
+            className="h-9 rounded-md border border-input bg-surface-raised px-2 text-base text-ink pointer-coarse:min-h-11 sm:text-sm"
           >
             {all.map((s) => (
               <option key={s.data.event} value={s.data.event}>
@@ -142,11 +143,24 @@ function HourTable({ stats }: { stats: EventStats }) {
 function P0Rings({ stats }: { stats: EventStats }) {
   const { animate } = useMotion()
   const area = useRef<HTMLDivElement>(null)
+  // Measured on resize only. The top is a page coordinate, so scrolling does not move it.
+  const box = useRef({ top: 0, width: 0, height: 0 })
   const span = useMemo(() => {
     const start = Date.parse(stats.start_at)
     const end = Date.parse(stats.end_at)
     return Number.isFinite(end - start) && end > start ? (end - start) / 1000 : Math.max(...stats.p0_t, 1)
   }, [stats])
+
+  useEffect(() => {
+    const node = area.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const { top, width, height } = node.getBoundingClientRect()
+      box.current = { top: top + window.scrollY, width, height }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     if (!animate || stats.p0_t.length === 0) return
@@ -157,20 +171,20 @@ function P0Rings({ stats }: { stats: EventStats }) {
       clock = (clock + step / 1000) % RING_REPLAY_S
       if (clock < step / 1000) next = 0
       const eventSeconds = (clock / RING_REPLAY_S) * span
-      let rect: DOMRect | undefined
+      const { top, width, height } = box.current
       while (next < stats.p0_t.length && stats.p0_t[next] <= eventSeconds) {
         const handle = backdropControl.current
-        rect ??= area.current?.getBoundingClientRect()
-        if (handle && rect) {
+        if (handle && width > 0) {
           // A stable spot for each post: the same ring appears in the same place every replay.
           const h = Math.sin((next + 1) * 12.9898) * 43758.5453
           const fx = h - Math.floor(h)
           const h2 = Math.sin((next + 1) * 78.233) * 12345.6789
           const fy = h2 - Math.floor(h2)
           // The area and the backdrop share the section's top left corner.
-          const x = fx * rect.width
-          const y = fy * rect.height
-          const onScreen = rect.top + y > 0 && rect.top + y < window.innerHeight
+          const x = fx * width
+          const y = fy * height
+          const below = top + y - window.scrollY
+          const onScreen = below > 0 && below < window.innerHeight
           if (onScreen) handle.spawn(x, y)
         }
         next += 1

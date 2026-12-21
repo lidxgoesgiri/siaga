@@ -1,5 +1,7 @@
 import { m } from 'motion/react'
+import { useId } from 'react'
 import type { EventStats } from '@/contract'
+import { EASE } from '@/shared/motion/tokens'
 import { useMotion } from '../hooks/useMotion'
 import { CountUp } from '../components/CountUp'
 import { count } from '../data/format'
@@ -28,6 +30,7 @@ function hourLabel(iso: string): string {
  * as red bars. Rebuilt from the technique of a "peak chart" reference, with no demo data.
  */
 export function PeakChart({ stats }: { stats: EventStats }) {
+  const titleId = useId()
   const [ref, { width }] = useElementSize<HTMLDivElement>()
   const { reducedMotion } = useMotion()
   const values = stats.per_hour
@@ -55,8 +58,8 @@ export function PeakChart({ stats }: { stats: EventStats }) {
   return (
     <div ref={ref} className="relative w-full" style={{ height: HEIGHT }}>
       {width > 0 ? (
-        <svg width={width} height={HEIGHT} role="img" aria-labelledby="peak-chart-title" className="block">
-          <title id="peak-chart-title">
+        <svg width={width} height={HEIGHT} role="img" aria-labelledby={titleId} className="block">
+          <title id={titleId}>
             Labeled tweets per hour in {stats.event_name}, peaking at {count(peak)} in the hour starting{' '}
             {hourLabel(stats.hour_labels[peakIndex])} UTC.
           </title>
@@ -84,7 +87,7 @@ export function PeakChart({ stats }: { stats: EventStats }) {
                 initial={{ pathLength: 0 }}
                 whileInView={{ pathLength: 1 }}
                 viewport={{ once: true, margin: '0px 0px -15% 0px' }}
-                transition={{ duration: 1.4, ease: [0.65, 0, 0.35, 1] }}
+                transition={{ duration: 1.4, ease: EASE.inOut }}
               />
               <m.path
                 d={afterPeak}

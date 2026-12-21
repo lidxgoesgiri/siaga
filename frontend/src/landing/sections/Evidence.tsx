@@ -10,7 +10,6 @@ import { NotRun, Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
-import { Underline } from '../components/Underline'
 import { alphaLabel, count, fixed, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadBaselines, loadLoadtests, loadLoeo, type BaselinesStatus } from '../data/sources'
@@ -38,7 +37,7 @@ export function Evidence() {
           lead={
             <p>
               Leave-one-event-out: for each event, the model and thresholds are trained and calibrated on the others, then
-              run on it. That is the <Underline className="text-ink">honest test of a new disaster</Underline>, and the
+              run on it. That is the <strong className="font-medium text-ink">honest test of a new disaster</strong>, and the
               place where the guarantee can break. Every miss rate comes with its 95% confidence interval.
             </p>
           }
@@ -96,7 +95,7 @@ function LoeoPanel({
           ).map(([id, label]) => (
             <label
               key={id}
-              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-input px-3 text-sm font-semibold text-ink has-checked:border-ink has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal"
+              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-input px-3 text-sm font-semibold text-ink pointer-coarse:min-h-11 has-checked:border-ink has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal"
             >
               <input
                 type="radio"

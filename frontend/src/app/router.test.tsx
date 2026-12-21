@@ -46,7 +46,7 @@ describe('routes', () => {
 
   it('shows a loading status, then the lazily loaded console at /console', async () => {
     renderAt('/console')
-    expect(screen.getByRole('status').textContent).toBe('Loading')
+    expect(screen.getByRole('status').textContent).toBe('Loading…')
     // The console is its own chunk; importing it can take longer than the default one-second wait.
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Operations console' }, { timeout: 4000 }),

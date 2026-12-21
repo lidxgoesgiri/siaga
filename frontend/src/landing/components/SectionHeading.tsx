@@ -4,10 +4,10 @@ import { useMotion } from '../hooks/useMotion'
 import { gsap, SplitText } from '../sections/gsap'
 
 /**
- * A section title whose words light up and settle one after another as it scrolls up the
- * screen, followed by the lead. Both are tied to the scroll position (GSAP ScrollTrigger scrub),
- * so scrolling back dims them again; the title is fully lit by the time its top is in the middle
- * of the screen. With reduced motion both are plain text.
+ * A section title whose words light up and settle one after another as it scrolls onto the
+ * screen, while the lead rises under it. Both are tied to the scroll position (GSAP ScrollTrigger
+ * scrub), so scrolling back undoes them. A page can stop anywhere, so the words start bright enough
+ * for large text (3:1) and the lead only moves. With reduced motion both are plain text.
  */
 export function SectionHeading({
   id,
@@ -35,13 +35,13 @@ export function SectionHeading({
         onSplit(self) {
           return gsap.fromTo(
             self.words,
-            { opacity: 0.14, yPercent: 35 },
+            { opacity: 0.45, yPercent: 35 },
             {
               opacity: 1,
               yPercent: 0,
               ease: 'none',
               stagger: 0.1,
-              scrollTrigger: { trigger: heading, start: 'top 92%', end: 'top 52%', scrub: true },
+              scrollTrigger: { trigger: heading, start: 'top 92%', end: 'top 78%', scrub: true },
             },
           )
         },
@@ -50,12 +50,11 @@ export function SectionHeading({
       if (leadRef.current) {
         gsap.fromTo(
           leadRef.current,
-          { opacity: 0, y: 28 },
+          { y: 28 },
           {
-            opacity: 1,
             y: 0,
             ease: 'none',
-            scrollTrigger: { trigger: leadRef.current, start: 'top 96%', end: 'top 62%', scrub: true },
+            scrollTrigger: { trigger: leadRef.current, start: 'top 96%', end: 'top 78%', scrub: true },
           },
         )
       }

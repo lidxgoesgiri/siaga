@@ -66,7 +66,7 @@ export function StickyScroll({
         {steps.map((step, index) => (
           <li key={step.title} className="flex flex-col gap-5">
             <StepText index={index} step={step} active />
-            <div className="rounded-xl border border-border bg-surface p-3">{visual(index, true)}</div>
+            <div className="max-w-2xl rounded-xl border border-border bg-surface p-3">{visual(index, true)}</div>
           </li>
         ))}
       </ol>

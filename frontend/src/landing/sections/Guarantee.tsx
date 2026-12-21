@@ -1,5 +1,5 @@
 import { m } from 'motion/react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import type { Calibration, CalibrationEntry, ScoreHistogram, ScoreName } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
@@ -10,7 +10,6 @@ import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
-import { Underline } from '../components/Underline'
 import { alphaLabel, count, percent, score } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadCalibration } from '../data/sources'
@@ -35,7 +34,7 @@ export function Guarantee({ modelId }: { modelId?: string }) {
               The threshold is the largest score cut whose upper bound on missed urgent posts stays under α,
               with 95% confidence, computed on calibration posts the model never trained on. Every post above it is
               read by a person. The bound holds{' '}
-              <Underline className="text-ink">while new posts resemble the calibration data</Underline>; the audit
+              <strong className="font-medium text-ink">while new posts resemble the calibration data</strong>; the audit
               sample checks that live.
             </p>
           }
@@ -76,7 +75,7 @@ function GuaranteeExplorer({ source }: { source: Sourced<Calibration> }) {
           {SCORES.map((s) => (
             <label
               key={s.id}
-              className="relative inline-flex h-9 cursor-pointer items-center rounded-md border border-input px-3 text-sm font-semibold text-ink has-checked:border-ink has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal"
+              className="relative inline-flex h-9 cursor-pointer items-center rounded-md border border-input px-3 text-sm font-semibold text-ink pointer-coarse:min-h-11 has-checked:border-ink has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal"
             >
               <input
                 type="radio"
@@ -181,6 +180,7 @@ function yOf(s: number) {
  * the misses the bound is about; they are drawn hollow.
  */
 function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau: number | null; guards: string }) {
+  const id = useId()
   const [ref, { width }] = useElementSize<HTMLDivElement>()
   const { reducedMotion } = useMotion()
   const edges = histogram.bin_edges
@@ -208,7 +208,7 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
       {width > 0 ? (
         <svg width={width} height={H} role="img" aria-label={`Calibration scores of ${guards} and of all other posts, with the threshold τ${tau === null ? '' : ` at ${score(tau)}`}.`}>
           <defs>
-            <clipPath id="below-tau">
+            <clipPath id={`${id}-below`}>
               <m.rect
                 x={0}
                 width={width}
@@ -218,7 +218,7 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
                 transition={{ duration: reducedMotion ? 0 : DURATION_MS.emph / 1000, ease: EASE.inOut }}
               />
             </clipPath>
-            <clipPath id="above-tau">
+            <clipPath id={`${id}-above`}>
               <m.rect
                 x={0}
                 width={width}
@@ -244,7 +244,7 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
               </text>
             </g>
           ))}
-          <g clipPath="url(#above-tau)">
+          <g clipPath={`url(#${id}-above)`}>
             {bars.map((b, i) => (
               <g key={i}>
                 <rect x={cx - PAD.mid - lenPos(b.pos)} y={b.yTop} width={lenPos(b.pos)} height={b.h} fill="var(--emergency)" />
@@ -252,7 +252,7 @@ function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau:
               </g>
             ))}
           </g>
-          <g clipPath="url(#below-tau)">
+          <g clipPath={`url(#${id}-below)`}>
             {bars.map((b, i) => (
               <g key={i}>
                 <rect

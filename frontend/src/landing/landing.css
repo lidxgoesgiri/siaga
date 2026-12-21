@@ -1,8 +1,8 @@
 /*
   Landing-only styles: the threshold view transition, Lenis, keyframes for the CSS-driven motion
   (moving strip, architecture packets, the backdrop fading in) and the scroll-driven parts of the
-  first chunk (reading progress, the hero moving off). Everything here stops for reduced motion
-  through the safety net in src/app/styles/index.css or its own media query.
+  first chunk (reading progress, the hero moving off). For reduced motion, what loops or travels
+  stops through its own media query here or the rules in src/app/styles/index.css.
 */
 
 /* The hero's threshold line morphs into the console's queue divider (same name there). */

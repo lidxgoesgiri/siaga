@@ -102,6 +102,27 @@ describe('LandingPage', () => {
     expect(glyphs.map((node) => node.closest('section')?.id)).toEqual(['problem'])
   }, 10_000)
 
+  it('keeps the post strip, the event list and the tables usable by keyboard and touch', async () => {
+    stubBrowser(false)
+    renderLanding()
+    fireEvent.wheel(window)
+    // Focus pauses the strip (landing.css), so it has to be able to take focus.
+    const strip = await screen.findByRole('group', { name: 'Real posts from the hero sample' }, { timeout: 8000 })
+    expect(strip.tabIndex).toBe(0)
+    expect(strip.getAttribute('aria-roledescription')).toBe('marquee')
+
+    // 16px text below 640px, so iOS does not zoom the page when the list opens.
+    const list = await screen.findByRole('combobox', { name: 'Event' })
+    expect(list.getAttribute('name')).toBe('event')
+    expect(list.className.split(' ')).toEqual(expect.arrayContaining(['text-base', 'sm:text-sm', 'pointer-coarse:min-h-11']))
+
+    const problem = within(document.getElementById('problem') as HTMLElement)
+    const toggle = problem.getByRole('button', { name: 'View as table' })
+    expect(toggle.className).toContain('pointer-coarse:min-h-11')
+    fireEvent.click(toggle)
+    expect(problem.getByRole('region', { name: /^Labeled tweets per hour/ }).tabIndex).toBe(0)
+  }, 10_000)
+
   it('opens the hero with posts already counted, not at zero', async () => {
     stubBrowser(false)
     renderLanding()

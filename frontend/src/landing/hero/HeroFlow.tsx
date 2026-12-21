@@ -225,8 +225,8 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
       className="absolute inset-0"
       onPointerMove={(event) => {
         if (event.pointerType === 'touch') return
-        const rect = event.currentTarget.getBoundingClientRect()
-        const p = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+        // The canvas fills this box, so its own offsets are the point; no rectangle to measure or keep fresh.
+        const p = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY }
         pointerRef.current = p
         const found = pick(p.x, p.y)
         hoverRef.current = found
@@ -254,7 +254,8 @@ function HoverCard({ hover, layout }: { hover: Hover; layout: FlowLayout }) {
       aria-hidden="true"
       className="pointer-events-none absolute z-10 w-64 rounded-md border border-input bg-surface-raised p-3 text-left"
       style={{
-        top: Math.min(Math.max(hover.y - 20, 4), layout.height - 140),
+        // Room for the tallest card: four lines of text and a class name that wraps.
+        top: Math.max(Math.min(hover.y - 20, layout.height - 184), 4),
         ...(left ? { right: layout.width - hover.x + 14 } : { left: hover.x + 14 }),
       }}
     >

@@ -11,7 +11,7 @@ const RETRY_MS = 8_000
 const MAX_TRIES = 16
 
 const TEXT: Record<Status, string> = {
-  checking: 'Checking the live demo',
+  checking: 'Checking the live demo…',
   online: 'Live demo: online',
   waking: 'Waking the demo server (about 1 min)',
   unavailable: 'The live server is unavailable right now.',
