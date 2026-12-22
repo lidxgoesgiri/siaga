@@ -32,7 +32,7 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 
-B2 (llm_only): not run. A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so since December 14 the runner (siaga-eval b2) can also ask Gemini or Groq. It is tested against a mock and records calls, tokens and cost.
+B2 (llm_only): not run. A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so the runner (siaga-eval b2) can also ask a model hosted by Adaption, Gemini or Groq. It is tested against a mock and records calls, tokens and cost.
 B4 with LLM promotion (siaga_llm): not run. Needs the LLM, like B2: on B2's 500-message sample it asks the model about every message in the doubt band (0.8 <= g < 1). The runner (siaga-eval siaga-llm) is built and tested against a mock.
 
 ### Siaga at α = 5%, per held-out event (P0)

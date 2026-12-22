@@ -1,6 +1,6 @@
 {
-  "commit": "34f364d2f9001972df8d2966d32dc4df122d2236",
-  "generated_at": "2026-12-14T15:08:14Z",
+  "commit": "13f85a2323adc50aab91ae263be9a87ac83bd569",
+  "generated_at": "2026-12-22T14:16:39Z",
   "fixture": false,
   "baselines": {
     "keyword": {
@@ -11,7 +11,7 @@
     "llm_only": {
       "id": "B2",
       "status": "not_run",
-      "reason": "A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so since December 14 the runner (siaga-eval b2) can also ask Gemini or Groq. It is tested against a mock and records calls, tokens and cost."
+      "reason": "A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so the runner (siaga-eval b2) can also ask a model hosted by Adaption, Gemini or Groq. It is tested against a mock and records calls, tokens and cost."
     },
     "threshold_0_5": {
       "id": "B3",
