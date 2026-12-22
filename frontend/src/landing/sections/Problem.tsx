@@ -7,7 +7,7 @@ import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { Reveal } from '../components/Reveal'
 import { count, hourLabel, percent } from '../data/format'
-import type { Sourced } from '../data/provenance'
+import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import type { HeroState } from '../data/useHeroSample'
@@ -46,7 +46,7 @@ export function Problem({ hero }: { hero: HeroState }) {
           title="In a disaster, the urgent posts arrive buried in everything else."
           lead={
             selected ? (
-              <p>
+              <p title={sourceTitle(selected)}>
                 In {selected.data.event_name}, {count(selected.data.n_labeled)} labeled tweets came in.{' '}
                 <span className="text-ink">{count(selected.data.n_p0)}</span> of them were P0: someone hurt, missing, or
                 asking for help ({percent(selected.data.share_p0)}). Every red ring behind this text is one of those posts,

@@ -6,6 +6,7 @@ import { alphaLabel, count, eventName, percent } from '../data/format'
 import type { HeroState } from '../data/useHeroSample'
 import { SourceNote } from '../components/SourceNote'
 import { TermHint } from '../components/TermHint'
+import { sourceTitle } from '../data/provenance'
 import { TERMS } from '../data/terms'
 import { CONSOLE_HREF, LINKS } from '../links'
 import { HealthPill } from './HealthPill'
@@ -57,7 +58,7 @@ export function Hero({ state }: { state: HeroState }) {
 }
 
 /** Room for the counters and the caption below the figure, held while the data loads, so nothing moves. */
-const CAPTION_SPACE = 'min-h-[15.25rem] min-[375px]:min-h-[13.75rem] sm:min-h-[11.25rem]'
+const CAPTION_SPACE = 'min-h-[14.75rem] min-[375px]:min-h-[11rem] sm:min-h-[9.5rem]'
 
 function HeroFigure({ state }: { state: HeroState }) {
   const { animate, reducedMotion } = useMotion()
@@ -72,8 +73,8 @@ function HeroFigure({ state }: { state: HeroState }) {
         </div>
         <figcaption className={cn(CAPTION_SPACE, 'text-sm text-ink-dim')}>
           {state.status === 'loading'
-            ? 'Loading the hero sample…'
-            : 'The hero sample (frontend/public/data/hero-sample.json) is not published yet.'}
+            ? 'Loading the sample replay…'
+            : 'The sample replay could not be loaded. Reload the page to try again.'}
         </figcaption>
       </figure>
     )
@@ -102,7 +103,7 @@ function HeroFigure({ state }: { state: HeroState }) {
       </div>
 
       <div className={cn(CAPTION_SPACE, 'flex flex-col gap-3')}>
-        <dl className="grid grid-cols-3 gap-x-6 gap-y-1" aria-hidden="true">
+        <dl title={sourceTitle(source)} className="grid grid-cols-3 gap-x-6 gap-y-1" aria-hidden="true">
           <Counter label="Scanned" value={count(shown.scanned)} />
           <Counter label="Read by people" value={count(shown.read)} />
           <Counter label="P0 missed" value={count(shown.missed)} tone={shown.missed > 0 ? 'emergency' : undefined} />
@@ -110,7 +111,7 @@ function HeroFigure({ state }: { state: HeroState }) {
 
         <p id="hero-figure-caption" className="relative text-sm leading-relaxed text-ink-dim">
           {count(messages.length)} real posts from {name}, scored by a model trained without this event, at α ={' '}
-          {alphaLabel(sample.alpha)}. Height is the gate score, and the yellow line is the threshold{' '}
+          {alphaLabel(sample.alpha)}. Height is the gate score, and the line across is the threshold{' '}
           <TermHint term="τ" definition={TERMS.tau} />. Red marks <TermHint term="P0" definition={TERMS.p0} /> posts in the
           dataset labels; a ringed red dot under the line is one the gate missed.
           <span className="sr-only">

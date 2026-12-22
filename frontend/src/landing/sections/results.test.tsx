@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import baselines from '@eval/results/baselines_status.json'
 import loeo from '@eval/results/loeo.json'
 import { percent } from '../data/format'
+import { LINKS } from '../links'
 import { Evidence } from './Evidence'
 import { FailSafe } from './FailSafe'
 import { Protocol } from './Protocol'
@@ -110,13 +111,12 @@ describe('Evidence', () => {
 })
 
 describe('Protocol', () => {
-  it('links the commit that fixed the protocol, and the ones behind the results', async () => {
+  it('links the protocol, and keeps files and commits to the hover text', async () => {
     renderSection(<Protocol />)
-    const entry = async (title: string) => (await screen.findByRole('heading', { name: title })).closest('li') as HTMLElement
-    const commit = loeo.preregistration_commit
-    const link = within(await entry('Pre-registration')).getByRole('link', { name: `commit ${commit.slice(0, 7)}` })
-    expect(link.getAttribute('href')).toBe(`https://github.com/lidxgoesgiri/siaga/commit/${commit}`)
-    expect((await entry('Leave one event out')).textContent).toContain(`eval/results/loeo.json, commit ${loeo.commit.slice(0, 7)}`)
-    expect((await entry('Calibration')).textContent).toMatch(/data\/calibration\/.+\.json, commit [0-9a-f]{7}/)
+    const link = await screen.findByRole('link', { name: 'Read the pre-registration protocol' })
+    expect(link.getAttribute('href')).toBe(LINKS.preregistration)
+    expect(screen.getByRole('region').textContent).not.toMatch(/\.json|\.md|commit [0-9a-f]{7}/)
+    expect(screen.getByTitle(`From eval/results/loeo.json, commit ${loeo.commit.slice(0, 7)}`)).toBeDefined()
+    expect(screen.getByTitle(/^From data\/calibration\/.+\.json, commit [0-9a-f]{7}$/)).toBeDefined()
   })
 })

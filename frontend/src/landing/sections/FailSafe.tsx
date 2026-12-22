@@ -43,7 +43,7 @@ export function FailSafe() {
         {loeo.status === 'loading' ? null : source && gate ? (
           <Walkthrough source={source} gate={gate} />
         ) : (
-          <Pending file="eval/results/loeo.json" what="What the gate keeps without the LLM" />
+          <Pending file="eval/results/loeo.json" what="The gate's results without the LLM" />
         )}
         {baselines.status === 'ready' && baselines.value ? (
           <NotRun

@@ -28,11 +28,11 @@ export function Section({
   )
 }
 
-/** Shown where a committed result file does not exist yet. Never a placeholder number. */
+/** Shown where a result file is missing or did not load. Never a placeholder number. */
 export function Pending({ file, what }: { file: string; what: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-input bg-surface p-5 text-sm text-ink-dim">
-      {what} appears here once <code className="font-mono text-ink">{file}</code> is committed.
+    <div data-file={file} className="rounded-lg border border-dashed border-input bg-surface p-5 text-sm text-ink-dim">
+      {what} could not be loaded. Reload the page to try again.
     </div>
   )
 }
