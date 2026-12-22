@@ -10,12 +10,13 @@ const SETTLE_MS = 10_000
 /**
  * Keeps the section named in the address in view while the page settles. A link can be followed
  * before its section exists or while the sections above it still fill in. The jump is not smooth,
- * because it repeats each time the page grows.
+ * because it repeats each time the page grows. The hash a visitor `cameBackTo` is not followed:
+ * the router has returned them to the place they left.
  */
-export function useHashTarget(): void {
+export function useHashTarget(cameBackTo: string | null = null): void {
   useEffect(() => {
     let settledAt = 0
-    let followed = ''
+    let followed = cameBackTo
     const settle = () => {
       settledAt = performance.now() + SETTLE_MS
       followed = window.location.hash
@@ -34,7 +35,6 @@ export function useHashTarget(): void {
       settledAt = 0
     }
 
-    settle()
     align()
     const observer = new ResizeObserver(align)
     observer.observe(document.body)
@@ -46,5 +46,5 @@ export function useHashTarget(): void {
       window.removeEventListener('hashchange', settle)
       for (const type of visitorInput) window.removeEventListener(type, letGo)
     }
-  }, [])
+  }, [cameBackTo])
 }

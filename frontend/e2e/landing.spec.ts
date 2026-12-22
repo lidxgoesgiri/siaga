@@ -7,6 +7,13 @@ const SECTION_TOP = 72
 const topOf = (page: Page, selector: string) =>
   page.locator(selector).evaluate((element) => Math.round(element.getBoundingClientRect().top))
 
+/** Opens the landing page and scrolls it at once, before the sections below the hero are there. */
+async function openAndScroll(page: Page, top: number, address = '/') {
+  await page.goto(address)
+  await page.getByRole('heading', { level: 1 }).waitFor()
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top)
+}
+
 test('the first click on a section link lands on that section', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#evidence')).toHaveCount(0)
@@ -49,6 +56,51 @@ test('every section comes onto an untouched page, for find-in-page and screen re
   // The last of them: they come in one at a time.
   await expect(page.locator('#architecture')).toBeAttached({ timeout: 15_000 })
 })
+
+/** Waits until the sections and their results are in, so the page has its final length. */
+async function complete(page: Page) {
+  await expect(page.locator('#architecture')).toBeAttached({ timeout: 15_000 })
+  await expect(page.locator('main')).not.toHaveClass(/min-h/, { timeout: 15_000 })
+}
+
+test('a page scrolled down before its sections are there does not end up at the footer', async ({ page }) => {
+  // Holds the sections back until the scroll is over, as a slow connection does for a few quick flicks.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/assets/Sections-*.js', async (route) => {
+    await held
+    await route.continue()
+  })
+  await openAndScroll(page, 9000)
+  release()
+  await complete(page)
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+})
+
+// The address still names a section after a link to it was followed.
+for (const address of ['/', '/#evidence']) {
+  test(`a reload and Back return to the same place on ${address}`, async ({ page }) => {
+    // Web fonts that come too late for a first visit are only used from the next one on
+    // (font-display: optional). That moves the last section by up to 165px.
+    const offset = async () => Math.abs((await topOf(page, '#architecture')) - SECTION_TOP)
+    await openAndScroll(page, 100, address)
+    await complete(page)
+    // Any key ends the jump to the address, which repeats while the page grows.
+    await page.keyboard.press('Shift')
+    await page.locator('#architecture').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }))
+    await expect.poll(offset).toBe(0)
+
+    await page.reload()
+    await complete(page)
+    await expect.poll(offset).toBeLessThan(200)
+
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Open live console' }).first().click()
+    await expect(page).toHaveURL(/\/console$/)
+    await page.goBack()
+    await complete(page)
+    await expect.poll(offset).toBeLessThan(200)
+  })
+}
 
 test('nothing loops or travels under reduced motion, and short fades stay', async ({ page, reducedMotion }) => {
   test.skip(reducedMotion !== 'reduce')

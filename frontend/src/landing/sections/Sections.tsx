@@ -18,9 +18,17 @@ import { Protocol } from './Protocol'
  * Sections 2 to 9: the lazy chunk behind the hero. `memo`, because drawing all of them again for
  * each state change of the page costs a slow phone a pause.
  */
-export default memo(function Sections({ hero, onMount }: { hero: HeroState; onMount: () => void }) {
+export default memo(function Sections({
+  hero,
+  onMount,
+  cameBackTo,
+}: {
+  hero: HeroState
+  onMount: () => void
+  cameBackTo?: string | null
+}) {
   const sample = hero.status === 'ready' ? hero.source.data : null
-  useHashTarget()
+  useHashTarget(cameBackTo)
   return (
     <LazyMotion features={domMax} strict>
       <Parts onMount={onMount}>
