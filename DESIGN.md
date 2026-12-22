@@ -337,7 +337,7 @@ The page follows the system's color scheme until the visitor picks a theme with 
 All three are OFL-licensed and self-hosted through Fontsource; no request goes to Google Fonts.
 - **Barlow Condensed** 600 (`@fontsource/barlow-condensed`): every heading, in sentence case. Barlow draws on California's public road signs and license plates.
 - **Public Sans Variable**, 400 to 600 (`@fontsource-variable/public-sans`): text and UI. It comes from the US government's design team; with Barlow it gives a public-service tone, not a startup one.
-- **JetBrains Mono Variable** (`@fontsource-variable/jetbrains-mono`): numbers, scores, times and commit hashes, always with tabular figures (`font-variant-numeric: tabular-nums`).
+- **JetBrains Mono Variable** (`@fontsource-variable/jetbrains-mono`): numbers, scores and times, always with tabular figures (`font-variant-numeric: tabular-nums`).
 
 ### Hierarchy
 
@@ -355,7 +355,7 @@ All three are OFL-licensed and self-hosted through Fontsource; no request goes t
 | `{typography.button}` | Public Sans | 14px | 600 | 1.2 | 0 | Button labels |
 | `{typography.numeral-lg}` | JetBrains Mono | 40px | 500 | 1.0 | 0 | Landing counters, result figures |
 | `{typography.numeral}` | JetBrains Mono | 14px | 500 | 1.3 | 0 | g, scores, counts, α values |
-| `{typography.numeral-sm}` | JetBrains Mono | 12px | 400 | 1.3 | 0 | Times, commit hashes, the τ label |
+| `{typography.numeral-sm}` | JetBrains Mono | 12px | 400 | 1.3 | 0 | Times, the τ label |
 
 ### Principles
 - Sentence case everywhere, headings included. No all-caps labels and no positive letter-spacing.
@@ -451,13 +451,13 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 ### Banner, Markers and Timeline
 - **`reconnect-banner`**: when SSE drops, a `{colors.surface-2}` bar with a static icon and "Reconnecting" slides down from the top of the console and leaves once the stream resumes with `Last-Event-ID`. Neutral, never red.
 - **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a `{colors.on-emergency}` report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The incident list under the map says the same in words. MapLibre with OpenFreeMap's dark basemap, or its light one (positron) in the light theme; no API key, OpenStreetMap attribution. A theme switch loads the other basemap and keeps the view and the markers.
-- **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside its real commit date and hash in mono, linking to the commit. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
+- **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside what was fixed at that step, with its real date where the results record one. The commit behind a step shows in its hover text. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
 
 ### Terms, Sources and Missing Results
 - **`term-hint`**: α, τ and P0 carry a dotted underline where the text first uses them. A press opens a short definition under that line in `{colors.surface-2}`, as wide as the paragraph, so it fits a 320px screen. Escape, a press elsewhere or moving the keyboard focus away closes it.
 - **`help-popover`**: a "?" in the console header opens the queue's shortcuts and the meaning of α, τ and g, α and τ in the words of `term-hint`. It closes the same way.
-- **`source-note`**: the last line of a card with results, in ink-dim 12px: its file in mono and its commit, linked to GitHub.
-- **`not-run-note`**: a method without a result is named in a folded note, with the reason from `eval/results/baselines_status.json`. No number stands in for it.
+- **`source-note`**: a badge, "Fixture data, development only", on a card that shows sample data; a card with committed results has none. Its file and its commit show in the hover text of the numbers.
+- **`not-run-note`**: a method without a result is named in a folded note, with a plain sentence that says why (`NotRun.tsx`); the full reasons are in `eval/results/baselines_status.json`, which the hover text names. No number stands in for it.
 
 ### Inputs and Footer
 - **`text-input`**: "Search the summary", and the message box of the folded section "Try a message" at the end of the right panel, headed "Sent to an external AI model that may log text. Do not enter personal data." Its results are labelled "live", or "AI details unavailable (quota reached)".
@@ -579,7 +579,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 | Red map marker on the water of the basemap | 5.58:1 | 3.28:1 | 3:1 non-text |
 | Gray ring of an actioned marker on that water | 6.74:1 | 4.61:1 | 3:1 non-text |
 
-- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a gap in the color of the page around the yellow button. On the map the outline runs inside the control: on the light basemap's water it measures 2.26:1.
+- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a gap in the color of the page around the yellow button. On the light basemap's water that outline measures 2.26:1, so on the map it runs inside the controls, and the map itself takes one in `{colors.ink}` (10.82:1).
 - **Color**: never the only signal. Markers add shape, a count and words; card states add status text and icons.
 - **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, `u` undoes an action within its 5 seconds, only while the queue has focus (WCAG 2.1.4).
 - **Skip links**: the first Tab shows "Skip to content" on the landing page and "Skip to console" in the console.

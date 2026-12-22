@@ -112,7 +112,7 @@ describe('text on a yellow or red fill', () => {
     const wrong = Object.entries(sources).flatMap(([path, source]) =>
       source
         .split('\n')
-        .filter((line) => /\bbg-(signal|emergency)(?!\/)\b/.test(line) && /\btext-canvas\b/.test(line))
+        .filter((line) => /\bbg-(signal(-fill)?|primary|emergency|destructive)(?![\w/-])/.test(line) && /\btext-(canvas|background)\b/.test(line))
         .map((line) => `${path}: ${line.trim()}`),
     )
     expect(Object.keys(sources).length).toBeGreaterThan(50)
