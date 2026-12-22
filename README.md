@@ -304,7 +304,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | Load tests | `loadtest/` | The `oha` scenarios, their runner and the committed results. |
 | Local database | `infra/` | Docker Compose for a local Postgres. |
 
-Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render with a managed Postgres. The landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
+Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render, with its Postgres on Neon. The landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
 ## 🧰 Tech stack
 

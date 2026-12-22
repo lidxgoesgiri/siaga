@@ -1,8 +1,8 @@
 # Deploying Siaga
 
-The API runs on Render: one web service, `siaga-api`, from the GHCR image (`render.yaml`), next to
-the managed Postgres that already exists (the Blueprint does not create one). The landing and the
-console are one Vite single-page app hosted on Vercel (`vercel.json`).
+The API runs on Render: one web service, `siaga-api`, from the GHCR image (`render.yaml`). Its
+Postgres is a Neon project in Singapore, Render's region (the Blueprint does not create a database).
+The landing and the console are one Vite single-page app hosted on Vercel (`vercel.json`).
 
 ## Pipeline
 
@@ -33,9 +33,10 @@ order settles both without a commit:
 3. **Render Blueprint.** Render dashboard, New, Blueprint, pick this repository and branch
    `main`. Enter the values it asks for:
    - `SIAGA_ALLOWED_ORIGIN`: the Vercel production origin from step 2, without a trailing slash;
-   - `DATABASE_URL`: the managed Postgres connection string (internal URL when the database is
-     in the same region as the service). Render's external URL needs TLS: append
-     `?sslmode=require` if it has no `sslmode`;
+   - `DATABASE_URL`: the connection string of the Postgres database, with `sslmode=require`. On
+     Neon take the direct address, without `-pooler` in the host name: the server listens for
+     `NOTIFY`, which the pooled address does not pass on. An empty database is enough: the server
+     runs its migrations when it starts;
    - `SIAGA_INGEST_TOKEN`: a long random value, for example `openssl rand -hex 32`;
    - `ADAPTION_API_KEY`, `GEMINI_API_KEY` and `GROQ_API_KEY`: keys from Adaption, Google AI Studio
      and the Groq console. The server asks Adaption first, then Gemini, Groq and OpenRouter, and
@@ -64,9 +65,14 @@ landing calls `/healthz` on load for that reason. GitHub starts scheduled workfl
 runs: on Dec 5 (UTC) the 5-minute `uptime` schedule ran twice in 17 hours. The workflow therefore
 samples the uptime and does not keep the service awake. An external monitor pinging `/healthz`
 every 5 minutes (for example UptimeRobot) does both. Keep a single free web service in the
-workspace so the monthly free hours cover the whole window. A free Render Postgres expires 30 days
-after it is created ([Render's free tier](https://render.com/docs/free)): check the date on the
-database's page, since it has to outlast the window too.
+workspace so the monthly free hours cover the whole window.
+
+Neon's [free plan](https://neon.com/docs/introduction/plans) has no end date, but two monthly
+allowances: 100 CU-hours (400 hours at the smallest size, 0.25 CU) and 5 GB read from the database.
+At either limit the database stops until the next month; nothing is billed. The server's workers
+keep it awake for as long as the API is awake, so run the monitor for the window only: a whole month
+(about 730 hours) would use the CU-hours up. Traffic measured on Dec 22, 2026: about 27 MB a day
+while no run is live, and about 2 MB a minute for a replay at 300x with one viewer.
 
 If the API answers 502 with `x-render-routing: no-deploy` and is up for only a few seconds every
 few minutes, the instance is being restarted: Render, `siaga-api`, Events and Logs show why. That

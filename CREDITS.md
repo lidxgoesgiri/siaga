@@ -22,7 +22,7 @@ Siaga was built during the build window of the Zyrelyx Global AI Hackathon, Dece
 | [OpenRouter](https://openrouter.ai/) | [OpenRouter terms of service](https://openrouter.ai/terms) | LLM extraction and promotion on the hosted demo, through `:free` models; the model id is configuration (`SIAGA_LLM_MODEL`), not code. On December 5 the hosted demo's answers came from `nvidia/nemotron-3.5-super-vl:free` (each extraction names its model) |
 | [OpenFreeMap](https://openfreemap.org/) | Free public instance, no key | Basemap style and tile hosting for the console map |
 | [OpenMapTiles](https://openmaptiles.org/) | Schema CC BY 4.0, code BSD-3-Clause | Vector tile schema of the basemap |
-| GitHub Actions, GitHub Container Registry, Render, Vercel | Their terms of service | CI, the server image, and hosting of the API (Render) and of the landing and console (Vercel) |
+| GitHub Actions, GitHub Container Registry, Render, Neon, Vercel | Their terms of service | CI, the server image, and hosting of the API (Render), its Postgres (Neon), and the landing and console (Vercel) |
 
 The console map shows the basemap attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", with links to each, as the style requires.
 
