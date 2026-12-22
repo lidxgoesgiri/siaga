@@ -24,6 +24,8 @@ export interface IncidentMapProps {
   onUnavailable: () => void
   /** Counts up to load the basemap again. */
   attempt: number
+  /** The basemap starts over, on a retry or for a new theme. */
+  onTilesLoading: () => void
   /** Part of the basemap, or all of it, did not load. */
   onTileError: () => void
   /** The basemap shows. */
@@ -49,6 +51,7 @@ export default function IncidentMap({
   onSelect,
   onUnavailable,
   attempt,
+  onTilesLoading,
   onTileError,
   onTilesReady,
 }: IncidentMapProps) {
@@ -202,6 +205,7 @@ export default function IncidentMap({
     loadedFor.current = { attempt, theme }
     if (retried || (recolored && basemap.current !== 'grid')) {
       basemap.current = 'loading'
+      onTilesLoading()
       // Without diff: false an unchanged style would keep its failed tiles.
       instance.setStyle(basemapStyleUrl(theme), { diff: false })
     } else if (recolored) {
@@ -216,7 +220,7 @@ export default function IncidentMap({
       else if (!document.hidden && ++seconds === BASEMAP_WAIT_S) basemapFailed.current()
     }, 1_000)
     return () => clearInterval(wait)
-  }, [attempt, theme, basemapFailed])
+  }, [attempt, theme, basemapFailed, onTilesLoading])
 
   useEffect(() => {
     syncMarkers.current()

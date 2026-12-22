@@ -25,6 +25,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
   const [tiles, setTiles] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
   const onUnavailable = useCallback(() => setMapFailed(true), [])
+  const onTilesLoading = useCallback(() => setTiles('loading'), [])
   const onTileError = useCallback(() => setTiles('failed'), [])
   // The rest of the map settling does not bring a failed tile back; "Retry tiles" does.
   const onTilesReady = useCallback(() => setTiles((now) => (now === 'loading' ? 'ready' : now)), [])
@@ -53,7 +54,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
           <Button
             size="sm"
             onClick={() => {
-              setTiles('loading')
+              onTilesLoading()
               setAttempt(attempt + 1)
             }}
           >
@@ -76,6 +77,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
               onSelect={setSelectedId}
               onUnavailable={onUnavailable}
               attempt={attempt}
+              onTilesLoading={onTilesLoading}
               onTileError={onTileError}
               onTilesReady={onTilesReady}
             />

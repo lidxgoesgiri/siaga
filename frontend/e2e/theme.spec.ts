@@ -81,7 +81,12 @@ async function mapColor(page: Page) {
 
 test('the map loads the basemap of a new theme, or draws its own in the new colors', async ({ page }) => {
   let hostUp = true
-  await page.route('https://tiles.openfreemap.org/**', (route) => (hostUp ? route.fallback() : route.abort()))
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('https://tiles.openfreemap.org/**', async (route) => {
+    if (route.request().url().endsWith('/positron')) await answered
+    return hostUp ? route.fallback() : route.abort()
+  })
   await page.goto('/console?source=recorded')
   const markers = page.locator('.siaga-marker')
   await expect(markers.first()).toBeVisible()
@@ -89,17 +94,23 @@ test('the map loads the basemap of a new theme, or draws its own in the new colo
   const incidents = await markers.count()
   await expect.poll(() => mapColor(page)).toBe(STUB_BASEMAP.dark)
 
+  const loading = page.getByText('Loading map tiles…')
+  await expect(loading).toHaveCount(0)
   await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await expect(loading).toBeVisible()
+  answer()
+  await expect(loading).toHaveCount(0)
   await expect.poll(() => mapColor(page)).toBe(STUB_BASEMAP.light)
-  // The ring has no contrast on the water of the light map, so it stays on the control's own surface.
+  // The yellow of the focus ring has no contrast on the water of the light map: on the controls it
+  // stays on their own surface, and the map itself, which has none, takes the color of the text.
   const map = page.getByRole('region', { name: 'Incident map' })
-  for (const control of [
-    page.getByRole('button', { name: 'Fit to incidents' }),
-    map.getByRole('button', { name: 'Zoom in' }),
-    map.locator('.maplibregl-canvas'),
-  ]) {
+  for (const [control, color] of [
+    [page.getByRole('button', { name: 'Fit to incidents' }), 'rgb(178, 118, 0)'],
+    [map.getByRole('button', { name: 'Zoom in' }), 'rgb(178, 118, 0)'],
+    [map.locator('.maplibregl-canvas'), 'rgb(17, 21, 27)'],
+  ] as const) {
     await control.press('Shift')
-    await expect(control).toHaveCSS('outline', '2px solid rgb(178, 118, 0)')
+    await expect(control).toHaveCSS('outline', `2px solid ${color}`)
     await expect(control).toHaveCSS('outline-offset', /^-/)
     await expect(control).toHaveCSS('box-shadow', 'none')
   }
@@ -142,21 +153,25 @@ test('the theme is there before the app is, under the headers of the live site',
 
 for (const { pointer, use } of POINTERS) {
   test.describe(`with ${pointer}`, () => {
-    test.use({ ...use, viewport: { width: 320, height: 700 } })
+    test.use({ ...use, viewport: { width: 360, height: 700 } })
 
     for (const path of ['/', '/console', '/console?source=recorded']) {
-      test(`every control in the header of ${path} is inside a 320px screen`, async ({ page }) => {
+      test(`every control in the header of ${path} is inside the screen of a small phone`, async ({ page }) => {
         await page.goto(path)
         await expect(page.getByRole('button', { name: path.includes('recorded') ? 'Help and shortcuts' : /^Switch to/ })).toBeVisible()
         const controls = page.getByRole('banner').locator('a, button').filter({ visible: true })
-        const boxes = await controls.evaluateAll((nodes) =>
-          nodes.map((node) => {
-            const { left, right } = node.getBoundingClientRect()
-            return { name: node.getAttribute('aria-label') ?? node.textContent, left, right }
-          }),
-        )
-        // The header is fixed, so what sticks out of the screen cannot be scrolled to.
-        expect(boxes.filter(({ left, right, name }) => (left < 0 || right > 320) && !name?.startsWith('Skip to'))).toEqual([])
+        // 360px is the narrowest screen with the word beside the mark.
+        for (const width of [360, 320]) {
+          await page.setViewportSize({ width, height: 700 })
+          const boxes = await controls.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const { left, right } = node.getBoundingClientRect()
+              return { name: node.getAttribute('aria-label') ?? node.textContent, left, right }
+            }),
+          )
+          // The header is fixed, so what sticks out of the screen cannot be scrolled to.
+          expect(boxes.filter(({ left, right, name }) => (left < 0 || right > width) && !name?.startsWith('Skip to'))).toEqual([])
+        }
       })
     }
   })

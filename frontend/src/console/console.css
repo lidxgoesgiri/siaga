@@ -94,7 +94,9 @@
   box-shadow: none;
 }
 
+/* The map has no surface of its own, so its ring is ink, which stands out on both basemaps. */
 .maplibregl-map .maplibregl-canvas:focus-visible {
+  outline-color: var(--ink);
   outline-offset: -2px;
 }
 
