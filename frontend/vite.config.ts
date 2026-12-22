@@ -50,6 +50,8 @@ export default defineConfig(({ mode }) => {
       isolate: true,
       include: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts'],
       setupFiles: ['./src/test-setup.ts'],
+      // One query may wait 4 s there, so a test with two of them can outlast the default 5 s.
+      testTimeout: 10_000,
       restoreMocks: true,
       unstubEnvs: true,
       unstubGlobals: true,
