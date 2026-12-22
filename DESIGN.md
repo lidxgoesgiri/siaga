@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Siaga
-description: "A night operations desk for disaster-message triage: calm, precise and checkable. A near-black canvas (#0B0D10) carries two charcoal surfaces (#12151A, #191D24) edged in hairlines, light text (#ECEEF1) and a dim tier (#9AA3AF). One motif runs through both screens, the threshold line τ, drawn in signal yellow (#FFD23F), which otherwise marks only the primary action and the focus ring. Emergency red (#FF5B3A) is spent on P0 messages and the guarantee alarm, verify cyan (#5CC8E0) on audit samples, guarantee status and data-origin labels, and every color comes with text or an icon. Headings are Barlow Condensed 600 in sentence case, text and UI Public Sans, numbers JetBrains Mono with tabular figures. The landing page proves the guarantee in one animated scroll; the console stays dense and quiet and moves only when a state changes."
+description: "An operations desk for disaster-message triage, by night or by daylight: calm, precise and checkable. In the dark theme a near-black canvas (#0B0D10) carries two charcoal surfaces (#12151A, #191D24) edged in hairlines, light text (#ECEEF1) and a dim tier (#9AA3AF); in the light theme a cool gray canvas (#F4F6F8) carries white cards with near-black text (#11151B). One motif runs through both screens, the threshold line τ, drawn in signal yellow (#FFD23F, on light a darker #B27600), which otherwise marks only the primary action and the focus ring. Emergency red (#FF5B3A) is spent on P0 messages and the guarantee alarm, verify cyan (#5CC8E0) on audit samples, guarantee status and data-origin labels, and every color comes with text or an icon. Headings are Barlow Condensed 600 in sentence case, text and UI Public Sans, numbers JetBrains Mono with tabular figures. The landing page proves the guarantee in one animated scroll; the console stays dense and quiet and moves only when a state changes."
 
 colors:
   canvas: "#0B0D10"
@@ -10,12 +10,28 @@ colors:
   ink: "#ECEEF1"
   ink-dim: "#9AA3AF"
   signal: "#FFD23F"
+  signal-fill: "#FFD23F"
   on-signal: "#0B0D10"
   emergency: "#FF5B3A"
   on-emergency: "#0B0D10"
   verify: "#5CC8E0"
   hairline: "#2A3039"
   control-border: "#686F77"
+
+colors-light:
+  canvas: "#F4F6F8"
+  surface-1: "#FFFFFF"
+  surface-2: "#E9EDF2"
+  ink: "#11151B"
+  ink-dim: "#495360"
+  signal: "#B27600"
+  signal-fill: "#FFD23F"
+  on-signal: "#0B0D10"
+  emergency: "#C43012"
+  on-emergency: "#FFFFFF"
+  verify: "#0A697E"
+  hairline: "#D0D7E0"
+  control-border: "#707A86"
 
 typography:
   display-xl:
@@ -129,8 +145,9 @@ components:
     rounded: "{rounded.md}"
     size: 26px
   button-primary:
-    backgroundColor: "{colors.signal}"
+    backgroundColor: "{colors.signal-fill}"
     textColor: "{colors.on-signal}"
+    borderColor: "{colors.signal}"
     typography: "{typography.button}"
     rounded: "{rounded.md}"
     padding: 8px 16px
@@ -272,7 +289,7 @@ components:
 
 ## Overview
 
-Siaga is a disaster-message triage demo with two screens: an animated landing page that proves the guarantee in one scroll, and a calm operations console for real work. The direction is a night operations desk: calm, precise and checkable. Every number on screen is imported from a result file committed to the repo, and every animation shows a mechanism or real data, never decoration.
+Siaga is a disaster-message triage demo with two screens: an animated landing page that proves the guarantee in one scroll, and a calm operations console for real work. The direction is an operations desk, by night in the dark theme and by daylight in the light one: calm, precise and checkable. Every number on screen is imported from a result file committed to the repo, and every animation shows a mechanism or real data, never decoration.
 
 The canvas `{colors.canvas}` is the desk. Cards and panels sit one or two steps up the surface ladder (`{colors.surface-1}`, `{colors.surface-2}`) with `{colors.hairline}` edges, and nothing casts a shadow. Three signal colors each have one job, and color always comes with text or an icon.
 
@@ -283,7 +300,7 @@ Siaga has one motif: the threshold line τ, a horizontal line that separates the
 In every visual that plots messages, the vertical axis is the gate score g = max(s₀/τ₀, s₁/τ₁) for the selected α; a guarantee that is inactive at that α is left out. The line sits at g = 1, so "above the line" is exactly the gate rule (s₀ ≥ τ₀ or s₁ ≥ τ₁). LLM promotion does not change g: a promoted card is shown above the line with an "LLM" badge. On the landing page a dot's color is its dataset label (red = P0) and its position is the gate decision, so a red dot below the line is a missed P0. In the console, red means the message passed the gate.
 
 **Key Characteristics:**
-- Near-black canvas, a two-step surface ladder and hairline edges; no shadows, no glow.
+- A near-black or cool gray canvas, a two-step surface ladder and hairline edges; no shadows, no glow.
 - One motif, the yellow τ line; yellow otherwise marks only the primary action and the focus ring.
 - Red only for emergencies, cyan only for evidence; every color paired with text or an icon.
 - Barlow Condensed headings in sentence case, Public Sans for text and UI, JetBrains Mono for every number.
@@ -292,23 +309,27 @@ In every visual that plots messages, the vertical axis is the gate score g = max
 
 ## Colors
 
-> Source: the Siaga UI specification (dark mode). `hairline` and `control-border` are set here; `src/shared/styles/tokens.css` holds the same values as `--border` and `--input`, and a test compares the two files.
+> Source: the Siaga UI specification for the dark palette; `hairline`, `control-border` and the light palette are set here. `src/shared/styles/tokens.css` holds the same values, with `--border` and `--input` for the two edges. A test compares the two files and checks the contrast of both palettes.
+
+### Themes
+The page follows the system's color scheme until the visitor picks a theme with the sun or moon button in the header; the choice is kept in the browser. `colors` is the dark palette (`html.dark`), `colors-light` the light one (`:root`). Every role below keeps its job in both, and each entry gives the dark value first.
 
 ### Signal Colors
-- **Signal yellow** (`{colors.signal}` #FFD23F): the τ line, the primary action and the focus ring. Nothing else. Text on it is `{colors.on-signal}`.
-- **Emergency red** (`{colors.emergency}` #FF5B3A): P0 messages and the guarantee alarm. Nothing else. Text on a red fill is `{colors.on-emergency}`; light text on red measures 2.65:1 and is not allowed.
-- **Verify cyan** (`{colors.verify}` #5CC8E0): audit samples, guarantee status and data-origin labels. Nothing else. Used as text, edges and small dots, never as a large fill.
+- **Signal yellow** (`{colors.signal}` #FFD23F, light #B27600): the τ line, the edge of the primary action and the focus ring. Nothing else. On light surfaces the bright yellow measures 1.44:1 at most, so lines take the darker value there.
+- **Signal fill** (`{colors.signal-fill}` #FFD23F in both): the fill of the primary action, always inside a 1px `{colors.signal}` edge. Text on it is `{colors.on-signal}`.
+- **Emergency red** (`{colors.emergency}` #FF5B3A, light #C43012): P0 messages and the guarantee alarm. Nothing else. Text on a red fill is `{colors.on-emergency}`: near-black on the dark theme's red, white on the light theme's.
+- **Verify cyan** (`{colors.verify}` #5CC8E0, light #0A697E): audit samples, guarantee status and data-origin labels. Nothing else. Used as text, edges and small dots, never as a large fill.
 
 ### Surface
-- **Canvas** (`{colors.canvas}` #0B0D10): page background on both screens.
-- **Surface 1** (`{colors.surface-1}` #12151A): cards, panels, chart frames.
-- **Surface 2** (`{colors.surface-2}` #191D24): chips, selected and hovered items, the banner, map popups.
-- **Hairline** (`{colors.hairline}` #2A3039): 1px card edges, dividers, chart grid lines and the frame of the brand mark; decorative, never the only boundary of a control.
-- **Control border** (`{colors.control-border}` #686F77): ink-dim mixed 65% into canvas. The 1px boundary of buttons, inputs and α options, at least 3:1 against every surface.
+- **Canvas** (`{colors.canvas}` #0B0D10, light #F4F6F8): page background on both screens.
+- **Surface 1** (`{colors.surface-1}` #12151A, light #FFFFFF): cards, panels, chart frames.
+- **Surface 2** (`{colors.surface-2}` #191D24, light #E9EDF2): chips, selected and hovered items, the banner, map popups.
+- **Hairline** (`{colors.hairline}` #2A3039, light #D0D7E0): 1px card edges, dividers, chart grid lines and the frame of the brand mark; decorative, never the only boundary of a control.
+- **Control border** (`{colors.control-border}` #686F77, light #707A86): the 1px boundary of buttons, inputs and α options, at least 3:1 against every surface.
 
 ### Text
-- **Ink** (`{colors.ink}` #ECEEF1): headings, body, numbers.
-- **Ink dim** (`{colors.ink-dim}` #9AA3AF): labels, captions, metadata, actioned cards, the gray map marker.
+- **Ink** (`{colors.ink}` #ECEEF1, light #11151B): headings, body, numbers.
+- **Ink dim** (`{colors.ink-dim}` #9AA3AF, light #495360): labels, captions, metadata, actioned cards, the gray map marker.
 
 ## Typography
 
@@ -472,7 +493,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 
 ### Rules
 - Every animation shows a mechanism or real data. The landing page may be dramatic; the console moves only to mark a change of state.
-- What is tied to the scroll position moves and scales but never fades body text, because a page can stop anywhere. Section titles start at 45% ink, which keeps 3:1 at their size.
+- What is tied to the scroll position moves and scales but never fades body text, because a page can stop anywhere. Section titles start at 52% ink, which keeps 3:1 at their size in both themes.
 - Only `transform` and `opacity` animate. Layout changes use the layout animation (FLIP) from `motion`; color swaps are cross-fades between two layers.
 - Automatic motion on the landing page (hero stream, post strip, glyph backdrop, architecture packets) stops under `prefers-reduced-motion`, and the scripted parts also stop off-screen or when `document.hidden` is true. The hero stream and the post strip pause under the pointer, and the strip also while it has keyboard focus. There are no pause buttons, a known deviation from WCAG 2.2.2 for motion longer than 5 s. The console has no looping motion.
 - The glyph backdrop sits behind the "Problem" section only, faded out at its top and bottom edges: ink-dim glyphs at 4% with a 25% haze, and one red ring per real P0 post. Every other section and the footer sit on plain canvas, and so does this one on a computer without a GPU, where even a still field takes the processor for seconds.
@@ -505,7 +526,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 - Spend red only on P0 messages (in the console, cards that passed the gate) and the guarantee alarm; cyan only on audit samples, guarantee status and data-origin labels.
 - Pair every color with text or an icon.
 - Set headings in Barlow Condensed 600, sentence case, and every number in JetBrains Mono with tabular figures.
-- Import every number at build time from committed files (`eval/results/`, the calibration files, `loadtest/results/`, `data/stats/`); each card with results names its file and links its commit. Fixtures carry `"fixture": true` and fail a production build.
+- Import every number at build time from committed files (`eval/results/`, the calibration files, `loadtest/results/`, `data/stats/`); the file and commit behind a result show in its hover text, and the footer links the repository. Fixtures carry `"fixture": true` and fail a production build.
 - Use the allowed claim as written: "at most α of urgent posts missed, with 95% confidence, while new posts resemble the calibration data".
 - Call HumAID counts "labeled tweets", and cite a source for any real-world social media volume.
 
@@ -514,7 +535,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 - Don't install these Aceternity components: `sparkles`, `aurora-background`, `lamp`, `vortex`, `background-beams`, `spotlight`, `glowing-effect`, `bento-grid`, `text-generate-effect`, `typewriter-effect`, `flip-words`, `moving-border`, `3d-card`, `wavy-background`.
 - Don't claim "never misses", "100%" or "saves lives", and don't show user counts that are not real.
 - Don't use red for form errors, connection trouble or decoration; don't use yellow for links, hover highlights or chart lines other than τ.
-- Don't add shadows, and don't put light text on red or cyan fills (2.65:1 and 1.67:1).
+- Don't add shadows, and in the dark theme don't put light text on red or cyan fills (2.65:1 and 1.67:1).
 - Don't animate layout properties or colors directly, loop anything in the console, or pulse a status dot.
 - Don't pill-round buttons; the pill shape belongs to the status pill.
 - Don't let the client compute the gate; it animates what `queue.snapshot` says.
@@ -542,20 +563,21 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 
 ## Accessibility
 
-Contrast measured for this document with the WCAG 2.x relative-luminance formula, (L1 + 0.05) / (L2 + 0.05). The figures match the Siaga UI specification's to one decimal.
+Contrast measured for this document with the WCAG 2.x relative-luminance formula, (L1 + 0.05) / (L2 + 0.05). The dark figures match the Siaga UI specification's to one decimal.
 
-| Pair | Ratio | Passes |
-|---|---|---|
-| Ink #ECEEF1 on canvas | 16.74:1 | AAA text |
-| Ink dim #9AA3AF on canvas | 7.63:1 | AAA text |
-| Emergency red #FF5B3A on canvas | 6.31:1 | AA text |
-| Verify cyan #5CC8E0 on canvas | 10.00:1 | AAA text |
-| Canvas text on the signal-yellow button | 13.47:1 | AAA text |
-| Red on surface-2, the weakest text pair on any surface | 5.48:1 | AA text |
-| Yellow focus ring on surface-2 | 11.70:1 | 3:1 non-text |
-| Control border on surface-2 | 3.32:1 | 3:1 non-text |
+| Pair | Dark | Light | Passes |
+|---|---|---|---|
+| Ink on canvas | 16.74:1 | 16.90:1 | AAA text |
+| Ink dim on canvas | 7.63:1 | 7.21:1 | AAA text |
+| Emergency red on canvas | 6.31:1 | 5.13:1 | AA text |
+| Verify cyan on canvas | 10.00:1 | 5.81:1 | AA text |
+| Text on the primary button | 13.47:1 | 13.47:1 | AAA text |
+| Text on a red fill | 6.31:1 | 5.56:1 | AA text |
+| Red on surface-2, the weakest text pair on any surface | 5.48:1 | 4.73:1 | AA text |
+| τ line and focus ring on surface-2 | 11.70:1 | 3.26:1 | 3:1 non-text |
+| Control border on surface-2 | 3.32:1 | 3.71:1 | 3:1 non-text |
 
-- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a canvas gap around the yellow button.
+- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a gap in the color of the page around the yellow button.
 - **Color**: never the only signal. Markers add shape, a count and words; card states add status text and icons.
 - **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, `u` undoes an action within its 5 seconds, only while the queue has focus (WCAG 2.1.4).
 - **Skip links**: the first Tab shows "Skip to content" on the landing page and "Skip to console" in the console.
@@ -571,7 +593,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
 - Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
 - The console preview, which is also the README's first image, still shows the console of December 6, 2026. `frontend/src/landing/scripts/capture-console.mjs` takes it again and needs the live server.
-- Not covered yet: marker contrast against the basemap tiles (style not chosen), form error states, and a light mode (the palette is dark mode only).
+- Not covered yet: marker contrast against the basemap tiles (style not chosen) and form error states.
 
 ## Sources
 

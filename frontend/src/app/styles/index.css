@@ -5,7 +5,7 @@
 
 @source not "../../**/*.test.{ts,tsx}";
 
-/* Dark is the only theme. <html class="dark"> keeps dark: variants in shadcn components on. */
+/* <html class="dark"> turns the dark palette and the dark: variants on; without it the page is light. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -15,7 +15,10 @@
   --color-ink: var(--ink);
   --color-ink-dim: var(--ink-dim);
   --color-signal: var(--signal);
+  --color-signal-fill: var(--signal-fill);
+  --color-on-signal: var(--on-signal);
   --color-emergency: var(--emergency);
+  --color-on-emergency: var(--on-emergency);
   --color-verify: var(--verify);
 
   --color-background: var(--background);
@@ -65,9 +68,13 @@
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
     /* Clears the 57px landing header for anchor links and for controls focused with the keyboard. */
     scroll-padding-top: 4.5rem;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
@@ -117,6 +124,13 @@
     ::view-transition-group(*) {
       animation: none !important;
     }
+  }
+
+  /* While the theme changes: every color at once, not each at the pace of its own transition. */
+  .theme-switching *,
+  .theme-switching ::after,
+  .theme-switching ::before {
+    transition: none !important;
   }
 }
 

@@ -111,10 +111,10 @@ html.lenis body {
   }
 }
 
-/* From 45% ink: 3:1 at this size, because a page can stop anywhere. */
+/* From 52% ink: 3:1 at this size in both themes, because a page can stop anywhere. */
 @keyframes landing-title-word {
   from {
-    opacity: 0.45;
+    opacity: 0.52;
     transform: translate3d(0, 35%, 0);
   }
 }

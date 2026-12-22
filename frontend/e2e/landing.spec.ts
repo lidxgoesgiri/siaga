@@ -144,8 +144,8 @@ test('section titles light up word by word as they come in, and are plain text u
   expect(titles.length).toBeGreaterThan(6)
   for (const title of titles) {
     await expect.poll(async () => new Set(await wordsAt(title, 0.7))).toEqual(new Set([1]))
-    // 45% ink keeps 3:1, because a page can stop anywhere.
-    const dim = reducedMotion === 'reduce' ? 1 : 0.45
+    // 52% ink keeps 3:1 in both themes, because a page can stop anywhere.
+    const dim = reducedMotion === 'reduce' ? 1 : 0.52
     await expect.poll(async () => new Set(await wordsAt(title, 0.95))).toEqual(new Set([dim]))
     if (reducedMotion === 'reduce') continue
     await expect.poll(async () => (await wordsAt(title, 0.85))[0]).toBe(1)
