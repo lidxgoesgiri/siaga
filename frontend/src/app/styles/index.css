@@ -66,6 +66,8 @@
 
   html {
     color-scheme: dark;
+    /* Clears the 57px landing header for anchor links and for controls focused with the keyboard. */
+    scroll-padding-top: 4.5rem;
   }
 
   body {
@@ -77,20 +79,43 @@
     outline-offset: 2px;
   }
 
+  /* No wait for a second tap, and a short dim in place of the browser's own tap flash. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: coarse) {
+    :is(a, button, summary):not([aria-disabled="true"]):active {
+      opacity: 0.8;
+    }
+  }
+
   /*
-    Safety net for reduced motion: CSS animations and transitions finish at once, so content
-    shows in its final state. JavaScript motion checks useMotionPreference() itself.
+    Reduced motion: nothing loops, travels or scales. A transition may still fade or change a
+    color, because that moves nothing and shows what changed; every other property changes at once.
+    JavaScript motion checks useMotionPreference() itself.
   */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::after,
     ::before {
-      animation-delay: 0s !important;
-      animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-delay: 0s !important;
-      transition-duration: 0.01ms !important;
+      transition-property:
+        opacity, color, background-color, border-color, outline-color, text-decoration-color, fill,
+        stroke !important;
       scroll-behavior: auto !important;
+    }
+
+    /* Page changes cross-fade; shared elements, such as the threshold line, do not fly across. */
+    ::view-transition-group(*) {
+      animation: none !important;
     }
   }
 }

@@ -1,10 +1,11 @@
 /*
   Siaga design tokens: palette, shadcn semantic colors and motion.
   Tailwind exposes them through the @theme inline block in src/app/styles/index.css.
-  src/shared/motion/tokens.ts mirrors the motion values; a test keeps the two equal.
+  src/shared/motion/tokens.ts mirrors the motion values and DESIGN.md names the colors; tests keep
+  them equal. Canvas and WebGL read a token with readToken().
 
   Contrast, WCAG 2.x relative luminance, rounded down:
-    --input  #646B77  3.62:1 on #0B0D10, 3.40:1 on #12151A, 3.14:1 on #191D24
+    --input  #686F77  3.82:1 on #0B0D10, 3.59:1 on #12151A, 3.32:1 on #191D24
                       (control borders need at least 3:1 against their background)
     --border #2A3039  1.46:1 on #0B0D10, 1.37:1 on #12151A (dividers only, no minimum)
 */
@@ -37,7 +38,7 @@
   --accent-foreground: var(--ink);
   --destructive: var(--emergency);
   --border: #2A3039;
-  --input: #646B77;
+  --input: #686F77;
   --ring: var(--signal);
   --radius: 0.5rem;
 

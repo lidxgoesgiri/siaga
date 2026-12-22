@@ -46,5 +46,11 @@ describe('AlphaDial', () => {
     fireEvent.click(screen.getByRole('radio', { name: /10%/ }))
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.getByText('Recorded run.')).toBeDefined()
+    // Every other stop is locked, for this reason and not for want of a certificate.
+    expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
+      expect.stringContaining('2% (locked)'),
+      '5%',
+      expect.stringContaining('10% (locked)'),
+    ])
   })
 })

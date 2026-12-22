@@ -1,7 +1,7 @@
 import type { Calibration, LoeoResults } from '@/contract'
 import { Section, Pending } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
-import { SourceNote } from '../components/SourceNote'
+import { CommitLink, SourceNote } from '../components/SourceNote'
 import { eventName, shortDate } from '../data/format'
 import type { Sourced } from '../data/provenance'
 import { loadCalibration, loadLoeo } from '../data/sources'
@@ -26,13 +26,18 @@ function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
     {
       title: 'Pre-registration',
       content: (
-        <p>
-          The metrics, baselines and pass rule were written down and committed before any result existed.{' '}
-          <a href={LINKS.preregistration} className="text-ink underline underline-offset-2">
-            Read PREREGISTRATION.md
-          </a>
-          .
-        </p>
+        <>
+          <p>
+            The metrics, baselines and pass rule were written down and committed before any result existed.{' '}
+            <a href={LINKS.preregistration} className="text-ink underline underline-offset-2">
+              Read PREREGISTRATION.md
+            </a>
+            .
+          </p>
+          <p className="mt-2 text-xs">
+            Fixed in <CommitLink commit={l.preregistration_commit} />
+          </p>
+        </>
       ),
     },
     {
@@ -47,10 +52,13 @@ function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
     {
       title: 'Leave one event out',
       content: (
-        <p>
-          Each of the {l.events.length} events was scored by a model trained and calibrated without it. Results
-          written {shortDate(l.generated_at)}.
-        </p>
+        <>
+          <p>
+            Each of the {l.events.length} events was scored by a model trained and calibrated without it. Results
+            written {shortDate(l.generated_at)}.
+          </p>
+          <SourceNote source={loeo} className="mt-2" />
+        </>
       ),
     },
   ]
@@ -59,10 +67,13 @@ function entries({ loeo, calibration }: ProtocolData): TimelineEntry[] {
     list.push({
       title: 'Calibration',
       content: (
-        <p>
-          Thresholds for each α were fitted on the calibration split of {c.calibrated_on.length} events (
-          {c.n_calibration.toLocaleString('en-US')} posts). Written {shortDate(c.generated_at)}.
-        </p>
+        <>
+          <p>
+            Thresholds for each α were fitted on the calibration split of {c.calibrated_on.length} events (
+            {c.n_calibration.toLocaleString('en-US')} posts). Written {shortDate(c.generated_at)}.
+          </p>
+          <SourceNote source={calibration} className="mt-2" />
+        </>
       ),
     })
   }
@@ -82,13 +93,7 @@ export function Protocol() {
       />
       <div className="mt-14">
         {state.status === 'loading' ? null : data?.loeo ? (
-          <div className="flex flex-col gap-8">
-            <Timeline data={entries(data)} />
-            <div className="flex flex-col gap-1">
-              <SourceNote source={data.loeo} />
-              {data.calibration ? <SourceNote source={data.calibration} /> : null}
-            </div>
-          </div>
+          <Timeline data={entries(data)} />
         ) : (
           <Pending file="eval/results/loeo.json" what="The evaluation timeline" />
         )}

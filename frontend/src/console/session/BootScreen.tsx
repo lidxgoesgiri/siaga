@@ -136,16 +136,17 @@ function Waking({ startedAt, onWatchRecorded }: { startedAt: number; onWatchReco
 }
 
 function Busy({ retryAt, onRetry, onWatchRecorded }: { retryAt: number; onRetry: () => void; onWatchRecorded: () => void }) {
+  const id = useId()
   const now = useNow(1000)
   const left = Math.max(0, Math.ceil((retryAt - now) / 1000))
   return (
     <Frame title="All five replay slots are in use">
-      <p role="timer" aria-live="off" className="text-ink-dim">
+      <p id={`${id}-wait`} role="timer" aria-live="off" className="text-ink-dim">
         Other visitors are running replays. A slot frees up in about{' '}
         <span className="font-mono text-ink tabular-nums">{left}</span> s.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button inert={left > 0} onClick={onRetry}>
+        <Button softDisabled={left > 0} aria-describedby={left > 0 ? `${id}-wait` : undefined} onClick={onRetry}>
           Try again
         </Button>
         <RecordedButton onClick={onWatchRecorded} />
@@ -208,9 +209,11 @@ function Setup({
         </label>
         <select
           id={`${id}-event`}
+          name="event"
+          autoComplete="off"
           value={eventId}
           onChange={(e) => setEventId(e.target.value)}
-          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 text-sm text-ink pointer-coarse:min-h-11"
+          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
         >
           {events.map((e) => (
             <option key={e.id} value={e.id}>
@@ -229,9 +232,11 @@ function Setup({
         </label>
         <select
           id={`${id}-speed`}
+          name="speed"
+          autoComplete="off"
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
-          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 font-mono text-sm text-ink tabular-nums pointer-coarse:min-h-11"
+          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 font-mono text-base text-ink tabular-nums sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
         >
           {SPEEDS.map((s) => (
             <option key={s} value={s}>
@@ -239,7 +244,7 @@ function Setup({
             </option>
           ))}
         </select>
-        <Button type="submit" variant="primary" inert={starting} className="self-start">
+        <Button type="submit" variant="primary" softDisabled={starting} className="self-start">
           <Play aria-hidden="true" />
           {starting ? 'Starting…' : 'Start replay'}
         </Button>

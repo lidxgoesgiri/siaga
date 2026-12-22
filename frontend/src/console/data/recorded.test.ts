@@ -25,4 +25,14 @@ describe('recorded run', () => {
     serve('synthetic_hurricane_2017')
     expect((await loadRecordedSource()).info.eventName).toBe('Synthetic Hurricane 2017')
   })
+
+  it('shows every stop of the dial, with the recorded one the only one to choose', async () => {
+    serve('ecuador_earthquake_2016')
+    const { alphaOptions } = (await loadRecordedSource()).info
+    expect(alphaOptions.map((o) => [o.alpha, o.selectable])).toEqual([
+      [0.02, false],
+      [0.05, true],
+      [0.1, false],
+    ])
+  })
 })

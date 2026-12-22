@@ -55,7 +55,7 @@
 
 /* Dark attribution and controls, so they sit on the basemap without a white slab. */
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: rgb(11 13 16 / 0.88);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
   color: var(--ink-dim);
 }
 
@@ -66,6 +66,19 @@
 .maplibregl-map .maplibregl-ctrl-group {
   background: var(--surface);
   border: 1px solid var(--input);
+}
+
+/* The zoom buttons: 36px, and 44px for a finger. */
+.maplibregl-map .maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+}
+
+@media (pointer: coarse) {
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .maplibregl-map .maplibregl-ctrl-group button + button {

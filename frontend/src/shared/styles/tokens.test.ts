@@ -1,12 +1,22 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { readToken } from './read-token'
 
 const tokensCss = readFileSync(path.join(import.meta.dirname, 'tokens.css'), 'utf8')
 
 function hexToken(name: string): string {
   const match = new RegExp(`(?:^|[\\s;{])--${name}\\s*:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(tokensCss)
   if (match === null) throw new Error(`--${name} is not a #rrggbb color in tokens.css`)
+  return match[1]
+}
+
+/** The `colors:` block of DESIGN.md's front matter. */
+const designMd = readFileSync(path.join(import.meta.dirname, '../../../../DESIGN.md'), 'utf8')
+
+function designColor(name: string): string {
+  const match = new RegExp(`^  ${name}: "(#[0-9a-fA-F]{6})"$`, 'm').exec(designMd)
+  if (match === null) throw new Error(`${name} is not a #rrggbb color in DESIGN.md`)
   return match[1]
 }
 
@@ -40,5 +50,35 @@ describe('palette contrast', () => {
 
   it('canvas text on the yellow primary button reaches 4.5:1', () => {
     expect(contrast(hexToken('canvas'), hexToken('signal'))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('DESIGN.md parity', () => {
+  it.each([
+    ['canvas', 'canvas'],
+    ['surface', 'surface-1'],
+    ['surface-raised', 'surface-2'],
+    ['ink', 'ink'],
+    ['ink-dim', 'ink-dim'],
+    ['signal', 'signal'],
+    ['emergency', 'emergency'],
+    ['verify', 'verify'],
+    ['border', 'hairline'],
+    ['input', 'control-border'],
+  ])('--%s is the color DESIGN.md calls %s', (token, name) => {
+    expect(hexToken(token).toUpperCase()).toBe(designColor(name).toUpperCase())
+  })
+})
+
+describe('readToken', () => {
+  afterEach(() => document.documentElement.removeAttribute('style'))
+
+  it('falls back where the stylesheet is missing', () => {
+    expect(readToken('--ink-dim', '#9AA3AF')).toBe('#9AA3AF')
+  })
+
+  it('reads the token from the root element, without the space CSS keeps', () => {
+    document.documentElement.setAttribute('style', '--ink-dim: #123456')
+    expect(readToken('--ink-dim', '#9AA3AF')).toBe('#123456')
   })
 })

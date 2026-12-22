@@ -49,8 +49,8 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   return (await response.json()) as T
 }
 
-const post = <T>(path: string, body?: unknown, headers?: HeadersInit) =>
-  request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers })
+const post = <T>(path: string, body?: unknown) =>
+  request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 const put = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
 
@@ -75,8 +75,14 @@ export const api = {
   tryMessage: (runId: string, text: string) =>
     post<TryMessageAccepted>(`/v1/runs/${runId}/messages`, { text }),
   message: (messageId: string) => request<MessageDetail>(`/v1/messages/${messageId}`),
+  /** keepalive: an action that still waited for its undo is sent while the page unloads. */
   applyAction: (messageId: string, action: ActionRequest, idempotencyKey: string) =>
-    post<ActionApplied>(`/v1/messages/${messageId}/actions`, action, { 'Idempotency-Key': idempotencyKey }),
+    request<ActionApplied>(`/v1/messages/${messageId}/actions`, {
+      method: 'POST',
+      body: JSON.stringify(action),
+      headers: { 'Idempotency-Key': idempotencyKey },
+      keepalive: true,
+    }),
   /** One page of matches below the line; `cursor` is the previous page's next_cursor. */
   searchSummary: (runId: string, q: string, cursor?: string) =>
     request<SummaryPage>(

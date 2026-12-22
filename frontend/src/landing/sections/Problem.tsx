@@ -6,12 +6,13 @@ import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { Reveal } from '../components/Reveal'
-import { count, percent } from '../data/format'
+import { count, hourLabel, percent } from '../data/format'
 import type { Sourced } from '../data/provenance'
 import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import type { HeroState } from '../data/useHeroSample'
 import { InfiniteMovingCards } from '../vendor/aceternity/infinite-moving-cards/infinite-moving-cards'
+import { Backdrop } from '../backdrop/Backdrop'
 import { backdropControl } from '../backdrop/control'
 import { PeakChart } from './PeakChart'
 import { decodeEntities } from '@/shared/lib/entities'
@@ -27,8 +28,18 @@ export function Problem({ hero }: { hero: HeroState }) {
   const selected = all.find((s) => s.data.event === chosen) ?? all.find((s) => s.data.event === heroEvent) ?? all[0]
 
   return (
-    <Section id="problem" labelledBy="problem-title" className="overflow-hidden">
-      {selected ? <P0Rings key={selected.data.event} stats={selected.data} /> : null}
+    <Section
+      id="problem"
+      labelledBy="problem-title"
+      // Clip, not hidden: hidden makes the section its own scroller, and the title follows the page scroll.
+      className="isolate overflow-clip"
+      backdrop={
+        <>
+          <Backdrop />
+          {selected ? <P0Rings key={selected.data.event} stats={selected.data} /> : null}
+        </>
+      }
+    >
       <div className="relative flex flex-col gap-12">
         <SectionHeading
           id="problem-title"
@@ -80,7 +91,7 @@ function ChartHeader({
         <h3 className="font-display text-2xl font-semibold">Labeled tweets per hour</h3>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-dim">
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-0.5 w-4 bg-verify" /> all labeled tweets
+            <span aria-hidden="true" className="h-0.5 w-4 bg-ink" /> all labeled tweets
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="size-2.5 bg-emergency" /> P0 tweets
@@ -91,9 +102,10 @@ function ChartHeader({
         <label className="flex items-center gap-2 text-sm text-ink-dim">
           Event
           <select
+            name="event"
             value={selected.data.event}
             onChange={(e) => onChange(e.target.value)}
-            className="h-9 rounded-md border border-input bg-surface-raised px-2 text-sm text-ink"
+            className="h-9 rounded-md border border-input bg-surface-raised px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
           >
             {all.map((s) => (
               <option key={s.data.event} value={s.data.event}>
@@ -115,7 +127,7 @@ function HourTable({ stats }: { stats: EventStats }) {
       caption={`Labeled and P0 tweets per hour, ${stats.event_name}`}
       head={['Hour (UTC)', 'Labeled tweets', 'P0 tweets']}
       rows={stats.per_hour.map((v, i) => [
-        new Date(stats.hour_labels[i]).toISOString().slice(0, 16).replace('T', ' '),
+        hourLabel(stats.hour_labels[i]),
         count(v),
         count(stats.per_hour_p0[i] ?? 0),
       ])}
@@ -124,7 +136,7 @@ function HourTable({ stats }: { stats: EventStats }) {
 }
 
 /**
- * Red rings in the page's glyph backdrop, one for each real P0 post, at the post's time in the
+ * Red rings in the section's glyph backdrop, one for each real P0 post, at the post's time in the
  * event, sped up so the whole event takes a minute. Each post has a fixed spot behind the top of
  * this section, and its ring starts only while that spot is on screen. With reduced motion there
  * are no rings.
@@ -132,11 +144,24 @@ function HourTable({ stats }: { stats: EventStats }) {
 function P0Rings({ stats }: { stats: EventStats }) {
   const { animate } = useMotion()
   const area = useRef<HTMLDivElement>(null)
+  // Measured on resize only. The top is a page coordinate, so scrolling does not move it.
+  const box = useRef({ top: 0, width: 0, height: 0 })
   const span = useMemo(() => {
     const start = Date.parse(stats.start_at)
     const end = Date.parse(stats.end_at)
     return Number.isFinite(end - start) && end > start ? (end - start) / 1000 : Math.max(...stats.p0_t, 1)
   }, [stats])
+
+  useEffect(() => {
+    const node = area.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const { top, width, height } = node.getBoundingClientRect()
+      box.current = { top: top + window.scrollY, width, height }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     if (!animate || stats.p0_t.length === 0) return
@@ -147,19 +172,21 @@ function P0Rings({ stats }: { stats: EventStats }) {
       clock = (clock + step / 1000) % RING_REPLAY_S
       if (clock < step / 1000) next = 0
       const eventSeconds = (clock / RING_REPLAY_S) * span
-      let rect: DOMRect | undefined
+      const { top, width, height } = box.current
       while (next < stats.p0_t.length && stats.p0_t[next] <= eventSeconds) {
         const handle = backdropControl.current
-        rect ??= area.current?.getBoundingClientRect()
-        if (handle && rect) {
+        if (handle && width > 0) {
           // A stable spot for each post: the same ring appears in the same place every replay.
           const h = Math.sin((next + 1) * 12.9898) * 43758.5453
           const fx = h - Math.floor(h)
           const h2 = Math.sin((next + 1) * 78.233) * 12345.6789
           const fy = h2 - Math.floor(h2)
-          const x = rect.left + fx * rect.width
-          const y = rect.top + fy * rect.height
-          if (y > 0 && y < window.innerHeight) handle.spawn(x, y)
+          // The area and the backdrop share the section's top left corner.
+          const x = fx * width
+          const y = fy * height
+          const below = top + y - window.scrollY
+          const onScreen = below > 0 && below < window.innerHeight
+          if (onScreen) handle.spawn(x, y)
         }
         next += 1
       }

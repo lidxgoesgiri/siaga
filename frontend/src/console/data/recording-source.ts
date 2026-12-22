@@ -23,7 +23,7 @@ import type {
   SseEventName,
 } from '@/contract'
 import { applyEnvelope, initialConsoleState, type ConsoleState } from './store'
-import { newIdempotencyKey, type RunInfo, type RunSource, type RunSourceListener } from './source'
+import { appliedAction, type RunInfo, type RunSource, type RunSourceListener } from './source'
 
 export interface RecordingSourceOptions {
   kind: 'mock' | 'recorded'
@@ -318,16 +318,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       requireInteractive('Dispatcher actions')
       const card = [...shadow.cards, ...shadow.audit].find((c) => c.id === messageId)
       if (!card) throw new Error('This card is no longer in the queue.')
-      const batch: SseEnvelope[] = [
-        envelope('action.applied', {
-          id: newIdempotencyKey(),
-          message_id: messageId,
-          action: action.action,
-          role: action.action === 'assign' ? action.role : null,
-          class: action.action === 'wrong_class' ? action.class : null,
-          at: new Date().toISOString(),
-        }),
-      ]
+      const batch: SseEnvelope[] = [envelope('action.applied', appliedAction(messageId, action))]
       const incident = shadow.incidents.find((i) => i.message_ids.includes(messageId))
       const urgent = (card.passed || card.promoted) && card.action === null
       if (incident && urgent && action.action !== 'wrong_class') {

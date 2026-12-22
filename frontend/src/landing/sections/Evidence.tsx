@@ -2,15 +2,16 @@ import { m } from 'motion/react'
 import { useState } from 'react'
 import type { Alpha, LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
+import { cn } from '@/shared/lib/utils'
 import { EASE, STAGGER } from '@/shared/motion/tokens'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountUp } from '../components/CountUp'
 import { Reveal } from '../components/Reveal'
-import { NotRun, Pending, Section } from '../components/Section'
+import { NotRun } from '../components/NotRun'
+import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
-import { Underline } from '../components/Underline'
 import { alphaLabel, count, fixed, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadBaselines, loadLoadtests, loadLoeo, type BaselinesStatus } from '../data/sources'
@@ -21,9 +22,6 @@ type Target = 'p0' | 'requests'
 
 /** The methods in the order the chart lists them: baselines first, Siaga last. */
 const ORDER = ['keyword', 'llm_only', 'threshold_0_5', 'siaga', 'siaga_llm']
-
-/** Names for methods that may have no rows yet (rows carry their own label). */
-const METHOD_NAME: Record<string, string> = { llm_only: 'LLM only', siaga_llm: 'Siaga' }
 
 export function Evidence() {
   const loeo = useAsyncData(loadLoeo)
@@ -38,7 +36,7 @@ export function Evidence() {
           lead={
             <p>
               Leave-one-event-out: for each event, the model and thresholds are trained and calibrated on the others, then
-              run on it. That is the <Underline className="text-ink">honest test of a new disaster</Underline>, and the
+              run on it. That is the <strong className="font-medium text-ink">honest test of a new disaster</strong>, and the
               place where the guarantee can break. Every miss rate comes with its 95% confidence interval.
             </p>
           }
@@ -75,7 +73,6 @@ function LoeoPanel({
   ).filter((r): r is LoeoResult => r !== undefined)
   const siaga = rows.find((r) => r.method === 'siaga')
   const title = sourceTitle(source)
-  const notRun = ORDER.filter((method) => baselines?.data.baselines[method]?.status === 'not_run')
 
   return (
     <Reveal className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-4 sm:p-6">
@@ -84,7 +81,7 @@ function LoeoPanel({
           options={alphas.map((a) => ({ alpha: a, selectable: true, reason: null }))}
           value={alpha}
           onChange={setAlpha}
-          label="Alpha for Siaga's rows"
+          className="min-w-[min(16rem,100%)]"
         />
         <fieldset className="flex flex-wrap gap-2">
           <legend className="mb-2 text-sm text-ink-dim">Missed posts counted</legend>
@@ -96,7 +93,7 @@ function LoeoPanel({
           ).map(([id, label]) => (
             <label
               key={id}
-              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-input px-3 text-sm font-semibold text-ink has-checked:border-ink has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal"
+              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-input px-3 text-sm font-semibold text-ink pointer-coarse:min-h-11 has-checked:border-ink has-checked:bg-surface-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal"
             >
               <input
                 type="radio"
@@ -153,20 +150,8 @@ function LoeoPanel({
           />
         }
       />
-      {baselines && notRun.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          {notRun.map((method) => {
-            const status = baselines.data.baselines[method]
-            return (
-              <NotRun
-                key={method}
-                name={`${METHOD_NAME[method] ?? method} (${status?.id ?? method})`}
-                reason={status?.reason}
-                file={baselines.file}
-              />
-            )
-          })}
-        </div>
+      {baselines ? (
+        <NotRun summary="Two methods are not run yet: LLM only, and Siaga with the LLM" methods={ORDER} source={baselines} />
       ) : null}
       <p className="text-sm text-ink-dim">
         Pooled over {count(loeo.events.length)} held-out events. The lockbox event stayed sealed until the protocol
@@ -188,58 +173,65 @@ function Headline({ label, children, tone }: { label: string; children: React.Re
   )
 }
 
-const ROW_H = 46
-const LABEL_W = 210
+const LABEL_W = 220
+/** Room for "31.8%" after the widest interval. */
+const VALUE_W = 48
 
 /**
- * Miss rate with its 95% interval per method, on a shared axis, with α as a yellow reference
- * line. Read share sits in its own column on the right, since a method can only look safe by
- * sending everything to people. Whiskers grow once when the chart enters the screen.
+ * Miss rate with its 95% interval per method, on a shared axis, with α as a dashed reference
+ * line and each rate printed beside its interval. Read share sits in its own column on the right,
+ * since a method can only look safe by sending everything to people. Whiskers grow once when the
+ * chart enters the screen.
  */
 function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
   const [ref, { width }] = useElementSize<HTMLDivElement>()
   const { reducedMotion } = useMotion()
+  // On a phone each label sits on its own line above the interval.
   const narrow = width < 560
-  const labelW = narrow ? 0 : LABEL_W
-  const shareW = 72
-  const plotX0 = labelW + 8
-  const plotX1 = Math.max(width - shareW - 16, plotX0 + 40)
+  const plotX0 = narrow ? 0 : LABEL_W
+  const plotX1 = Math.max(width - (narrow ? 40 : 104) - VALUE_W, plotX0 + 40)
   const maxX = Math.max(alpha * 1.6, ...rows.map((r) => r.fnr_ci_high ?? r.fnr ?? 0)) * 1.08
   const x = (v: number) => plotX0 + (v / maxX) * (plotX1 - plotX0)
-  const rowH = narrow ? ROW_H + 18 : ROW_H
-  const height = rows.length * rowH + 34
+  const rowH = narrow ? 64 : 46
+  const top = narrow ? 62 : 42
+  const bottom = top + (rows.length - 1) * rowH + 24
+  const height = bottom + 22
 
   return (
     <div ref={ref} className="w-full">
       {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label="Miss rate with 95% interval for each method, against alpha">
-          <line x1={x(alpha)} x2={x(alpha)} y1={4} y2={height - 26} stroke="#FFD23F" strokeWidth={1.5} strokeDasharray="4 4" />
-          <text x={x(alpha)} y={height - 10} textAnchor="middle" className="fill-signal font-mono text-[11px]">
+        <svg
+          width={width}
+          height={height}
+          role="img"
+          aria-label="Miss rate with its 95% interval, against α, and the share of posts read by people, for each method"
+        >
+          <line x1={x(alpha)} x2={x(alpha)} y1={20} y2={bottom} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 4" />
+          <text x={Math.max(x(alpha), plotX0 + 16)} y={13} textAnchor="middle" className="fill-ink font-mono text-xs">
             α {alphaLabel(alpha)}
           </text>
-          <text x={plotX0} y={height - 10} className="fill-ink-dim font-mono text-[11px]">
+          <text x={width} y={13} textAnchor="end" className="fill-ink-dim text-xs">
+            Read by people
+          </text>
+          <text x={plotX0} y={height - 4} className="fill-ink-dim font-mono text-xs">
             0%
           </text>
-          <text x={plotX1} y={height - 10} textAnchor="end" className="fill-ink-dim font-mono text-[11px]">
+          <text x={(plotX0 + plotX1) / 2} y={height - 4} textAnchor="middle" className="fill-ink-dim text-xs">
+            Miss rate
+          </text>
+          <text x={plotX1} y={height - 4} textAnchor="end" className="fill-ink-dim font-mono text-xs">
             {percent(maxX, 0)}
           </text>
-          <text x={width - 4} y={12} textAnchor="end" className="fill-ink-dim text-[11px]">
-            read
-          </text>
           {rows.map((r, i) => {
-            const cy = i * rowH + (narrow ? 38 : 26)
+            const cy = top + i * rowH
             const isSiaga = r.method.startsWith('siaga')
-            const color = isSiaga ? '#ECEEF1' : '#9AA3AF'
+            const color = isSiaga ? 'var(--ink)' : 'var(--ink-dim)'
             const lo = r.fnr_ci_low
             const hi = r.fnr_ci_high
             const delay = reducedMotion ? 0 : Math.min(i, STAGGER.maxItems - 1) * (STAGGER.maxGapMs / 1000)
             return (
               <g key={`${r.method}-${r.alpha}`}>
-                <text
-                  x={narrow ? plotX0 : 0}
-                  y={narrow ? cy - 16 : cy + 4}
-                  className={isSiaga ? 'fill-ink text-[13px] font-semibold' : 'fill-ink-dim text-[13px]'}
-                >
+                <text x={0} y={narrow ? cy - 18 : cy + 5} className={cn(OUTLINED, 'text-sm', isSiaga ? 'fill-ink font-semibold' : 'fill-ink-dim')} strokeWidth={6}>
                   {r.label}
                 </text>
                 {lo !== null && hi !== null ? (
@@ -258,22 +250,33 @@ function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
                   />
                 ) : null}
                 {r.fnr !== null ? (
-                  <m.circle
-                    cx={x(r.fnr)}
-                    cy={cy}
-                    r={isSiaga ? 5.5 : 4.5}
-                    fill={color}
-                    initial={reducedMotion ? false : { opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.3, delay }}
-                  />
+                  <>
+                    <m.circle
+                      cx={x(r.fnr)}
+                      cy={cy}
+                      r={isSiaga ? 5.5 : 4.5}
+                      fill={color}
+                      initial={reducedMotion ? false : { opacity: 0 }}
+                      whileInView={{ opacity: 1 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.3, delay }}
+                    />
+                    <text
+                      x={Math.max(x(hi ?? r.fnr), x(r.fnr) + 5) + 8}
+                      y={cy + 4}
+                      className={cn(OUTLINED, 'font-mono text-xs', isSiaga ? 'fill-ink' : 'fill-ink-dim')}
+                      // Closes the gap around the decimal point too, where the α line made 1.8% read 1:8%.
+                      strokeWidth={12}
+                    >
+                      {percent(r.fnr)}
+                    </text>
+                  </>
                 ) : (
-                  <text x={plotX0} y={cy + 4} className="fill-ink-dim text-[12px]">
+                  <text x={plotX0} y={cy + 4} className={cn(OUTLINED, 'fill-ink-dim text-xs')} strokeWidth={6}>
                     no estimate
                   </text>
                 )}
-                <text x={width - 4} y={cy + 4} textAnchor="end" className="fill-ink font-mono text-[12px]">
+                <text x={width} y={cy + 4} textAnchor="end" className="fill-ink font-mono text-xs">
                   {percent(r.read_share, 0)}
                 </text>
               </g>
@@ -284,6 +287,9 @@ function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
     </div>
   )
 }
+
+/** An outline in the panel's color, which keeps the dashed α line out of the letters. */
+const OUTLINED = 'stroke-surface [paint-order:stroke] [stroke-linejoin:round]'
 
 function LoadPanel({ sources }: { sources: Sourced<LoadtestResult>[] }) {
   const shown = sources.slice(0, 3)

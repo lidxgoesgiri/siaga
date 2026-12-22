@@ -25,6 +25,9 @@ export const LOOP_MS = PLAY_MS + TRAVEL_MS + SETTLE_MS + HOLD_MS
 /** The elapsed time at which every post has settled: the frame shown for reduced motion. */
 export const FINAL_MS = PLAY_MS + TRAVEL_MS + SETTLE_MS
 
+/** The elapsed time the hero opens at, so the first frame shows a stream already running. */
+export const INITIAL_ELAPSED_MS = 14_000
+
 export type DotFate = 'read' | 'summary' | 'missed'
 
 export interface FlowDot {

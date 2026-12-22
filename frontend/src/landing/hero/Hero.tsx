@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { cn } from '@/shared/lib/utils'
 import { useMotion } from '../hooks/useMotion'
 import { alphaLabel, count, eventName, percent } from '../data/format'
 import type { HeroState } from '../data/useHeroSample'
 import { SourceNote } from '../components/SourceNote'
-import { Underline } from '../components/Underline'
+import { TermHint } from '../components/TermHint'
+import { TERMS } from '../data/terms'
 import { CONSOLE_HREF, LINKS } from '../links'
 import { HealthPill } from './HealthPill'
 import { HeroFlow } from './HeroFlow'
-import { finalCounts, type FlowCounts } from './flow'
+import { buildDots, countsAt, finalCounts, INITIAL_ELAPSED_MS, type FlowCounts } from './flow'
 
 export function Hero({ state }: { state: HeroState }) {
   return (
@@ -21,9 +23,12 @@ export function Hero({ state }: { state: HeroState }) {
           >
             The calls for help, found in the flood.
           </h1>
-          <p className="max-w-[34rem] text-lg leading-relaxed text-ink-dim sm:text-xl">
+          <p className="relative max-w-[34rem] text-lg leading-relaxed text-ink-dim sm:text-xl">
             Siaga sorts disaster posts as they arrive and bounds how many urgent ones it misses:{' '}
-            <Underline className="text-ink">at most α, with 95% confidence</Underline>, checked live.
+            <strong className="font-medium text-ink">
+              at most <TermHint term="α" definition={TERMS.alpha} />, the share you accept, with 95% confidence
+            </strong>
+            , checked live.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -51,21 +56,23 @@ export function Hero({ state }: { state: HeroState }) {
   )
 }
 
+/** Room for the counters and the caption below the figure, held while the data loads, so nothing moves. */
+const CAPTION_SPACE = 'min-h-[15.25rem] min-[375px]:min-h-[13.75rem] sm:min-h-[11.25rem]'
+
 function HeroFigure({ state }: { state: HeroState }) {
   const { animate, reducedMotion } = useMotion()
-  const [counts, setCounts] = useState<FlowCounts>({ scanned: 0, read: 0, missed: 0 })
+  const [counts, setCounts] = useState<FlowCounts | null>(null)
   const [lineY, setLineY] = useState<number | null>(null)
 
   if (state.status !== 'ready') {
-    // Same box and the same reserved height below it as the loaded figure, so nothing moves.
     return (
       <figure className="flex w-full flex-col gap-3">
         <div className="relative aspect-[5/4] w-full rounded-xl border border-border bg-surface sm:aspect-[16/11]">
           <div aria-hidden="true" className="absolute inset-x-0 top-1/2 h-0.5 bg-signal/70" />
         </div>
-        <figcaption className="min-h-[13.5rem] text-sm text-ink-dim sm:min-h-[11rem]">
+        <figcaption className={cn(CAPTION_SPACE, 'text-sm text-ink-dim')}>
           {state.status === 'loading'
-            ? 'Loading the hero sample.'
+            ? 'Loading the hero sample…'
             : 'The hero sample (frontend/public/data/hero-sample.json) is not published yet.'}
         </figcaption>
       </figure>
@@ -76,7 +83,8 @@ function HeroFigure({ state }: { state: HeroState }) {
   const sample = source.data
   const messages = sample.messages
   const total = finalCounts(messages)
-  const shown = reducedMotion ? total : counts
+  // Until the canvas reports its own, the counters are those of the frame it opens on.
+  const shown = reducedMotion ? total : (counts ?? countsAt(buildDots(messages), INITIAL_ELAPSED_MS))
   const nP0 = messages.filter((m) => m.is_p0).length
   const name = sample.event_name || eventName(sample.event)
 
@@ -93,17 +101,18 @@ function HeroFigure({ state }: { state: HeroState }) {
         <FlowLabels lineY={lineY} />
       </div>
 
-      <div className="flex min-h-[13.5rem] flex-col gap-3 sm:min-h-[11rem]">
+      <div className={cn(CAPTION_SPACE, 'flex flex-col gap-3')}>
         <dl className="grid grid-cols-3 gap-x-6 gap-y-1" aria-hidden="true">
           <Counter label="Scanned" value={count(shown.scanned)} />
           <Counter label="Read by people" value={count(shown.read)} />
           <Counter label="P0 missed" value={count(shown.missed)} tone={shown.missed > 0 ? 'emergency' : undefined} />
         </dl>
 
-        <p id="hero-figure-caption" className="text-sm leading-relaxed text-ink-dim">
+        <p id="hero-figure-caption" className="relative text-sm leading-relaxed text-ink-dim">
           {count(messages.length)} real posts from {name}, scored by a model trained without this event, at α ={' '}
-          {alphaLabel(sample.alpha)}. Height is the gate score, red marks P0 in the dataset labels, and a ringed red dot
-          under the line is a P0 post the gate missed.
+          {alphaLabel(sample.alpha)}. Height is the gate score, and the yellow line is the threshold{' '}
+          <TermHint term="τ" definition={TERMS.tau} />. Red marks <TermHint term="P0" definition={TERMS.p0} /> posts in the
+          dataset labels; a ringed red dot under the line is one the gate missed.
           <span className="sr-only">
             {' '}
             Final counts: {count(total.scanned)} posts scanned, {count(total.read)} read by people (
@@ -143,7 +152,7 @@ function ThresholdLine({ y }: { y: number }) {
   return (
     <div className="threshold-line absolute inset-x-0" style={{ top: y - 1 }}>
       <div className="h-0.5 w-full bg-signal" />
-      <span className="absolute -top-5 left-3 font-mono text-xs text-signal">τ</span>
+      <span className="absolute -top-5 left-3 font-mono text-xs text-ink">τ</span>
     </div>
   )
 }
