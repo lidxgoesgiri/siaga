@@ -16,8 +16,8 @@ describe('labels', () => {
     expect(formatPercent(0.12345)).toBe('12.3%')
     expect(formatPercent(null)).toBe('–')
   })
-  it('labels recorded runs as fallback', () => {
+  it('names a recorded run, whatever the origin of the card', () => {
     expect(originText('replay')).toBe('replay')
-    expect(originText('replay', true)).toBe('fallback: recorded run')
+    expect(originText('replay', true)).toBe('recorded run')
   })
 })

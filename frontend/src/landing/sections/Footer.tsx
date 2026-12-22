@@ -380,14 +380,14 @@ export function Footer({ onIntent }: { /** As in Nav: the sections should load. 
             </Group>
             <Group title="Project">
               <ExternalLink href={LINKS.repo}>Repository</ExternalLink>
-              <ExternalLink href={LINKS.readme}>README</ExternalLink>
+              <ExternalLink href={LINKS.readme}>Documentation</ExternalLink>
               <ExternalLink href={LINKS.preregistration}>Pre-registration</ExternalLink>
               <ExternalLink href={LINKS.credits}>Credits</ExternalLink>
             </Group>
             <Group title="Data and agents">
               <ExternalLink href={LINKS.humaid}>HumAID dataset</ExternalLink>
               <ExternalLink href={LINKS.humaidLicense}>CC BY-NC-SA 4.0</ExternalLink>
-              <SiteLink href="/llms.txt">Agent manifest (llms.txt)</SiteLink>
+              <SiteLink href="/llms.txt">Agent guide</SiteLink>
             </Group>
           </nav>
         </div>

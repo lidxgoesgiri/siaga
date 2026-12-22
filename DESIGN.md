@@ -424,7 +424,7 @@ Charts draw on the surface they sit on, with labels at 12px or more at every wid
 
 ### Origin Label and Status Pill
 Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: never red, never pulsing.
-- **`origin-label`**: lowercase "live", "replay", "cache" or "fallback" (recorded-run cards read "fallback: recorded run"), cyan text and a 1px cyan edge at `{rounded.xs}`, no dot. Every queue card carries one.
+- **`origin-label`**: lowercase "live", "replay", "cache" or "fallback" (the cards of a recorded run read "recorded run"), cyan text and a 1px cyan edge at `{rounded.xs}`, no dot. Every queue card carries one.
 - **`status-pill`**: on the landing hero, fed by `/healthz`: a filled cyan dot and "Live demo: online", or a hollow cyan ring and "Waking the demo server (about 1 min)". The text changes; the dot never animates.
 
 ### Banner, Markers and Timeline
@@ -439,7 +439,7 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 - **`not-run-note`**: a method without a result is named in a folded note, with the reason from `eval/results/baselines_status.json`. No number stands in for it.
 
 ### Inputs and Footer
-- **`text-input`**: "Search the summary", and the message box of the folded section "Try a message" at the end of the right panel, headed "Sent to a free LLM provider that may log text. Do not enter personal data." Its results are labelled "live", or "no extraction: quota".
+- **`text-input`**: "Search the summary", and the message box of the folded section "Try a message" at the end of the right panel, headed "Sent to an external AI model that may log text. Do not enter personal data." Its results are labelled "live", or "AI details unavailable (quota reached)".
 - **`footer-wordmark`**: "siaga" drawn in ink-dim halftone dots, at most 120px tall, that step aside from the pointer and settle back; static under reduced motion and `aria-hidden`, because the logo above it carries the name. The footer is opaque canvas, outside `<main>`, on the same column as the sections: the logo with one sentence and "Research demo, not an emergency service", then three groups of real links in sentence case (product, project, data and agents), and a last line with the author, the date and the HumAID attribution (CC BY-NC-SA 4.0).
 
 ### Failure States
@@ -450,7 +450,7 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 | All five run slots busy (`429` with `Retry-After`) | A mono countdown from `Retry-After` and "Watch a recorded run" |
 | API still unreachable after 90 s | "Watch a recorded run" |
 | SSE dropped | `reconnect-banner`, then resume with `Last-Event-ID` |
-| Recorded run playing | Every card labelled "fallback: recorded run"; no action buttons, and one line in the queue header says so. "Try the live server" and "New replay" leave it |
+| Recorded run playing | Every card labelled "recorded run"; no action buttons, and one line in the queue header says so. "Try the live server" and "New replay" leave it |
 | Basemap tiles missing, or none within 15 s | A line above the map with "Retry tiles", and coordinates in the incident list. When not one tile loaded, the markers stand on a labelled grid of latitudes and longitudes |
 | Action not saved | The card returns to its earlier state with "Not saved" and the reason, and the queue header counts such cards |
 

@@ -302,9 +302,7 @@ function LoadPanel({ sources }: { sources: Sourced<LoadtestResult>[] }) {
           const title = sourceTitle(source)
           return (
             <article key={source.file} className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5" title={title}>
-              <p className="text-sm text-ink-dim">
-                {r.description} {r.endpoint}, LLM {r.llm}, {r.duration_s} s with {r.tool.name}.
-              </p>
+              <p className="text-sm text-ink-dim">{r.description}</p>
               <dl className="grid grid-cols-2 gap-4">
                 <div>
                   <dt className="text-xs text-ink-dim">Throughput</dt>
@@ -332,8 +330,7 @@ function LoadPanel({ sources }: { sources: Sourced<LoadtestResult>[] }) {
                 </div>
               </dl>
               <p className="text-xs text-ink-dim">
-                Machine: {r.machine.cpu}, {r.machine.vcpus} vCPU, {r.machine.ram_gb} GB RAM, {r.machine.os}
-                {r.machine.provider ? `, ${r.machine.provider}` : ''}.
+                Test server: {r.machine.vcpus} vCPU, {Math.round(r.machine.ram_gb)} GB RAM
               </p>
               <SourceNote source={source} />
             </article>

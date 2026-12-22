@@ -17,9 +17,9 @@ const DEMO_ROLES: { role: DemoRole; label: string }[] = [
 const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
 
 const NO_EXTRACTION: Record<string, string> = {
-  failed: 'No extraction: the LLM answer failed validation',
-  quota: 'No extraction: quota',
-  breaker: 'No extraction: LLM down',
+  failed: 'AI details unavailable (invalid output)',
+  quota: 'AI details unavailable (quota reached)',
+  breaker: 'AI details unavailable (AI offline)',
 }
 
 export type OpenMenu = 'assign' | 'wrong_class' | null
@@ -187,7 +187,7 @@ export function QueueCard({
         </dl>
       )}
       {extraction && extraction.status !== 'ok' && (
-        <p className="mt-2 text-xs text-ink-dim">{NO_EXTRACTION[extraction.status] ?? 'No extraction'}</p>
+        <p className="mt-2 text-xs text-ink-dim">{NO_EXTRACTION[extraction.status] ?? 'AI details unavailable'}</p>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">

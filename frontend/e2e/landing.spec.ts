@@ -63,6 +63,14 @@ async function complete(page: Page) {
   await expect(page.locator('main')).not.toHaveClass(/min-h/, { timeout: 15_000 })
 }
 
+test('the page names no file, commit or command', async ({ page, viewport, reducedMotion }) => {
+  test.skip(viewport?.width !== 1440 || reducedMotion === 'reduce', 'the words are the same at every width')
+  await openAndScroll(page, 100)
+  await complete(page)
+  const words = (await page.locator('main, footer').allTextContents()).join(' ')
+  expect(words).not.toMatch(/\S+\.(json|md|txt)\b|\bcommit [0-9a-f]{7}|\boha\b|siaga-eval|Linux \d/)
+})
+
 test('a page scrolled down before its sections are there does not end up at the footer', async ({ page }) => {
   // Holds the sections back until the scroll is over, as a slow connection does for a few quick flicks.
   let release = () => {}

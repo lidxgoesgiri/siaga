@@ -107,6 +107,7 @@ describe('ControlsPanel', () => {
     const status = screen.getByText(/Lowered α from 10% to 5%/).closest('p') as HTMLElement
     expect(status.textContent).toContain('54 of 239 missed')
     expect(screen.getByText(source.info.runId)).toBeDefined()
+    expect(screen.queryByText(/MCP/)).toBeNull()
 
     const toggle = screen.getByRole('button', { name: 'Lower α on alarm' })
     expect(toggle.getAttribute('aria-pressed')).toBe('true')

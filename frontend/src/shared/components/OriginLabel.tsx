@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/utils'
 
 export interface OriginLabelProps {
   origin: Origin
-  /** Cards of a recorded run read "fallback: recorded run". */
+  /** Cards of a recorded run read "recorded run". */
   recorded?: boolean
   className?: string
 }

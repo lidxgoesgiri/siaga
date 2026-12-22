@@ -3,7 +3,6 @@ import { domMax, LazyMotion } from 'motion/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import baselines from '@eval/results/baselines_status.json'
 import loeo from '@eval/results/loeo.json'
 import { percent } from '../data/format'
 import { LINKS } from '../links'
@@ -14,7 +13,7 @@ import { Protocol } from './Protocol'
 // The sections that show committed results, read from the same files. Outside the motion provider
 // they render still, as with reduced motion.
 
-const reasons = [baselines.baselines.llm_only.reason, baselines.baselines.siaga_llm.reason]
+const reasons = [/planned in the pre-registration but not run yet/i, /waits for the same daily request quota/]
 
 beforeEach(() => {
   // Charts draw once they know their width.
@@ -85,7 +84,7 @@ describe('FailSafe', () => {
     renderSection(<FailSafe />)
     const link = await screen.findByRole('link', { name: /Simulate LLM down/ })
     expect(link.getAttribute('href')).toBe('/console')
-    const note = (await screen.findByText(reasons[1], { exact: false })).closest('details')
+    const note = (await screen.findByText(reasons[1])).closest('details')
     expect(note?.open).toBe(false)
   })
 })
@@ -103,10 +102,18 @@ describe('Evidence', () => {
   it('names its dial as the console does, and folds the methods that were not run into one note', async () => {
     renderSection(<Evidence />)
     expect(await screen.findByRole('radiogroup', { name: 'Missed-urgent limit α' })).toBeDefined()
-    const notes = await Promise.all(reasons.map((reason) => screen.findByText(reason, { exact: false })))
+    const notes = await Promise.all(reasons.map((reason) => screen.findByText(reason)))
     const [first, second] = notes.map((note) => note.closest('details'))
     expect(first?.open).toBe(false)
     expect(second).toBe(first)
+  })
+
+  it('tells what was measured, not with which tools', async () => {
+    renderSection(<Evidence />)
+    expect(await screen.findAllByText('Test server: 4 vCPU, 16 GB RAM')).toHaveLength(3)
+    const note = (await screen.findByText(reasons[0])).closest('details')
+    expect(note?.textContent).not.toMatch(/B\d/)
+    expect(screen.getByRole('region').textContent).not.toMatch(/POST \/|\boha\b|Linux|Intel|siaga-eval|requests a day|\.json/)
   })
 })
 

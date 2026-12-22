@@ -108,7 +108,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | 🗺️ **Incident map** | Queued messages with a place cluster into incidents on a MapLibre map. Red marks unactioned urgent cards. |
 | **Offline geocoding** | Place names resolve against GeoNames `cities15000`, held in memory. No external API. |
 | **LLM fields** | Queue cards show the LLM's urgency, needs, location and contact, and say when the answer came from the cache. |
-| 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "fallback: recorded run". |
+| 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "recorded run". |
 | **Webhook ingest** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 
 ## 🎭 What is real and what is simulated
@@ -122,7 +122,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. The tests use a mock provider. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | 50 free requests a day, shared with the live demo, cannot cover them. Both runners are built and tested against a mock, on the same 500-message sample with the server's own prompt, and record calls, tokens and cost per 1,000 messages (`siaga-eval b2`, `siaga-eval siaga-llm`; `eval/results/baselines_status.json`). |
-| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
+| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
 | Cost per 1,000 messages | **Not measured** | The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. |

@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
+import { LINKS } from '../links'
 import { Footer } from './Footer'
 
 let resized: () => void
@@ -65,6 +66,7 @@ describe('Footer', () => {
     expect(repo.getAttribute('target')).toBe('_blank')
     expect(repo.getAttribute('rel')).toContain('noopener')
     expect(repo.className).toContain('pointer-coarse:min-h-11')
+    expect(screen.getByRole('link', { name: 'Documentation' }).getAttribute('href')).toBe(LINKS.readme)
   })
 
   it('opens the pages of this site in the same tab', () => {
@@ -74,7 +76,7 @@ describe('Footer', () => {
       ['How it works', '#how-it-works'],
       ['Guarantee', '#guarantee'],
       ['Evidence', '#evidence'],
-      ['Agent manifest (llms.txt)', '/llms.txt'],
+      ['Agent guide', '/llms.txt'],
     ]) {
       const link = screen.getByRole('link', { name })
       expect(link.getAttribute('href')).toBe(href)
