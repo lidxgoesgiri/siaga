@@ -58,7 +58,8 @@ export function FailSafe() {
 }
 
 function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: LoeoResult }) {
-  const [llmOn, setLlmOn] = useState(true)
+  const [turns, setTurns] = useState(0)
+  const llmOn = turns % 2 === 0
   const title = sourceTitle(source)
   const StateIcon = llmOn ? Cpu : Unplug
   return (
@@ -69,7 +70,7 @@ function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: Loe
             type="button"
             role="switch"
             aria-checked={llmOn}
-            onClick={() => setLlmOn(!llmOn)}
+            onClick={() => setTurns(turns + 1)}
             className={cn(
               'relative h-6 w-11 rounded-full border border-input transition-colors duration-(--dur-micro)',
               llmOn ? 'bg-surface-raised' : 'bg-canvas',
@@ -95,9 +96,9 @@ function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: Loe
         <Card title="What the LLM adds" className={llmOn ? undefined : 'border-dashed'}>
           <dl className="flex flex-col gap-3 text-sm">
             {FIELDS.map(({ name, value }) => (
-              <Field key={name} name={name} on={llmOn} value={value} off="not extracted" />
+              <Field key={name} name={name} turns={turns} value={value} off="not extracted" />
             ))}
-            <Field name="Queue" on={llmOn} value="can move a post up, never down" off="moves nothing" />
+            <Field name="Queue" turns={turns} value="can move a post up, never down" off="moves nothing" />
           </dl>
         </Card>
 
@@ -152,14 +153,19 @@ function Card({ title, icon, className, children }: { title: string; icon?: Reac
   )
 }
 
-function Field({ name, on, value, off }: { name: string; on: boolean; value: string; off: string }) {
+/** What a field holds after the switch has turned `turns` times, starting with the LLM on. */
+function Field({ name, turns, value, off }: { name: string; turns: number; value: string; off: string }) {
+  const on = turns % 2 === 0
   return (
     <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
       <dt className="text-ink-dim">{name}</dt>
-      {/* A new element for each state, so its text fades in. */}
+      {/* A new element for each turn, so its text fades in, but not when the section is first drawn. */}
       <dd
-        key={String(on)}
-        className={cn('transition-opacity duration-(--dur-ui) starting:opacity-0', on ? 'text-ink' : 'text-ink-dim')}
+        key={turns}
+        className={cn(
+          turns > 0 && 'transition-opacity duration-(--dur-ui) starting:opacity-0',
+          on ? 'text-ink' : 'text-ink-dim',
+        )}
       >
         {on ? value : off}
       </dd>

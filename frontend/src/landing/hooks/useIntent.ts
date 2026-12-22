@@ -3,13 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 /**
  * `ready` is true once the visitor shows intent to use the page: a scroll, wheel, touch or key
  * press, or a link to an anchor further down; with `pointer`, a pointer move or press as well.
- * With `idleMs` it also turns on by itself, once the page has been open that long and the browser
- * has nothing else to do. `trigger` turns it on from code.
+ * A page that is only opened never turns it on. `trigger` turns it on from code.
  */
-export function useIntent({ pointer = false, idleMs }: { pointer?: boolean; idleMs?: number } = {}): {
-  ready: boolean
-  trigger: () => void
-} {
+export function useIntent({ pointer = false }: { pointer?: boolean } = {}): { ready: boolean; trigger: () => void } {
   const [ready, setReady] = useState(() => typeof window !== 'undefined' && window.location.hash.length > 1)
   const trigger = useCallback(() => setReady(true), [])
 
@@ -32,20 +28,6 @@ export function useIntent({ pointer = false, idleMs }: { pointer?: boolean; idle
       for (const [type, listener] of listeners) window.removeEventListener(type, listener)
     }
   }, [ready, pointer, trigger])
-
-  useEffect(() => {
-    if (ready || idleMs === undefined) return
-    let idle = 0
-    const timer = window.setTimeout(() => {
-      // Safari has no requestIdleCallback.
-      if (window.requestIdleCallback) idle = window.requestIdleCallback(trigger, { timeout: 1000 })
-      else trigger()
-    }, idleMs)
-    return () => {
-      window.clearTimeout(timer)
-      if (idle > 0) window.cancelIdleCallback(idle)
-    }
-  }, [ready, idleMs, trigger])
 
   return { ready, trigger }
 }

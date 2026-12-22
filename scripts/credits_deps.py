@@ -94,8 +94,6 @@ CLASSIFIER = {
 
 def norm(lic: str) -> str:
     lic = lic.strip()
-    if "gsap.com/standard-license" in lic:
-        return "GSAP Standard 'no charge' license"
     lic = CLASSIFIER.get(lic, lic)
     if lic.startswith("(") and lic.endswith(")") and lic.count("(") == 1:
         lic = lic[1:-1]

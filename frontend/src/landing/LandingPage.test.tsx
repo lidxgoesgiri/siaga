@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
@@ -7,6 +7,15 @@ import { LandingPage } from './LandingPage'
 
 // The glyphs are WebGL; what matters here is where on the page they are drawn.
 vi.mock('./backdrop/GlyphBackdrop', () => ({ default: () => <div data-testid="glyphs" /> }))
+
+// One section that counts how often it is drawn.
+const drawn = vi.hoisted(() => vi.fn())
+vi.mock('./sections/Protocol', () => ({
+  Protocol: () => {
+    drawn()
+    return null
+  },
+}))
 
 afterEach(async () => {
   window.history.replaceState(null, '', '/')
@@ -90,6 +99,17 @@ describe('LandingPage', () => {
     fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Evidence' }))
     await waitFor(() => expect(document.getElementById('evidence')).not.toBeNull(), { timeout: 8000 })
     expect(window.location.hash).toBe('#evidence')
+  }, 10_000)
+
+  it('draws no section again at the first scroll once they are all there', async () => {
+    stubBrowser(false)
+    renderLanding()
+    await waitFor(() => expect(document.getElementById('architecture')).not.toBeNull(), { timeout: 8000 })
+    // The page takes note that the last one is in.
+    await act(async () => {})
+    drawn.mockClear()
+    fireEvent.wheel(window)
+    expect(drawn).not.toHaveBeenCalled()
   }, 10_000)
 
   it('draws the glyph backdrop behind the problem section only', async () => {

@@ -9,8 +9,8 @@ const SETTLE_MS = 10_000
 
 /**
  * Keeps the section named in the address in view while the page settles. A link can be followed
- * before its section exists or while the sections above it still fill in. The jump is not smooth:
- * the growth makes ScrollTrigger measure again, which stops a native smooth scroll halfway.
+ * before its section exists or while the sections above it still fill in. The jump is not smooth,
+ * because it repeats each time the page grows.
  */
 export function useHashTarget(): void {
   useEffect(() => {

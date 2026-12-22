@@ -22,7 +22,7 @@ beforeEach(() => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
-  // jsdom has no observers; the landing's underline and hero flow use them once motion is on.
+  // jsdom has no observers; the landing's hero flow uses them once motion is on.
   class Observer {
     observe = vi.fn()
     disconnect = vi.fn()

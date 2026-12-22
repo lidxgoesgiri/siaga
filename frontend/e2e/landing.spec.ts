@@ -44,6 +44,12 @@ test('a link pressed right after the page grew lands on its section', async ({ p
   await expect.poll(() => topOf(page, '#evidence')).toBe(SECTION_TOP)
 })
 
+test('every section comes onto an untouched page, for find-in-page and screen readers', async ({ page }) => {
+  await page.goto('/')
+  // The last of them: they come in one at a time.
+  await expect(page.locator('#architecture')).toBeAttached({ timeout: 15_000 })
+})
+
 test('nothing loops or travels under reduced motion, and short fades stay', async ({ page, reducedMotion }) => {
   test.skip(reducedMotion !== 'reduce')
   await page.goto('/#problem')
@@ -55,6 +61,32 @@ test('nothing loops or travels under reduced motion, and short fades stay', asyn
   await expect.poll(() => styles(page.locator('.landing-strip'))).toMatchObject({ animationName: 'none' })
   const press = await styles(page.getByRole('main').getByRole('link', { name: 'Open live console' }).first())
   expect(press).toMatchObject({ moves: false, transitionDuration: '0.12s' })
+})
+
+test('section titles light up word by word as they come in, and are plain text under reduced motion', async ({ page, reducedMotion }) => {
+  await page.goto('/#problem')
+  await expect(page.locator('#architecture')).toBeAttached()
+  await page.waitForLoadState('networkidle')
+  // A turn of the wheel ends the jump to the address, which repeats while the page grows.
+  await page.mouse.wheel(0, 1)
+  /** The opacity of each word while the top of the title stands at that share of the screen height. */
+  const wordsAt = (title: Locator, share: number) =>
+    title.evaluate(async (title, share) => {
+      window.scrollBy(0, title.getBoundingClientRect().top - window.innerHeight * share)
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return [...title.children].map((word) => Number(getComputedStyle(word).opacity))
+    }, share)
+  const titles = await page.locator('main h2').all()
+  expect(titles.length).toBeGreaterThan(6)
+  for (const title of titles) {
+    await expect.poll(async () => new Set(await wordsAt(title, 0.7))).toEqual(new Set([1]))
+    // 45% ink keeps 3:1, because a page can stop anywhere.
+    const dim = reducedMotion === 'reduce' ? 1 : 0.45
+    await expect.poll(async () => new Set(await wordsAt(title, 0.95))).toEqual(new Set([dim]))
+    if (reducedMotion === 'reduce') continue
+    await expect.poll(async () => (await wordsAt(title, 0.85))[0]).toBe(1)
+    expect((await wordsAt(title, 0.85)).at(-1)).toBeLessThan(1)
+  }
 })
 
 test('every section passes axe once it has been seen', async ({ page, reducedMotion }) => {

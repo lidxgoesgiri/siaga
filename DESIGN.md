@@ -478,7 +478,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 - The glyph backdrop sits behind the "Problem" section only, faded out at its top and bottom edges: ink-dim glyphs at 4% with a 25% haze, and one red ring per real P0 post. Every other section and the footer sit on plain canvas.
 - Under `prefers-reduced-motion` every section shows its final state. Nothing loops, travels or scales; short fades and color changes stay, because they move nothing.
 - At most two pinned sections; today only "How it works", where the numbers 01 to 04 beside the drawing go straight to a step. Below 768px pins are off and become plain reveals.
-- Lenis runs on the landing page only, with `respectReducedMotion` on; the console scrolls natively. GSAP goes through `useGSAP` with `scope`, split by `gsap.matchMedia()` into desktop, mobile and reduced motion. `motion` and GSAP never animate the same element.
+- Lenis runs on the landing page only, with `respectReducedMotion` on; the console scrolls natively. What follows the scroll is scroll-driven CSS, which stays at rest in a browser without it, or `motion`; the two never animate the same element.
 
 ### Console Motion
 

@@ -31,7 +31,8 @@ export function Problem({ hero }: { hero: HeroState }) {
     <Section
       id="problem"
       labelledBy="problem-title"
-      className="isolate overflow-hidden"
+      // Clip, not hidden: hidden makes the section its own scroller, and the title follows the page scroll.
+      className="isolate overflow-clip"
       backdrop={
         <>
           <Backdrop />

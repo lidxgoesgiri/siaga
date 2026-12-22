@@ -13,12 +13,6 @@ import { Protocol } from './Protocol'
 // The sections that show committed results, read from the same files. Outside the motion provider
 // they render still, as with reduced motion.
 
-// GSAP asks for the motion preference while it loads.
-vi.hoisted(() => {
-  window.matchMedia = (media) =>
-    ({ media, matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
-})
-
 const reasons = [baselines.baselines.llm_only.reason, baselines.baselines.siaga_llm.reason]
 
 beforeEach(() => {
@@ -54,6 +48,17 @@ function renderSection(section: ReactElement) {
 }
 
 describe('FailSafe', () => {
+  it('fades a value in when the switch turns, not when the section is first drawn', async () => {
+    renderSection(<FailSafe />)
+    const llm = await screen.findByRole('switch', { name: 'LLM extraction' })
+    const fades = (text: string) => screen.getByText(text).className.includes('starting:opacity-0')
+    expect(fades('the place the post names')).toBe(false)
+    fireEvent.click(llm)
+    expect(fades('moves nothing')).toBe(true)
+    fireEvent.click(llm)
+    expect(fades('the place the post names')).toBe(true)
+  })
+
   it('empties the LLM fields when the breaker opens, and changes nothing in the gate', async () => {
     const measured = loeo.results.find((r) => r.method === 'siaga' && r.target === 'p0' && r.alpha === 0.05)
     renderSection(<FailSafe />)

@@ -314,7 +314,7 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 | Gate | fastembed (ONNX Runtime) with `all-MiniLM-L6-v2`, logistic regression, statrs |
 | LLM | Free OpenRouter models, answers against a JSON schema |
 | Training and evaluation | Python 3.12+, uv, scikit-learn, NumPy, SciPy, fastembed |
-| Console and landing | React 19, React Router 8, TypeScript 7, Vite 8, Tailwind CSS 4, MapLibre GL, GSAP, Motion, Lenis |
+| Console and landing | React 19, React Router 8, TypeScript 7, Vite 8, Tailwind CSS 4, MapLibre GL, Motion, Lenis |
 | Tests and lints | cargo test, clippy, rustfmt, Vitest 5, Playwright with axe, oxlint, pytest, ruff |
 | Contracts | JSON Schema 2020-12, OpenAPI 3.1, AsyncAPI 3.0 |
 | Map and places | OpenFreeMap tiles (OpenMapTiles schema, OpenStreetMap data), GeoNames `cities15000` |
@@ -523,6 +523,6 @@ The committed result files in `data/`, `eval/` and `loadtest/` each validate aga
 
 - **Code.** [MIT License](LICENSE).
 - **Data.** The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
-- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; GSAP and Lenis.
+- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; Motion and Lenis.
 
 Every source, licence and dependency is listed in [CREDITS.md](CREDITS.md).
