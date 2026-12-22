@@ -80,25 +80,29 @@ test('a page scrolled down before its sections are there does not end up at the 
 // The address still names a section after a link to it was followed.
 for (const address of ['/', '/#evidence']) {
   test(`a reload and Back return to the same place on ${address}`, async ({ page }) => {
-    // Web fonts that come too late for a first visit are only used from the next one on
-    // (font-display: optional). That moves the last section by up to 165px.
-    const offset = async () => Math.abs((await topOf(page, '#architecture')) - SECTION_TOP)
     await openAndScroll(page, 100, address)
     await complete(page)
     // Any key ends the jump to the address, which repeats while the page grows.
     await page.keyboard.press('Shift')
     await page.locator('#architecture').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }))
-    await expect.poll(offset).toBe(0)
+    await expect.poll(() => topOf(page, '#architecture')).toBe(SECTION_TOP)
+
+    // The scroll position and not what is there: a web font that comes too late for one visit is
+    // used on the next (font-display: optional), which moves this section by up to 376px. Text in
+    // system fonts changes width as Chrome leaves the page, which moves the position by up to 34px.
+    const position = () => page.evaluate(() => window.scrollY)
+    const left = await position()
+    const moved = async () => Math.abs((await position()) - left)
 
     await page.reload()
     await complete(page)
-    await expect.poll(offset).toBeLessThan(200)
+    await expect.poll(moved).toBeLessThan(50)
 
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Open live console' }).first().click()
     await expect(page).toHaveURL(/\/console$/)
     await page.goBack()
     await complete(page)
-    await expect.poll(offset).toBeLessThan(200)
+    await expect.poll(moved).toBeLessThan(50)
   })
 }
 
