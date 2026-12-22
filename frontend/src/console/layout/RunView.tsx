@@ -31,7 +31,7 @@ export interface RunViewProps {
  */
 export function RunView({ source, onNewRun }: RunViewProps) {
   const { state: run, connection } = useRun(source)
-  const { state, actions } = useActions(run, source)
+  const { state, actions, sendAll } = useActions(run, source)
   const wide = useMediaQuery('(min-width: 768px)')
   const [tab, setTab] = useState<Tab>('queue')
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null)
@@ -57,6 +57,11 @@ export function RunView({ source, onNewRun }: RunViewProps) {
     if (!next) return
     openTab(next.id)
     document.getElementById(`console-tab-${next.id}`)?.focus()
+  }
+
+  const setAlpha: RunSource['setAlpha'] = async (alpha) => {
+    await sendAll()
+    await source.setAlpha(alpha)
   }
 
   // One pair of numbers for the tab and the queue header, so the two never differ.
@@ -132,7 +137,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'controls',
           'flex-1 overflow-y-auto md:col-start-2 md:row-start-1 lg:col-start-3 lg:border-l lg:border-border',
-          <ControlsPanel state={state} source={source} onNewRun={onNewRun} />,
+          <ControlsPanel state={state} source={{ ...source, setAlpha }} onNewRun={onNewRun} />,
         )}
       </div>
     </div>
