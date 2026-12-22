@@ -42,12 +42,13 @@ jobs:
         working-directory: frontend
       - name: Lighthouse CI (${{ matrix.profile }})
         run: npx --yes @lhci/cli@0.16.1 autorun --config=.github/lighthouse/${{ matrix.profile }}.json
-      - name: Layout shifts and LCP element
+      - name: Layout shifts, long tasks and LCP element
         if: always()
         run: |
           for f in frontend/lighthouse/ci/${{ matrix.profile }}/*.report.json; do
             [ -e "$f" ] || continue
-            jq -r '"\(input_filename): CLS \(.audits["cumulative-layout-shift"].numericValue), LCP \(.audits["largest-contentful-paint"].numericValue) ms",
+            jq -r '"\(input_filename): CLS \(.audits["cumulative-layout-shift"].numericValue), LCP \(.audits["largest-contentful-paint"].numericValue) ms, TBT \(.audits["total-blocking-time"].numericValue) ms",
+              (.audits["long-tasks"].details.items // [] | .[] | "  task \(.duration) ms at \(.startTime) ms, \(.url)"),
               (.audits["layout-shifts"].details.items // [] | .[] | "  shift \(.score) \(.node.selector // "?") \(.node.nodeLabel // "" | .[0:80])", "    causes \(.subItems.items // [] | map(.cause + " " + (.extra.value // .extra.url // "" | tostring)) | join("; "))"),
               (.audits["final-screenshot"].details.data // empty | "  final screenshot bytes \(length)"),
               (.audits["largest-contentful-paint-element"].details.items[0].items[0].node.selector // empty | "  lcp element \(.)")' "$f"
