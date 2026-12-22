@@ -5,7 +5,7 @@ export function SkipLink({ href, children }: { href: string; children: ReactNode
   return (
     <a
       href={href}
-      className="sr-only rounded-md bg-signal font-semibold text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2"
+      className="sr-only rounded-md border-signal bg-primary font-semibold text-primary-foreground focus:not-sr-only focus:border focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2"
     >
       {children}
     </a>

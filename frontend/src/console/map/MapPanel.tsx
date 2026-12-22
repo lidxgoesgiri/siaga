@@ -112,7 +112,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
                     aria-hidden="true"
                     className={cn(
                       'inline-flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs tabular-nums',
-                      incident.open_urgent > 0 ? 'bg-emergency text-canvas' : 'text-ink-dim ring-2 ring-ink-dim ring-inset',
+                      incident.open_urgent > 0 ? 'bg-emergency text-on-emergency' : 'text-ink-dim ring-2 ring-ink-dim ring-inset',
                     )}
                   >
                     {incident.count}

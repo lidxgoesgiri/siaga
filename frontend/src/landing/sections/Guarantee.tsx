@@ -183,7 +183,7 @@ function yOf(s: number) {
 /**
  * Butterfly histogram of calibration scores: guarded posts to the left in red, all other posts to
  * the right in grey, each side scaled to its own largest bin. Score runs up the vertical axis, as
- * in every Siaga chart, and the threshold τ is the yellow line. Guarded posts under the line are
+ * in every Siaga chart, and the threshold τ is the line in the signal color. Guarded posts under the line are
  * the misses the bound is about; they are drawn hollow.
  */
 function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau: number | null; guards: string }) {

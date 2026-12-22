@@ -1,6 +1,5 @@
 /* oxlint-disable react/only-export-components -- the constants and the hook stay beside the provider; editing this file reloads the page instead of hot-updating it */
-import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
-import { useMediaQuery } from '@/shared/hooks/use-media-query'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 
 /*
   The page follows the system's color scheme until the visitor picks a theme. The script in
@@ -9,6 +8,8 @@ import { useMediaQuery } from '@/shared/hooks/use-media-query'
 */
 
 export type Theme = 'light' | 'dark'
+
+const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 export const THEME_STORAGE_KEY = 'siaga:theme'
 
@@ -35,6 +36,8 @@ function savedTheme(): Theme | null {
   }
 }
 
+const systemTheme = (): Theme => (window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light')
+
 function showTheme(theme: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme])
   const root = document.documentElement
@@ -47,16 +50,31 @@ function showTheme(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [picked, setPicked] = useState(savedTheme)
-  const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
-  const theme = picked ?? (systemDark ? 'dark' : 'light')
+  const [{ theme, picked }, setState] = useState(() => {
+    const saved = savedTheme()
+    return { theme: saved ?? systemTheme(), picked: saved !== null }
+  })
 
-  // A layout effect: it runs before every useEffect on the page, so those read the new colors.
+  // The script in index.html has done this, unless the browser refused to run it.
   useLayoutEffect(() => showTheme(theme), [theme])
+
+  // On a change the page comes before React: a component that reads a token gets the new color.
+  useEffect(() => {
+    if (picked) return
+    const system = window.matchMedia(DARK_QUERY)
+    const follow = () => {
+      const next = systemTheme()
+      showTheme(next)
+      setState({ theme: next, picked: false })
+    }
+    system.addEventListener('change', follow)
+    return () => system.removeEventListener('change', follow)
+  }, [picked])
 
   const value = useMemo<ThemeState>(() => {
     const setTheme = (next: Theme) => {
-      setPicked(next)
+      showTheme(next)
+      setState({ theme: next, picked: true })
       try {
         localStorage.setItem(THEME_STORAGE_KEY, next)
       } catch {

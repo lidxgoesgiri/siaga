@@ -8,6 +8,7 @@ let intersected: (entries: { target: Element; isIntersecting: boolean }[]) => vo
 
 beforeEach(() => {
   localStorage.clear()
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
   vi.stubGlobal(
     'IntersectionObserver',
     class {

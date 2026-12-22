@@ -16,7 +16,7 @@
 
 .siaga-marker[data-state='urgent'] {
   background: var(--emergency);
-  color: var(--canvas);
+  color: var(--on-emergency);
   box-shadow: 0 0 0 2px var(--canvas);
 }
 

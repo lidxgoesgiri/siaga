@@ -21,7 +21,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'border-signal bg-signal text-canvas hover:before:opacity-[0.12] aria-disabled:border-border aria-disabled:bg-canvas aria-disabled:text-ink-dim',
+          'border-signal bg-primary text-primary-foreground hover:before:opacity-[0.12] aria-disabled:border-border aria-disabled:bg-canvas aria-disabled:text-ink-dim',
         secondary:
           'border-input bg-surface text-ink aria-disabled:border-border aria-disabled:bg-canvas aria-disabled:text-ink-dim',
         ghost: 'border-transparent bg-transparent text-ink aria-disabled:text-ink-dim',

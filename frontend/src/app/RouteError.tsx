@@ -10,7 +10,7 @@ export function RouteError() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="inline-flex h-11 items-center rounded-md bg-primary px-5 font-semibold text-primary-foreground"
+          className="inline-flex h-11 items-center rounded-md border border-signal bg-primary px-5 font-semibold text-primary-foreground"
         >
           Reload
         </button>

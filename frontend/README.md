@@ -20,7 +20,7 @@ Run them in `frontend/`.
 | `pnpm gen:contract` | Regenerates `src/contract/generated.ts` from `contracts/schemas/`. |
 | `pnpm check:contract` | Fails when `src/contract/generated.ts` differs from what the schemas give. |
 | `pnpm build:e2e` | Builds `dist-e2e/` with the mock run from the fixtures (`--mode e2e`). Never deploy it. |
-| `pnpm e2e` | Builds `dist-e2e/`, serves it and runs the Playwright tests in `e2e/` at 375, 768 and 1440 px, each with and without reduced motion, with axe. |
+| `pnpm e2e` | Builds `dist-e2e/`, serves it and runs the Playwright tests in `e2e/` at 375, 768 and 1440 px, each with and without reduced motion, with axe. They look at the dark theme; axe checks the colors of the light one too, and `theme.spec.ts` tests the switch. |
 
 `dist/` is a static single-page app. Its host must rewrite unknown paths to `/index.html`, so that `/console` opens directly.
 

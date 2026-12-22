@@ -31,6 +31,33 @@ test('the page follows the system until a theme is picked, and keeps the pick', 
   expect(await canvas(page)).toBe(CANVAS.dark)
 })
 
+test('the drawings take the colors of a new theme', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  /** Pixels of a canvas that have the color a token has now. */
+  const painted = (canvas: string, token: string) =>
+    page.locator(canvas).evaluate((node: HTMLCanvasElement, token) => {
+      const hex = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
+      const wanted = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+      const { data } = node.getContext('2d')!.getImageData(0, 0, node.width, node.height)
+      let count = 0
+      for (let i = 0; i < data.length; i += 4) {
+        // The word in the footer is a little see-through, which rounds its color.
+        if (data[i + 3] > 150 && wanted.every((value, channel) => Math.abs(data[i + channel] - value) <= 2)) count++
+      }
+      return count
+    }, token)
+
+  const word = '[data-testid="footer-wordmark"] canvas'
+  await page.locator('footer').scrollIntoViewIfNeeded()
+  for (const name of ['Switch to light mode', 'Switch to dark mode', 'Switch to light mode']) {
+    await page.getByRole('button', { name }).click()
+    await expect.poll(() => painted('main canvas', '--emergency'), name).toBeGreaterThan(100)
+    await expect.poll(() => painted('main canvas', '--ink-dim'), name).toBeGreaterThan(100)
+    await expect.poll(() => painted(word, '--ink-dim'), name).toBeGreaterThan(100)
+  }
+})
+
 test('the theme is there before the app is, under the headers of the live site', async ({ page }) => {
   const { headers } = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')) as {
     headers: { headers: { key: string; value: string }[] }[]

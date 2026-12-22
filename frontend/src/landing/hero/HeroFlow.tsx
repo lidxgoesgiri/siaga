@@ -17,6 +17,7 @@ import {
 } from './flow'
 import { decodeEntities } from '@/shared/lib/entities'
 import { readToken } from '@/shared/styles/read-token'
+import { useTheme } from '@/shared/theme/theme'
 
 export interface HeroFlowProps {
   messages: readonly HeroMessage[]
@@ -38,6 +39,7 @@ interface Hover {
 export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }: HeroFlowProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { theme } = useTheme()
   const dots = useMemo(() => buildDots(messages), [messages])
   const domain = useMemo(() => gDomain(messages), [messages])
   const nRead = useMemo(() => messages.filter((m) => m.passed).length, [messages])
@@ -99,7 +101,7 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
     if (reducedMotion) elapsedRef.current = FINAL_MS
   }, [reducedMotion])
 
-  // Drawing.
+  // Drawing. Starts over for a new theme, because it reads the colors once.
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
@@ -168,7 +170,7 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
     }
     drawRef.current = draw
     draw()
-  }, [layout, dots, domain])
+  }, [layout, dots, domain, theme])
 
   // The loop.
   useEffect(() => {

@@ -106,6 +106,20 @@ describe.each(THEMES)('%s palette', (theme) => {
   })
 })
 
+describe('text on a yellow or red fill', () => {
+  it('has its own color, because the page color turns light in the light theme', () => {
+    const sources = import.meta.glob<string>('/src/**/*.tsx', { query: '?raw', import: 'default', eager: true })
+    const wrong = Object.entries(sources).flatMap(([path, source]) =>
+      source
+        .split('\n')
+        .filter((line) => /\bbg-(signal|emergency)(?!\/)\b/.test(line) && /\btext-canvas\b/.test(line))
+        .map((line) => `${path}: ${line.trim()}`),
+    )
+    expect(Object.keys(sources).length).toBeGreaterThan(50)
+    expect(wrong).toEqual([])
+  })
+})
+
 describe('readToken', () => {
   afterEach(() => document.documentElement.removeAttribute('style'))
 
