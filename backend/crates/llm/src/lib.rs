@@ -745,7 +745,13 @@ impl LlmExtractor {
                 text: &request.text,
                 repair: None,
             };
-            let result = self.send(route, &chat).await;
+            let result = match self.send(route, &chat).await {
+                // Refused in JSON mode too: no request of ours suits this route.
+                Err(CallError::StrictUnsupported(message)) if mode == Mode::Json => {
+                    Err(CallError::Rejected(400, message))
+                }
+                result => result,
+            };
             let now = self.clock.now();
             match result {
                 Ok(answer) => {
@@ -803,7 +809,7 @@ impl LlmExtractor {
                     }
                 }
                 Err(CallError::StrictUnsupported(message)) => {
-                    let first_time = self.shared().json_mode.insert(i);
+                    self.shared().json_mode.insert(i);
                     self.shared().accounts[account].record_neutral();
                     tracing::info!(
                         provider,
@@ -811,9 +817,6 @@ impl LlmExtractor {
                         message,
                         "strict JSON schema not supported, switching to JSON mode"
                     );
-                    if !first_time {
-                        return Err(Stop::Failed);
-                    }
                     // Not a retry: the same request in JSON mode.
                     from = i;
                 }

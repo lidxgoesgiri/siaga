@@ -251,6 +251,23 @@ async fn falls_back_to_json_mode_when_strict_is_unsupported() {
 }
 
 #[tokio::test]
+async fn two_texts_refused_in_strict_mode_at_once_both_go_on_in_json_mode() {
+    let (mock, e, _) = setup(None).await;
+    *mock.default_delay.lock().expect("lock") = Duration::from_millis(50);
+    let refused = error(
+        404,
+        "No endpoints found that can handle the requested parameters.",
+    );
+    mock.push([refused.clone(), refused]);
+    let run = Uuid::now_v7();
+    let (a, b) = (queue(run, "a"), queue(run, "b"));
+    let (a, b) = tokio::join!(e.extract(&a), e.extract(&b));
+    assert_eq!(a.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(b.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.count(), 4);
+}
+
+#[tokio::test]
 async fn invalid_json_gets_one_repair() {
     let (mock, e, _) = setup(None).await;
     mock.push([ok_content("{\"needs\": oops"), ok_content(GOOD)]);
@@ -1036,4 +1053,19 @@ async fn a_rejected_request_goes_to_another_provider() {
     assert_eq!(out.extraction.status, ExtractionStatus::Ok);
     assert_eq!(mock.count(), 2);
     assert_eq!(mock.body(1)["model"], "groq-mock");
+}
+
+#[tokio::test]
+async fn a_provider_that_refuses_json_mode_too_hands_every_text_to_the_next() {
+    let (mock, e, _) = two_providers(None).await;
+    let refused = error(400, "response_format is not supported by this model");
+    mock.push([refused.clone(), refused.clone(), ok(), refused]);
+    let run = Uuid::now_v7();
+    let first = e.extract(&queue(run, "x")).await;
+    assert_eq!(first.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.body(2)["model"], "groq-mock");
+    let second = e.extract(&queue(run, "y")).await;
+    assert_eq!(second.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.body(3)["model"], "gemini-mock");
+    assert_eq!(mock.body(4)["model"], "groq-mock");
 }
