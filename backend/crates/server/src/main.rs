@@ -76,13 +76,21 @@ async fn serve() -> Result<(), String> {
     let extractor: Arc<dyn Extractor> = if config.dev_doubles {
         Arc::new(OffExtractor::new())
     } else {
-        // The config reads OPENROUTER_API_KEY, SIAGA_LLM_MODEL and the SIAGA_LLM_* limits. Without
-        // a key or a model every call reports `breaker` (reason `auth`): the gate is unaffected.
-        let llm = siaga_llm::OpenRouterConfig::from_env();
-        if llm.api_key.is_none() || llm.model.is_empty() {
+        // The config reads the providers' keys and models and the SIAGA_LLM_* limits. Without a key
+        // every call reports `breaker` (reason `auth`): the gate is unaffected.
+        let llm = siaga_llm::LlmConfig::from_env();
+        if llm.routes.is_empty() {
             tracing::warn!(
-                "OPENROUTER_API_KEY or SIAGA_LLM_MODEL is not set: extraction is off, the gate is unaffected"
+                "no LLM key (ADAPTION_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY \
+                 with SIAGA_LLM_MODEL): extraction is off, the gate is unaffected"
             );
+        } else {
+            let routes: Vec<String> = llm
+                .routes
+                .iter()
+                .map(|r| format!("{}:{}", r.provider.name(), r.model))
+                .collect();
+            tracing::info!(?routes, "LLM routes, asked in this order");
         }
         // Daily and per-run counts in Postgres, so a restart cannot hand the quota out again.
         let ledger = Arc::new(siaga_server::llm_quota::PgQuotaLedger::new(pool.clone()));
@@ -93,7 +101,7 @@ async fn serve() -> Result<(), String> {
             .map_err(|e| format!("llm counts: {e}"))?;
         // Answers there too, so a restart does not spend the quota on texts already answered.
         let answers = Arc::new(siaga_server::llm_answers::PgAnswerStore::new(pool.clone()));
-        let extractor = siaga_llm::OpenRouterExtractor::new(llm)
+        let extractor = siaga_llm::LlmExtractor::new(llm)
             .with_ledger(ledger)
             .with_store(answers)
             .with_shutdown(llm_shutdown.clone());

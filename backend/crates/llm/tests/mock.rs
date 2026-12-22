@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use siaga_contract::{Breaker, BreakerReason, ExtractionStatus, LlmMode, Need, Origin};
 use siaga_core::{ExtractPurpose, ExtractRequest, Extractor};
 use siaga_llm::clock::{Clock, ManualClock};
-use siaga_llm::{Limits, OpenRouterConfig, OpenRouterExtractor};
+use siaga_llm::{Limits, LlmConfig, LlmExtractor, Provider, Route};
 use uuid::Uuid;
 
 /// One scripted reply.
@@ -110,10 +110,21 @@ async fn serve() -> (Arc<Mock>, String) {
     (mock, format!("http://{addr}/api/v1"))
 }
 
-fn config(base_url: &str) -> OpenRouterConfig {
-    let mut c = OpenRouterConfig::new("mock/model:free", Some("sk-test".into()));
-    c.base_url = base_url.to_string();
-    c.fallback_models = vec!["mock/backup:free".into()];
+fn route(provider: Provider, base_url: &str, key: &str, model: &str) -> Route {
+    Route {
+        provider,
+        base_url: base_url.to_string(),
+        api_key: key.to_string(),
+        model: model.to_string(),
+    }
+}
+
+/// OpenRouter at the mock server: a primary and a fallback model on one key.
+fn config(base_url: &str) -> LlmConfig {
+    let mut c = LlmConfig::new(vec![
+        route(Provider::OpenRouter, base_url, "sk-test", "mock/model:free"),
+        route(Provider::OpenRouter, base_url, "sk-test", "mock/backup:free"),
+    ]);
     c.backoff = Duration::from_millis(10);
     c.timeout = Duration::from_millis(500);
     c.referer = Some("https://siaga.invalid".into());
@@ -124,14 +135,14 @@ fn clock() -> ManualClock {
     ManualClock::new("2026-12-05T10:00:00Z".parse().expect("time"))
 }
 
-async fn setup(limits: Option<Limits>) -> (Arc<Mock>, Arc<OpenRouterExtractor>, ManualClock) {
+async fn setup(limits: Option<Limits>) -> (Arc<Mock>, Arc<LlmExtractor>, ManualClock) {
     let (mock, url) = serve().await;
     let mut c = config(&url);
     if let Some(l) = limits {
         c.limits = l;
     }
     let clock = clock();
-    let e = OpenRouterExtractor::with_clock(c, Arc::new(clock.clone()));
+    let e = LlmExtractor::with_clock(c, Arc::new(clock.clone()));
     (mock, Arc::new(e), clock)
 }
 
@@ -237,6 +248,23 @@ async fn falls_back_to_json_mode_when_strict_is_unsupported() {
     // The model stays in JSON mode.
     e.extract(&queue(Uuid::now_v7(), "other text")).await;
     assert_eq!(mock.body(2)["response_format"]["type"], "json_object");
+}
+
+#[tokio::test]
+async fn two_texts_refused_in_strict_mode_at_once_both_go_on_in_json_mode() {
+    let (mock, e, _) = setup(None).await;
+    *mock.default_delay.lock().expect("lock") = Duration::from_millis(50);
+    let refused = error(
+        404,
+        "No endpoints found that can handle the requested parameters.",
+    );
+    mock.push([refused.clone(), refused]);
+    let run = Uuid::now_v7();
+    let (a, b) = (queue(run, "a"), queue(run, "b"));
+    let (a, b) = tokio::join!(e.extract(&a), e.extract(&b));
+    assert_eq!(a.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(b.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.count(), 4);
 }
 
 #[tokio::test]
@@ -519,8 +547,8 @@ async fn simulated_outage_and_missing_key() {
 
     let (mock, url) = serve().await;
     let mut c = config(&url);
-    c.api_key = None;
-    let e = OpenRouterExtractor::new(c);
+    c.routes.clear();
+    let e = LlmExtractor::new(c);
     let out = e.extract(&queue(run, "x")).await;
     assert_eq!(out.extraction.status, ExtractionStatus::Breaker);
     assert_eq!(e.state(run).reason, Some(BreakerReason::Auth));
@@ -561,7 +589,12 @@ async fn forgetting_a_run_through_the_trait_resets_its_mode() {
 
 #[test]
 fn debug_output_hides_the_key() {
-    let config = siaga_llm::OpenRouterConfig::new("some/model:free", Some("sk-or-secret-value".into()));
+    let config = LlmConfig::new(vec![route(
+        Provider::Gemini,
+        "https://example.invalid",
+        "sk-or-secret-value",
+        "some/model",
+    )]);
     let printed = format!("{config:?}");
     assert!(!printed.contains("sk-or-secret-value"), "{printed}");
     assert!(printed.contains("<set>"));
@@ -590,13 +623,13 @@ impl siaga_llm::ledger::QuotaLedger for FakeLedger {
 
 async fn with_ledger(
     answer: Result<Result<siaga_llm::ledger::Taken, siaga_llm::ledger::Refused>, String>,
-) -> (Arc<Mock>, OpenRouterExtractor, Arc<FakeLedger>) {
+) -> (Arc<Mock>, LlmExtractor, Arc<FakeLedger>) {
     let (mock, url) = serve().await;
     let ledger = Arc::new(FakeLedger {
         answer,
         calls: AtomicUsize::new(0),
     });
-    let e = OpenRouterExtractor::with_clock(config(&url), Arc::new(clock())).with_ledger(ledger.clone());
+    let e = LlmExtractor::with_clock(config(&url), Arc::new(clock())).with_ledger(ledger.clone());
     (mock, e, ledger)
 }
 
@@ -669,8 +702,8 @@ impl siaga_llm::store::AnswerStore for MemoryStore {
     }
 }
 
-fn with_store(url: &str, store: Arc<MemoryStore>) -> OpenRouterExtractor {
-    OpenRouterExtractor::with_clock(config(url), Arc::new(clock())).with_store(store)
+fn with_store(url: &str, store: Arc<MemoryStore>) -> LlmExtractor {
+    LlmExtractor::with_clock(config(url), Arc::new(clock())).with_store(store)
 }
 
 #[tokio::test]
@@ -766,7 +799,7 @@ async fn a_shutdown_ends_the_wait_for_a_slot_before_any_quota_is_taken() {
         ..Limits::default()
     };
     let token = tokio_util::sync::CancellationToken::new();
-    let e = OpenRouterExtractor::with_clock(c, Arc::new(clock())).with_shutdown(token.clone());
+    let e = LlmExtractor::with_clock(c, Arc::new(clock())).with_shutdown(token.clone());
     let run = Uuid::now_v7();
     assert_eq!(
         e.extract(&queue(run, "first")).await.extraction.status,
@@ -806,4 +839,233 @@ async fn a_spent_quota_is_refused_at_once_without_waiting_for_a_slot() {
         ExtractionStatus::Ok
     );
     assert_eq!(mock.count(), 2);
+}
+
+/// Gemini first, then Groq, both played by one mock server.
+async fn two_providers(limits: Option<Limits>) -> (Arc<Mock>, LlmExtractor, ManualClock) {
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    c.routes = vec![
+        route(Provider::Gemini, &url, "gemini-key", "gemini-mock"),
+        route(Provider::Groq, &url, "groq-key", "groq-mock"),
+    ];
+    if let Some(l) = limits {
+        c.limits = l;
+    }
+    let clock = clock();
+    let e = LlmExtractor::with_clock(c, Arc::new(clock.clone()));
+    (mock, e, clock)
+}
+
+/// Adaption's 402 for an account without credits.
+fn no_credits() -> Reply {
+    error(402, "Insufficient credits")
+}
+
+/// Gemini's 429 for a spent daily quota: the window is in the violated quota's id.
+fn gemini_daily() -> Reply {
+    Reply {
+        status: 429,
+        body: json!([{ "error": {
+            "code": 429,
+            "message": "You exceeded your current quota, please check your plan and billing details.",
+            "status": "RESOURCE_EXHAUSTED",
+            "details": [{
+                "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                "violations": [{ "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }]
+            }]
+        }}]),
+        delay: Duration::ZERO,
+    }
+}
+
+fn groq_daily() -> Reply {
+    error(
+        429,
+        "Rate limit reached for model `groq-mock` in organization `org_1` service tier `on_demand` \
+         on requests per day (RPD): Limit 1000, Used 1000, Requested 1.",
+    )
+}
+
+#[tokio::test]
+async fn a_rate_limited_provider_hands_the_request_to_the_next() {
+    let (mock, e, _) = two_providers(None).await;
+    mock.push([error(429, "Resource has been exhausted (e.g. check quota).")]);
+    let out = e.extract(&queue(Uuid::now_v7(), "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.body(0)["model"], "gemini-mock");
+    assert_eq!(mock.body(1)["model"], "groq-mock");
+    assert_eq!(
+        mock.header(0, "authorization").as_deref(),
+        Some("Bearer gemini-key")
+    );
+    assert_eq!(
+        mock.header(1, "authorization").as_deref(),
+        Some("Bearer groq-key")
+    );
+    assert_eq!(mock.body(0)["reasoning_effort"], "minimal");
+    assert_eq!(mock.body(1)["reasoning_effort"], "low");
+    // OpenRouter's attribution headers go to OpenRouter only.
+    assert_eq!(mock.header(0, "x-title"), None);
+    assert_eq!(mock.header(1, "http-referer"), None);
+    // The next message starts at Gemini again.
+    e.extract(&queue(Uuid::now_v7(), "y")).await;
+    assert_eq!(mock.body(2)["model"], "gemini-mock");
+}
+
+#[tokio::test]
+async fn a_provider_out_of_daily_quota_sits_out_while_the_next_answers() {
+    let (mock, e, clock) = two_providers(None).await;
+    let run = Uuid::now_v7();
+    mock.push([gemini_daily()]);
+    assert_eq!(
+        e.extract(&queue(run, "a")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.body(1)["model"], "groq-mock");
+    assert_eq!(e.state(run).breaker, Breaker::Closed, "Groq still answers");
+    assert_eq!(
+        e.extract(&queue(run, "b")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.body(2)["model"], "groq-mock", "Gemini sits out");
+    clock.advance(Duration::from_secs(3601));
+    assert_eq!(
+        e.extract(&queue(run, "c")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.body(3)["model"], "gemini-mock", "asked again after an hour");
+}
+
+#[tokio::test]
+async fn a_provider_out_of_credits_sits_out_while_the_next_answers() {
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    c.routes = vec![
+        route(Provider::Adaption, &url, "adaption-key", "adaption-mock"),
+        route(Provider::Gemini, &url, "gemini-key", "gemini-mock"),
+    ];
+    let clock = clock();
+    let e = LlmExtractor::with_clock(c, Arc::new(clock.clone()));
+    let run = Uuid::now_v7();
+    mock.push([no_credits()]);
+    assert_eq!(
+        e.extract(&queue(run, "a")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.body(0)["model"], "adaption-mock");
+    assert_eq!(
+        mock.header(0, "authorization").as_deref(),
+        Some("Bearer adaption-key")
+    );
+    assert_eq!(mock.body(1)["model"], "gemini-mock");
+    e.extract(&queue(run, "b")).await;
+    assert_eq!(mock.count(), 3, "one request, not a second try without credits");
+    assert_eq!(mock.body(2)["model"], "gemini-mock");
+    clock.advance(Duration::from_secs(3601));
+    e.extract(&queue(run, "c")).await;
+    assert_eq!(
+        mock.body(3)["model"],
+        "adaption-mock",
+        "asked again after an hour"
+    );
+}
+
+#[tokio::test]
+async fn when_every_provider_is_out_of_quota_nothing_more_is_sent() {
+    let (mock, e, _) = two_providers(None).await;
+    let run = Uuid::now_v7();
+    mock.push([gemini_daily(), groq_daily()]);
+    assert_eq!(
+        e.extract(&queue(run, "a")).await.extraction.status,
+        ExtractionStatus::Quota
+    );
+    let state = e.state(run);
+    assert_eq!(
+        (state.breaker, state.reason),
+        (Breaker::Open, Some(BreakerReason::Quota))
+    );
+    assert_eq!(
+        state.resets_at,
+        Some("2026-12-05T11:00:00Z".parse().expect("time"))
+    );
+    assert_eq!(
+        e.extract(&queue(run, "b")).await.extraction.status,
+        ExtractionStatus::Quota
+    );
+    assert_eq!(mock.count(), 2);
+}
+
+#[tokio::test]
+async fn a_refused_key_sits_its_provider_out_and_the_next_answers() {
+    let (mock, e, clock) = two_providers(None).await;
+    let run = Uuid::now_v7();
+    mock.push([error(401, "API key not valid. Please pass a valid API key.")]);
+    assert_eq!(
+        e.extract(&queue(run, "a")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(e.state(run).breaker, Breaker::Closed);
+    e.extract(&queue(run, "b")).await;
+    assert_eq!(mock.body(2)["model"], "groq-mock");
+    clock.advance(Duration::from_secs(601));
+    e.extract(&queue(run, "c")).await;
+    assert_eq!(
+        mock.body(3)["model"],
+        "gemini-mock",
+        "asked again after the cooldown"
+    );
+}
+
+#[tokio::test]
+async fn a_failing_provider_opens_its_own_breaker_and_the_next_keeps_answering() {
+    let limits = Limits {
+        per_run: 100,
+        ..Limits::default()
+    };
+    let (mock, e, _) = two_providers(Some(limits)).await;
+    let run = Uuid::now_v7();
+    // Gemini fails a try and a retry per message while Groq answers; its fifth failure in a row,
+    // in the third message, opens Gemini's breaker.
+    let down = || error(503, "down");
+    mock.push([down(), down(), ok(), down(), down(), ok(), down(), ok()]);
+    for text in ["a", "b", "c"] {
+        assert_eq!(
+            e.extract(&queue(run, text)).await.extraction.status,
+            ExtractionStatus::Ok
+        );
+    }
+    assert_eq!(mock.count(), 8);
+    assert_eq!(e.state(run).breaker, Breaker::Closed, "Groq still answers");
+    assert_eq!(
+        e.extract(&queue(run, "d")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.count(), 9);
+    assert_eq!(mock.body(8)["model"], "groq-mock", "Gemini's breaker is open");
+}
+
+#[tokio::test]
+async fn a_rejected_request_goes_to_another_provider() {
+    let (mock, e, _) = two_providers(None).await;
+    mock.push([error(400, "Invalid value at 'reasoning_effort'")]);
+    let out = e.extract(&queue(Uuid::now_v7(), "x")).await;
+    assert_eq!(out.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.count(), 2);
+    assert_eq!(mock.body(1)["model"], "groq-mock");
+}
+
+#[tokio::test]
+async fn a_provider_that_refuses_json_mode_too_hands_every_text_to_the_next() {
+    let (mock, e, _) = two_providers(None).await;
+    let refused = error(400, "response_format is not supported by this model");
+    mock.push([refused.clone(), refused.clone(), ok(), refused]);
+    let run = Uuid::now_v7();
+    let first = e.extract(&queue(run, "x")).await;
+    assert_eq!(first.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.body(2)["model"], "groq-mock");
+    let second = e.extract(&queue(run, "y")).await;
+    assert_eq!(second.extraction.status, ExtractionStatus::Ok);
+    assert_eq!(mock.body(3)["model"], "gemini-mock");
+    assert_eq!(mock.body(4)["model"], "groq-mock");
 }

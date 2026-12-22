@@ -207,6 +207,7 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
     )
     .await?;
     tx.commit().await?;
+    state.run_started.notify_waiters();
     metrics::counter!("siaga_runs_created_total").increment(1);
     let run = run::load(&state.pool, id, false).await?;
     let body = run::to_api(&state, &run)?;

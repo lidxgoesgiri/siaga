@@ -7,7 +7,7 @@ Rust 1.97 (pinned in `rust-toolchain.toml`), one Cargo workspace. The server is 
 | `crates/contract` | Serde types for every schema in `contracts/schemas/`. `tests/fixtures.rs` round-trips every file in `contracts/fixtures/` |
 | `crates/core` | Embedding, classifier scores, the certified gate and Clopper–Pearson bounds; the traits `Gate`, `Embedder`, `Extractor`, `Geocoder` and `Clusterer` |
 | `crates/server` | HTTP API, SSE stream and workers (`siaga-server` binary) |
-| `crates/llm` | LLM extraction and doubt-band promotion through OpenRouter |
+| `crates/llm` | LLM extraction and doubt-band promotion through Adaption, Gemini, Groq or OpenRouter |
 | `crates/geo` | Offline geocoding with GeoNames and incident clustering |
 | `crates/cli` | `siaga-cli embed` and `siaga-cli score`, with the same code as the server |
 
@@ -24,7 +24,7 @@ Run them in `backend/`.
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints |
 | `cargo fmt --all --check` | Formatting |
 
-Settings come from environment variables; `.env.example` lists them. Secrets (`SIAGA_INGEST_TOKEN`, `OPENROUTER_API_KEY`) are never committed: set them in your shell for local runs and in Render for the deployment.
+Settings come from environment variables; `.env.example` lists them. Secrets (`SIAGA_INGEST_TOKEN`, `ADAPTION_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`) are never committed: set them in your shell for local runs and in Render for the deployment.
 
 ## Contract types
 

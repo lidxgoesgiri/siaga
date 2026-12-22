@@ -57,7 +57,7 @@ pub async fn run(state: SharedState, worker: String) {
         }
         tokio::select! {
             () = notified => {}
-            () = tokio::time::sleep(std::time::Duration::from_millis(500)) => {}
+            () = tokio::time::sleep(state.job_poll()) => {}
             () = state.shutdown.cancelled() => break,
         }
     }

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from siaga_ml import llm_promotion
+from siaga_ml import llm_baseline, llm_promotion
 from siaga_ml.humaid import Message
 from siaga_ml.llm_baseline import NotRun, Usage
 from siaga_ml.llm_promotion import Judgement, PromotionRunner, Scored, compare, request_body, user_prompt
@@ -63,13 +63,33 @@ def answer(emergency: bool) -> tuple[int, dict[str, Any]]:
     }
 
 
-def test_runner_needs_a_key_and_a_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("OPENROUTER_API_KEY", "SIAGA_LLM_MODEL", "SIAGA_B2_MODEL"):
+def clear_llm_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for p in llm_baseline.PROVIDERS:
+        monkeypatch.delenv(p.key_var, raising=False)
+        monkeypatch.delenv(p.model_var, raising=False)
+    for name in ("SIAGA_B2_MODEL", "SIAGA_LLM_PRICE"):
         monkeypatch.delenv(name, raising=False)
+
+
+def test_runner_needs_a_key_and_a_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    clear_llm_env(monkeypatch)
     with pytest.raises(NotRun, match="OPENROUTER_API_KEY"):
         PromotionRunner()
     with pytest.raises(NotRun, match="SIAGA_LLM_MODEL"):
         PromotionRunner(api_key="k")
+
+
+def test_the_runner_asks_the_servers_model_at_the_first_provider_with_a_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    clear_llm_env(monkeypatch)
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setenv("SIAGA_B2_MODEL", "b2-only")
+    r = PromotionRunner(cache_dir=tmp_path)
+    assert (r.provider.name, r.model) == ("gemini", "gemini-3.5-flash-lite")
+    body = request_body(r.model, "x", r.provider)
+    assert body["reasoning_effort"] == "minimal" and "reasoning" not in body and "provider" not in body
+    assert body["response_format"]["json_schema"]["schema"] == llm_promotion.ANSWER_SCHEMA
 
 
 def test_runner_judges_caches_and_counts(tmp_path: Path) -> None:
@@ -87,6 +107,19 @@ def test_runner_judges_caches_and_counts(tmp_path: Path) -> None:
     assert r.judge("water to the roof") == Judgement(True, None, 0, Usage(300, 40, 0.0002))
     assert r.judge("sunny again").emergency is False
     assert len(seen) == 3
+
+
+def test_no_credits_left_stops_the_run_at_the_first_refusal(tmp_path: Path) -> None:
+    calls = []
+
+    def transport(b: dict[str, Any], h: dict[str, str]) -> tuple[int, Any]:
+        calls.append(b)
+        return 402, {"error": {"message": "Insufficient credits"}}
+
+    r = PromotionRunner(provider=llm_baseline.ADAPTION, api_key="k", transport=transport, cache_dir=tmp_path)
+    with pytest.raises(NotRun, match="quota or credits"):
+        r.judge("x")
+    assert len(calls) == 1
 
 
 def test_promotion_only_adds_to_the_queue() -> None:
@@ -108,5 +141,5 @@ def test_promotion_only_adds_to_the_queue() -> None:
         "llm_messages": 750.0,
         "prompt_tokens": 225000,
         "completion_tokens": 30000,
-        "cost_usd": 0.15,
+        "cost": 0.15,
     }

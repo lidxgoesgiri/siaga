@@ -19,9 +19,12 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    A message typed into the console is decided out of turn, in a batch of its own, so it does not
    wait behind the posts a replay has queued.
 3. **LLM.** Extraction workers fill the fields of queue cards and check doubt-band messages
-   (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. Without
-   `OPENROUTER_API_KEY` or `SIAGA_LLM_MODEL` every extraction reports status `breaker` (reason
-   `auth`) and nothing is sent; the gate is unaffected.
+   (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. The server asks
+   Adaption, then Gemini, then Groq, then OpenRouter, each only with its key. A rate limit or an
+   error hands the request to the next one; each provider has its own breaker, so a spent daily
+   quota or credit balance, a refused key or an outage keeps that provider out while the others
+   answer. Without any key every
+   extraction reports status `breaker` (reason `auth`) and nothing is sent; the gate is unaffected.
 4. **Incidents.** With `SIAGA_GEONAMES_PATH`, queue cards with a place go through geocoding and
    clustering (`cluster` jobs). The clustering reuses the gate's embedding of the message when it is
    still in memory, and geocodes the whole text when the LLM's location names no known place.
@@ -29,6 +32,11 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    SSE streams. `GET /v1/runs/{id}/stream` sends the current state first, then the log; with
    `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
    events behind.
+
+While no run is live, the server hardly touches the database: replays stop, and the guarantee ticker
+and the workers look every 10 seconds instead of two to four times a second. A new run or job wakes
+them at once. A hosted database limits what is read from it in a month, and a server nobody uses
+must not spend that.
 
 The line is drawn at read time from the stored scores, so an alpha change re-gates every
 unactioned message without touching a receipt (receipts are immutable: a trigger refuses updates).
@@ -65,10 +73,13 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
 | `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
-| `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | LLM extraction; both needed, otherwise the LLM is off |
-| `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | Comma-separated fallback models, API base (OpenRouter), attribution header |
-| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | LLM call limits, read by `siaga_llm::OpenRouterConfig::from_env` |
-| `SIAGA_LLM_REASONING` | `off` | `off` sends `reasoning.enabled: false`: the free models with structured outputs reason by default and can spend all 512 tokens on it, leaving no answer. `model` sends nothing, for a model without the `reasoning` parameter |
+| `ADAPTION_API_KEY`, `SIAGA_ADAPTION_MODEL` | `nemotron-SEA-LION-v4.8-120b-a12b` | An open model hosted by Adaption, asked first; skipped without the key |
+| `GEMINI_API_KEY`, `SIAGA_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini, asked second; skipped without the key |
+| `GROQ_API_KEY`, `SIAGA_GROQ_MODEL` | `openai/gpt-oss-20b` | Groq, asked third; skipped without the key |
+| `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | OpenRouter, asked last; both needed. Without any key the LLM is off |
+| `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | OpenRouter's comma-separated fallback models, API base and attribution header |
+| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | This server's LLM call limits across providers, read by `siaga_llm::LlmConfig::from_env` |
+| `SIAGA_LLM_REASONING` | `off` | `off` asks for as little reasoning as each provider allows (OpenRouter `reasoning.enabled: false`, Adaption `reasoning_effort: none`, Gemini `minimal`, Groq `low`): reasoning models otherwise can spend all 512 tokens on it, leaving no answer. `model` sends none of these, for a model without the parameter |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
 | `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |
 | `SIAGA_DEV_DOUBLES` | | `1`: hash embedder, reference gate and no LLM, for tests and quick runs without the model download. Scores mean nothing |

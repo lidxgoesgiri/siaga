@@ -8,14 +8,17 @@ and schema (backend/crates/llm/src/schema.rs), and is promoted into the queue wh
 `emergency`. The LLM can only add to the queue: the gate's decisions stay as they are.
 
 The comparison with B2 is on the same messages: how many urgent messages each misses, how much
-each makes people read, and how many model calls, tokens and dollars each spends per 1,000
-messages. The runner needs OPENROUTER_API_KEY and a model id (SIAGA_LLM_MODEL, else
-SIAGA_B2_MODEL); without them it does not run. Answers are cached per (model, text hash) under
+each makes people read, and how many model calls and tokens each takes and what they cost per 1,000
+messages. The runner asks the first provider with a key, in the server's order (Adaption, Gemini,
+Groq, OpenRouter), with the server's model for it (SIAGA_ADAPTION_MODEL, SIAGA_GEMINI_MODEL,
+SIAGA_GROQ_MODEL or SIAGA_LLM_MODEL, then the server's default, then SIAGA_B2_MODEL); without a key
+or a model it does not run. Answers are cached per (provider, model, text hash) under
 data/raw/llm/promotion/, so a rerun after a quota stop resumes where it stopped.
 """
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -31,11 +34,15 @@ import numpy as np
 from . import calibrate
 from .humaid import P0_CLASSES, REQUESTS_CLASS, Message
 from .llm_baseline import (
-    ENDPOINT,
+    OPENROUTER,
     REQUESTS_PER_MINUTE,
     NotRun,
+    Provider,
     Transport,
     Usage,
+    choose_provider,
+    daily_quota,
+    list_price,
     parse_usage,
     urllib_transport,
 )
@@ -85,8 +92,9 @@ def user_prompt(text: str) -> str:
     return f"<message>\n{_MESSAGE_TAG.sub('&lt;', text)}\n</message>"
 
 
-def request_body(model: str, text: str) -> dict[str, Any]:
-    """The server's request (http.rs `body`, strict mode, reasoning off), with usage accounting."""
+def request_body(model: str, text: str, provider: Provider = OPENROUTER) -> dict[str, Any]:
+    """The server's request (http.rs `body`, strict mode, reasoning off) for `provider`, with
+    OpenRouter's usage accounting."""
     return {
         "model": model,
         "messages": [
@@ -99,10 +107,7 @@ def request_body(model: str, text: str) -> dict[str, Any]:
             "type": "json_schema",
             "json_schema": {"name": "extraction", "strict": True, "schema": ANSWER_SCHEMA},
         },
-        "provider": {"require_parameters": True},
-        "reasoning": {"enabled": False},
-        "usage": {"include": True},
-    }
+    } | provider.extra
 
 
 def parse_emergency(response: dict[str, Any]) -> bool:
@@ -132,27 +137,34 @@ class PromotionRunner:
     def __init__(
         self,
         *,
+        provider: Provider | None = None,
         api_key: str | None = None,
         model: str | None = None,
-        transport: Transport = urllib_transport,
+        transport: Transport | None = None,
         cache_dir: Path = LLM_CACHE,
         sleep: Callable[[float], None] = time.sleep,
         min_interval: float = 60.0 / REQUESTS_PER_MINUTE,
     ) -> None:
-        self.api_key = api_key if api_key is not None else os.environ.get("OPENROUTER_API_KEY")
-        self.model = model or os.environ.get("SIAGA_LLM_MODEL") or os.environ.get("SIAGA_B2_MODEL")
-        if not self.api_key:
-            raise NotRun("OPENROUTER_API_KEY is not set, so Siaga with LLM promotion was not run.")
-        if not self.model:
-            raise NotRun("SIAGA_LLM_MODEL (or SIAGA_B2_MODEL) is not set, so Siaga with LLM promotion was not run.")
-        self.transport = transport
+        what = "Siaga with LLM promotion"
+        self.provider, self.api_key = choose_provider(provider, api_key, what)
+        model = (
+            model
+            or os.environ.get(self.provider.model_var)
+            or self.provider.default_model
+            or os.environ.get("SIAGA_B2_MODEL")
+        )
+        if not model:
+            raise NotRun(f"{self.provider.model_var} (or SIAGA_B2_MODEL) is not set, so {what} was not run.")
+        self.model = model
+        self.price = list_price(self.provider, self.model, what)
+        self.transport = transport or functools.partial(urllib_transport, self.provider.endpoint)
         self.cache_dir = cache_dir
         self.sleep = sleep
         self.min_interval = min_interval
         self.calls = 0
 
     def _cache_path(self, text: str) -> Path:
-        key = hashlib.sha256(f"{self.model}\0{SYSTEM_PROMPT}\0{text}".encode()).hexdigest()
+        key = hashlib.sha256(f"{self.provider.name}\0{self.model}\0{SYSTEM_PROMPT}\0{text}".encode()).hexdigest()
         return self.cache_dir / "promotion" / f"{key}.json"
 
     def judge(self, text: str) -> Judgement:
@@ -160,35 +172,37 @@ class PromotionRunner:
         if path.exists():
             cached = json.loads(path.read_text(encoding="utf-8"))
             return Judgement(cached["emergency"], None, 0, Usage(**cached["usage"]))
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-            "X-Title": "Siaga evaluation (B4 with LLM promotion)",
-        }
+        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+        if self.provider is OPENROUTER:
+            headers["X-Title"] = "Siaga evaluation (B4 with LLM promotion)"
         error, calls, spent = None, 0, Usage()
         for attempt in range(2):  # retry at most once: failed requests still use quota
             if self.calls:
                 self.sleep(self.min_interval)
             self.calls += 1
             calls += 1
-            status, payload = self.transport(request_body(self.model, text), headers)
+            status, payload = self.transport(request_body(self.model, text, self.provider), headers)
             if status == 200:
-                spent = spent + parse_usage(payload)
+                spent = spent + parse_usage(payload, self.price)
                 try:
                     emergency = parse_emergency(payload)
                 except (KeyError, IndexError, ValueError, TypeError, json.JSONDecodeError) as exc:
                     error = f"invalid response: {exc}"
                     continue
                 path.parent.mkdir(parents=True, exist_ok=True)
-                record = {"emergency": emergency, "model": self.model, "usage": spent.__dict__}
+                record = {
+                    "emergency": emergency,
+                    "provider": self.provider.name,
+                    "model": self.model,
+                    "usage": spent.__dict__,
+                }
                 path.write_text(json.dumps(record), encoding="utf-8")
                 return Judgement(emergency, None, calls, spent)
             error = f"HTTP {status}"
-            message = json.dumps(payload)[:200]
-            if status == 429 and "per-day" in message:
-                raise NotRun(f"OpenRouter daily quota reached after {self.calls} calls; rerun after reset.")
+            if daily_quota(status, payload):
+                raise NotRun(f"{self.provider.name}: no quota or credits left after {self.calls} calls; rerun later.")
             if status in (400, 401, 403):
-                raise NotRun(f"OpenRouter refused the request ({error}); Siaga with LLM promotion not run.")
+                raise NotRun(f"{self.provider.name} refused the request ({error}); Siaga with LLM promotion not run.")
             if attempt == 0:
                 self.sleep(2.0)
         return Judgement(None, error, calls, spent)
@@ -277,7 +291,7 @@ def compare(scored: Scored, alpha: float, judgements: dict[str, Judgement]) -> d
         "llm_messages": round(len(asked_ids) * scale, 1),
         "prompt_tokens": round(spent.prompt_tokens * scale),
         "completion_tokens": round(spent.completion_tokens * scale),
-        "cost_usd": round(spent.cost_usd * scale, 6),
+        "cost": round(spent.cost * scale, 6),
     }
     return out
 
@@ -293,7 +307,6 @@ def run(runner: PromotionRunner, scored: Scored, alphas: Sequence[float]) -> lis
 
 __all__ = [
     "DOUBT_BAND",
-    "ENDPOINT",
     "PromotionRunner",
     "Scored",
     "compare",

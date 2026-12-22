@@ -61,7 +61,8 @@ impl Clock for ManualClock {
     }
 }
 
-/// The next 00:00 UTC after `now`, when OpenRouter resets the daily free-model quota.
+/// The next 00:00 UTC after `now`, when this server's daily count and OpenRouter's daily
+/// free-model quota reset.
 pub fn next_utc_midnight(now: DateTime<Utc>) -> DateTime<Utc> {
     let tomorrow = now.date_naive().succ_opt().unwrap_or(now.date_naive());
     tomorrow.and_hms_opt(0, 0, 0).map(|t| t.and_utc()).unwrap_or(now)

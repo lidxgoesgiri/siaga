@@ -154,6 +154,11 @@ INTRO = (
 )
 
 
+def cost(doc: dict[str, Any], value: float) -> str:
+    """A cost in the unit its provider prices in: dollars, or Adaption's credits."""
+    return f"${value:.4f}" if doc["currency"] == "USD" else f"{value:.4f} {doc['currency']}"
+
+
 def llm_sample_table(b2: dict[str, Any] | None, promotion: dict[str, Any] | None) -> list[str]:
     """B2, the gate alone and the gate with LLM promotion on the same 500-message sample: what each
     misses, what each makes people read, and the model calls and cost per 1,000 messages."""
@@ -170,7 +175,7 @@ def llm_sample_table(b2: dict[str, Any] | None, promotion: dict[str, Any] | None
         tokens = per.get("prompt_tokens", 0) + per.get("completion_tokens", 0)
         lines.append(
             f"| LLM only (B2), `{b2['model']}` | {ci(s['p0'])} | {ci(s['requests'])} | {pct(s['p0']['read_share'])} "
-            f"| {per.get('llm_messages', 'n/a')} | {tokens:,} | ${per.get('cost_usd', 0):.4f} |"
+            f"| {per.get('llm_messages', 'n/a')} | {tokens:,} | {cost(b2, per.get('cost', 0))} |"
         )
     if promotion:
         for r in promotion["results"]:
@@ -179,12 +184,12 @@ def llm_sample_table(b2: dict[str, Any] | None, promotion: dict[str, Any] | None
             tokens = per["prompt_tokens"] + per["completion_tokens"]
             lines.append(
                 f"| Siaga (B4) at {a} | {ci(r['p0']['gate'])} | {ci(r['requests']['gate'])} "
-                f"| {pct(r['read_share']['gate'])} | 0 | 0 | $0.0000 |"
+                f"| {pct(r['read_share']['gate'])} | 0 | 0 | 0 |"
             )
             lines.append(
                 f"| Siaga with LLM promotion at {a}, `{promotion['model']}` | {ci(r['p0']['gate_and_llm'])} "
                 f"| {ci(r['requests']['gate_and_llm'])} | {pct(r['read_share']['gate_and_llm'])} "
-                f"| {per['llm_messages']} | {tokens:,} | ${per['cost_usd']:.4f} |"
+                f"| {per['llm_messages']} | {tokens:,} | {cost(promotion, per['cost'])} |"
             )
     names = [name for name, doc in (("llm_only.json", b2), ("siaga_llm.json", promotion)) if doc]
     docs = [doc for doc in (b2, promotion) if doc]

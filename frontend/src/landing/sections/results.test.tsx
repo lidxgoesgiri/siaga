@@ -3,7 +3,9 @@ import { domMax, LazyMotion } from 'motion/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import llmOnly from '@eval/results/llm_only.json'
 import loeo from '@eval/results/loeo.json'
+import promotion from '@eval/results/siaga_llm.json'
 import { percent } from '../data/format'
 import { LINKS } from '../links'
 import { Evidence } from './Evidence'
@@ -12,8 +14,6 @@ import { Protocol } from './Protocol'
 
 // The sections that show committed results, read from the same files. Outside the motion provider
 // they render still, as with reduced motion.
-
-const reasons = [/planned in the pre-registration but not run yet/i, /waits for the same daily request quota/]
 
 beforeEach(() => {
   // Charts draw once they know their width.
@@ -80,12 +80,16 @@ describe('FailSafe', () => {
     expect(gate.textContent).toBe(before)
   })
 
-  it('leads to the switch in the console, and folds why the LLM has no number', async () => {
+  it('leads to the switch in the console, and counts the posts the LLM moved up', async () => {
     renderSection(<FailSafe />)
     const link = await screen.findByRole('link', { name: /Simulate LLM down/ })
     expect(link.getAttribute('href')).toBe('/console')
-    const note = (await screen.findByText(reasons[1])).closest('details')
-    expect(note?.open).toBe(false)
+    const note = await screen.findByText(/moved up/)
+    expect(promotion.results).toHaveLength(3)
+    for (const r of promotion.results) {
+      expect(note.textContent).toContain(`${r.promoted} of ${r.doubt_band} at α = ${r.alpha * 100}%`)
+      if (r.promoted > 0) expect(note.textContent).toContain(`(${r.p0.promoted_positive} urgent)`)
+    }
   })
 })
 
@@ -99,20 +103,33 @@ describe('Evidence', () => {
     expect(within(chart).getByText('Read by people')).toBeDefined()
   })
 
-  it('names its dial as the console does, and folds the methods that were not run into one note', async () => {
+  it('sets the LLM beside the gate on one sample, for the limit and the misses chosen on the dial', async () => {
     renderSection(<Evidence />)
     expect(await screen.findByRole('radiogroup', { name: 'Missed-urgent limit α' })).toBeDefined()
-    const notes = await Promise.all(reasons.map((reason) => screen.findByText(reason)))
-    const [first, second] = notes.map((note) => note.closest('details'))
-    expect(first?.open).toBe(false)
-    expect(second).toBe(first)
+    const chart = await screen.findByRole('img', { name: /^The LLM's sample/ })
+    const shows = (target: 'p0' | 'requests', alpha: number) => {
+      const at = promotion.results.find((r) => r.alpha === alpha)!
+      const rows = [
+        [llmOnly.summary[target].fnr, llmOnly.summary[target].read_share],
+        [at[target].gate.fnr, at.read_share.gate],
+        [at[target].gate_and_llm.fnr, at.read_share.gate_and_llm],
+      ]
+      for (const [fnr, read] of rows) {
+        expect(within(chart).getAllByText(percent(fnr)).length).toBeGreaterThan(0)
+        expect(within(chart).getAllByText(percent(read, 0)).length).toBeGreaterThan(0)
+      }
+    }
+    shows('p0', 0.05)
+    fireEvent.click(screen.getByRole('radio', { name: '10%' }))
+    shows('p0', 0.1)
+    fireEvent.click(screen.getByRole('radio', { name: 'Requests for help' }))
+    shows('requests', 0.1)
   })
 
   it('tells what was measured, not with which tools', async () => {
     renderSection(<Evidence />)
     expect(await screen.findAllByText('Test server: 4 vCPU, 16 GB RAM')).toHaveLength(3)
-    const note = (await screen.findByText(reasons[0])).closest('details')
-    expect(note?.textContent).not.toMatch(/B\d/)
+    expect(await screen.findByRole('img', { name: /^The LLM's sample/ })).toBeDefined()
     expect(screen.getByRole('region').textContent).not.toMatch(/POST \/|\boha\b|Linux|Intel|siaga-eval|requests a day|\.json/)
   })
 })
