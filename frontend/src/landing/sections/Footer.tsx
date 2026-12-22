@@ -84,6 +84,7 @@ function HalftoneWordmark() {
     let springing = false
     let frame = 0
     let visible = false
+    let started = false
     let cancelled = false
 
     /** Reads the box again. True when its size changed, so the dots have to be sampled again. */
@@ -252,30 +253,36 @@ function HalftoneWordmark() {
       else draw()
     }
 
-    void document.fonts
-      .load(FONT)
-      .catch(() => undefined)
-      .then(() => {
-        if (cancelled) return
-        ink = measureInk()
-        measure()
-        progress = readProgress()
-        sample()
-      })
-    // The page is watched too: a section that opens or loads above moves the footer.
     const resize = new ResizeObserver(onResize)
-    resize.observe(wrap)
-    resize.observe(document.body)
-    window.addEventListener('resize', onResize)
+    // Once the word comes near the screen: sampling it is too much work for a page that just opened.
+    const start = () => {
+      started = true
+      void document.fonts
+        .load(FONT)
+        .catch(() => undefined)
+        .then(() => {
+          if (cancelled) return
+          ink = measureInk()
+          measure()
+          progress = readProgress()
+          sample()
+        })
+      // The page is watched too: a section that opens or loads above moves the footer.
+      resize.observe(wrap)
+      resize.observe(document.body)
+      window.addEventListener('resize', onResize)
+    }
     const io = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting
-        if (visible) kick()
+        if (!visible) return
+        if (!started) start()
+        kick()
       },
       { rootMargin: '0px 0px 25% 0px' },
     )
+    io.observe(wrap)
     if (!reducedMotion) {
-      io.observe(wrap)
       window.addEventListener('scroll', onScroll, { passive: true })
       canvas.addEventListener('pointermove', onMove)
       canvas.addEventListener('pointerleave', onLeave)

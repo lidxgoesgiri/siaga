@@ -82,7 +82,7 @@ describe('Footer', () => {
     }
   })
 
-  it('moves the wordmark with the scroll without reading layout, and reads it again when the page grows', async () => {
+  it('draws the wordmark only near the screen, moves it without reading layout, and reads it again when the page grows', async () => {
     const context = {
       measureText: () => ({
         actualBoundingBoxLeft: 0,
@@ -121,8 +121,14 @@ describe('Footer', () => {
 
     renderFooter()
     await act(async () => {})
+    // Far below the screen: opening the page must not pay for it.
+    expect(context.fillText).not.toHaveBeenCalled()
+    expect(rect).not.toHaveBeenCalled()
+
     intersected([{ isIntersecting: true }])
+    await act(async () => {})
     runFrames()
+    expect(context.fillText).toHaveBeenCalledTimes(1)
     const reads = rect.mock.calls.length
 
     // Above the word nothing is drawn; once it has scrolled into view the dots are there.

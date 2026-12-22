@@ -101,15 +101,15 @@ describe('LandingPage', () => {
     expect(window.location.hash).toBe('#evidence')
   }, 10_000)
 
-  it('draws no section again at the first scroll once they are all there', async () => {
+  it('draws a section once: not again when the last one is in, nor at the first scroll', async () => {
     stubBrowser(false)
+    drawn.mockClear()
     renderLanding()
     await waitFor(() => expect(document.getElementById('architecture')).not.toBeNull(), { timeout: 8000 })
     // The page takes note that the last one is in.
     await act(async () => {})
-    drawn.mockClear()
     fireEvent.wheel(window)
-    expect(drawn).not.toHaveBeenCalled()
+    expect(drawn).toHaveBeenCalledTimes(1)
   }, 10_000)
 
   it('draws the glyph backdrop behind the problem section only', async () => {

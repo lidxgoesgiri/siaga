@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { createContext, useCallback, useEffect, useState } from 'react'
+
+/** Whether the visitor uses the page, for a component that has to know without its parents drawing again. */
+export const InUseContext = createContext(true)
 
 /**
  * `ready` is true once the visitor shows intent to use the page: a scroll, wheel, touch or key
@@ -8,10 +11,11 @@ import { useCallback, useEffect, useState } from 'react'
 export function useIntent({ pointer = false }: { pointer?: boolean } = {}): { ready: boolean; trigger: () => void } {
   const [ready, setReady] = useState(() => typeof window !== 'undefined' && window.location.hash.length > 1)
   const trigger = useCallback(() => setReady(true), [])
+  // Read here and not in the effect, where it would lay out everything that was just added.
+  const [startY] = useState(() => window.scrollY)
 
   useEffect(() => {
     if (ready) return
-    const startY = window.scrollY
     const onScroll = () => {
       if (Math.abs(window.scrollY - startY) > 4) trigger()
     }
@@ -27,7 +31,7 @@ export function useIntent({ pointer = false }: { pointer?: boolean } = {}): { re
     return () => {
       for (const [type, listener] of listeners) window.removeEventListener(type, listener)
     }
-  }, [ready, pointer, trigger])
+  }, [ready, pointer, startY, trigger])
 
   return { ready, trigger }
 }

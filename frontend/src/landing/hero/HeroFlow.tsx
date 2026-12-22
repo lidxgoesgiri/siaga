@@ -74,8 +74,7 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
       setLayout(next)
       lineRef.current(next.lineY)
     }
-    resize()
-    if (typeof ResizeObserver === 'undefined') return
+    // It reports the first size too, once the page is laid out. Reading it here would force that layout.
     const observer = new ResizeObserver(resize)
     observer.observe(wrap)
     return () => observer.disconnect()

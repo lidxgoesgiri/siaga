@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { InUseContext } from '../hooks/useIntent'
 import Sections from './Sections'
 
 const onMount = vi.fn()
@@ -29,9 +30,11 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const page = (gradual: boolean) => (
+const page = (inUse: boolean) => (
   <MemoryRouter>
-    <Sections hero={{ status: 'missing' }} gradual={gradual} onMount={onMount} />
+    <InUseContext value={inUse}>
+      <Sections hero={{ status: 'missing' }} onMount={onMount} />
+    </InUseContext>
   </MemoryRouter>
 )
 
@@ -44,13 +47,13 @@ const nextIdleMoment = () =>
 
 describe('Sections', () => {
   it('are all on the page at once for a visitor who uses it', () => {
-    render(page(false))
+    render(page(true))
     expect(sections()).toHaveLength(8)
     expect(onMount).toHaveBeenCalledTimes(1)
   })
 
   it('come in one per idle moment on a page that is only open', () => {
-    render(page(true))
+    render(page(false))
     expect(sections().map(({ id }) => id)).toEqual(['problem'])
     nextIdleMoment()
     expect(sections().map(({ id }) => id)).toEqual(['problem', 'how-it-works'])
@@ -63,9 +66,9 @@ describe('Sections', () => {
   })
 
   it('stay as they are and are joined by the rest when somebody starts to use the page', () => {
-    const { rerender } = render(page(true))
+    const { rerender } = render(page(false))
     const [first] = sections()
-    rerender(page(false))
+    rerender(page(true))
     expect(sections()).toHaveLength(8)
     expect(sections()[0]).toBe(first)
     expect(onMount).toHaveBeenCalledTimes(1)

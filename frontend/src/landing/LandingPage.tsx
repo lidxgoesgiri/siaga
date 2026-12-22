@@ -4,7 +4,7 @@ import { Nav } from './components/Nav'
 import { useHeroSample } from './data/useHeroSample'
 import { Hero } from './hero/Hero'
 import { useIdle } from './hooks/useIdle'
-import { useIntent } from './hooks/useIntent'
+import { InUseContext, useIntent } from './hooks/useIntent'
 import { useLenis } from './hooks/useLenis'
 import { CONSOLE_HREF } from './links'
 import { Footer } from './sections/Footer'
@@ -23,7 +23,7 @@ export function LandingPage() {
   const [sectionsMounted, setSectionsMounted] = useState(false)
   const onSectionsMount = useCallback(() => {
     setSectionsMounted(true)
-    // Nothing is left to load, so the first scroll must not draw all of it again.
+    // Nothing is left to load, so the first scroll has nothing to do.
     trigger()
   }, [trigger])
   useLenis()
@@ -33,9 +33,11 @@ export function LandingPage() {
       <main id="main">
         <Hero state={hero} />
         {ready || idle ? (
-          <Suspense fallback={PLACEHOLDER}>
-            <Sections hero={hero} gradual={!ready} onMount={onSectionsMount} />
-          </Suspense>
+          <InUseContext value={ready}>
+            <Suspense fallback={PLACEHOLDER}>
+              <Sections hero={hero} onMount={onSectionsMount} />
+            </Suspense>
+          </InUseContext>
         ) : (
           PLACEHOLDER
         )}

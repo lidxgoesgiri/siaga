@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, render, renderHook } from '@testing-library/react'
+import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useIntent } from './useIntent'
 
@@ -25,6 +26,23 @@ describe('useIntent', () => {
     expect(result.current.ready).toBe(false)
     act(() => scrollTo(40))
     expect(result.current.ready).toBe(true)
+  })
+
+  it('reads the scroll position before its markup is on the page, as later that forces a layout', () => {
+    const onPage: boolean[] = []
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => {
+        onPage.push(document.querySelector('article') !== null)
+        return 0
+      },
+    })
+    function Page() {
+      useIntent()
+      return createElement('article')
+    }
+    render(createElement(Page))
+    expect(onPage).toEqual([false])
   })
 
   it('counts a pointer move only when asked to', () => {

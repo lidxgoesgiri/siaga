@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 
 export type AsyncData<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'error' }
 
-/** Runs a loader once on mount. The loaders read committed files, so there is nothing to refetch. */
+/**
+ * Runs a loader once on mount. The loaders read committed files, so there is nothing to refetch.
+ * The result is a transition: a chart or a table is drawn in slices and never holds up a tap.
+ */
 export function useAsyncData<T>(load: () => Promise<T>): AsyncData<T> {
   const [state, setState] = useState<AsyncData<T>>({ status: 'loading' })
   useEffect(() => {
     let cancelled = false
     load()
       .then((value) => {
-        if (!cancelled) setState({ status: 'ready', value })
+        if (!cancelled) startTransition(() => setState({ status: 'ready', value }))
       })
       .catch(() => {
         if (!cancelled) setState({ status: 'error' })

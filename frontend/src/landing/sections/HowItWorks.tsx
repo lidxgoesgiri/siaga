@@ -2,7 +2,7 @@ import { m } from 'motion/react'
 import { useMemo } from 'react'
 import type { HeroMessage } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
-import { DURATION_MS, EASE } from '@/shared/motion/tokens'
+import { EASE } from '@/shared/motion/tokens'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import type { HeroState } from '../data/useHeroSample'
@@ -111,9 +111,8 @@ function useVisualDots(messages: readonly HeroMessage[]) {
 
 function StepVisual({ step, messages, still }: { step: number; messages: readonly HeroMessage[]; still: boolean }) {
   const { dots, lineY } = useVisualDots(messages)
-  const transition = still
-    ? { duration: 0 }
-    : { duration: (DURATION_MS.emph * 2) / 1000, ease: EASE.inOut }
+  // Plain groups: on a phone there are four figures of 60 dots, too many for a motion element each.
+  const transition = still ? undefined : 'transform calc(2 * var(--dur-emph)) var(--ease-in-out)'
   const gated = step >= 2
   const showLine = step >= 1
   const targets = useMemo(() => {
@@ -144,11 +143,11 @@ function StepVisual({ step, messages, still }: { step: number; messages: readonl
             const { x: tx, y: ty, lifted } = targets[i]
             const fill = d.m.is_p0 ? 'var(--emergency)' : 'var(--ink-dim)'
             return (
-              <m.g key={d.m.id} initial={false} animate={{ x: tx, y: ty }} transition={transition}>
+              <g key={d.m.id} style={{ transform: `translate(${tx}px, ${ty}px)`, transition }}>
                 <circle r={d.m.is_p0 ? 4 : 3.4} fill={fill} opacity={gated && !d.m.passed && !lifted ? 0.45 : 1} />
                 {gated && d.audit ? <circle r={7.5} fill="none" stroke="var(--verify)" strokeWidth={1.5} /> : null}
                 {lifted ? <circle r={7.5} fill="none" stroke="var(--ink)" strokeWidth={1} /> : null}
-              </m.g>
+              </g>
             )
           })}
         </svg>
