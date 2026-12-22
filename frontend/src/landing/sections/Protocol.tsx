@@ -4,7 +4,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { CommitLink, SourceNote } from '../components/SourceNote'
 import { eventName, shortDate } from '../data/format'
 import type { Sourced } from '../data/provenance'
-import { loadCalibration, loadLoeo } from '../data/sources'
+import { loadCalibrations, loadLoeo } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import { LINKS } from '../links'
 import { Timeline, type TimelineEntry } from '../vendor/aceternity/timeline/timeline'
@@ -15,7 +15,7 @@ interface ProtocolData {
 }
 
 async function loadProtocol(): Promise<ProtocolData> {
-  const [loeo, calibration] = await Promise.all([loadLoeo(), loadCalibration()])
+  const [loeo, [calibration = null]] = await Promise.all([loadLoeo(), loadCalibrations()])
   return { loeo, calibration }
 }
 

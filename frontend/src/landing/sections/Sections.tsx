@@ -27,7 +27,6 @@ export default memo(function Sections({
   onMount: () => void
   cameBackTo?: string | null
 }) {
-  const sample = hero.status === 'ready' ? hero.source.data : null
   useHashTarget(cameBackTo)
   return (
     <LazyMotion features={domMax} strict>
@@ -35,7 +34,7 @@ export default memo(function Sections({
         {[
           <Problem key="problem" hero={hero} />,
           <HowItWorks key="how-it-works" hero={hero} />,
-          <Guarantee key="guarantee" modelId={sample?.model_id} />,
+          <Guarantee key="guarantee" hero={hero} />,
           <Evidence key="evidence" />,
           <Protocol key="protocol" />,
           <FailSafe key="fail-safe" />,
