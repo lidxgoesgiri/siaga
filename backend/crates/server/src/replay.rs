@@ -44,6 +44,10 @@ pub async fn run(state: SharedState) {
             _ = interval.tick() => {}
             () = state.shutdown.cancelled() => break,
         }
+        // With no live run, none is playing.
+        if !state.live.load(Ordering::Relaxed) {
+            continue;
+        }
         if let Err(error) = tick(&state, &mut last_state_event).await {
             tracing::warn!(%error, "replay tick failed");
         }

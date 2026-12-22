@@ -1,8 +1,9 @@
 //! State shared by handlers and workers.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::AtomicI64;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use metrics_exporter_prometheus::PrometheusHandle;
 use siaga_core::{Clusterer, Embedder, Extractor, Geocoder};
@@ -15,6 +16,11 @@ use crate::catalog::Catalog;
 use crate::config::Config;
 use crate::hub::EventHub;
 use crate::ratelimit::RateLimits;
+
+/// How often the server looks for work nobody told it about while no run is live: a run of another
+/// process, a retry, an expired lease. A new run and new jobs wake it at once. A hosted database
+/// limits what is read from it in a month, and most of the time no run is live.
+pub const IDLE_POLL: Duration = Duration::from_secs(10);
 
 /// Builds one clusterer per run.
 pub type ClustererFactory = dyn Fn() -> Box<dyn Clusterer> + Send + Sync;
@@ -97,6 +103,10 @@ pub struct AppState {
     pub embeddings: EmbeddingCache,
     /// Woken when jobs are enqueued (in this process or, through LISTEN, in another).
     pub jobs_ready: Notify,
+    /// Woken when this process creates a run.
+    pub run_started: Notify,
+    /// Whether a run is live, as the guarantee ticker last saw it; true until it has looked.
+    pub live: AtomicBool,
     pub shutdown: CancellationToken,
     pub metrics: Option<PrometheusHandle>,
     pub limits: Arc<RateLimits>,
@@ -163,12 +173,23 @@ impl AppState {
             hub: EventHub::default(),
             embeddings: EmbeddingCache::default(),
             jobs_ready: Notify::new(),
+            run_started: Notify::new(),
+            live: AtomicBool::new(true),
             shutdown: CancellationToken::new(),
             metrics: parts.metrics,
             queue_depth: AtomicI64::new(0),
             ip_salt: rand::random(),
             dedup_key,
         })
+    }
+
+    /// How long a worker waits to be woken before it looks for jobs by itself.
+    pub fn job_poll(&self) -> Duration {
+        if self.live.load(Ordering::Relaxed) {
+            Duration::from_millis(500)
+        } else {
+            IDLE_POLL
+        }
     }
 }
 

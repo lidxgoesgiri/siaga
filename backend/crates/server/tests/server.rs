@@ -5,7 +5,7 @@
 mod common;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -17,6 +17,7 @@ use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
 use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{Workers, gate_worker, maintenance, spawn_workers};
 use tower::ServiceExt;
+use tracing_subscriber::prelude::*;
 use uuid::Uuid;
 
 macro_rules! app {
@@ -1032,6 +1033,46 @@ async fn a_replay_streams_every_message_in_event_time_order() {
             .await
             .unwrap();
     assert!(ts.windows(2).all(|w| w[0] <= w[1]));
+}
+
+/// Counts the statements sent on this thread. A test has a thread of its own, so these are its
+/// server's.
+#[derive(Clone, Default)]
+struct Statements(Arc<AtomicUsize>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Statements {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        if event.metadata().target() == "sqlx::query" {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
+
+/// A hosted database limits what may be read from it in a month, and most of the time nobody is
+/// watching a run. The server must not spend that on asking again and again whether there is work.
+#[tokio::test]
+async fn an_idle_server_leaves_the_database_alone_until_a_run_starts() {
+    let statements = Statements::default();
+    let _counting = tracing_subscriber::registry()
+        .with(statements.clone())
+        .set_default();
+    let app = app!();
+    let mut workers = spawn_workers(&app.state, Workers::from_config(&app.state.config));
+    // Every loop looks at the start and finds nothing to do.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let before = statements.0.load(Ordering::SeqCst);
+    assert!(before > 0, "the statements are counted");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let idle = statements.0.load(Ordering::SeqCst) - before;
+    assert!(idle <= 2, "{idle} statements in 2 s with no run");
+
+    let run = new_run(&app, false).await;
+    assert!(
+        eventually(3, || async { count(&app.state, DECISIONS, run).await > 0 }).await,
+        "a new run starts at once, not when the server looks again"
+    );
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
 }
 
 #[tokio::test]

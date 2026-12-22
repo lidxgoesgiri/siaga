@@ -12,7 +12,7 @@ use crate::guardrail;
 use crate::hub;
 use crate::jobs;
 use crate::run;
-use crate::state::SharedState;
+use crate::state::{IDLE_POLL, SharedState};
 use crate::view;
 
 /// What the guarantee panel is computed from: decisions, promotions, actions and labels. A change
@@ -20,7 +20,8 @@ use crate::view;
 type Inputs = (i64, i64, i64, i64);
 
 /// Sends `guarantee.updated` at most 4 times a second per run, when its inputs changed, and
-/// `llm.state` when the extractor's state for a run changed.
+/// `llm.state` when the extractor's state for a run changed. With no live run it rests until one
+/// starts.
 pub async fn tickers(state: SharedState) {
     let mut last_decided: HashMap<Uuid, Inputs> = HashMap::new();
     let mut last_llm: HashMap<Uuid, LlmState> = HashMap::new();
@@ -32,20 +33,29 @@ pub async fn tickers(state: SharedState) {
             _ = interval.tick() => {}
             () = state.shutdown.cancelled() => break,
         }
-        if let Err(error) =
-            guarantee_tick(&state, &mut last_decided, &mut last_llm, &mut last_tightened).await
-        {
-            tracing::warn!(%error, "guarantee tick failed");
+        // Taken before the look, so a run created during it still ends the rest.
+        let started = state.run_started.notified();
+        match guarantee_tick(&state, &mut last_decided, &mut last_llm, &mut last_tightened).await {
+            Ok(live) => state.live.store(live, Ordering::Relaxed),
+            Err(error) => tracing::warn!(%error, "guarantee tick failed"),
+        }
+        if !state.live.load(Ordering::Relaxed) {
+            tokio::select! {
+                () = started => {}
+                () = tokio::time::sleep(IDLE_POLL) => {}
+                () = state.shutdown.cancelled() => break,
+            }
         }
     }
 }
 
+/// One look at every live run; tells whether there is one.
 async fn guarantee_tick(
     state: &SharedState,
     last_decided: &mut HashMap<Uuid, Inputs>,
     last_llm: &mut HashMap<Uuid, LlmState>,
     last_tightened: &mut HashMap<Uuid, Instant>,
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
     // Runs that are live, or stopped less than a minute ago (their last decisions still land).
     let runs = sqlx::query!(
         r#"SELECT r.id,
@@ -90,7 +100,7 @@ async fn guarantee_tick(
             state.hub.notify(r.id);
         }
     }
-    Ok(())
+    Ok(!live.is_empty())
 }
 
 /// Computes the run's guarantee and appends it, with the run row locked from the read to the
@@ -146,7 +156,10 @@ pub async fn housekeeping(state: SharedState) {
             _ = interval.tick() => {}
             () = state.shutdown.cancelled() => break,
         }
-        if let Err(error) = sample_depth(&state).await {
+        // Replays and ingest go by the depth while a run is live; the metrics can wait.
+        if (state.live.load(Ordering::Relaxed) || n.is_multiple_of(10))
+            && let Err(error) = sample_depth(&state).await
+        {
             tracing::warn!(%error, "cannot sample the job queue");
         }
         if n.is_multiple_of(60) {

@@ -32,6 +32,11 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
    events behind.
 
+While no run is live, the server hardly touches the database: replays stop, and the guarantee ticker
+and the workers look every 10 seconds instead of two to four times a second. A new run or job wakes
+them at once. A hosted database limits what is read from it in a month, and a server nobody uses
+must not spend that.
+
 The line is drawn at read time from the stored scores, so an alpha change re-gates every
 unactioned message without touching a receipt (receipts are immutable: a trigger refuses updates).
 The change is one transaction: the new alpha, an extraction job for every card that moved up, the
