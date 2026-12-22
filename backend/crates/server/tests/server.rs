@@ -14,6 +14,7 @@ use axum::http::{Request, StatusCode};
 use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
 use siaga_contract::{GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage};
 use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
+use siaga_llm::{LlmConfig, LlmExtractor, Provider, Route};
 use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{Workers, gate_worker, maintenance, spawn_workers};
 use tower::ServiceExt;
@@ -1417,17 +1418,8 @@ impl Extractor for OneWaitingCall {
     }
 }
 
-/// One worker and one call that waits: the extractions behind it come out meanwhile, and the
-/// worker finishes the waiting one before it stops.
-#[tokio::test]
-async fn a_waiting_llm_call_does_not_hold_up_the_extractions_behind_it() {
-    let extractor = Arc::new(OneWaitingCall::default());
-    let app = app!(Options {
-        extractor: extractor.clone(),
-        ..Options::default()
-    });
-    let run = decided_run(&app, 12).await;
-    // An extraction job for every message, whatever the gate decided.
+/// An extraction job for every message of the run, whatever the gate decided.
+async fn queue_every_extraction(app: &common::TestApp, run: Uuid) {
     let messages: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1")
         .bind(run)
         .fetch_all(&app.state.pool)
@@ -1443,7 +1435,19 @@ async fn a_waiting_llm_call_does_not_hold_up_the_extractions_behind_it() {
     )
     .await
     .unwrap();
-    drop(conn);
+}
+
+/// One worker and one call that waits: the extractions behind it come out meanwhile, and the
+/// worker finishes the waiting one before it stops.
+#[tokio::test]
+async fn a_waiting_llm_call_does_not_hold_up_the_extractions_behind_it() {
+    let extractor = Arc::new(OneWaitingCall::default());
+    let app = app!(Options {
+        extractor: extractor.clone(),
+        ..Options::default()
+    });
+    let run = decided_run(&app, 12).await;
+    queue_every_extraction(&app, run).await;
 
     let mut one_worker = only_gate(0);
     one_worker.extract = 1;
@@ -1454,6 +1458,54 @@ async fn a_waiting_llm_call_does_not_hold_up_the_extractions_behind_it() {
     extractor.release.notify_one();
     while workers.join_next().await.is_some() {}
     assert_eq!(count(&app.state, EXTRACTED, run).await, 12);
+}
+
+/// The same with the real extractor, its minute full and more extractions behind the waiting call
+/// than a worker can have going on beside it.
+#[tokio::test]
+async fn a_full_minute_does_not_hold_up_the_extractions_behind_it() {
+    let content = r#"{"needs":[],"location":null,"people":null,"urgency":"low","contact":false,"summary":"A report.","emergency":false}"#;
+    let answer = serde_json::json!({
+        "model": "mock/model",
+        "choices": [{ "message": { "role": "assistant", "content": content } }],
+        "usage": { "prompt_tokens": 120, "completion_tokens": 40, "cost": 0 }
+    });
+    let reply = move || {
+        let answer = answer.clone();
+        async move { axum::Json(answer) }
+    };
+    let llm = axum::Router::new().route("/chat/completions", axum::routing::post(reply));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = LlmConfig::new(vec![Route {
+        provider: Provider::OpenRouter,
+        base_url: format!("http://{}", listener.local_addr().unwrap()),
+        api_key: "key".into(),
+        model: "mock/model".into(),
+    }]);
+    tokio::spawn(async move { axum::serve(listener, llm).await.unwrap() });
+    config.limits.per_minute = 2;
+    config.limits.per_run = 3;
+    let stop = tokio_util::sync::CancellationToken::new();
+    let app = app!(Options {
+        extractor: Arc::new(LlmExtractor::new(config).with_shutdown(stop.clone())),
+        ..Options::default()
+    });
+    let run = decided_run(&app, 24).await;
+    queue_every_extraction(&app, run).await;
+
+    let mut one_worker = only_gate(0);
+    one_worker.extract = 1;
+    let mut workers = spawn_workers(&app.state, one_worker);
+    // Two are answered, the third waits for the next minute, and the run has no call for the rest.
+    let all_but_one = eventually(10, || async { count(&app.state, EXTRACTED, run).await == 23 }).await;
+    let out = count(&app.state, EXTRACTED, run).await;
+    app.state.shutdown.cancel();
+    stop.cancel();
+    while workers.join_next().await.is_some() {}
+    assert!(
+        all_but_one,
+        "{out} of 24 extractions came out while one call waited"
+    );
 }
 
 /// Remembers whether each extraction was allowed to call the LLM.

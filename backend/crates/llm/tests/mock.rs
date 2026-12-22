@@ -841,6 +841,81 @@ async fn a_spent_quota_is_refused_at_once_without_waiting_for_a_slot() {
     assert_eq!(mock.count(), 2);
 }
 
+/// A clock whose sleepers wait until the test moves the time on, so a request can be watched while
+/// it waits for its minute slot.
+#[derive(Debug, Clone)]
+struct HeldClock {
+    time: ManualClock,
+    asleep: Arc<AtomicUsize>,
+    wake: Arc<tokio::sync::Notify>,
+}
+
+#[async_trait::async_trait]
+impl Clock for HeldClock {
+    fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        self.time.now()
+    }
+
+    async fn sleep(&self, _duration: Duration) {
+        let woken = self.wake.notified();
+        self.asleep.fetch_add(1, Ordering::SeqCst);
+        woken.await;
+    }
+}
+
+#[tokio::test]
+async fn a_request_waiting_for_a_slot_has_its_quota_spoken_for() {
+    let (run, other) = (Uuid::now_v7(), Uuid::now_v7());
+    // Two slots a minute, and three requests for the run, then for the day.
+    for (per_run, per_day, fourth) in [(3, 50, run), (50, 3, other)] {
+        let (mock, url) = serve().await;
+        let mut c = config(&url);
+        c.limits = Limits {
+            per_minute: 2,
+            per_run,
+            per_day,
+            ..Limits::default()
+        };
+        let clock = HeldClock {
+            time: clock(),
+            asleep: Arc::default(),
+            wake: Arc::default(),
+        };
+        let e = Arc::new(LlmExtractor::with_clock(c, Arc::new(clock.clone())));
+        for text in ["first", "second"] {
+            assert_eq!(
+                e.extract(&queue(run, text)).await.extraction.status,
+                ExtractionStatus::Ok
+            );
+        }
+        let third = tokio::spawn({
+            let e = e.clone();
+            async move { e.extract(&queue(run, "third")).await }
+        });
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while clock.asleep.load(Ordering::SeqCst) == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the third waits for the next minute");
+        // The third will spend the last request, so the fourth hears "quota" now, not in a minute.
+        let refused = tokio::time::timeout(Duration::from_secs(1), e.extract(&queue(fourth, "fourth")))
+            .await
+            .expect("the fourth is refused without waiting");
+        assert_eq!(refused.extraction.status, ExtractionStatus::Quota);
+        // Nothing is spent yet: the breaker stays closed until the day's last request is sent.
+        assert_eq!(e.state(run).quota_left, Some(1));
+        assert_eq!(e.state(run).breaker, Breaker::Closed);
+
+        clock.time.advance(Duration::from_secs(60));
+        clock.wake.notify_waiters();
+        assert_eq!(third.await.expect("join").extraction.status, ExtractionStatus::Ok);
+        assert_eq!(mock.count(), 3);
+        assert_eq!(e.state(run).quota_left, Some(0));
+    }
+}
+
 /// Gemini first, then Groq, both played by one mock server.
 async fn two_providers(limits: Option<Limits>) -> (Arc<Mock>, LlmExtractor, ManualClock) {
     let (mock, url) = serve().await;

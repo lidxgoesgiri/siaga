@@ -299,6 +299,9 @@ pub struct CachedAnswer {
 struct RunState {
     mode: LlmMode,
     used: u64,
+    /// Requests in line for a minute slot (see [`InLine`]). They will spend quota, so they count
+    /// against it for whoever comes after them.
+    waiting: u64,
 }
 
 #[derive(Debug)]
@@ -406,6 +409,20 @@ pub struct LlmExtractor {
     /// Cancelled when the server stops: an extraction still waiting for a rate-limit slot gives up
     /// before it takes any quota, so the drain is not held up for a minute.
     shutdown: CancellationToken,
+}
+
+/// One request's place in the line for a minute slot, given up when it is dropped.
+struct InLine<'a> {
+    extractor: &'a LlmExtractor,
+    run_id: Uuid,
+}
+
+impl Drop for InLine<'_> {
+    fn drop(&mut self) {
+        if let Some(run) = self.extractor.shared().runs.get_mut(&self.run_id) {
+            run.waiting = run.waiting.saturating_sub(1);
+        }
+    }
 }
 
 /// How one extraction ended before a model answered.
@@ -537,6 +554,7 @@ impl LlmExtractor {
         shared.runs.get(&run_id).copied().unwrap_or(RunState {
             mode: LlmMode::On,
             used: 0,
+            waiting: 0,
         })
     }
 
@@ -623,38 +641,51 @@ impl LlmExtractor {
         Ok(())
     }
 
-    /// A refusal that needs no request: the run's or the day's count is used up, the run simulates
-    /// an outage, or every provider is out. Checked before waiting for a minute slot, so a refused
-    /// extraction neither waits a minute nor takes a slot from one that would be sent. The counts
-    /// are the in-memory mirror of the ledger; [`Self::admit`] still has the last word.
-    fn refused_now(&self, run_id: Uuid) -> Option<Stop> {
+    /// Puts a request in line for a minute slot, or refuses it when that needs no request: the
+    /// run's or the day's count is used up, by requests sent or in line; the run simulates an
+    /// outage; or every provider is out. So a refused extraction neither waits a minute nor takes a
+    /// slot from one that would be sent, and the extractions behind it go on. The counts are the
+    /// in-memory mirror of the ledger; [`Self::admit`] still has the last word.
+    fn line_up(&self, run_id: Uuid) -> Result<InLine<'_>, Stop> {
         let now = self.clock.now();
         let mut s = self.shared();
         let run = self.run(&s, run_id);
         if run.mode == LlmMode::SimulatedDown {
-            return Some(Stop::Breaker);
+            return Err(Stop::Breaker);
         }
-        if run.used >= u64::from(self.config.limits.per_run) {
-            return Some(Stop::Quota);
+        if run.used + run.waiting >= u64::from(self.config.limits.per_run) {
+            return Err(Stop::Quota);
         }
-        if s.daily.left(now) == 0 {
+        let day_left = s.daily.left(now);
+        if day_left == 0 {
             // As admit does when the day is spent: the breaker says so until the reset.
             s.breaker.open_until(next_utc_midnight(now), BreakerReason::Quota);
-            return Some(Stop::Quota);
         }
-        s.breaker
-            .peek(now)
-            .or_else(|| s.all_out(now))
-            .map(|r| stop_for(r.reason))
+        if s.runs.values().map(|r| r.waiting).sum::<u64>() >= day_left {
+            return Err(Stop::Quota);
+        }
+        if let Some(r) = s.breaker.peek(now).or_else(|| s.all_out(now)) {
+            return Err(stop_for(r.reason));
+        }
+        s.runs.insert(
+            run_id,
+            RunState {
+                waiting: run.waiting + 1,
+                ..run
+            },
+        );
+        Ok(InLine {
+            extractor: self,
+            run_id,
+        })
     }
 
     /// The route for the next request, with the quota taken for it: the first route from `from` on
     /// whose account lets a call through, or with `exact` route `from` alone (a repair goes to the
     /// model that answered). Refusals come before the wait for a minute slot.
     async fn take(&self, run_id: Uuid, from: usize, exact: bool) -> Result<usize, Stop> {
-        if let Some(stop) = self.refused_now(run_id) {
-            return Err(stop);
-        }
+        // Held until the quota is taken below, so the request is counted all along.
+        let _place = self.line_up(run_id)?;
         self.wait_for_minute_slot().await?;
         let route = {
             let now = self.clock.now();
@@ -677,7 +708,7 @@ impl LlmExtractor {
     }
 
     /// Waits for a slot in the per-minute window. Called before [`Self::admit`], so a request that
-    /// waits here holds no quota, and a shutdown meanwhile ends the wait without spending any.
+    /// waits here has spent no quota, and a shutdown meanwhile ends the wait without spending any.
     async fn wait_for_minute_slot(&self) -> Result<(), Stop> {
         loop {
             let wait = {
