@@ -14,13 +14,21 @@ async function openAndScroll(page: Page, top: number, address = '/') {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top)
 }
 
+/** A link of the header, which on a small screen is in a menu. */
+async function headerLink(page: Page, name: string) {
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const link = nav.getByRole('link', { name })
+  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
+  // One of the two shows, but only once the page is drawn.
+  await expect(link.or(menu)).toBeVisible()
+  if (await menu.isVisible()) await menu.click()
+  return link
+}
+
 test('the first click on a section link lands on that section', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#evidence')).toHaveCount(0)
-  const nav = page.getByRole('navigation', { name: 'Main' })
-  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
-  if (await menu.isVisible()) await menu.click()
-  await nav.getByRole('link', { name: 'Evidence' }).click()
+  await (await headerLink(page, 'Evidence')).click()
   await expect(page.locator('#evidence')).toHaveCount(1)
   // The result files above it are in, so the page no longer grows.
   await page.waitForLoadState('networkidle')
@@ -32,10 +40,7 @@ test('a link pressed right after the page grew lands on its section', async ({ p
   await page.goto('/#problem')
   await expect(page.locator('#evidence')).toBeAttached()
   await page.waitForLoadState('networkidle')
-  const nav = page.getByRole('navigation', { name: 'Main' })
-  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
-  if (await menu.isVisible()) await menu.click()
-  await nav.getByRole('link', { name: 'Evidence' }).hover()
+  await (await headerLink(page, 'Evidence')).hover()
   // Stands in for sections that fill in at the last moment: Lenis, which measures the page 250 ms
   // after a change, has only seen it one screen high when the button goes down.
   await page.addStyleTag({ content: 'main:not([data-filled]) { height: 100vh; overflow: hidden }' })

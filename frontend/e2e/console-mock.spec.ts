@@ -9,6 +9,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('plays a mock replay end to end', async ({ page }) => {
+  // 25 s alone, but close to the usual minute beside other tests: a whole run and four looks by axe.
+  test.slow()
   await page.goto(MOCK_URL)
   await expect(page.getByRole('heading', { name: 'Replay a disaster' })).toBeVisible()
   await expect(page.getByText('Mock run: synthetic fixture data')).toBeVisible()
