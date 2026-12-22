@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/shared/extraction.schema.json",
   "title": "Extraction",
-  "description": "Structured fields the LLM extracted from a queued message. When status is not ok the fields are empty or null and the card shows \"no extraction\" with the status as the reason. Extraction never lowers a message's priority.",
+  "description": "Structured fields the LLM extracted from a queued message. When status is not ok the fields are empty or null and the card says \"AI details unavailable\" with the status as the reason. Extraction never lowers a message's priority.",
   "type": "object",
   "additionalProperties": false,
   "required": ["status", "needs", "location", "people", "urgency", "contact", "summary", "origin", "model"],

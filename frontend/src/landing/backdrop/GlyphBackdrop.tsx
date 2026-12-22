@@ -1,4 +1,5 @@
 import { readToken } from '@/shared/styles/read-token'
+import { useTheme } from '@/shared/theme/theme'
 import { GlyphBackground } from '../vendor/animate-ui/glyph'
 import { backdropControl } from './control'
 
@@ -8,6 +9,7 @@ import { backdropControl } from './control'
  * motion the field is drawn once and stays still.
  */
 export default function GlyphBackdrop() {
+  useTheme() // Renders again for a new theme, to read its colors.
   return (
     <div className="landing-backdrop absolute inset-0">
       <GlyphBackground

@@ -12,10 +12,11 @@ import { SourceNote } from '../components/SourceNote'
 import { TermHint } from '../components/TermHint'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { alphaLabel, count, percent, score } from '../data/format'
-import { sourceTitle, type Sourced } from '../data/provenance'
-import { loadCalibration } from '../data/sources'
+import { pickCalibration, sourceTitle, type Sourced } from '../data/provenance'
+import { loadCalibrations } from '../data/sources'
 import { TERMS } from '../data/terms'
 import { useAsyncData } from '../data/useAsyncData'
+import type { HeroState } from '../data/useHeroSample'
 import { useElementSize } from '../hooks/useElementSize'
 
 const SCORES: { id: ScoreName; label: string; guards: string }[] = [
@@ -23,8 +24,12 @@ const SCORES: { id: ScoreName; label: string; guards: string }[] = [
   { id: 's1', label: 'Requests for help (s₁)', guards: 'requests for help' },
 ]
 
-export function Guarantee({ modelId }: { modelId?: string }) {
-  const calibration = useAsyncData(() => loadCalibration(modelId))
+export function Guarantee({ hero }: { hero: HeroState }) {
+  const calibrations = useAsyncData(loadCalibrations)
+  // The model is only known once the hero sample is in, which can be after the calibrations.
+  const loading = calibrations.status === 'loading' || hero.status === 'loading'
+  const modelId = hero.status === 'ready' ? hero.source.data.model_id : undefined
+  const source = calibrations.status === 'ready' ? pickCalibration(calibrations.value, modelId) : null
   return (
     <Section id="guarantee" labelledBy="guarantee-title">
       <div className="flex flex-col gap-12">
@@ -41,8 +46,8 @@ export function Guarantee({ modelId }: { modelId?: string }) {
             </p>
           }
         />
-        {calibration.status === 'loading' ? null : calibration.status === 'ready' && calibration.value ? (
-          <GuaranteeExplorer source={calibration.value} />
+        {loading ? null : source ? (
+          <GuaranteeExplorer source={source} />
         ) : (
           <Pending file="data/calibration/<model>.json" what="The calibration thresholds and score histograms" />
         )}
@@ -178,7 +183,7 @@ function yOf(s: number) {
 /**
  * Butterfly histogram of calibration scores: guarded posts to the left in red, all other posts to
  * the right in grey, each side scaled to its own largest bin. Score runs up the vertical axis, as
- * in every Siaga chart, and the threshold τ is the yellow line. Guarded posts under the line are
+ * in every Siaga chart, and the threshold τ is the line in the signal color. Guarded posts under the line are
  * the misses the bound is about; they are drawn hollow.
  */
 function Butterfly({ histogram, tau, guards }: { histogram: ScoreHistogram; tau: number | null; guards: string }) {

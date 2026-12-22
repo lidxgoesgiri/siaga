@@ -8,16 +8,16 @@ const fixtures = fileURLToPath(new URL('../../contracts/fixtures/', import.meta.
 export const fixtureText = (path: string) => readFileSync(`${fixtures}${path}`, 'utf8')
 export const fixtureJson = <T>(path: string): T => JSON.parse(fixtureText(path)) as T
 
-/** A style with no sources: the basemap hosts are not reachable from tests. */
-const STUB_STYLE = {
-  version: 8,
-  sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#14181d' } }],
-}
+/** The one color of each theme's basemap in the tests, which cannot reach the real host. */
+export const STUB_BASEMAP = { dark: 'rgb(20, 24, 29)', light: 'rgb(230, 232, 234)' }
 
-/** Stubs the basemap host. Call before navigating. */
+/** Stubs the basemap host with styles that have no sources. Call before navigating. */
 export async function stubBasemap(page: Page) {
-  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: STUB_STYLE }))
+  await page.route('https://tiles.openfreemap.org/**', (route) => {
+    const color = STUB_BASEMAP[route.request().url().endsWith('/positron') ? 'light' : 'dark']
+    const layers = [{ id: 'background', type: 'background', paint: { 'background-color': color } }]
+    return route.fulfill({ json: { version: 8, sources: {}, layers } })
+  })
 }
 
 /** On phones the console is tabbed; open a section's tab when the tabs are shown. */
@@ -58,7 +58,7 @@ export async function undersized(page: Page, { min }: { min: number }) {
     )
 }
 
-/** axe: no serious or critical violation (WCAG 2.x A and AA). */
+/** axe: no serious or critical violation (WCAG 2.x A and AA), and readable colors in the other theme too. */
 export async function expectNoSeriousA11yIssues(page: Page, label: string) {
   // Judge the resting state: a marker mid-entry is scaled to 60% and would fail target-size.
   // An animation that follows the scroll position always counts as running, so only time counts here.
@@ -67,12 +67,26 @@ export async function expectNoSeriousA11yIssues(page: Page, label: string) {
     null,
     { timeout: 5_000 },
   )
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    // MapLibre's canvas is decorative for screen readers: the incident list carries the content.
-    .exclude('.maplibregl-canvas')
-    .analyze()
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
-  const summary = serious.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
-  expect(summary, `axe on ${label}`).toEqual([])
+  // MapLibre's canvas is decorative for screen readers: the incident list carries the content.
+  const axe = () => new AxeBuilder({ page }).exclude('.maplibregl-canvas')
+  const expectNone = async (run: AxeBuilder, where: string) => {
+    const { violations } = await run.analyze()
+    const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    const summary = serious.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+    expect(summary, `axe on ${where}`).toEqual([])
+  }
+  await expectNone(axe().withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']), label)
+
+  // Colors do not depend on the motion setting, so one of each pair of projects looks at the other theme.
+  if (!(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches))) return
+  // The class and not the button: a press would close what is open.
+  const switchTheme = () =>
+    page.evaluate(() => {
+      document.documentElement.classList.add('theme-switching')
+      document.documentElement.classList.toggle('dark')
+    })
+  await switchTheme()
+  await expectNone(axe().withRules('color-contrast'), `${label}, in the other theme`)
+  await switchTheme()
+  await page.evaluate(() => document.documentElement.classList.remove('theme-switching'))
 }

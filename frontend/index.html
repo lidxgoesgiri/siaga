@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -9,7 +9,20 @@
       content="Siaga sorts disaster posts as they arrive and bounds how many urgent ones it misses."
     />
     <meta name="theme-color" content="#0B0D10" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <!-- Sets the theme before the first paint; src/shared/theme/theme.tsx takes over from there.
+         vercel.json names the hash of this script, and a unit test prints the new one after a change. -->
+    <script>
+      {
+        let saved
+        try {
+          saved = localStorage.getItem('siaga:theme')
+        } catch {}
+        const dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0B0D10' : '#F4F6F8'
+      }
+    </script>
     <title>Siaga</title>
   </head>
   <body>

@@ -9,6 +9,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('plays a mock replay end to end', async ({ page }) => {
+  // 25 s alone, but close to the usual minute beside other tests: a whole run and four looks by axe.
+  test.slow()
   await page.goto(MOCK_URL)
   await expect(page.getByRole('heading', { name: 'Replay a disaster' })).toBeVisible()
   await expect(page.getByText('Mock run: synthetic fixture data')).toBeVisible()
@@ -107,7 +109,7 @@ test('plays a mock replay end to end', async ({ page }) => {
   await expect(page.getByText(/both guarantees still apply/)).toBeVisible()
 
   await page.getByText('Try a message').click()
-  await expect(page.getByText('Sent to a free LLM provider that may log text. Do not enter personal data.')).toBeVisible()
+  await expect(page.getByText('Sent to an external AI model that may log text. Do not enter personal data.')).toBeVisible()
   await expectNoSeriousA11yIssues(page, 'controls')
 })
 

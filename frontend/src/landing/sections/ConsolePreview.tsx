@@ -19,7 +19,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
             <Link
               to={consoleHref}
               viewTransition
-              className="inline-flex h-12 items-center rounded-md bg-signal px-6 font-semibold text-canvas transition-[opacity,transform] duration-(--dur-micro) ease-out hover:opacity-90 active:scale-[0.98]"
+              className="inline-flex h-12 items-center rounded-md border border-signal bg-primary px-6 font-semibold text-primary-foreground transition-[opacity,transform] duration-(--dur-micro) ease-out hover:opacity-90 active:scale-[0.98]"
             >
               Open live console
             </Link>

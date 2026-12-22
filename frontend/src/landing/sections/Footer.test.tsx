@@ -1,13 +1,17 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
+import { ThemeProvider } from '@/shared/theme/theme'
+import { LINKS } from '../links'
 import { Footer } from './Footer'
 
 let resized: () => void
 let intersected: (entries: { isIntersecting: boolean }[]) => void
 
 beforeEach(() => {
+  localStorage.clear()
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
     media: query,
@@ -42,10 +46,54 @@ beforeEach(() => {
 function renderFooter() {
   const router = createMemoryRouter([{ path: '/', element: <Footer /> }])
   return render(
-    <MotionPreferenceProvider>
-      <RouterProvider router={router} />
-    </MotionPreferenceProvider>,
+    <ThemeProvider>
+      <ThemeToggle />
+      <MotionPreferenceProvider>
+        <RouterProvider router={router} />
+      </MotionPreferenceProvider>
+    </ThemeProvider>,
   )
+}
+
+/** A canvas that records what is drawn, frames that run when the test says so, and a word box at `top`. */
+function drawnFooter() {
+  const context = {
+    measureText: () => ({
+      actualBoundingBoxLeft: 0,
+      actualBoundingBoxRight: 1960,
+      actualBoundingBoxAscent: 800,
+      actualBoundingBoxDescent: 200,
+    }),
+    // The whole word box is ink, so every grid cell becomes a dot.
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }),
+    setTransform: vi.fn(),
+    clearRect: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    fillText: vi.fn(),
+    fillStyle: '',
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D & null)
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [] } })
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  const runFrames = () => {
+    while (frames.length > 0) frames.shift()?.(0)
+  }
+  vi.stubGlobal('innerHeight', 800)
+  const word = { top: 5000 }
+  const rect = vi
+    .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(() => new DOMRect(0, word.top - window.scrollY, 240, 120))
+  const scrollTo = (y: number) => {
+    vi.stubGlobal('scrollY', y)
+    window.dispatchEvent(new Event('scroll'))
+    runFrames()
+  }
+  return { context, word, rect, runFrames, scrollTo }
 }
 
 describe('Footer', () => {
@@ -65,6 +113,7 @@ describe('Footer', () => {
     expect(repo.getAttribute('target')).toBe('_blank')
     expect(repo.getAttribute('rel')).toContain('noopener')
     expect(repo.className).toContain('pointer-coarse:min-h-11')
+    expect(screen.getByRole('link', { name: 'Documentation' }).getAttribute('href')).toBe(LINKS.readme)
   })
 
   it('opens the pages of this site in the same tab', () => {
@@ -74,7 +123,7 @@ describe('Footer', () => {
       ['How it works', '#how-it-works'],
       ['Guarantee', '#guarantee'],
       ['Evidence', '#evidence'],
-      ['Agent manifest (llms.txt)', '/llms.txt'],
+      ['Agent guide', '/llms.txt'],
     ]) {
       const link = screen.getByRole('link', { name })
       expect(link.getAttribute('href')).toBe(href)
@@ -83,42 +132,7 @@ describe('Footer', () => {
   })
 
   it('draws the wordmark only near the screen, moves it without reading layout, and reads it again when the page grows', async () => {
-    const context = {
-      measureText: () => ({
-        actualBoundingBoxLeft: 0,
-        actualBoundingBoxRight: 1960,
-        actualBoundingBoxAscent: 800,
-        actualBoundingBoxDescent: 200,
-      }),
-      // The whole word box is ink, so every grid cell becomes a dot.
-      getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }),
-      setTransform: vi.fn(),
-      clearRect: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      arc: vi.fn(),
-      fill: vi.fn(),
-      fillText: vi.fn(),
-    }
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D & null)
-    Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [] } })
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
-    const runFrames = () => {
-      while (frames.length > 0) frames.shift()?.(0)
-    }
-    vi.stubGlobal('innerHeight', 800)
-    let top = 5000
-    const rect = vi
-      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(() => new DOMRect(0, top - window.scrollY, 240, 120))
-    const scrollTo = (y: number) => {
-      vi.stubGlobal('scrollY', y)
-      window.dispatchEvent(new Event('scroll'))
-      runFrames()
-    }
-
+    const { context, word, rect, runFrames, scrollTo } = drawnFooter()
     renderFooter()
     await act(async () => {})
     // Far below the screen: opening the page must not pay for it.
@@ -140,11 +154,29 @@ describe('Footer', () => {
     expect(rect.mock.calls.length).toBe(reads)
 
     // The sections load above the footer and push it down: the word is off screen again.
-    top = 9000
+    word.top = 9000
     resized()
     runFrames()
     context.arc.mockClear()
     scrollTo(4400)
     expect(context.arc).not.toHaveBeenCalled()
+  })
+
+  it('repaints the wordmark in the color of a new theme, without sampling it again', async () => {
+    document.head.innerHTML = '<style>:root { --ink-dim: #495360 } html.dark { --ink-dim: #9AA3AF }</style>'
+    const { context, runFrames, scrollTo } = drawnFooter()
+    renderFooter()
+    intersected([{ isIntersecting: true }])
+    await act(async () => {})
+    runFrames()
+    scrollTo(4400)
+    expect(context.fillStyle).toBe('#495360')
+    context.arc.mockClear()
+    context.fillText.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+    expect(context.fillStyle).toBe('#9AA3AF')
+    expect(context.arc).toHaveBeenCalled()
+    expect(context.fillText).not.toHaveBeenCalled()
   })
 })

@@ -5,7 +5,7 @@ import { OriginLabel } from '@/shared/components/OriginLabel'
 import { CLASS_LABEL, HUMAID_CLASSES, formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
-import { formatClock, formatEventTime, formatScore } from '../format'
+import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
 
 const DEMO_ROLES: { role: DemoRole; label: string }[] = [
@@ -15,12 +15,6 @@ const DEMO_ROLES: { role: DemoRole; label: string }[] = [
 ]
 
 const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
-
-const NO_EXTRACTION: Record<string, string> = {
-  failed: 'No extraction: the LLM answer failed validation',
-  quota: 'No extraction: quota',
-  breaker: 'No extraction: LLM down',
-}
 
 export type OpenMenu = 'assign' | 'wrong_class' | null
 
@@ -187,7 +181,7 @@ export function QueueCard({
         </dl>
       )}
       {extraction && extraction.status !== 'ok' && (
-        <p className="mt-2 text-xs text-ink-dim">{NO_EXTRACTION[extraction.status] ?? 'No extraction'}</p>
+        <p className="mt-2 text-xs text-ink-dim">{noDetails(extraction.status)}</p>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">

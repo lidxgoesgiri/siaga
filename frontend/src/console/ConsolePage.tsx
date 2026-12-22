@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { SkipLink } from '@/shared/components/SkipLink'
+import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { cn } from '@/shared/lib/utils'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { BootScreen } from './session/BootScreen'
@@ -52,8 +53,8 @@ export default function ConsolePage() {
           <h1 className={cn('font-display text-lg font-semibold text-ink-dim', source && 'max-sm:sr-only')}>
             Operations console
           </h1>
-          {source && (
-            <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
+            {source && (
               <p className="flex items-center gap-2 text-xs text-ink-dim">
                 {source.kind === 'live' && (
                   <>
@@ -67,9 +68,11 @@ export default function ConsolePage() {
                   </>
                 )}
               </p>
-              <HelpPopover actionsOff={source.actionsDisabledReason !== null} />
-            </div>
-          )}
+            )}
+            <ThemeToggle />
+            {/* Last, so its panel lines up with the edge of the page. */}
+            {source && <HelpPopover actionsOff={source.actionsDisabledReason !== null} />}
+          </div>
         </header>
         <main id="console-main" className="flex min-h-0 flex-1 flex-col">
           {source ? (

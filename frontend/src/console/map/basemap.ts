@@ -1,13 +1,22 @@
 /*
-  Basemap: OpenFreeMap's "dark" style. It needs no API key or account, its tiles are built from
-  OpenStreetMap by OpenMapTiles, and the style carries the attribution below. The attribution is
-  also set as the control's custom attribution, so it shows before the style loads (or when it
-  cannot load); once the style's own credit arrives, the map shows only that one.
+  Basemap: OpenFreeMap's "dark" style, and its "positron" style in the light theme. They need no
+  API key or account, their tiles are built from OpenStreetMap by OpenMapTiles, and each style
+  carries the attribution below. The attribution is also set as the control's custom attribution,
+  so it shows before the style loads (or when it cannot load); once the style's own credit
+  arrives, the map shows only that one.
 */
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { readToken } from '@/shared/styles/read-token'
+import type { Theme } from '@/shared/theme/theme'
 
-export const BASEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+const BASEMAP_STYLE_URLS: Record<Theme, string> = {
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+  light: 'https://tiles.openfreemap.org/styles/positron',
+}
+
+export function basemapStyleUrl(theme: Theme): string {
+  return BASEMAP_STYLE_URLS[theme]
+}
 
 export const BASEMAP_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> ' +
@@ -39,11 +48,17 @@ export function graticule(step: number) {
 /** Degrees between the lines, and the zoom from which that step is drawn. */
 const GRID_STEPS = [[30, 0], [10, 2.5], [5, 3.5], [2, 4.8], [1, 5.8], [0.5, 6.8], [0.2, 8.1], [0.1, 9.1]] as const
 
+/** The colors of the grid on a page without the stylesheet, such as a test. */
+const GRID_COLORS: Record<Theme, { canvas: string; line: string; label: string }> = {
+  dark: { canvas: '#0B0D10', line: '#2A3039', label: '#9AA3AF' },
+  light: { canvas: '#F4F6F8', line: '#D0D7E0', label: '#495360' },
+}
+
 /** The map without a basemap: a coordinate grid that is made here, so it needs no network. */
-export function gridStyle(): StyleSpecification {
-  const canvas = readToken('--canvas', '#0B0D10')
-  const line = readToken('--border', '#2A3039')
-  const label = readToken('--ink-dim', '#9AA3AF')
+export function gridStyle(theme: Theme): StyleSpecification {
+  const canvas = readToken('--canvas', GRID_COLORS[theme].canvas)
+  const line = readToken('--border', GRID_COLORS[theme].line)
+  const label = readToken('--ink-dim', GRID_COLORS[theme].label)
   return {
     version: 8,
     sources: Object.fromEntries(

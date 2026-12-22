@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
 import { router } from '@/app/router'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
+import { ThemeProvider } from '@/shared/theme/theme'
 
 const rootElement = document.getElementById('root')
 if (rootElement === null) throw new Error('index.html has no #root element.')
@@ -15,9 +16,11 @@ if (rootElement === null) throw new Error('index.html has no #root element.')
 startTransition(() =>
   createRoot(rootElement).render(
     <StrictMode>
-      <MotionPreferenceProvider>
-        <RouterProvider router={router} />
-      </MotionPreferenceProvider>
+      <ThemeProvider>
+        <MotionPreferenceProvider>
+          <RouterProvider router={router} />
+        </MotionPreferenceProvider>
+      </ThemeProvider>
     </StrictMode>,
   ),
 )

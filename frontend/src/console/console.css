@@ -16,7 +16,7 @@
 
 .siaga-marker[data-state='urgent'] {
   background: var(--emergency);
-  color: var(--canvas);
+  color: var(--on-emergency);
   box-shadow: 0 0 0 2px var(--canvas);
 }
 
@@ -53,7 +53,7 @@
   }
 }
 
-/* Dark attribution and controls, so they sit on the basemap without a white slab. */
+/* Attribution and controls in the colors of the page, so they do not sit on the basemap as a slab. */
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--canvas) 88%, transparent);
   color: var(--ink-dim);
@@ -63,9 +63,10 @@
   color: var(--ink);
 }
 
-.maplibregl-map .maplibregl-ctrl-group {
+.maplibregl-map .maplibregl-ctrl-group:not(:empty) {
   background: var(--surface);
   border: 1px solid var(--input);
+  box-shadow: none;
 }
 
 /* The zoom buttons: 36px, and 44px for a finger. */
@@ -85,6 +86,21 @@
   border-top-color: var(--border);
 }
 
-.maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+/* Focus rings run inside the control, on its own surface: the water of the light map gives them no
+   contrast, and the edge of the map cuts off a ring around it. */
+.maplibregl-map .maplibregl-ctrl-group button:focus:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+/* The map has no surface of its own, so its ring is ink, which stands out on both basemaps. */
+.maplibregl-map .maplibregl-canvas:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -2px;
+}
+
+/* The icons are black pictures. */
+.dark .maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1);
 }

@@ -9,11 +9,12 @@ import { MapPanel } from './MapPanel'
 
 // Stands in for MapLibre, which needs WebGL: the buttons report what the basemap did.
 vi.mock('./IncidentMap', () => ({
-  default: ({ attempt, onTileError, onTilesReady }: IncidentMapProps) => (
+  default: ({ attempt, onTilesLoading, onTileError, onTilesReady }: IncidentMapProps) => (
     <div>
       <p>attempt {attempt}</p>
       <button onClick={onTileError}>tiles fail</button>
       <button onClick={onTilesReady}>tiles arrive</button>
+      <button onClick={onTilesLoading}>tiles load again</button>
     </div>
   ),
 }))
@@ -60,5 +61,11 @@ describe('MapPanel', () => {
     fireEvent.click(screen.getByText('tiles arrive'))
     expect(screen.queryByText('Loading map tiles…')).toBeNull()
     expect(within(list).queryByText(coordinates)).toBeNull()
+
+    // The basemap of another theme is loaded whole: what was missing before says nothing about it.
+    fireEvent.click(screen.getByText('tiles fail'))
+    fireEvent.click(screen.getByText('tiles load again'))
+    expect(screen.getByText('Loading map tiles…')).toBeDefined()
+    expect(screen.queryByText(FAILED)).toBeNull()
   })
 })

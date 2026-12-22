@@ -49,6 +49,16 @@ describe('useHashTarget', () => {
     expect(jumps).toEqual([])
   })
 
+  it('leaves a returning visitor where they were, and still follows the next link', () => {
+    window.history.replaceState(null, '', '/#evidence')
+    renderHook(() => useHashTarget('#evidence'))
+    pageGrows()
+    expect(jumps).toEqual([])
+    window.history.replaceState(null, '', '/#guarantee')
+    pageGrows()
+    expect(jumps).toEqual(['guarantee'])
+  })
+
   it.each(['wheel', 'touchmove', 'keydown', 'pointerdown'])('lets go when the visitor takes over with %s', (type) => {
     window.history.replaceState(null, '', '/#evidence')
     renderHook(() => useHashTarget())

@@ -142,7 +142,7 @@ describe('QueuePanel', () => {
     for (const key of ['a', 't', 'x']) fireEvent.keyDown(first, { key })
     expect(within(first).getByText('Urgent')).toBeDefined()
     expect(screen.queryByRole('group', { name: /Assign to/ })).toBeNull()
-    expect(within(first).getByText('fallback: recorded run')).toBeDefined()
+    expect(within(first).getByText('recorded run')).toBeDefined()
   })
 
   it('can show the unactioned cards only', async () => {
@@ -327,6 +327,24 @@ describe('dispatcher actions', () => {
 })
 
 describe('QueueCard', () => {
+  const renderCard = (card: Card, receipt: Receipt | null) =>
+    render(
+      <QueueCard
+        card={card}
+        receipt={receipt}
+        recorded={false}
+        active
+        menu={null}
+        onMenuChange={() => {}}
+        onFocusCard={() => {}}
+        onAction={() => {}}
+        onUndo={null}
+        error={null}
+        actionsOff={false}
+        onLoadReceipt={null}
+      />,
+    )
+
   it("shows the decision's g in its receipt, and the LLM's summary", () => {
     const streamed = state.cards[0] as Card
     // After an alpha change the card's g follows the dial; the receipt keeps the decision's.
@@ -345,26 +363,20 @@ describe('QueueCard', () => {
         model: 'test-model',
       },
     }
-    const receipt = { ...state.receipts[streamed.id], g: 1.25 } as Receipt
-    render(
-      <QueueCard
-        card={card}
-        receipt={receipt}
-        recorded={false}
-        active
-        menu={null}
-        onMenuChange={() => {}}
-        onFocusCard={() => {}}
-        onAction={() => {}}
-        onUndo={null}
-        error={null}
-        actionsOff={false}
-        onLoadReceipt={null}
-      />,
-    )
+    renderCard(card, { ...state.receipts[streamed.id], g: 1.25 } as Receipt)
     expect(screen.getByText('A family of four is trapped on a roof.')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Receipt' }))
     expect(screen.getByText('1.2500')).toBeDefined()
     expect(screen.queryByText('0.8000')).toBeNull()
+  })
+
+  it.each([
+    ['failed', 'no usable answer'],
+    ['quota', 'quota reached'],
+    ['breaker', 'AI offline'],
+  ] as const)('says why the AI details of a card are missing (%s)', (status, why) => {
+    const extraction = { status, needs: [], location: null, people: null, urgency: null, contact: null, summary: null, origin: 'live', model: null }
+    renderCard({ ...(state.cards[0] as Card), extraction: extraction as Card['extraction'] }, null)
+    expect(screen.getByText(`AI details unavailable (${why})`)).toBeDefined()
   })
 })

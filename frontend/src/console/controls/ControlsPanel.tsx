@@ -4,13 +4,12 @@ import type { Alpha, LlmState } from '@/contract'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { OriginLabel } from '@/shared/components/OriginLabel'
-import { apiUrl } from '@/shared/api/config'
 import { formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { useLatest } from '@/shared/hooks/use-latest'
 import { DURATION_MS } from '@/shared/motion/tokens'
-import { formatScore } from '../format'
+import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import type { ConsoleState } from '../data/store'
 import { Fold } from './Fold'
@@ -200,30 +199,24 @@ function RunIdLine({ runId }: { runId: string }) {
     return () => clearTimeout(timer)
   }, [copied])
   return (
-    <div className="flex flex-col gap-1 text-xs text-ink-dim">
-      <p className="flex flex-wrap items-center gap-2">
-        Run <code className="font-mono text-ink">{runId}</code>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label="Copy the run id"
-          onClick={() => {
-            void navigator.clipboard?.writeText(runId).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }}
-        >
-          <Copy aria-hidden="true" />
-          Copy
-        </Button>
-        <span role="status">{copied ? 'Copied' : ''}</span>
-      </p>
-      <p>
-        Agents can read this run with the read-only MCP tools at{' '}
-        <code className="font-mono text-ink">{apiUrl('/mcp')}</code>.
-      </p>
-    </div>
+    <p className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
+      Run <code className="font-mono text-ink">{runId}</code>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Copy the run id"
+        onClick={() => {
+          void navigator.clipboard?.writeText(runId).then(
+            () => setCopied(true),
+            () => setCopied(false),
+          )
+        }}
+      >
+        <Copy aria-hidden="true" />
+        Copy
+      </Button>
+      <span role="status">{copied ? 'Copied' : ''}</span>
+    </p>
   )
 }
 
@@ -435,7 +428,7 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
           }}
         >
           <p id={`${id}-warning`} className="text-xs text-ink">
-            Sent to a free LLM provider that may log text. Do not enter personal data.
+            Sent to an external AI model that may log text. Do not enter personal data.
           </p>
           <label htmlFor={`${id}-text`} className="text-xs font-semibold text-ink-dim">
             Message
@@ -472,7 +465,7 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
                   {sentCard.passed ? 'Passed the gate' : sentCard.promoted ? 'Promoted by the LLM' : 'Below the line'} (g{' '}
                   <span className="font-mono tabular-nums">{formatScore(sentCard.g, 2)}</span>)
                   <OriginLabel origin={sentCard.origin} />
-                  {sentCard.extraction?.status === 'quota' && <span>no extraction: quota</span>}
+                  {sentCard.extraction?.status === 'quota' && <span>{noDetails('quota')}</span>}
                 </>
               ) : (
                 'Sent. Waiting for the decision on the stream.'

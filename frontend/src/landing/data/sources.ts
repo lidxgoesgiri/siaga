@@ -1,5 +1,5 @@
 import type { Calibration, EventCatalog, EventStats, HeroSample, LoadtestResult, LoeoResults } from '@/contract'
-import { pickCalibration, repoPath, type Provenance, type Sourced } from './provenance'
+import { repoPath, type Provenance, type Sourced } from './provenance'
 
 /*
   Every number on the landing page comes from a committed result file. The files are found at
@@ -50,15 +50,15 @@ export async function loadLoeo(): Promise<Sourced<LoeoResults> | null> {
   return null
 }
 
-/** The calibration of the model the hero sample uses, or the first calibration file. */
-export async function loadCalibration(modelId?: string): Promise<Sourced<Calibration> | null> {
+/** One calibration for each model. */
+export async function loadCalibrations(): Promise<Sourced<Calibration>[]> {
   const all = await loadAll(calibrationFiles)
-  if (all.length > 0) return pickCalibration(all, modelId)
+  if (all.length > 0) return all
   if (import.meta.env.DEV) {
     const mod = await import('@fixtures/data/calibration.json')
-    return fixture<Calibration>(mod.default, 'contracts/fixtures/data/calibration.json')
+    return [fixture<Calibration>(mod.default, 'contracts/fixtures/data/calibration.json')]
   }
-  return null
+  return []
 }
 
 export async function loadStats(): Promise<Sourced<EventStats>[]> {

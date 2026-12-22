@@ -975,7 +975,7 @@ export interface Card {
   action: ActionApplied | null
 }
 /**
- * Structured fields the LLM extracted from a queued message. When status is not ok the fields are empty or null and the card shows "no extraction" with the status as the reason. Extraction never lowers a message's priority.
+ * Structured fields the LLM extracted from a queued message. When status is not ok the fields are empty or null and the card says "AI details unavailable" with the status as the reason. Extraction never lowers a message's priority.
  */
 export interface Extraction {
   status: ExtractionStatus

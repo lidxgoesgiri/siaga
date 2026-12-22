@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { HERO_MAX_DPR } from '@/shared/motion/tokens'
 import { readToken } from '@/shared/styles/read-token'
+import { useTheme } from '@/shared/theme/theme'
 import { useMotion } from '../hooks/useMotion'
 import { CONSOLE_HREF, LINKS } from '../links'
 
@@ -65,14 +66,16 @@ function measureInk(): Ink | null {
 function HalftoneWordmark() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const repaintRef = useRef(() => {})
   const { reducedMotion } = useMotion()
+  const { theme } = useTheme()
 
   useEffect(() => {
     const wrap = wrapRef.current
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!wrap || !canvas || !ctx) return
-    const color = readToken('--ink-dim', '#9AA3AF')
+    let color = readToken('--ink-dim', '#9AA3AF')
     // The box in page coordinates and the screen height, read when something resizes and never
     // while scrolling.
     let box = { left: 0, top: 0, width: 0, height: 0 }
@@ -187,6 +190,11 @@ function HalftoneWordmark() {
       ctx.fill()
     }
 
+    repaintRef.current = () => {
+      color = readToken('--ink-dim', '#9AA3AF')
+      draw()
+    }
+
     const readProgress = () => {
       if (reducedMotion) return 1
       // 0 when the top of the word reaches the bottom of the screen, 1 when its bottom does.
@@ -299,6 +307,9 @@ function HalftoneWordmark() {
     }
   }, [reducedMotion])
 
+  // A new theme changes the color of the dots, not where they are.
+  useEffect(() => repaintRef.current(), [theme])
+
   return (
     <div
       ref={wrapRef}
@@ -380,14 +391,14 @@ export function Footer({ onIntent }: { /** As in Nav: the sections should load. 
             </Group>
             <Group title="Project">
               <ExternalLink href={LINKS.repo}>Repository</ExternalLink>
-              <ExternalLink href={LINKS.readme}>README</ExternalLink>
+              <ExternalLink href={LINKS.readme}>Documentation</ExternalLink>
               <ExternalLink href={LINKS.preregistration}>Pre-registration</ExternalLink>
               <ExternalLink href={LINKS.credits}>Credits</ExternalLink>
             </Group>
             <Group title="Data and agents">
               <ExternalLink href={LINKS.humaid}>HumAID dataset</ExternalLink>
               <ExternalLink href={LINKS.humaidLicense}>CC BY-NC-SA 4.0</ExternalLink>
-              <SiteLink href="/llms.txt">Agent manifest (llms.txt)</SiteLink>
+              <SiteLink href="/llms.txt">Agent guide</SiteLink>
             </Group>
           </nav>
         </div>

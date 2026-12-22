@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { SkipLink } from '@/shared/components/SkipLink'
+import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { useDismiss } from '@/shared/hooks/use-dismiss'
 import { Button } from '@/shared/ui/button'
 
@@ -71,7 +72,8 @@ export function Nav({
         onClick={onIntent}
       >
         <Link to="/" aria-label="Siaga home" className="inline-flex min-h-9 items-center pointer-coarse:min-h-11">
-          <SiagaLogo size="md" />
+          {/* Under 360px the row has no room for the word beside the three controls. */}
+          <SiagaLogo size="md" className="max-[360px]:[&>span]:hidden" />
         </Link>
         <ul className="ml-3 hidden items-center gap-3 text-sm text-ink-dim md:flex">
           {SECTIONS.map((section) => (
@@ -87,6 +89,7 @@ export function Nav({
           ))}
         </ul>
         <div className="ml-auto flex items-center gap-1">
+          <ThemeToggle />
           {/* Secondary: the yellow console button is the one in the hero. */}
           <Link
             to={consoleHref}

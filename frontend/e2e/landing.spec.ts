@@ -7,13 +7,28 @@ const SECTION_TOP = 72
 const topOf = (page: Page, selector: string) =>
   page.locator(selector).evaluate((element) => Math.round(element.getBoundingClientRect().top))
 
+/** Opens the landing page and scrolls it at once, before the sections below the hero are there. */
+async function openAndScroll(page: Page, top: number, address = '/') {
+  await page.goto(address)
+  await page.getByRole('heading', { level: 1 }).waitFor()
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top)
+}
+
+/** A link of the header, which on a small screen is in a menu. */
+async function headerLink(page: Page, name: string) {
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const link = nav.getByRole('link', { name })
+  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
+  // One of the two shows, but only once the page is drawn.
+  await expect(link.or(menu)).toBeVisible()
+  if (await menu.isVisible()) await menu.click()
+  return link
+}
+
 test('the first click on a section link lands on that section', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#evidence')).toHaveCount(0)
-  const nav = page.getByRole('navigation', { name: 'Main' })
-  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
-  if (await menu.isVisible()) await menu.click()
-  await nav.getByRole('link', { name: 'Evidence' }).click()
+  await (await headerLink(page, 'Evidence')).click()
   await expect(page.locator('#evidence')).toHaveCount(1)
   // The result files above it are in, so the page no longer grows.
   await page.waitForLoadState('networkidle')
@@ -25,10 +40,7 @@ test('a link pressed right after the page grew lands on its section', async ({ p
   await page.goto('/#problem')
   await expect(page.locator('#evidence')).toBeAttached()
   await page.waitForLoadState('networkidle')
-  const nav = page.getByRole('navigation', { name: 'Main' })
-  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
-  if (await menu.isVisible()) await menu.click()
-  await nav.getByRole('link', { name: 'Evidence' }).hover()
+  await (await headerLink(page, 'Evidence')).hover()
   // Stands in for sections that fill in at the last moment: Lenis, which measures the page 250 ms
   // after a change, has only seen it one screen high when the button goes down.
   await page.addStyleTag({ content: 'main:not([data-filled]) { height: 100vh; overflow: hidden }' })
@@ -49,6 +61,63 @@ test('every section comes onto an untouched page, for find-in-page and screen re
   // The last of them: they come in one at a time.
   await expect(page.locator('#architecture')).toBeAttached({ timeout: 15_000 })
 })
+
+/** Waits until the sections and their results are in, so the page has its final length. */
+async function complete(page: Page) {
+  await expect(page.locator('#architecture')).toBeAttached({ timeout: 15_000 })
+  await expect(page.locator('main')).not.toHaveClass(/min-h/, { timeout: 15_000 })
+}
+
+test('the page names no file, commit or command', async ({ page, viewport, reducedMotion }) => {
+  test.skip(viewport?.width !== 1440 || reducedMotion === 'reduce', 'the words are the same at every width')
+  await openAndScroll(page, 100)
+  await complete(page)
+  const words = (await page.locator('main, footer').allTextContents()).join(' ')
+  expect(words).not.toMatch(/\S+\.(json|md|txt)\b|\bcommit [0-9a-f]{7}|\boha\b|siaga-eval|Linux \d/)
+})
+
+test('a page scrolled down before its sections are there does not end up at the footer', async ({ page }) => {
+  // Holds the sections back until the scroll is over, as a slow connection does for a few quick flicks.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/assets/Sections-*.js', async (route) => {
+    await held
+    await route.continue()
+  })
+  await openAndScroll(page, 9000)
+  release()
+  await complete(page)
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+})
+
+// The address still names a section after a link to it was followed.
+for (const address of ['/', '/#evidence']) {
+  test(`a reload and Back return to the same place on ${address}`, async ({ page }) => {
+    await openAndScroll(page, 100, address)
+    await complete(page)
+    // Any key ends the jump to the address, which repeats while the page grows.
+    await page.keyboard.press('Shift')
+    await page.locator('#architecture').evaluate((element) => element.scrollIntoView({ behavior: 'instant' }))
+    await expect.poll(() => topOf(page, '#architecture')).toBe(SECTION_TOP)
+
+    // The scroll position and not what is there: a web font that comes too late for one visit is
+    // used on the next (font-display: optional), which moves this section by up to 376px. Text in
+    // system fonts changes width as Chrome leaves the page, which moves the position by up to 34px.
+    const position = () => page.evaluate(() => window.scrollY)
+    const left = await position()
+    const moved = async () => Math.abs((await position()) - left)
+
+    await page.reload()
+    await complete(page)
+    await expect.poll(moved).toBeLessThan(50)
+
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Open live console' }).first().click()
+    await expect(page).toHaveURL(/\/console$/)
+    await page.goBack()
+    await complete(page)
+    await expect.poll(moved).toBeLessThan(50)
+  })
+}
 
 test('nothing loops or travels under reduced motion, and short fades stay', async ({ page, reducedMotion }) => {
   test.skip(reducedMotion !== 'reduce')
@@ -80,8 +149,8 @@ test('section titles light up word by word as they come in, and are plain text u
   expect(titles.length).toBeGreaterThan(6)
   for (const title of titles) {
     await expect.poll(async () => new Set(await wordsAt(title, 0.7))).toEqual(new Set([1]))
-    // 45% ink keeps 3:1, because a page can stop anywhere.
-    const dim = reducedMotion === 'reduce' ? 1 : 0.45
+    // 52% ink keeps 3:1 in both themes, because a page can stop anywhere.
+    const dim = reducedMotion === 'reduce' ? 1 : 0.52
     await expect.poll(async () => new Set(await wordsAt(title, 0.95))).toEqual(new Set([dim]))
     if (reducedMotion === 'reduce') continue
     await expect.poll(async () => (await wordsAt(title, 0.85))[0]).toBe(1)
