@@ -8,10 +8,9 @@
   one ring per real P0 post; `rest` and `haze` props for the brightness of the glyphs;
   `windowPointer`, so the trail follows the pointer over the content in front; WebGL drawn on an
   OffscreenCanvas and shown through a `bitmaprenderer` canvas where the browser has both, because
-  Chromium without a GPU leaves a mirrored hole in a WebGL canvas wherever an opaque layer (a
-  sticky nav, a moving card) covers it; DPR capped at 1.5; and on a software WebGL renderer (no
-  GPU) the field is drawn once and never loops, since each frame would cost tens of milliseconds
-  of main-thread time.
+  Chromium with software compositing leaves a mirrored hole in a WebGL canvas wherever an opaque
+  layer (a sticky nav, a moving card) covers it; DPR capped at 1.5; and on a software WebGL
+  renderer (no GPU) nothing is drawn, since even a still field takes the processor for seconds.
 */
 
 import * as React from 'react';
@@ -432,15 +431,18 @@ function GlyphBackgroundContent({
     const container = containerRef.current;
     if (!canvas || !container) return;
     const context = openContext(canvas);
-    const renderer = context ? createRenderer(context.gl) : null;
-    if (!context || !renderer) return;
+    if (!context) return;
     const { gl, surface, present } = context;
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const rendererName = info
       ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
       : '';
-    if (/swiftshader|llvmpipe|software|basic render/i.test(rendererName))
+    if (/swiftshader|llvmpipe|software|basic render/i.test(rendererName)) {
       setSoftware(true);
+      return;
+    }
+    const renderer = createRenderer(gl);
+    if (!renderer) return;
 
     let width = 0;
     let height = 0;
@@ -632,11 +634,13 @@ function GlyphBackgroundContent({
         spawn(x, y);
       }}
     >
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-      />
+      {software ? null : (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+        />
+      )}
       {children}
     </div>
   );
