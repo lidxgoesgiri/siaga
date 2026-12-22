@@ -27,6 +27,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'off',
+    // The tests look at the dark theme, unless one asks for the other.
+    colorScheme: 'dark',
     launchOptions: {
       executablePath,
       // WebGL for MapLibre without a GPU.

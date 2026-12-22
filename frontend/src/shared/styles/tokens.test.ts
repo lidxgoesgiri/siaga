@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { THEME_COLOR } from '@/shared/theme/theme'
 import { readToken } from './read-token'
 
 const THEMES = ['dark', 'light'] as const
@@ -98,6 +99,10 @@ describe.each(THEMES)('%s palette', (theme) => {
     ['input', 'control-border'],
   ])('--%s is the color DESIGN.md calls %s', (token, name) => {
     expect(hexToken(theme, token).toUpperCase()).toBe(designColor(theme, name).toUpperCase())
+  })
+
+  it('tints the bars of the browser like the page', () => {
+    expect(THEME_COLOR[theme]).toBe(hexToken(theme, 'canvas'))
   })
 })
 

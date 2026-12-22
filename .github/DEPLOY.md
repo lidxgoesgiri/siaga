@@ -74,7 +74,7 @@ the 512 MB.
 | --- | --- |
 | Build | `cd frontend && npx --yes pnpm@10.28.0 install --frozen-lockfile`, then `... build`; output `frontend/dist` |
 | Routes | Every path that is not a file goes to `/index.html`, so `/console?event=<id>` opens directly; `/assets/*`, `/data/*.json` and the other files in `dist` are served as they are |
-| Headers | CSP (`connect-src 'self' https://*.onrender.com https://tiles.openfreemap.org`, fonts self-hosted, YouTube frames only from `youtube-nocookie.com`), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, immutable caching for `/assets/*` |
+| Headers | CSP (`script-src 'self'` plus the hash of the theme script in `frontend/index.html`, which a unit test compares, `connect-src 'self' https://*.onrender.com https://tiles.openfreemap.org`, fonts self-hosted, YouTube frames only from `youtube-nocookie.com`), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, immutable caching for `/assets/*` |
 | Skipped builds | `ignoreCommand`: no change under `frontend`, `data`, `eval`, `loadtest/results`, `contracts/schemas` or `vercel.json` since the previous commit |
 
 ## API settings

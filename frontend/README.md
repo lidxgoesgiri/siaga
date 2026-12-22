@@ -29,7 +29,7 @@ Run them in `frontend/`.
 | Path | What is in it | Used by |
 | --- | --- | --- |
 | `src/app/` | The shell: router, root layout, loading, error and not-found pages, global styles. | `src/main.tsx` |
-| `src/shared/` | Design tokens (`styles/tokens.css`), motion tokens and `useMotionPreference()` (`motion/`), API config (`api/`), `cn()` (`lib/`). shadcn components go in `ui/`. | landing and console |
+| `src/shared/` | Design tokens (`styles/tokens.css`), motion tokens and `useMotionPreference()` (`motion/`), the light and dark theme with `useTheme()` (`theme/`), API config (`api/`), `cn()` (`lib/`). shadcn components go in `ui/`. | landing and console |
 | `src/landing/` | The landing page at `/`, part of the main chunk. | router |
 | `src/console/` | The operations console at `/console`, a chunk of its own. | router, only through `loadConsolePage()` |
 | `src/contract/` | Contract types. `generated.ts` comes from `contracts/schemas/` (do not edit it by hand); `index.ts` adds the SSE event map and `parseRecording()` for recorded runs. Import from `@/contract`. | landing and console |

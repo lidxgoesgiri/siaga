@@ -44,6 +44,15 @@ describe('ConsolePage', () => {
     expect(document.title).toBe('Siaga')
   })
 
+  it('offers the theme switch on the start screen and during a run', async () => {
+    page()
+    const header = within(screen.getByRole('banner'))
+    expect(header.queryByRole('button', { name: 'Help and shortcuts' })).toBeNull()
+    expect(header.getByRole('button', { name: 'Switch to light mode' })).toBeDefined()
+    await header.findByRole('button', { name: 'Help and shortcuts' })
+    expect(header.getByRole('button', { name: 'Switch to light mode' })).toBeDefined()
+  })
+
   it('names the recorded run once in the header', async () => {
     page()
     const header = screen.getByRole('banner')
