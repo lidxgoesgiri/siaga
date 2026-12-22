@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { POINTERS, stubBasemap } from './helpers.ts'
+import { POINTERS, STUB_BASEMAP, stubBasemap } from './helpers.ts'
 
 /*
   The light and the dark theme. Every other file runs in the dark one (playwright.config.ts), and
@@ -56,6 +56,63 @@ test('the drawings take the colors of a new theme', async ({ page }) => {
     await expect.poll(() => painted('main canvas', '--ink-dim'), name).toBeGreaterThan(100)
     await expect.poll(() => painted(word, '--ink-dim'), name).toBeGreaterThan(100)
   }
+})
+
+/** The color that covers most of the map. */
+async function mapColor(page: Page) {
+  const picture = await page.getByRole('region', { name: 'Incident map' }).screenshot()
+  return page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    const pixels = new Map<string, number>()
+    for (let i = 0; i < data.length; i += 4) {
+      const color = `rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`
+      pixels.set(color, (pixels.get(color) ?? 0) + 1)
+    }
+    return [...pixels].reduce((most, next) => (next[1] > most[1] ? next : most))[0]
+  }, picture.toString('base64'))
+}
+
+test('the map loads the basemap of a new theme, or draws its own in the new colors', async ({ page }) => {
+  let hostUp = true
+  await page.route('https://tiles.openfreemap.org/**', (route) => (hostUp ? route.fallback() : route.abort()))
+  await page.goto('/console?source=recorded')
+  const markers = page.locator('.siaga-marker')
+  await expect(markers.first()).toBeVisible()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const incidents = await markers.count()
+  await expect.poll(() => mapColor(page)).toBe(STUB_BASEMAP.dark)
+
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await expect.poll(() => mapColor(page)).toBe(STUB_BASEMAP.light)
+  // The ring has no contrast on the water of the light map, so it stays on the control's own surface.
+  const map = page.getByRole('region', { name: 'Incident map' })
+  for (const control of [
+    page.getByRole('button', { name: 'Fit to incidents' }),
+    map.getByRole('button', { name: 'Zoom in' }),
+    map.locator('.maplibregl-canvas'),
+  ]) {
+    await control.press('Shift')
+    await expect(control).toHaveCSS('outline', '2px solid rgb(178, 118, 0)')
+    await expect(control).toHaveCSS('outline-offset', /^-/)
+    await expect(control).toHaveCSS('box-shadow', 'none')
+  }
+  await expect(map.locator('.maplibregl-ctrl-group')).toHaveCSS('box-shadow', 'none')
+
+  // The host goes down: the old basemap is gone, so the coordinate grid takes its place.
+  const outage = page.getByText('Basemap tiles unavailable.')
+  await expect(outage).toHaveCount(0)
+  hostUp = false
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await expect(outage).toBeVisible()
+  await expect.poll(() => mapColor(page)).toBe(CANVAS.dark)
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await expect.poll(() => mapColor(page)).toBe(CANVAS.light)
+  expect(await markers.count()).toBe(incidents)
 })
 
 test('the theme is there before the app is, under the headers of the live site', async ({ page }) => {

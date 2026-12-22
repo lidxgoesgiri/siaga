@@ -5,9 +5,10 @@ import { useEffect, useRef } from 'react'
 import type { Incident } from '@/contract'
 import { useLatest } from '@/shared/hooks/use-latest'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
+import { useTheme } from '@/shared/theme/theme'
 import { Button } from '@/shared/ui/button'
 import { incidentLabel } from './incident-label'
-import { BASEMAP_ATTRIBUTION, BASEMAP_STYLE_URL, gridStyle } from './basemap'
+import { BASEMAP_ATTRIBUTION, basemapStyleUrl, gridStyle } from './basemap'
 
 // MapLibre loads its tile worker from a separate file; point it at the copy Vite emits.
 setWorkerUrl(workerUrl)
@@ -52,9 +53,12 @@ export default function IncidentMap({
   onTilesReady,
 }: IncidentMapProps) {
   const { animate } = useMotionPreference()
+  const { theme } = useTheme()
+  const latestTheme = useLatest(theme)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const basemap = useRef<'loading' | 'drawn' | 'grid'>('loading')
+  const loadedFor = useRef({ attempt, theme })
   const markers = useRef(new Map<string, { marker: Marker; element: HTMLElement }>())
   // The view follows the incidents until the reader moves the map; "Fit to incidents" follows again.
   const following = useRef(true)
@@ -76,7 +80,7 @@ export default function IncidentMap({
     // A basemap with some tiles missing is still better than the grid.
     if (basemap.current === 'loading') {
       basemap.current = 'grid'
-      map.current?.setStyle(gridStyle(), { diff: false })
+      map.current?.setStyle(gridStyle(theme), { diff: false })
     }
     onTileError()
   })
@@ -125,7 +129,7 @@ export default function IncidentMap({
     try {
       instance = new MapLibreMap({
         container: node,
-        style: BASEMAP_STYLE_URL,
+        style: basemapStyleUrl(latestTheme.current),
         center: [0, 15],
         zoom: 1,
         attributionControl: false,
@@ -188,18 +192,23 @@ export default function IncidentMap({
       following.current = true
       fittedTo.current = ''
     }
-  }, [onUnavailable, basemapFailed, onTilesReady, fit, syncMarkers])
+  }, [onUnavailable, basemapFailed, onTilesReady, fit, syncMarkers, latestTheme])
 
   useEffect(() => {
     const instance = map.current
     if (!instance) return
-    if (attempt > 0) {
+    const retried = attempt !== loadedFor.current.attempt
+    const recolored = theme !== loadedFor.current.theme
+    loadedFor.current = { attempt, theme }
+    if (retried || (recolored && basemap.current !== 'grid')) {
       basemap.current = 'loading'
       // Without diff: false an unchanged style would keep its failed tiles.
-      instance.setStyle(BASEMAP_STYLE_URL, { diff: false })
-      // The button that was pressed is gone.
-      instance.getCanvas().focus()
+      instance.setStyle(basemapStyleUrl(theme), { diff: false })
+    } else if (recolored) {
+      instance.setStyle(gridStyle(theme), { diff: false })
     }
+    // The button that was pressed is gone.
+    if (retried) instance.getCanvas().focus()
     // A host that hangs raises no error. In the background the map asks for nothing, so that time does not count.
     let seconds = 0
     const wait = setInterval(() => {
@@ -207,7 +216,7 @@ export default function IncidentMap({
       else if (!document.hidden && ++seconds === BASEMAP_WAIT_S) basemapFailed.current()
     }, 1_000)
     return () => clearInterval(wait)
-  }, [attempt, basemapFailed])
+  }, [attempt, theme, basemapFailed])
 
   useEffect(() => {
     syncMarkers.current()
@@ -226,7 +235,7 @@ export default function IncidentMap({
         <div ref={container} className="h-full w-full" role="region" aria-label="Incident map" />
       </div>
       {incidents.length > 0 && (
-        <Button size="sm" onClick={fitAll} className="absolute top-2 left-2 z-10">
+        <Button size="sm" onClick={fitAll} className="absolute top-2 left-2 z-10 focus-visible:-outline-offset-4">
           Fit to incidents
         </Button>
       )}

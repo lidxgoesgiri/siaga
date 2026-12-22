@@ -450,7 +450,7 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 
 ### Banner, Markers and Timeline
 - **`reconnect-banner`**: when SSE drops, a `{colors.surface-2}` bar with a static icon and "Reconnecting" slides down from the top of the console and leaves once the stream resumes with `Last-Event-ID`. Neutral, never red.
-- **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a canvas-colored report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The incident list under the map says the same in words. MapLibre with a dark basemap, no API key and OpenStreetMap attribution.
+- **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a `{colors.on-emergency}` report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The incident list under the map says the same in words. MapLibre with OpenFreeMap's dark basemap, or its light one (positron) in the light theme; no API key, OpenStreetMap attribution. A theme switch loads the other basemap and keeps the view and the markers.
 - **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside its real commit date and hash in mono, linking to the commit. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
 
 ### Terms, Sources and Missing Results
@@ -576,8 +576,10 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 | Red on surface-2, the weakest text pair on any surface | 5.48:1 | 4.73:1 | AA text |
 | τ line and focus ring on surface-2 | 11.70:1 | 3.26:1 | 3:1 non-text |
 | Control border on surface-2 | 3.32:1 | 3.71:1 | 3:1 non-text |
+| Red map marker on the water of the basemap | 5.58:1 | 3.28:1 | 3:1 non-text |
+| Gray ring of an actioned marker on that water | 6.74:1 | 4.61:1 | 3:1 non-text |
 
-- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a gap in the color of the page around the yellow button.
+- **Focus**: a 2px `{colors.signal}` outline with a 2px offset on every focusable element, never removed; the offset leaves a gap in the color of the page around the yellow button. On the map the outline runs inside the control: on the light basemap's water it measures 2.26:1.
 - **Color**: never the only signal. Markers add shape, a count and words; card states add status text and icons.
 - **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, `u` undoes an action within its 5 seconds, only while the queue has focus (WCAG 2.1.4).
 - **Skip links**: the first Tab shows "Skip to content" on the landing page and "Skip to console" in the console.
@@ -592,8 +594,8 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - The specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and marks key phrases with ink at weight 500, with no line.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
 - Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
-- The console preview, which is also the README's first image, still shows the console of December 6, 2026. `frontend/src/landing/scripts/capture-console.mjs` takes it again and needs the live server.
-- Not covered yet: marker contrast against the basemap tiles (style not chosen) and form error states.
+- The console preview, which is also the README's first image, still shows the console of December 6, 2026. `frontend/src/landing/scripts/capture-console.mjs` takes it again and needs the live server; `--theme=light` takes a light one, which the landing does not show yet.
+- Not covered yet: form error states.
 
 ## Sources
 

@@ -8,16 +8,16 @@ const fixtures = fileURLToPath(new URL('../../contracts/fixtures/', import.meta.
 export const fixtureText = (path: string) => readFileSync(`${fixtures}${path}`, 'utf8')
 export const fixtureJson = <T>(path: string): T => JSON.parse(fixtureText(path)) as T
 
-/** A style with no sources: the basemap hosts are not reachable from tests. */
-const STUB_STYLE = {
-  version: 8,
-  sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#14181d' } }],
-}
+/** The one color of each theme's basemap in the tests, which cannot reach the real host. */
+export const STUB_BASEMAP = { dark: 'rgb(20, 24, 29)', light: 'rgb(230, 232, 234)' }
 
-/** Stubs the basemap host. Call before navigating. */
+/** Stubs the basemap host with styles that have no sources. Call before navigating. */
 export async function stubBasemap(page: Page) {
-  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: STUB_STYLE }))
+  await page.route('https://tiles.openfreemap.org/**', (route) => {
+    const color = STUB_BASEMAP[route.request().url().endsWith('/positron') ? 'light' : 'dark']
+    const layers = [{ id: 'background', type: 'background', paint: { 'background-color': color } }]
+    return route.fulfill({ json: { version: 8, sources: {}, layers } })
+  })
 }
 
 /** On phones the console is tabbed; open a section's tab when the tabs are shown. */

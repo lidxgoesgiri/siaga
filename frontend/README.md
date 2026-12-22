@@ -47,7 +47,7 @@ Run them in `frontend/`.
 | Recorded run: `public/data/recorded-run.ndjson` | "Watch a recorded run" while the server wakes, stays down or has no free slot, or `?source=recorded`. Actions, the dial and the LLM switch are off. | "recorded run" |
 | Mock run: `contracts/fixtures/sse/mock-run.ndjson` | `?source=mock`, in `pnpm dev` and the e2e build only. It also answers the dial, actions and the LLM switch as the server would. `&rate=N` plays it N times faster. | "Mock run from fixtures" |
 
-The basemap is OpenFreeMap's dark style (no API key, OpenStreetMap attribution). Its host, `tiles.openfreemap.org`, must be allowed in the deployed site's CSP (`connect-src`; MapLibre's worker is a same-origin file, so `worker-src 'self'`).
+The basemap is OpenFreeMap's dark style, or its light one (`positron`) in the light theme (no API key, OpenStreetMap attribution). Its host, `tiles.openfreemap.org`, must be allowed in the deployed site's CSP (`connect-src`; MapLibre's worker is a same-origin file, so `worker-src 'self'`).
 
 Never import the console statically. Load it with `loadConsolePage()` from `@/console`, so the console and MapLibre stay out of the landing page's JavaScript.
 
