@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickCalibration, repoPath, shortCommit, sourceLabel } from './provenance'
+import { pickCalibration, repoPath, shortCommit, sourceTitle } from './provenance'
 
 const doc = (model_id: string) => ({ commit: 'abcdef123456', generated_at: '2026-12-05T00:00:00Z', fixture: false, model_id })
 
@@ -19,7 +19,7 @@ describe('repoPath', () => {
 describe('labels', () => {
   it('shortens commits to seven characters', () => {
     expect(shortCommit('abcdef123456')).toBe('abcdef1')
-    expect(sourceLabel({ data: doc('m'), file: 'eval/results/loeo.json' })).toBe('eval/results/loeo.json, commit abcdef1')
+    expect(sourceTitle({ data: doc('m'), file: 'eval/results/loeo.json' })).toBe('From eval/results/loeo.json, commit abcdef1')
   })
 })
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
@@ -22,7 +22,7 @@ beforeEach(() => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }))
-  // jsdom has no observers; the landing's underline and hero flow use them once motion is on.
+  // jsdom has no observers; the landing's hero flow uses them once motion is on.
   class Observer {
     observe = vi.fn()
     disconnect = vi.fn()
@@ -39,17 +39,21 @@ describe('routes', () => {
   it('renders the landing page at /', () => {
     renderAt('/')
     expect(screen.getByRole('heading', { level: 1, name: 'The calls for help, found in the flood.' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Open live console' }).getAttribute('href')).toBe('/console')
+    const hero = within(screen.getByRole('main'))
+    expect(hero.getByRole('link', { name: 'Open live console' }).getAttribute('href')).toBe('/console')
+    // The only status there: scripts and screen readers find the server's state by its role.
+    expect(hero.getByRole('status').textContent).toMatch(/demo/i)
+    expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
   })
 
   it('shows a loading status, then the lazily loaded console at /console', async () => {
     renderAt('/console')
-    expect(screen.getByRole('status').textContent).toBe('Loading')
+    expect(screen.getByRole('status').textContent).toBe('Loading…')
     // The console is its own chunk; importing it can take longer than the default one-second wait.
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Operations console' }, { timeout: 4000 }),
     ).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Siaga' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
     expect(await screen.findByRole('heading', { name: 'Connecting to the demo server' })).toBeDefined()
   })
 

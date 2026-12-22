@@ -48,7 +48,7 @@ export function formatPercent(value: number | null | undefined, decimals = 1): s
   return `${(value * 100).toFixed(decimals)}%`
 }
 
-/** The text of an origin label. A recorded run always reads "fallback: recorded run". */
+/** The text of an origin label. The cards of a recorded run read "recorded run". */
 export function originText(origin: Origin, recorded = false): string {
-  return recorded ? 'fallback: recorded run' : origin
+  return recorded ? 'recorded run' : origin
 }

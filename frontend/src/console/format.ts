@@ -7,17 +7,30 @@ export function formatEventTime(t: number): string {
   return `T+${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
+const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', timeZone: 'UTC' })
+
 /** An RFC 3339 time as "09:00:07 UTC". */
 export function formatClock(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return `${date.toISOString().slice(11, 19)} UTC`
+  return `${clock.format(date)} UTC`
 }
 
 /** A score or gate value with three decimals. */
 export function formatScore(value: number | null | undefined, digits = 3): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '–'
   return value.toFixed(digits)
+}
+
+const NO_DETAILS: Record<string, string> = {
+  failed: 'AI details unavailable (no usable answer)',
+  quota: 'AI details unavailable (quota reached)',
+  breaker: 'AI details unavailable (AI offline)',
+}
+
+/** Why a message has no AI details, from the status of its extraction. */
+export function noDetails(status: string): string {
+  return NO_DETAILS[status] ?? 'AI details unavailable'
 }
 
 /** "1 message", "2 messages". */

@@ -33,11 +33,6 @@ export function shortCommit(commit: string): string {
   return commit.slice(0, 7)
 }
 
-/** "eval/results/loeo.json, commit abc1234": the text a number's source label shows. */
-export function sourceLabel(source: Sourced<Provenance>): string {
-  return `${source.file}, commit ${shortCommit(source.data.commit)}`
-}
-
 /** The calibration whose model_id matches, or else the first one. */
 export function pickCalibration<T extends Provenance & { model_id: string }>(
   all: Sourced<T>[],

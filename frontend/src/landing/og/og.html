@@ -6,16 +6,26 @@
 @font-face{font-family:Public;src:url(../../../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2)}
 html,body{margin:0;width:1200px;height:630px;background:#0B0D10;color:#ECEEF1;overflow:hidden}
 .wrap{position:relative;width:1200px;height:630px;box-sizing:border-box;padding:64px 72px}
-.mark{font:600 40px Barlow}
+.mark{display:flex;align-items:center;gap:14px;height:48px;font:600 40px Barlow}
+.mark span{transform:translateY(-0.12em)}
 h1{font:600 104px/0.96 Barlow;margin:46px 0 0;max-width:720px;letter-spacing:-0.5px}
 p{font:400 28px/1.4 Public;color:#9AA3AF;max-width:640px;margin:28px 0 0}
 .line{position:absolute;left:0;right:0;top:372px;height:3px;background:#FFD23F}
 .tau{position:absolute;right:20px;top:330px;font:600 30px Public;color:#FFD23F}
-svg{position:absolute;right:0;top:0}
+#dots{position:absolute;right:0;top:0}
 </style></head><body><div class="wrap">
 <svg width="420" height="630" id="dots"></svg>
 <div class="line"></div><div class="tau">τ</div>
-<div class="mark">siaga</div>
+<div class="mark">
+<svg width="44" height="44" viewBox="0 0 32 32" fill="none">
+<rect width="32" height="32" rx="7" fill="#12151A"/>
+<rect x="0.5" y="0.5" width="31" height="31" rx="6.5" stroke="#2A3039"/>
+<path d="M24 7H11C9.067 7 7.5 8.567 7.5 10.5V13.25H11.75V10.75H24V7Z" fill="#ECEEF1"/>
+<rect x="20.5" y="7" width="3.5" height="3.75" fill="#FF5B3A"/>
+<rect x="5" y="14.75" width="22" height="2.5" fill="#FFD23F"/>
+<path d="M8 25H21C22.933 25 24.5 23.433 24.5 21.5V18.75H20.25V21.25H8V25Z" fill="#9AA3AF"/>
+</svg>
+<span>siaga</span></div>
 <h1>The calls for help, found in the flood.</h1>
 <p>At most α of urgent posts missed, with 95% confidence, checked live.</p>
 </div>

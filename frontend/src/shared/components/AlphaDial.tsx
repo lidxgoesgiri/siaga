@@ -18,7 +18,7 @@ export interface AlphaDialProps {
   onChange: (alpha: Alpha) => void
   /** Visible label of the radiogroup. */
   label?: string
-  /** The whole dial is inert (e.g. a recorded run); the reason is shown under it. */
+  /** The whole dial is off (e.g. a recorded run); the reason is shown under it. */
   disabledReason?: string | null
   className?: string
 }
@@ -68,6 +68,7 @@ export function AlphaDial({ options, value, onChange, label = 'Missed-urgent lim
       >
         {options.map((option, index) => {
           const selected = option.alpha === value
+          const locked = disabledReason ? !selected : !option.selectable
           return (
             <button
               key={option.alpha}
@@ -88,14 +89,14 @@ export function AlphaDial({ options, value, onChange, label = 'Missed-urgent lim
                 'relative flex h-9 items-center justify-center gap-1.5 overflow-hidden rounded-md border font-mono text-sm font-medium tabular-nums pointer-coarse:min-h-11',
                 selected
                   ? 'border-input bg-surface-raised text-ink'
-                  : option.selectable
-                    ? 'border-input bg-surface text-ink-dim hover:text-ink'
-                    : 'cursor-not-allowed border-border bg-canvas text-ink-dim',
+                  : locked
+                    ? 'cursor-not-allowed border-border bg-canvas text-ink-dim'
+                    : 'border-input bg-surface text-ink-dim hover:text-ink',
               )}
             >
-              {!option.selectable && <Lock aria-hidden="true" className="size-3.5" />}
+              {locked && <Lock aria-hidden="true" className="size-3.5" />}
               {formatAlpha(option.alpha)}
-              {!option.selectable && <span className="sr-only"> (cannot be certified)</span>}
+              {locked && <span className="sr-only">{disabledReason ? ' (locked)' : ' (cannot be certified)'}</span>}
               {/* The selected stop carries the τ line in miniature. */}
               <span
                 aria-hidden="true"

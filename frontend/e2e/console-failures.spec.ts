@@ -31,13 +31,16 @@ test('offers a recorded run while the server wakes, and plays it with actions of
   await showSection(page, 'Queue')
   const above = page.getByRole('list', { name: 'Above the line' })
   await expect(above.getByRole('listitem').first()).toBeVisible()
-  await expect(above.getByText('fallback: recorded run').first()).toBeVisible()
-  await expect(above.getByRole('button', { name: 'Acknowledge' }).first()).toHaveAttribute('aria-disabled', 'true')
-  await expect(above.getByText('Actions are off while a recorded run plays.').first()).toBeVisible()
+  await expect(above.getByText('Data origin: recorded run').first()).toBeVisible()
+  await expect(above.getByRole('button', { name: 'Receipt' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0)
+  await expect(page.getByText('Actions are off while a recorded run plays.')).toHaveCount(1)
 
   await showSection(page, 'Controls')
   await expect(page.getByRole('radiogroup', { name: 'Missed-urgent limit α' })).toHaveAttribute('aria-disabled', 'true')
   await expect(page.getByText('The dial is off while a recorded run plays.')).toBeVisible()
+  // Held still: a card that is fading in has no contrast to judge.
+  await page.getByRole('button', { name: 'Pause' }).click()
   await expectNoSeriousA11yIssues(page, 'recorded run')
 })
 
@@ -54,6 +57,78 @@ test('says at once when the live server answers 503, and leads to the recorded r
   await expectNoSeriousA11yIssues(page, 'unavailable')
   await page.getByRole('button', { name: 'Watch a recorded run' }).click()
   await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
+})
+
+test('leaves the recorded run for the live server instead of playing it again', async ({ page }) => {
+  await page.route('**/healthz', (route) => route.fulfill({ status: 503, body: '' }))
+  await page.route('**/data/recorded-run.ndjson', (route) =>
+    route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
+  )
+  await page.goto('/console?source=recorded')
+  await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
+  await showSection(page, 'Controls')
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('button', { name: 'New replay' }).click()
+  await expect(page.getByRole('heading', { name: 'The live server is unavailable right now' })).toBeVisible()
+  await expect(page).toHaveURL(/\/console$/)
+})
+
+test('keeps the map usable without basemap tiles and loads them again on request', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  let hostUp = false
+  await page.route('https://tiles.openfreemap.org/**', (route) => (hostUp ? route.fallback() : route.abort()))
+  await page.route('**/data/recorded-run.ndjson', (route) =>
+    route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
+  )
+  await page.goto('/console?source=recorded')
+  await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
+  await showSection(page, 'Map')
+  const outage = page.getByRole('status').filter({ hasText: 'Basemap tiles unavailable' })
+  await expect(outage).toBeVisible()
+  const incidents = page.getByRole('list', { name: 'Incident list' }).getByRole('listitem')
+  await expect(incidents.first()).toContainText(/-?\d+\.\d{2}, -?\d+\.\d{2}/, { timeout: 15_000 })
+  await expect(page.locator('.siaga-marker').first()).toBeVisible()
+  await showSection(page, 'Controls')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await showSection(page, 'Map')
+  await expectNoSeriousA11yIssues(page, 'map without tiles')
+
+  hostUp = true
+  await page.getByRole('button', { name: 'Retry tiles' }).click()
+  await expect(outage).toHaveCount(0)
+  await expect(page.getByText('Loading map tiles…')).toHaveCount(0)
+  await expect(page.locator('.siaga-marker').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('stops waiting for a tile host that never answers', async ({ page }) => {
+  await page.clock.install()
+  // An overloaded host takes the request and says nothing, so there is no error to act on.
+  await page.route('https://tiles.openfreemap.org/**', () => {})
+  await page.route('**/data/recorded-run.ndjson', (route) =>
+    route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
+  )
+  await page.goto('/console?source=recorded')
+  await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
+  await showSection(page, 'Map')
+  const loading = page.getByText('Loading map tiles…')
+  await expect(loading).toBeVisible()
+
+  // A page in the background asks for no tiles, so the time there says nothing about the host.
+  const inBackground = (hidden: boolean) =>
+    page.evaluate((value) => Object.defineProperty(document, 'hidden', { value, configurable: true }), hidden)
+  await inBackground(true)
+  await page.clock.runFor(20_000)
+  await expect(loading).toBeVisible()
+
+  await inBackground(false)
+  await page.clock.runFor(20_000)
+  await expect(page.getByRole('status').filter({ hasText: 'Basemap tiles unavailable' })).toBeVisible()
+  await page.getByRole('button', { name: 'Retry tiles' }).click()
+  await expect(loading).toBeVisible()
+  await page.clock.runFor(20_000)
+  await expect(page.getByRole('button', { name: 'Retry tiles' })).toBeVisible()
 })
 
 test('says when no recorded run is published', async ({ page }) => {
@@ -104,6 +179,7 @@ test('shows "Reconnecting" when the stream drops and resumes with Last-Event-ID'
   const above = page.getByRole('list', { name: 'Above the line' })
   const card = above.locator('article').filter({ hasText: 'Urgent' }).first()
   await card.getByRole('button', { name: 'Acknowledge' }).click()
-  await expect.poll(() => actionHeaders.length).toBe(1)
+  // The action waits 5 s for an undo before it is sent.
+  await expect.poll(() => actionHeaders.length, { timeout: 10_000 }).toBe(1)
   expect(actionHeaders[0]).toMatch(/^[0-9a-f-]{36}$/)
 })

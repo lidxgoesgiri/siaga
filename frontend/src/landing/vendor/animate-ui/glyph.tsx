@@ -6,13 +6,11 @@
 
   Siaga changes: `cn` from the shared utils; a `controlRef` that lets the Problem section spawn
   one ring per real P0 post; `rest` and `haze` props for the brightness of the glyphs;
-  `followScroll` for a background fixed to the viewport (rings keep their place on the page and
-  the haze drifts with the scroll); `windowPointer`, so the trail follows the pointer over the
-  whole page; WebGL drawn on an OffscreenCanvas and shown through a `bitmaprenderer` canvas where
-  the browser has both, because Chromium without a GPU leaves a mirrored hole in a WebGL canvas
-  wherever an opaque layer (a sticky nav, a moving card) covers it; DPR capped at 1.5; and on a
-  software WebGL renderer (no GPU) the field is drawn once and never loops, since each frame
-  would cost tens of milliseconds of main-thread time.
+  `windowPointer`, so the trail follows the pointer over the content in front; WebGL drawn on an
+  OffscreenCanvas and shown through a `bitmaprenderer` canvas where the browser has both, because
+  Chromium with software compositing leaves a mirrored hole in a WebGL canvas wherever an opaque
+  layer (a sticky nav, a moving card) covers it; DPR capped at 1.5; and on a software WebGL
+  renderer (no GPU) nothing is drawn, since even a still field takes the processor for seconds.
 */
 
 import * as React from 'react';
@@ -45,8 +43,6 @@ const WAVE_EDGE = 10;
 const WAVE_TAIL = 30;
 const DRIFT = [-30, 12] as const;
 const ACTIVITY_DECAY = 900;
-/** With followScroll, the haze moves this fraction of the scroll, so it trails the page. */
-const SCROLL_DRIFT = 0.3;
 
 const VERTEX = `
 attribute vec2 position;
@@ -169,10 +165,7 @@ type Wave = {
 };
 
 type GlyphHandle = {
-  /**
-   * Starts a ring at (x, y), in CSS pixels from the top left of the background. With
-   * followScroll the ring then stays at that place on the page while the page scrolls.
-   */
+  /** Starts a ring at (x, y), in CSS pixels from the top left of the background. */
   spawn: (x: number, y: number) => void;
   /** Size of the background in CSS pixels. */
   size: () => { width: number; height: number };
@@ -187,11 +180,6 @@ type GlyphBackgroundProps = React.ComponentProps<'div'> & {
   rest?: number;
   /** Brightness the drifting haze adds, from 0 to 1. */
   haze?: number;
-  /**
-   * The background is fixed to the viewport: rings keep their place on the page while it
-   * scrolls, and the haze drifts with the scroll.
-   */
-  followScroll?: boolean;
   /** The trail follows the pointer anywhere on the page, not only over the background. */
   windowPointer?: boolean;
   controlRef?: React.Ref<GlyphHandle>;
@@ -365,7 +353,6 @@ function GlyphBackgroundContent({
   interactive = true,
   rest = 0,
   haze = 0.1,
-  followScroll = false,
   windowPointer = false,
   controlRef,
   className,
@@ -392,8 +379,10 @@ function GlyphBackgroundContent({
   const timeRef = React.useRef(0);
   const resizeRef = React.useRef(() => {});
   const activityRef = React.useRef({ value: 0, at: 0 });
+  // The top left corner in page coordinates: scrolling does not move it, only a resize does.
+  const originRef = React.useRef({ x: 0, y: 0 });
 
-  const options = { glowColor, shapeColor, fontSize, rest, haze, followScroll };
+  const options = { glowColor, shapeColor, fontSize, rest, haze };
   const optionsRef = React.useRef(options);
   React.useLayoutEffect(() => {
     optionsRef.current = options;
@@ -408,7 +397,7 @@ function GlyphBackgroundContent({
     ] as const) {
       const wave: Wave = {
         x,
-        y: optionsRef.current.followScroll ? y + window.scrollY : y,
+        y,
         kind,
         phase,
         strength,
@@ -442,22 +431,23 @@ function GlyphBackgroundContent({
     const container = containerRef.current;
     if (!canvas || !container) return;
     const context = openContext(canvas);
-    const renderer = context ? createRenderer(context.gl) : null;
-    if (!context || !renderer) return;
+    if (!context) return;
     const { gl, surface, present } = context;
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const rendererName = info
       ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
       : '';
-    if (/swiftshader|llvmpipe|software|basic render/i.test(rendererName))
+    if (/swiftshader|llvmpipe|software|basic render/i.test(rendererName)) {
       setSoftware(true);
+      return;
+    }
+    const renderer = createRenderer(gl);
+    if (!renderer) return;
 
     let width = 0;
     let height = 0;
     let dpr = 1;
     let cell: [number, number] = [7, 13];
-    let frames = 0;
-    let colorKey = '';
     let color: [number, number, number] = [0.9, 0.9, 0.9];
     let accent: [number, number, number] = [0.9, 0.9, 0.9];
     const waves = new Float32Array(MAX_WAVES * 8);
@@ -467,6 +457,10 @@ function GlyphBackgroundContent({
       const rect = container.getBoundingClientRect();
       width = rect.width;
       height = rect.height;
+      originRef.current = {
+        x: rect.left + window.scrollX,
+        y: rect.top + window.scrollY,
+      };
       dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.5));
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
@@ -487,17 +481,11 @@ function GlyphBackgroundContent({
 
     const draw = (time: number, looping = false) => {
       if (width === 0 || height === 0) return;
-      const { glowColor, shapeColor, rest, haze, followScroll } =
-        optionsRef.current;
-      const scroll = followScroll ? window.scrollY : 0;
-      if (!looping || frames++ % 30 === 0) {
+      const { glowColor, shapeColor, rest, haze } = optionsRef.current;
+      if (!looping) {
         const text = getComputedStyle(container).color || '#e5e5e5';
-        const key = `${glowColor ?? text}|${shapeColor ?? text}`;
-        if (key !== colorKey) {
-          colorKey = key;
-          color = toRgb(glowColor ?? text);
-          accent = toRgb(shapeColor ?? text);
-        }
+        color = toRgb(glowColor ?? text);
+        accent = toRgb(shapeColor ?? text);
       }
       waves.fill(0);
       wavesRef.current.forEach((wave, i) => {
@@ -509,7 +497,7 @@ function GlyphBackgroundContent({
           Math.exp(-Math.max(0, age - 0.4) / 1.3) *
           Math.min(1, (WAVE_LIFE - age) / 0.5);
         waves[i * 8] = wave.x;
-        waves[i * 8 + 1] = wave.y - scroll;
+        waves[i * 8 + 1] = wave.y;
         waves[i * 8 + 2] = radius;
         waves[i * 8 + 3] = fade * wave.strength;
         waves[i * 8 + 4] = wave.kind;
@@ -540,10 +528,7 @@ function GlyphBackgroundContent({
         haze,
         cell,
         time: seconds,
-        drift: [
-          DRIFT[0] * seconds,
-          DRIFT[1] * seconds - SCROLL_DRIFT * scroll,
-        ],
+        drift: [DRIFT[0] * seconds, DRIFT[1] * seconds],
         color,
         accent,
         waves,
@@ -587,13 +572,10 @@ function GlyphBackgroundContent({
     return () => cancelFrame(tick);
   }, [playing]);
 
-  const point = (event: { clientX: number; clientY: number }) => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    return {
-      x: event.clientX - (rect?.left ?? 0),
-      y: event.clientY - (rect?.top ?? 0),
-    };
-  };
+  const point = (event: { pageX: number; pageY: number }) => ({
+    x: event.pageX - originRef.current.x,
+    y: event.pageY - originRef.current.y,
+  });
 
   const track = (x: number, y: number) => {
     const now = timeRef.current;
@@ -624,10 +606,9 @@ function GlyphBackgroundContent({
   React.useEffect(() => {
     if (!windowPointer || reduce) return;
     const onMove = (event: PointerEvent) => {
-      const rect = containerRef.current?.getBoundingClientRect();
       trackRef.current(
-        event.clientX - (rect?.left ?? 0),
-        event.clientY - (rect?.top ?? 0),
+        event.pageX - originRef.current.x,
+        event.pageY - originRef.current.y,
       );
     };
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -653,11 +634,13 @@ function GlyphBackgroundContent({
         spawn(x, y);
       }}
     >
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-      />
+      {software ? null : (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+        />
+      )}
       {children}
     </div>
   );

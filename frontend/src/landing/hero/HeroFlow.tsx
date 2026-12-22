@@ -9,21 +9,15 @@ import {
   dotAt,
   FINAL_MS,
   gDomain,
+  INITIAL_ELAPSED_MS,
   LOOP_MS,
   PLAY_MS,
   type FlowCounts,
   type FlowLayout,
 } from './flow'
 import { decodeEntities } from '@/shared/lib/entities'
-
-const COLORS = {
-  p0: '#FF5B3A',
-  other: '#9AA3AF',
-  ghost: 'rgba(154, 163, 175, 0.28)',
-  ghostP0: 'rgba(255, 91, 58, 0.45)',
-  gate: 'rgba(236, 238, 241, 0.14)',
-  pointer: 'rgba(236, 238, 241, 0.55)',
-}
+import { readToken } from '@/shared/styles/read-token'
+import { useTheme } from '@/shared/theme/theme'
 
 export interface HeroFlowProps {
   messages: readonly HeroMessage[]
@@ -45,6 +39,7 @@ interface Hover {
 export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }: HeroFlowProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { theme } = useTheme()
   const dots = useMemo(() => buildDots(messages), [messages])
   const domain = useMemo(() => gDomain(messages), [messages])
   const nRead = useMemo(() => messages.filter((m) => m.passed).length, [messages])
@@ -54,7 +49,7 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
   const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
 
   // Elapsed time of the flow survives re-renders and pauses.
-  const elapsedRef = useRef(reducedMotion || !animate ? FINAL_MS : 0)
+  const elapsedRef = useRef(reducedMotion || !animate ? FINAL_MS : INITIAL_ELAPSED_MS)
   const pointerRef = useRef<{ x: number; y: number } | null>(null)
   const hoverRef = useRef<Hover | null>(null)
   const drawRef = useRef<() => void>(() => {})
@@ -81,8 +76,7 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
       setLayout(next)
       lineRef.current(next.lineY)
     }
-    resize()
-    if (typeof ResizeObserver === 'undefined') return
+    // It reports the first size too, once the page is laid out. Reading it here would force that layout.
     const observer = new ResizeObserver(resize)
     observer.observe(wrap)
     return () => observer.disconnect()
@@ -107,11 +101,14 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
     if (reducedMotion) elapsedRef.current = FINAL_MS
   }, [reducedMotion])
 
-  // Drawing.
+  // Drawing. Starts over for a new theme, because it reads the colors once.
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx || !layout) return
+    const p0Color = readToken('--emergency', '#FF5B3A')
+    const otherColor = readToken('--ink-dim', '#9AA3AF')
+    const inkColor = readToken('--ink', '#ECEEF1')
     const draw = () => {
       const scale = canvas.width / layout.width
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
@@ -120,7 +117,8 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
       const settled = at >= FINAL_MS
 
       // The gate: a faint vertical where the decision happens.
-      ctx.fillStyle = COLORS.gate
+      ctx.globalAlpha = 0.14
+      ctx.fillStyle = inkColor
       ctx.fillRect(layout.gateX, layout.top - 8, 1, layout.bottom - layout.top + 8)
 
       // In the settled frame the stream area keeps every post as a faint history scatter.
@@ -128,9 +126,11 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
         for (const dot of dots) {
           const x = (dot.spawnAt / PLAY_MS) * (layout.gateX - 8) + 4
           const y = dotAt(dot, 0, layout, domain).y
-          ctx.fillStyle = dot.message.is_p0 ? COLORS.ghostP0 : COLORS.ghost
+          const p0 = dot.message.is_p0
+          ctx.globalAlpha = p0 ? 0.45 : 0.28
+          ctx.fillStyle = p0 ? p0Color : otherColor
           ctx.beginPath()
-          ctx.arc(x, y, dot.message.is_p0 ? 2.2 : 1.8, 0, Math.PI * 2)
+          ctx.arc(x, y, p0 ? 2.2 : 1.8, 0, Math.PI * 2)
           ctx.fill()
         }
       }
@@ -140,24 +140,24 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
         if (!state.visible) continue
         const p0 = dot.message.is_p0
         ctx.globalAlpha = state.alpha
-        ctx.fillStyle = p0 ? COLORS.p0 : COLORS.other
+        ctx.fillStyle = p0 ? p0Color : otherColor
         ctx.beginPath()
         ctx.arc(state.x, state.y, p0 ? 3 : 2.4, 0, Math.PI * 2)
         ctx.fill()
         if (state.ring) {
-          ctx.strokeStyle = COLORS.p0
+          ctx.strokeStyle = p0Color
           ctx.lineWidth = 1.25
           ctx.beginPath()
           ctx.arc(state.x, state.y, 6, 0, Math.PI * 2)
           ctx.stroke()
         }
       }
-      ctx.globalAlpha = 1
 
       const pointer = pointerRef.current
       if (pointer && hoverRef.current) {
         const { x, y } = hoverRef.current
-        ctx.strokeStyle = COLORS.pointer
+        ctx.globalAlpha = 0.55
+        ctx.strokeStyle = inkColor
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(pointer.x, pointer.y)
@@ -170,7 +170,7 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
     }
     drawRef.current = draw
     draw()
-  }, [layout, dots, domain])
+  }, [layout, dots, domain, theme])
 
   // The loop.
   useEffect(() => {
@@ -226,8 +226,8 @@ export function HeroFlow({ messages, animate, reducedMotion, onCounts, onLineY }
       className="absolute inset-0"
       onPointerMove={(event) => {
         if (event.pointerType === 'touch') return
-        const rect = event.currentTarget.getBoundingClientRect()
-        const p = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+        // The canvas fills this box, so its own offsets are the point; no rectangle to measure or keep fresh.
+        const p = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY }
         pointerRef.current = p
         const found = pick(p.x, p.y)
         hoverRef.current = found
@@ -253,9 +253,10 @@ function HoverCard({ hover, layout }: { hover: Hover; layout: FlowLayout }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 w-64 rounded-md border border-border bg-surface-raised p-3 text-left shadow-lg"
+      className="pointer-events-none absolute z-10 w-64 rounded-md border border-input bg-surface-raised p-3 text-left"
       style={{
-        top: Math.min(Math.max(hover.y - 20, 4), layout.height - 140),
+        // Room for the tallest card: four lines of text and a class name that wraps.
+        top: Math.max(Math.min(hover.y - 20, layout.height - 184), 4),
         ...(left ? { right: layout.width - hover.x + 14 } : { left: hover.x + 14 }),
       }}
     >

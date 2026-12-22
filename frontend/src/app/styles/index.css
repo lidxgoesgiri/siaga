@@ -5,7 +5,7 @@
 
 @source not "../../**/*.test.{ts,tsx}";
 
-/* Dark is the only theme. <html class="dark"> keeps dark: variants in shadcn components on. */
+/* <html class="dark"> turns the dark palette and the dark: variants on; without it the page is light. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -15,7 +15,10 @@
   --color-ink: var(--ink);
   --color-ink-dim: var(--ink-dim);
   --color-signal: var(--signal);
+  --color-signal-fill: var(--signal-fill);
+  --color-on-signal: var(--on-signal);
   --color-emergency: var(--emergency);
+  --color-on-emergency: var(--on-emergency);
   --color-verify: var(--verify);
 
   --color-background: var(--background);
@@ -65,6 +68,12 @@
   }
 
   html {
+    color-scheme: light;
+    /* Clears the 57px landing header for anchor links and for controls focused with the keyboard. */
+    scroll-padding-top: 4.5rem;
+  }
+
+  html.dark {
     color-scheme: dark;
   }
 
@@ -77,21 +86,51 @@
     outline-offset: 2px;
   }
 
+  /* No wait for a second tap, and a short dim in place of the browser's own tap flash. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: coarse) {
+    :is(a, button, summary):not([aria-disabled="true"]):active {
+      opacity: 0.8;
+    }
+  }
+
   /*
-    Safety net for reduced motion: CSS animations and transitions finish at once, so content
-    shows in its final state. JavaScript motion checks useMotionPreference() itself.
+    Reduced motion: nothing loops, travels or scales. A transition may still fade or change a
+    color, because that moves nothing and shows what changed; every other property changes at once.
+    JavaScript motion checks useMotionPreference() itself.
   */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::after,
     ::before {
-      animation-delay: 0s !important;
-      animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-delay: 0s !important;
-      transition-duration: 0.01ms !important;
+      transition-property:
+        opacity, color, background-color, border-color, outline-color, text-decoration-color, fill,
+        stroke !important;
       scroll-behavior: auto !important;
     }
+
+    /* Page changes cross-fade; shared elements, such as the threshold line, do not fly across. */
+    ::view-transition-group(*) {
+      animation: none !important;
+    }
+  }
+
+  /* While the theme changes: every color at once, not each at the pace of its own transition. */
+  .theme-switching *,
+  .theme-switching ::after,
+  .theme-switching ::before {
+    transition: none !important;
   }
 }
 

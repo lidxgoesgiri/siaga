@@ -1,24 +1,31 @@
 /*
   Siaga design tokens: palette, shadcn semantic colors and motion.
   Tailwind exposes them through the @theme inline block in src/app/styles/index.css.
-  src/shared/motion/tokens.ts mirrors the motion values; a test keeps the two equal.
+  src/shared/motion/tokens.ts mirrors the motion values and DESIGN.md names the colors; tests keep
+  them equal. Canvas and WebGL read a token with readToken().
 
-  Contrast, WCAG 2.x relative luminance, rounded down:
-    --input  #646B77  3.62:1 on #0B0D10, 3.40:1 on #12151A, 3.14:1 on #191D24
-                      (control borders need at least 3:1 against their background)
-    --border #2A3039  1.46:1 on #0B0D10, 1.37:1 on #12151A (dividers only, no minimum)
+  Contrast on --canvas, --surface and --surface-raised, WCAG 2.x relative luminance, rounded down:
+              light                    dark
+    --input   4.02:1 4.35:1 3.70:1     3.82:1 3.59:1 3.32:1      control borders need at least 3:1
+    --signal  3.53:1 3.82:1 3.25:1     13.47:1 12.66:1 11.70:1   so do the threshold line and the focus ring
+    --border  1.33:1 1.45:1 1.23:1     1.46:1 1.37:1 1.27:1      dividers only, no minimum
 */
 
 :root {
-  /* Palette, dark only */
-  --canvas: #0B0D10; /* page background */
-  --surface: #12151A; /* cards and panels */
-  --surface-raised: #191D24; /* raised panels and popovers */
-  --ink: #ECEEF1; /* body text */
-  --ink-dim: #9AA3AF; /* labels and captions */
-  --signal: #FFD23F; /* threshold line, primary action, focus ring */
-  --emergency: #FF5B3A; /* P0 posts and guarantee alarms */
-  --verify: #5CC8E0; /* audit samples, guarantee status, data source labels */
+  /* Palette, light. html.dark below holds the dark one. */
+  --canvas: #F4F6F8; /* page background */
+  --surface: #FFFFFF; /* cards and panels */
+  --surface-raised: #E9EDF2; /* raised panels and popovers */
+  --ink: #11151B; /* body text */
+  --ink-dim: #495360; /* labels and captions */
+  --signal: #B27600; /* threshold line, edge of the primary action, focus ring */
+  --signal-fill: #FFD23F; /* fill of the primary action */
+  --on-signal: #0B0D10; /* text on that fill */
+  --emergency: #C43012; /* P0 posts and guarantee alarms */
+  --on-emergency: #FFFFFF; /* text on a red fill */
+  --verify: #0A697E; /* audit samples, guarantee status, data source labels */
+  --border: #D0D7E0; /* dividers and card edges */
+  --input: #707A86; /* edges of controls */
 
   /* shadcn semantic colors */
   --background: var(--canvas);
@@ -27,8 +34,8 @@
   --card-foreground: var(--ink);
   --popover: var(--surface-raised);
   --popover-foreground: var(--ink);
-  --primary: var(--signal);
-  --primary-foreground: var(--canvas);
+  --primary: var(--signal-fill);
+  --primary-foreground: var(--on-signal);
   --secondary: var(--surface-raised);
   --secondary-foreground: var(--ink);
   --muted: var(--surface);
@@ -36,8 +43,6 @@
   --accent: var(--surface-raised);
   --accent-foreground: var(--ink);
   --destructive: var(--emergency);
-  --border: #2A3039;
-  --input: #646B77;
   --ring: var(--signal);
   --radius: 0.5rem;
 
@@ -47,4 +52,20 @@
   --dur-emph: 360ms; /* alpha change, new P0 card */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* elements entering */
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* elements moving */
+}
+
+html.dark {
+  --canvas: #0B0D10;
+  --surface: #12151A;
+  --surface-raised: #191D24;
+  --ink: #ECEEF1;
+  --ink-dim: #9AA3AF;
+  --signal: #FFD23F;
+  --signal-fill: #FFD23F;
+  --on-signal: #0B0D10;
+  --emergency: #FF5B3A;
+  --on-emergency: #0B0D10;
+  --verify: #5CC8E0;
+  --border: #2A3039;
+  --input: #686F77;
 }

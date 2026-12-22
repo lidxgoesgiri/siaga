@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Card } from '@/contract'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
+import { parseRecording, type Card } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import { createMockSource } from '../data/mock'
-import { initialConsoleState, type ConsoleState } from '../data/store'
+import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
 import { ControlsPanel } from './ControlsPanel'
 
 beforeEach(() => {
@@ -38,6 +39,21 @@ function card(id: string, text: string, passed: boolean): Card {
   }
 }
 
+/** The mock run at its end: stopped, with both guarantees measured. */
+const ended = applyEnvelopes(initialConsoleState(), parseRecording(mockRunText).events)
+const playing: ConsoleState = { ...ended, run: { status: 'playing', speed: 300, progress: 0.4 } }
+
+/** The text of the elements a control points to with aria-describedby. */
+const description = (node: HTMLElement) =>
+  (node.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('ControlsPanel', () => {
   it('finds a tried message by the id the API gave it, not by its text', async () => {
     const tryMessage = vi.fn(async () => 'sent-1')
@@ -60,6 +76,16 @@ describe('ControlsPanel', () => {
       }),
     )
     expect(screen.getByText(/Below the line/).textContent).toContain('0.12')
+  })
+
+  it('says in the words of the card why a tried message has no AI details', async () => {
+    const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage: async () => 'sent-1' }
+    const extraction = { status: 'quota', needs: [], location: null, people: null, urgency: null, contact: null, summary: null, origin: 'live', model: null }
+    const sent = { ...card('sent-1', 'We are trapped', true), extraction } as Card
+    render(wrap(<ControlsPanel state={{ ...initialConsoleState(), cards: [sent] }} source={source} onNewRun={() => {}} />))
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: sent.text } })
+    fireEvent.submit(screen.getByLabelText('Message').closest('form') as HTMLFormElement)
+    expect(await screen.findByText('AI details unavailable (quota reached)')).toBeDefined()
   })
 
   it('shows the guardrail step and turns the guardrail off', async () => {
@@ -91,6 +117,7 @@ describe('ControlsPanel', () => {
     const status = screen.getByText(/Lowered α from 10% to 5%/).closest('p') as HTMLElement
     expect(status.textContent).toContain('54 of 239 missed')
     expect(screen.getByText(source.info.runId)).toBeDefined()
+    expect(screen.queryByText(/mcp/i)).toBeNull()
 
     const toggle = screen.getByRole('button', { name: 'Lower α on alarm' })
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
@@ -99,9 +126,97 @@ describe('ControlsPanel', () => {
     await vi.waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'))
   })
 
-  it('says the guardrail needs the live server in a recorded or mock run', () => {
+  it('folds the guardrail away in a recorded or mock run, where it cannot act', () => {
     render(wrap(<ControlsPanel state={initialConsoleState()} source={createMockSource()} onNewRun={() => {}} />))
-    expect(screen.getByText(/It runs on the live server/)).toBeDefined()
+    const fold = screen.getByRole('heading', { name: 'Shift guardrail' }).closest('details') as HTMLDetailsElement
+    expect(fold.open).toBe(false)
+    expect(fold.querySelector('summary')?.textContent).toContain('Live server only')
+    expect(fold.textContent).toContain('It never raises α')
     expect(screen.queryByRole('button', { name: 'Lower α on alarm' })).toBeNull()
+  })
+
+  it('leaves a recorded run for the live server, and stops a live run before switching the event', async () => {
+    const recorded = { ...createMockSource(), kind: 'recorded' as const, stop: vi.fn(async () => {}) }
+    const onNewRun = vi.fn()
+    const { rerender } = render(wrap(<ControlsPanel state={playing} source={recorded} onNewRun={onNewRun} />))
+    fireEvent.click(screen.getByRole('button', { name: 'Try the live server' }))
+    expect(onNewRun).toHaveBeenCalledTimes(1)
+
+    // A run left playing would hold one of the five shared slots.
+    const live = { ...recorded, kind: 'live' as const, stop: vi.fn(async () => {}) }
+    rerender(wrap(<ControlsPanel state={playing} source={live} onNewRun={onNewRun} />))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch event' }))
+    expect(live.stop).toHaveBeenCalledTimes(1)
+    expect(onNewRun).toHaveBeenCalledTimes(2)
+
+    // Once it stopped, "New replay" does the same.
+    rerender(wrap(<ControlsPanel state={ended} source={live} onNewRun={onNewRun} />))
+    expect(screen.queryByRole('button', { name: 'Switch event' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'New replay' })).toBeDefined()
+    const stop = screen.getByRole('button', { name: 'Stop' })
+    expect(stop.getAttribute('aria-disabled')).toBe('true')
+    expect(description(stop)).toBe('Stopped')
+  })
+
+  it('leads each guarantee with three numbers and folds its calibration', () => {
+    render(wrap(<ControlsPanel state={ended} source={createMockSource()} onNewRun={() => {}} />))
+    const s0 = ended.guarantee?.guarantees[0] as NonNullable<ConsoleState['guarantee']>['guarantees'][number]
+    const card = screen.getByRole('heading', { name: /Urgent messages, combined/ }).parentElement as HTMLElement
+    const percent = (value: number | null) => `${((value ?? 0) * 100).toFixed(1)}%`
+    const value = (label: string) => within(card).getByText(label).nextElementSibling?.textContent
+    expect(within(card).getByText(s0.alarm ? 'Alarm' : 'Guarantee holds')).toBeDefined()
+    expect(value('Running miss rate vs α')).toBe(`${percent(s0.fnr_running)} vs ${s0.alpha * 100}%`)
+    expect(value('95% CI')).toBe(`${percent(s0.fnr_lcb)}–${percent(s0.fnr_ucb)}`)
+
+    const fold = within(card).getByText('Calibration details').closest('details') as HTMLDetailsElement
+    expect(fold.open).toBe(false)
+    expect([...fold.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
+      'δ',
+      'n calibration',
+      'k missed in calibration',
+      'τ',
+      'Upper bound (calibration)',
+    ])
+    // Shown beside the dial and in the guarantee already.
+    expect(screen.queryByText('Read by people')).toBeNull()
+    expect(screen.queryByText('Combined miss rate upper bound')).toBeNull()
+  })
+
+  it('sends a tried message once, however often it is submitted, and says what the button waits for', async () => {
+    let accept: (id: string) => void = () => {}
+    const tryMessage = vi.fn(() => new Promise<string>((resolve) => (accept = resolve)))
+    const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage }
+    render(wrap(<ControlsPanel state={playing} source={source} onNewRun={() => {}} />))
+    const field = screen.getByLabelText('Message')
+    expect(field.getAttribute('name')).toBe('try-message')
+    expect(field.getAttribute('autocomplete')).toBe('off')
+    expect(field.className).toContain('text-base sm:text-sm')
+    const fold = field.closest('details') as HTMLDetailsElement
+    expect(fold.querySelector('summary .lucide-chevron-down')).not.toBeNull()
+
+    const form = field.closest('form') as HTMLFormElement
+    const send = form.querySelector('button[type="submit"]') as HTMLButtonElement
+    expect(send.getAttribute('aria-disabled')).toBe('true')
+    expect(description(send)).toBe('Write a message first.')
+
+    fireEvent.change(field, { target: { value: 'We are trapped' } })
+    expect(send.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.submit(form)
+    expect(send.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.submit(form)
+    expect(tryMessage).toHaveBeenCalledTimes(1)
+    await act(async () => accept('sent-1'))
+    expect(screen.getByText('Sent. Waiting for the decision on the stream.')).toBeDefined()
+  })
+
+  it('confirms a copied run id for two seconds', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => {}) } })
+    const source = { ...createMockSource(), kind: 'live' as const }
+    render(wrap(<ControlsPanel state={playing} source={source} onNewRun={() => {}} />))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy the run id' })))
+    expect(screen.getByText('Copied')).toBeDefined()
+    act(() => vi.advanceTimersByTime(2_000))
+    expect(screen.queryByText('Copied')).toBeNull()
   })
 })

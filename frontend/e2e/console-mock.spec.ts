@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoSeriousA11yIssues, showSection, stubBasemap } from './helpers'
+import { expectNoSeriousA11yIssues, POINTERS, showSection, stubBasemap, undersized } from './helpers'
 
 // The mock recording lasts about 45 s at its recorded 300×; rate=6 plays it in under 8 s.
 const MOCK_URL = '/console?source=mock&rate=6'
@@ -9,6 +9,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('plays a mock replay end to end', async ({ page }) => {
+  // 25 s alone, but close to the usual minute beside other tests: a whole run and four looks by axe.
+  test.slow()
   await page.goto(MOCK_URL)
   await expect(page.getByRole('heading', { name: 'Replay a disaster' })).toBeVisible()
   await expect(page.getByText('Mock run: synthetic fixture data')).toBeVisible()
@@ -22,20 +24,25 @@ test('plays a mock replay end to end', async ({ page }) => {
   await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('α 5%')
   await expect(above.getByRole('listitem').first().getByText('Data origin:')).toHaveCount(1)
   await expect(above.getByText('Urgent').first()).toBeVisible()
-  await expectNoSeriousA11yIssues(page, 'queue')
 
   // The run plays to its end; the queue keeps its cards for the dispatcher.
   await showSection(page, 'Controls')
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Stopped', { exact: true })).toBeVisible()
   await showSection(page, 'Queue')
+  // Only now: a card that is still fading in has no contrast to judge.
+  await expectNoSeriousA11yIssues(page, 'queue')
 
-  // Shortcuts work while the queue has focus: a acknowledges, t opens Assign.
+  // Shortcuts work while the queue has focus: a acknowledges, u takes it back, t opens Assign.
   const firstUrgent = above.locator('article').filter({ hasText: 'Urgent' }).first()
   const firstId = await firstUrgent.getAttribute('data-card-id')
   await firstUrgent.focus()
   await page.keyboard.press('a')
   const acknowledged = page.locator(`article[data-card-id="${firstId}"]`)
+  await expect(acknowledged).toContainText('Acknowledged')
+  await page.keyboard.press('u')
+  await expect(acknowledged).toContainText('Urgent')
+  await page.keyboard.press('a')
   await expect(acknowledged).toContainText('Acknowledged')
 
   const second = above.locator('article').filter({ hasText: 'Urgent' }).first()
@@ -102,7 +109,7 @@ test('plays a mock replay end to end', async ({ page }) => {
   await expect(page.getByText(/both guarantees still apply/)).toBeVisible()
 
   await page.getByText('Try a message').click()
-  await expect(page.getByText('Sent to a free LLM provider that may log text. Do not enter personal data.')).toBeVisible()
+  await expect(page.getByText('Sent to an external AI model that may log text. Do not enter personal data.')).toBeVisible()
   await expectNoSeriousA11yIssues(page, 'controls')
 })
 
@@ -132,6 +139,115 @@ test('pauses, resumes and keeps actioned cards in place after an alpha change', 
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible()
+})
+
+test('shows the whole card that the map or a shortcut is about', async ({ page }) => {
+  await page.goto(MOCK_URL)
+  await page.getByRole('button', { name: 'Start replay' }).click()
+  const above = page.getByRole('list', { name: 'Above the line' })
+  await expect(above.getByRole('listitem').first()).toBeVisible()
+  await showSection(page, 'Controls')
+  await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })
+
+  const focused = page.locator('article:focus')
+  const incidents = page.getByRole('list', { name: 'Incident list' }).getByRole('button')
+  for (const place of [0, 1, 2]) {
+    await showSection(page, 'Map')
+    await incidents.nth(place).click()
+    const member = page.getByRole('region', { name: 'Selected incident' }).getByRole('listitem').last()
+    const text = await member.getByRole('paragraph').innerText()
+    // Two frames after it gets the focus: the list must jump to the card, not fly past it.
+    const topAtOnce = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const onFocus = ({ target }: FocusEvent) => {
+            if (!(target instanceof HTMLElement) || !target.dataset.cardId) return
+            document.removeEventListener('focusin', onFocus)
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(target.getBoundingClientRect().top)))
+          }
+          document.addEventListener('focusin', onFocus)
+        }),
+    )
+    await member.getByRole('button', { name: 'Show in queue' }).click()
+    await expect(focused).toContainText(text)
+    await expect(focused).toBeInViewport({ ratio: 1 })
+    const restingTop = await focused.evaluate((card) => card.getBoundingClientRect().top)
+    expect(Math.abs((await topAtOnce) - restingTop)).toBeLessThan(20)
+  }
+
+  // The τ bar stays on screen, so the queue can have the focus while its active card is far away.
+  await above.locator('article').filter({ hasText: 'Urgent' }).first().focus()
+  await page.getByTestId('queue-scroll').evaluate((queue) => queue.scrollTo(0, queue.scrollHeight))
+  await page.getByRole('button', { name: /^Go to Summary/ }).focus()
+  await page.keyboard.press('a')
+  await expect(focused).toContainText('Acknowledged')
+  await expect(focused).toBeInViewport({ ratio: 1 })
+})
+
+test('finds the cards in place when the Queue tab is opened again at once', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) >= 768, 'The sections are tabs on phones only.')
+  await page.goto(MOCK_URL)
+  await page.getByRole('button', { name: 'Start replay' }).click()
+  const third = page.getByRole('list', { name: 'Above the line' }).getByRole('listitem').nth(2)
+  await expect(third).toBeVisible()
+  await showSection(page, 'Controls')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await showSection(page, 'Queue')
+  await expect.poll(() => third.evaluate((item) => item.style.transform)).toBe('none')
+  // Pressed inside the page: two clicks from here can take longer than the cards' layout animation.
+  const offset = await third.evaluate(async (item) => {
+    const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const { top } = item.getBoundingClientRect()
+    for (const tab of ['map', 'queue']) {
+      document.getElementById(`console-tab-${tab}`)?.click()
+      await twoFrames()
+    }
+    return Math.abs(item.getBoundingClientRect().top - top)
+  })
+  expect(offset).toBeLessThan(1)
+})
+
+for (const { pointer, min, use } of POINTERS) {
+  test.describe(`with ${pointer}`, () => {
+    test.use(use)
+
+    test(`controls are at least ${min}px each way, and fields do not zoom a phone`, async ({ page }) => {
+      await page.goto(MOCK_URL)
+      const start = page.getByRole('button', { name: 'Start replay' })
+      await expect(start).toBeVisible()
+      expect(await undersized(page, { min }), 'before the run').toEqual([])
+      await start.click()
+
+      const above = page.getByRole('list', { name: 'Above the line' })
+      await expect(above.getByRole('listitem').first()).toBeVisible()
+      await showSection(page, 'Controls')
+      await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })
+      await page.getByText('Try a message').click()
+      expect(await undersized(page, { min }), 'controls').toEqual([])
+
+      await showSection(page, 'Map')
+      await page.getByRole('list', { name: 'Incident list' }).getByRole('button').first().click()
+      await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible()
+      expect(await undersized(page, { min }), 'map').toEqual([])
+
+      await showSection(page, 'Queue')
+      const card = above.locator('article').filter({ hasText: 'Urgent' }).first()
+      for (const menu of ['Assign', 'Wrong class']) {
+        await card.getByRole('button', { name: menu }).click()
+        expect(await undersized(page, { min }), menu).toEqual([])
+      }
+    })
+  })
+}
+
+test('lets a keyboard skip the header', async ({ page }) => {
+  await page.goto(MOCK_URL)
+  await expect(page.getByRole('heading', { name: 'Replay a disaster' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to console' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1)
 })
 
 test('announces new urgent cards in a polite live region', async ({ page }) => {

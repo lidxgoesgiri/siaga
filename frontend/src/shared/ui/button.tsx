@@ -21,14 +21,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'border-signal bg-signal text-canvas hover:before:opacity-[0.12] aria-disabled:border-border aria-disabled:bg-canvas aria-disabled:text-ink-dim',
+          'border-signal bg-primary text-primary-foreground hover:before:opacity-[0.12] aria-disabled:border-border aria-disabled:bg-canvas aria-disabled:text-ink-dim',
         secondary:
           'border-input bg-surface text-ink aria-disabled:border-border aria-disabled:bg-canvas aria-disabled:text-ink-dim',
         ghost: 'border-transparent bg-transparent text-ink aria-disabled:text-ink-dim',
       },
       size: {
         default: 'h-9 px-4 pointer-coarse:min-h-11',
-        sm: 'h-8 px-3 text-xs pointer-coarse:min-h-11',
+        sm: 'h-9 px-3 text-xs pointer-coarse:min-h-11',
         icon: 'size-9 pointer-coarse:size-11',
       },
     },
@@ -37,17 +37,17 @@ const buttonVariants = cva(
 )
 
 export interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
-  /** Keeps the button focusable but inert; say why in nearby text linked with aria-describedby. */
-  inert?: boolean
+  /** Turns the button off but keeps it focusable; say why in nearby text linked with aria-describedby. */
+  softDisabled?: boolean
 }
 
-export function Button({ className, variant, size, inert = false, onClick, type = 'button', ...props }: ButtonProps) {
+export function Button({ className, variant, size, softDisabled = false, onClick, type = 'button', ...props }: ButtonProps) {
   return (
     <button
       type={type}
-      aria-disabled={inert || undefined}
+      aria-disabled={softDisabled || undefined}
       className={cn(buttonVariants({ variant, size }), className)}
-      onClick={inert ? (event) => event.preventDefault() : onClick}
+      onClick={softDisabled ? (event) => event.preventDefault() : onClick}
       {...props}
     />
   )

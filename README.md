@@ -102,13 +102,13 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | 🤖 **MCP server** | `POST /mcp` speaks the Model Context Protocol: seven read-only tools let an agent read events, a run, its guarantees, queue, incidents, receipts and summary. See [For agents](#-for-agents-the-mcp-server). |
 | **Receipts** | Every decision has a receipt with its scores, thresholds, model and calibration versions and audit draw. A receipt never changes. |
 | **Simulate LLM down** | Forces the LLM's circuit breaker open, on purpose. The badge changes and the guarantee panel still holds. |
-| **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class. |
+| **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each action can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
 | **Try a message** | Type a message of your own and send it to the gate. It is decided out of turn, with a receipt, and the console says whether it passed the line. |
 | **Searchable summary** | Messages below the line fold into a summary with counts per class and a search box. |
 | 🗺️ **Incident map** | Queued messages with a place cluster into incidents on a MapLibre map. Red marks unactioned urgent cards. |
 | **Offline geocoding** | Place names resolve against GeoNames `cities15000`, held in memory. No external API. |
 | **LLM fields** | Queue cards show the LLM's urgency, needs, location and contact, and say when the answer came from the cache. |
-| 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "fallback: recorded run". |
+| 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "recorded run". |
 | **Webhook ingest** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 
 ## 🎭 What is real and what is simulated
@@ -122,7 +122,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. With a Gemini or Groq key the server asks those first and falls back across providers; that path is tested against a mock provider, like the rest. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | OpenRouter's 50 free requests a day, shared with the live demo, cannot cover them; since December 14 the runners can also ask Gemini or Groq. Both runners are built and tested against a mock, on the same 500-message sample with the server's own prompt, and record calls, tokens and cost per 1,000 messages (`siaga-eval b2`, `siaga-eval siaga-llm`; `eval/results/baselines_status.json`). |
-| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "fallback: recorded run". |
+| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
 | Cost per 1,000 messages | **Not measured** | The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. The evaluation runners price Gemini's and Groq's tokens at list price, so B2 and Siaga with LLM promotion will report it when they run. |
@@ -314,7 +314,7 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 | Gate | fastembed (ONNX Runtime) with `all-MiniLM-L6-v2`, logistic regression, statrs |
 | LLM | Gemini, Groq or free OpenRouter models, answers against a JSON schema |
 | Training and evaluation | Python 3.12+, uv, scikit-learn, NumPy, SciPy, fastembed |
-| Console and landing | React 19, React Router 8, TypeScript 7, Vite 8, Tailwind CSS 4, MapLibre GL, GSAP, Motion, Lenis |
+| Console and landing | React 19, React Router 8, TypeScript 7, Vite 8, Tailwind CSS 4, MapLibre GL, Motion, Lenis |
 | Tests and lints | cargo test, clippy, rustfmt, Vitest 5, Playwright with axe, oxlint, pytest, ruff |
 | Contracts | JSON Schema 2020-12, OpenAPI 3.1, AsyncAPI 3.0 |
 | Map and places | OpenFreeMap tiles (OpenMapTiles schema, OpenStreetMap data), GeoNames `cities15000` |
@@ -328,7 +328,7 @@ Open the live URL in a private window. The landing explains the method with the 
 1. **Replay.** Messages arrive at their original pace, sped up. Urgent ones fill the queue above the τ line, the rest fold into the summary, and incidents appear on the map.
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
-4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Actions are stored next to the gate's receipt, which never changes.
+4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. "Undo" takes an action back for 5 seconds; after that it is stored next to the gate's receipt, which never changes.
 5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line.
 6. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
 
@@ -446,7 +446,7 @@ Ten GitHub Actions workflows. "Changes" means a pull request or a push to `main`
 | `ml` | Changes to `ml/`, the data and result folders, or this README | ruff, pytest (with the README tables check and the contract check of every committed data file), and every τ recomputed from the calibration scores |
 | `contracts` | Every pull request and push to `main` | Every data file against its schema in production mode, the fixtures against their generator, an OpenAPI lint and an AsyncAPI validation |
 | `regression` | Every pull request and push to `main` | Rust scores match Python's on the golden message set (tolerance 1e-5), and τ recomputed from the committed calibration scores equals `data/calibration/` |
-| `lighthouse` | Changes to `frontend/` or the data it shows; by hand | Lighthouse CI on the production build of the landing, median of 3 runs: performance ≥ 0.8 on mobile and ≥ 0.9 on desktop, accessibility ≥ 0.95, CLS ≤ 0.1, and on mobile LCP ≤ 2.5 s and TBT ≤ 200 ms |
+| `lighthouse` | Changes to `frontend/` or the data it shows; by hand | Lighthouse CI on the production build of the landing, median of 5 runs: performance ≥ 0.8 on mobile and ≥ 0.9 on desktop, accessibility ≥ 0.95, CLS ≤ 0.1, and on mobile LCP ≤ 2.5 s and TBT ≤ 200 ms |
 | `ops` | Changes to `.github/`, `scripts/`, `loadtest/`, `render.yaml`, `Makefile` or `contracts/schemas/` | actionlint, shellcheck, ruff, a parse of `render.yaml`, and the tests of `loadtest/` and `scripts/` |
 | `image` | Changes to `backend/` or `data/`; by hand | Builds the API image, starts it against Postgres 16 and checks `/healthz`. On `main` it pushes the image to GHCR and calls the Render deploy hook with that exact digest |
 | `smoke` | After `image` succeeds on `main`; every 6 hours; by hand | Playwright in a fresh browser context against the live deployment: `/healthz`, the landing without console errors, `/console` opening directly |
@@ -523,6 +523,6 @@ The committed result files in `data/`, `eval/` and `loadtest/` each validate aga
 
 - **Code.** [MIT License](LICENSE).
 - **Data.** The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
-- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; Gemini, Groq and free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; GSAP and Lenis.
+- **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; Gemini, Groq and free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; Motion and Lenis.
 
 Every source, licence and dependency is listed in [CREDITS.md](CREDITS.md).

@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 
 /** The "View as table" switch every chart carries. The table holds the same numbers as the chart. */
-export function TableToggle({ chart, table, caption }: { chart: ReactNode; table: ReactNode; caption?: string }) {
+export function TableToggle({ chart, table, caption }: { chart: ReactNode; table: ReactNode; caption: string }) {
   const [asTable, setAsTable] = useState(false)
   const id = useId()
   return (
@@ -12,14 +12,14 @@ export function TableToggle({ chart, table, caption }: { chart: ReactNode; table
           aria-expanded={asTable}
           aria-controls={id}
           onClick={() => setAsTable((v) => !v)}
-          className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised"
+          className="inline-flex h-9 items-center rounded-md border border-input px-3 text-xs font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised pointer-coarse:min-h-11"
         >
           {asTable ? 'View as chart' : 'View as table'}
         </button>
       </div>
       <div id={id}>
         {asTable ? (
-          <div className="overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label={caption}>
+          <div role="region" aria-label={caption} tabIndex={0} className="overflow-x-auto rounded-lg border border-border">
             {table}
           </div>
         ) : (

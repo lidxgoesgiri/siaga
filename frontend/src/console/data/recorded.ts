@@ -1,5 +1,5 @@
 /* The recorded run: a real run's SSE log, played when the API cannot start a replay. */
-import { parseRecording } from '@/contract'
+import { parseRecording, type Alpha } from '@/contract'
 import { eventName } from '@/landing/data/format'
 import { loadCatalog } from '@/landing/data/sources'
 import { createRecordingSource } from './recording-source'
@@ -7,6 +7,8 @@ import type { RunSource } from './source'
 
 /** Where the build serves the recorded run (frontend/public/data/recorded-run.ndjson). */
 export const RECORDED_RUN_URL = `${import.meta.env.BASE_URL}data/recorded-run.ndjson`
+
+const DIAL: Alpha[] = [0.02, 0.05, 0.1]
 
 export class NoRecordingError extends Error {
   constructor(message = 'No recorded run is published with this build yet.') {
@@ -38,8 +40,8 @@ export async function loadRecordedSource(url = RECORDED_RUN_URL): Promise<RunSou
       runId: header.run_id,
       eventId: header.event,
       eventName: event ? `${event.name} ${event.year}` : eventName(header.event),
-      // A recorded run plays at its recorded alpha; the dial is off.
-      alphaOptions: [{ alpha: header.alpha, selectable: true, reason: null, entries: [] }],
+      // A recorded run plays at its recorded alpha; the dial shows its stops but is off.
+      alphaOptions: DIAL.map((alpha) => ({ alpha, selectable: alpha === header.alpha, reason: null, entries: [] })),
       speed: header.speed,
     },
   })

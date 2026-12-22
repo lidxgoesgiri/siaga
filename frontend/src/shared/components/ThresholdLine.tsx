@@ -11,7 +11,7 @@ export interface ThresholdLineProps {
   viewTransition?: boolean
 }
 
-/** The τ line: a 2px signal-yellow rule with square ends and a mono label at its left end. */
+/** The τ line: a 2px rule in the signal color with square ends and a mono label at its left end. */
 export function ThresholdLine({ label, description, className, viewTransition = false }: ThresholdLineProps) {
   return (
     <div

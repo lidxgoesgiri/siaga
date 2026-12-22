@@ -39,6 +39,21 @@ export function eventName(id: string): string {
     .join(' ')
 }
 
+const hour = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+})
+
+/** "2017-08-26T04:00:00Z" → "Aug 26, 04:00", in UTC. */
+export function hourLabel(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? iso : hour.format(date)
+}
+
 /** "2026-12-05T10:00:00Z" → "Dec 5, 2026" in UTC, so the date matches the commit. */
 export function shortDate(iso: string): string {
   const date = new Date(iso)

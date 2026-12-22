@@ -1,11 +1,11 @@
 import { AlertTriangle, Check, ChevronDown, ScanSearch } from 'lucide-react'
-import { useId, useState, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { ActionRequest, Card, DemoRole, HumaidClass, Receipt } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { CLASS_LABEL, HUMAID_CLASSES, formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
-import { formatClock, formatEventTime, formatScore } from '../format'
+import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
 
 const DEMO_ROLES: { role: DemoRole; label: string }[] = [
@@ -15,12 +15,6 @@ const DEMO_ROLES: { role: DemoRole; label: string }[] = [
 ]
 
 const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
-
-const NO_EXTRACTION: Record<string, string> = {
-  failed: 'No extraction: the LLM answer failed validation',
-  quota: 'No extraction: quota',
-  breaker: 'No extraction: LLM down',
-}
 
 export type OpenMenu = 'assign' | 'wrong_class' | null
 
@@ -33,9 +27,11 @@ export interface QueueCardProps {
   onMenuChange: (menu: OpenMenu) => void
   onFocusCard: () => void
   onAction: (action: ActionRequest) => void
-  pending: boolean
+  /** Takes the last action back; null when there is nothing to undo. */
+  onUndo: (() => void) | null
   error: string | null
-  actionsDisabledReason: string | null
+  /** A recorded run: the card has no action buttons, the queue says why. */
+  actionsOff: boolean
   onLoadReceipt: (() => void) | null
   ref?: Ref<HTMLElement>
 }
@@ -63,9 +59,9 @@ export function QueueCard({
   onMenuChange,
   onFocusCard,
   onAction,
-  pending,
+  onUndo,
   error,
-  actionsDisabledReason,
+  actionsOff,
   onLoadReceipt,
   ref,
 }: QueueCardProps) {
@@ -76,8 +72,6 @@ export function QueueCard({
   const actioned = card.action !== null
   const aboveLine = card.passed || card.promoted
   const extraction = card.extraction
-  const inert = actionsDisabledReason !== null || pending
-  const reasonId = actionsDisabledReason ? `${id}-inert` : undefined
 
   const edge = aboveLine
     ? actioned
@@ -93,9 +87,7 @@ export function QueueCard({
       data-card-id={card.id}
       tabIndex={active ? 0 : -1}
       aria-labelledby={`${id}-status ${id}-text`}
-      onFocus={(event) => {
-        if (event.target === event.currentTarget) onFocusCard()
-      }}
+      onFocus={onFocusCard}
       className={cn(
         'relative overflow-hidden rounded-lg border py-3 pr-4 pl-5 text-sm',
         actioned ? 'border-border bg-canvas text-ink-dim' : 'border-border bg-surface text-ink',
@@ -104,31 +96,22 @@ export function QueueCard({
       )}
     >
       <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-[3px]', edge)} />
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex items-start justify-between gap-3 text-xs">
         <span
           id={`${id}-status`}
           className={cn(
-            'inline-flex items-center gap-1 text-xs font-semibold',
+            'flex min-w-0 gap-1 font-semibold [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0',
             status.tone === 'urgent' && 'text-emergency',
             status.tone === 'audit' && 'text-verify',
             status.tone === 'done' && 'text-ink-dim',
           )}
         >
-          {status.tone === 'urgent' && <AlertTriangle aria-hidden="true" className="size-3.5" />}
-          {status.tone === 'done' && <Check aria-hidden="true" className="size-3.5" />}
-          {status.tone === 'audit' && <ScanSearch aria-hidden="true" className="size-3.5" />}
+          {status.tone === 'urgent' && <AlertTriangle aria-hidden="true" />}
+          {status.tone === 'done' && <Check aria-hidden="true" />}
+          {status.tone === 'audit' && <ScanSearch aria-hidden="true" />}
           {status.text}
         </span>
-        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-xs font-semibold text-ink">
-          {CLASS_LABEL[card.class]}
-        </span>
-        {extraction?.urgency && (
-          <span className="rounded-sm border border-input bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
-            LLM urgency: {extraction.urgency}
-          </span>
-        )}
-        <OriginLabel origin={card.origin} recorded={recorded} />
-        <span className="ml-auto inline-flex items-center gap-2 font-mono text-xs text-ink-dim tabular-nums">
+        <span className="flex shrink-0 items-center gap-2 font-mono text-ink-dim tabular-nums">
           {card.promoted && (
             <span className="rounded-[2px] bg-ink px-1.5 font-sans font-semibold text-canvas" title="Promoted by the LLM">
               LLM
@@ -142,6 +125,17 @@ export function QueueCard({
             {formatEventTime(card.t)}
           </span>
         </span>
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-xs font-semibold text-ink">
+          {CLASS_LABEL[card.class]}
+        </span>
+        {extraction?.urgency && (
+          <span className="rounded-sm border border-input bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
+            LLM urgency: {extraction.urgency}
+          </span>
+        )}
+        <OriginLabel origin={card.origin} recorded={recorded} />
       </div>
 
       <p id={`${id}-text`} className="mt-2 leading-[1.45] break-words">
@@ -187,19 +181,17 @@ export function QueueCard({
         </dl>
       )}
       {extraction && extraction.status !== 'ok' && (
-        <p className="mt-2 text-xs text-ink-dim">{NO_EXTRACTION[extraction.status] ?? 'No extraction'}</p>
+        <p className="mt-2 text-xs text-ink-dim">{noDetails(extraction.status)}</p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {aboveLine && !actioned && (
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
+        {aboveLine && !actioned && !actionsOff && (
           <>
-            <Button size="sm" inert={inert} aria-describedby={reasonId} aria-keyshortcuts="a" onClick={() => onAction({ action: 'acknowledge' })}>
+            <Button size="sm" aria-keyshortcuts="a" onClick={() => onAction({ action: 'acknowledge' })}>
               Acknowledge
             </Button>
             <Button
               size="sm"
-              inert={inert}
-              aria-describedby={reasonId}
               aria-expanded={menu === 'assign'}
               aria-keyshortcuts="t"
               onClick={() => onMenuChange(menu === 'assign' ? null : 'assign')}
@@ -209,11 +201,9 @@ export function QueueCard({
             </Button>
           </>
         )}
-        {card.action?.action !== 'wrong_class' && (
+        {card.action?.action !== 'wrong_class' && !actionsOff && (
           <Button
             size="sm"
-            inert={inert}
-            aria-describedby={reasonId}
             aria-expanded={menu === 'wrong_class'}
             aria-keyshortcuts="x"
             onClick={() => onMenuChange(menu === 'wrong_class' ? null : 'wrong_class')}
@@ -225,6 +215,8 @@ export function QueueCard({
         <Button
           size="sm"
           variant="ghost"
+          // Alone in its row, its label lines up with the text above.
+          className={cn(actionsOff && '-ml-3')}
           aria-expanded={showReceipt}
           aria-controls={`${id}-receipt`}
           onClick={() => {
@@ -235,27 +227,20 @@ export function QueueCard({
           Receipt
           <ChevronDown aria-hidden="true" className={cn('transition-transform duration-[var(--dur-micro)]', showReceipt && 'rotate-180')} />
         </Button>
-        {pending && <span className="text-xs text-ink-dim">Sending…</span>}
+        {onUndo && <UndoButton onUndo={onUndo} />}
       </div>
-      {actionsDisabledReason && (aboveLine ? !actioned : true) && (
-        <p id={reasonId} className="mt-1 text-xs text-ink-dim">
-          {actionsDisabledReason}
-        </p>
-      )}
-      {error && (
-        <p role="status" className="mt-1 text-xs text-ink">
-          {error}
-        </p>
-      )}
+      {error && <p className="mt-1 text-xs text-ink">{error}</p>}
 
-      {menu === 'assign' && !inert && (
-        <fieldset className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      {menu === 'assign' && (
+        <fieldset className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3 border-t border-border pt-3">
           <legend className="float-left mr-1 text-xs text-ink-dim">Assign to (demo roles)</legend>
           {DEMO_ROLES.map(({ role, label }) => (
             <Button
               key={role}
               size="sm"
               autoFocus={role === 'sar'}
+              // The focus scrolls the roles that wrap below it into view too.
+              className="scroll-mb-20"
               onClick={() => {
                 onAction({ action: 'assign', role })
                 onMenuChange(null)
@@ -266,9 +251,9 @@ export function QueueCard({
           ))}
         </fieldset>
       )}
-      {menu === 'wrong_class' && !inert && (
+      {menu === 'wrong_class' && (
         <form
-          className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3"
+          className="mt-3 flex flex-wrap items-end gap-x-2 gap-y-3 border-t border-border pt-3"
           onSubmit={(event) => {
             event.preventDefault()
             onAction({ action: 'wrong_class', class: wrongClass })
@@ -279,9 +264,11 @@ export function QueueCard({
             Correct class (saved as an audit label)
             <select
               autoFocus
+              name="wrong-class"
+              autoComplete="off"
               value={wrongClass}
               onChange={(event) => setWrongClass(event.target.value as HumaidClass)}
-              className="h-8 rounded-md border border-input bg-canvas px-2 text-sm text-ink pointer-coarse:min-h-11"
+              className="h-9 max-w-full scroll-mb-20 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
             >
               {HUMAID_CLASSES.map((value) => (
                 <option key={value} value={value}>
@@ -328,6 +315,23 @@ export function QueueCard({
         </div>
       )}
     </article>
+  )
+}
+
+/** At the far end of the row, away from the button that was just pressed: a double click must not undo. */
+function UndoButton({ onUndo }: { onUndo: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = ref.current
+    return () => {
+      // The time to undo is over, or undone: the card keeps the focus this button had.
+      if (button && button === document.activeElement) button.closest('article')?.focus()
+    }
+  }, [])
+  return (
+    <Button ref={ref} size="sm" className="ml-auto" aria-keyshortcuts="u" onClick={onUndo}>
+      Undo
+    </Button>
   )
 }
 

@@ -4,7 +4,7 @@
       "staticDistDir": "frontend/dist",
       "isSinglePageApplication": true,
       "url": ["/"],
-      "numberOfRuns": 3,
+      "numberOfRuns": 5,
       "settings": { "preset": "desktop", "chromeFlags": "--no-sandbox --headless=new" }
     },
     "assert": {

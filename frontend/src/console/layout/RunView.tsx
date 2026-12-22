@@ -1,6 +1,9 @@
-import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useInstantLayoutTransition } from 'motion/react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useMediaQuery } from '@/shared/hooks/use-media-query'
+import { useThrottledValue } from '@/shared/hooks/use-throttled-value'
 import { cn } from '@/shared/lib/utils'
+import { COUNTER_MAX_HZ } from '@/shared/motion/tokens'
 import { ControlsPanel } from '../controls/ControlsPanel'
 import type { RunSource } from '../data/source'
 import { useRun } from '../data/use-run'
@@ -8,6 +11,7 @@ import { LiveAnnouncer } from '../feedback/LiveAnnouncer'
 import { ReconnectBanner } from '../feedback/ReconnectBanner'
 import { MapPanel } from '../map/MapPanel'
 import { QueuePanel } from '../queue/QueuePanel'
+import { useActions } from '../queue/use-actions'
 
 type Tab = 'queue' | 'map' | 'controls'
 const TABS: { id: Tab; label: string }[] = [
@@ -26,15 +30,24 @@ export interface RunViewProps {
  * stack over the map; below 768 px the three are tabs.
  */
 export function RunView({ source, onNewRun }: RunViewProps) {
-  const { state, connection } = useRun(source)
+  const { state: run, connection } = useRun(source)
+  const { state, actions, sendAll } = useActions(run, source)
   const wide = useMediaQuery('(min-width: 768px)')
   const [tab, setTab] = useState<Tab>('queue')
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null)
+  const skipLayoutAnimation = useInstantLayoutTransition()
 
-  const showCard = useCallback((id: string) => {
-    setTab('queue')
+  const openTab = (id: Tab) => {
+    // Else Motion moves the cards of a closing queue to the corner of the screen, and a quick way
+    // back finds them there.
+    if (id !== tab) skipLayoutAnimation()
+    setTab(id)
+  }
+
+  const showCard = (id: string) => {
+    openTab('queue')
     setFocusRequest((previous) => ({ id, nonce: (previous?.nonce ?? 0) + 1 }))
-  }, [])
+  }
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
@@ -42,11 +55,18 @@ export function RunView({ source, onNewRun }: RunViewProps) {
     event.preventDefault()
     const next = TABS[(index + step + TABS.length) % TABS.length]
     if (!next) return
-    setTab(next.id)
+    openTab(next.id)
     document.getElementById(`console-tab-${next.id}`)?.focus()
   }
 
-  const urgentOpen = state.cards.filter((c) => c.action === null).length
+  const setAlpha: RunSource['setAlpha'] = async (alpha) => {
+    await sendAll()
+    await source.setAlpha(alpha)
+  }
+
+  // One pair of numbers for the tab and the queue header, so the two never differ.
+  const counted = useThrottledValue(state.cards, 1000 / COUNTER_MAX_HZ)
+  const counts = { unactioned: counted.filter((c) => c.action === null).length, above: counted.length }
 
   const panel = (id: Tab, className: string, children: ReactNode) => (
     <div
@@ -75,7 +95,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
               aria-selected={tab === t.id}
               aria-controls={`console-panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => setTab(t.id)}
+              onClick={() => openTab(t.id)}
               onKeyDown={(event) => onTabKey(event, index)}
               className={cn(
                 'relative min-h-11 text-sm font-semibold',
@@ -83,9 +103,9 @@ export function RunView({ source, onNewRun }: RunViewProps) {
               )}
             >
               {t.label}
-              {t.id === 'queue' && urgentOpen > 0 && (
+              {t.id === 'queue' && counts.unactioned > 0 && (
                 <span className="ml-1.5 font-mono text-xs text-emergency tabular-nums">
-                  {urgentOpen}
+                  {counts.unactioned.toLocaleString('en-US')}
                   <span className="sr-only"> urgent to act on</span>
                 </span>
               )}
@@ -107,7 +127,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'queue',
           'flex-1 md:row-span-2 md:border-r md:border-border lg:row-span-1',
-          <QueuePanel state={state} source={source} focusRequest={focusRequest} />,
+          <QueuePanel state={state} source={source} actions={actions} counts={counts} focusRequest={focusRequest} />,
         )}
         {panel(
           'map',
@@ -117,7 +137,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'controls',
           'flex-1 overflow-y-auto md:col-start-2 md:row-start-1 lg:col-start-3 lg:border-l lg:border-border',
-          <ControlsPanel state={state} source={source} onNewRun={onNewRun} />,
+          <ControlsPanel state={state} source={{ ...source, setAlpha }} onNewRun={onNewRun} />,
         )}
       </div>
     </div>

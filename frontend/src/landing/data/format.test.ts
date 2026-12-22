@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alphaLabel, count, eventName, percent, score, shortDate } from './format'
+import { alphaLabel, count, eventName, hourLabel, percent, score, shortDate } from './format'
 
 describe('format', () => {
   it('keeps small rates readable', () => {
@@ -18,5 +18,6 @@ describe('format', () => {
     expect(eventName('hurricane_harvey_2017')).toBe('Hurricane Harvey 2017')
     expect(eventName('midwestern_us_floods_2019')).toBe('Midwestern US Floods 2019')
     expect(shortDate('2026-12-05T23:30:00Z')).toBe('Dec 5, 2026')
+    expect(hourLabel('2017-08-26T04:00:00Z')).toBe('Aug 26, 04:00')
   })
 })
