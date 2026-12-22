@@ -141,9 +141,11 @@ main results.
 - **Dec 22, 2026: B2 and B4 with LLM promotion may ask a model hosted by Adaption.** Fixed before any
   LLM run: the server now asks Adaption first, so the runners' order is Adaption, Gemini, Groq,
   OpenRouter. Sample, prompts, schemas and temperature stay as they are, and reasoning is off
-  (`reasoning_effort` `none`). The model is the server's, `gemma-4-26b-a4b-it` unless a check before
-  the run replaces it; that check looks only at whether a model returns valid JSON and how fast, on
-  made-up messages, never at a result on the sample. Adaption prices in credits and publishes no
-  dollar value for one, so its cost per 1,000 messages is reported in credits at its list price. A run
-  stops at the first answer that says the account has no credits left. Reason: the demo's LLM moves
-  to Adaption, and the evaluation should measure the model the demo uses.
+  (`reasoning_effort` `none`). The model was picked by a check that looked only at whether a model
+  returns valid JSON and how fast, on 20 made-up messages, never at a result on the sample:
+  `gemma-4-26b-a4b-it` did for 18, `qwen4-35b-a3b` for 19 and `nemotron-SEA-LION-v4.8-120b-a12b`
+  for all 20, each in about 1.5 seconds (median). The server and both runners use the last. Adaption
+  prices in credits and publishes no dollar value for one, so its cost per 1,000 messages is reported
+  in credits at its list price. A run stops at the first answer that says the account has no credits
+  left. Reason: the demo's LLM moves to Adaption, and the evaluation should measure the model the
+  demo uses.

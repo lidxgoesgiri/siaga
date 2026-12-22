@@ -73,7 +73,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
 | `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
-| `ADAPTION_API_KEY`, `SIAGA_ADAPTION_MODEL` | `gemma-4-26b-a4b-it` | An open model hosted by Adaption, asked first; skipped without the key |
+| `ADAPTION_API_KEY`, `SIAGA_ADAPTION_MODEL` | `nemotron-SEA-LION-v4.8-120b-a12b` | An open model hosted by Adaption, asked first; skipped without the key |
 | `GEMINI_API_KEY`, `SIAGA_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini, asked second; skipped without the key |
 | `GROQ_API_KEY`, `SIAGA_GROQ_MODEL` | `openai/gpt-oss-20b` | Groq, asked third; skipped without the key |
 | `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | OpenRouter, asked last; both needed. Without any key the LLM is off |

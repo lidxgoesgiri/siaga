@@ -55,7 +55,11 @@ def test_the_first_provider_with_a_key_is_asked(monkeypatch: pytest.MonkeyPatch,
     assert (r.provider.name, r.model) == ("gemini", "gemini-3.5-flash-lite")
     monkeypatch.setenv("ADAPTION_API_KEY", "adaption-key")
     r = Runner(cache_dir=tmp_path)
-    assert (r.provider.name, r.api_key, r.model) == ("adaption", "adaption-key", "gemma-4-26b-a4b-it")
+    assert (r.provider.name, r.api_key, r.model) == (
+        "adaption",
+        "adaption-key",
+        "nemotron-SEA-LION-v4.8-120b-a12b",
+    )
 
 
 def test_each_provider_gets_the_servers_fields() -> None:
@@ -91,7 +95,7 @@ def test_without_a_reported_cost_the_tokens_are_priced(monkeypatch: pytest.Monke
 
 
 def test_adaption_is_priced_in_its_credits_and_never_shown_as_dollars() -> None:
-    assert llm_baseline.list_price(llm_baseline.ADAPTION, "gemma-4-26b-a4b-it", "B2") == (0.077, 0.26)
+    assert llm_baseline.list_price(llm_baseline.ADAPTION, "nemotron-SEA-LION-v4.8-120b-a12b", "B2") == (0.08, 0.45)
     assert llm_baseline.ADAPTION.currency == "credits"
     assert {p.currency for p in llm_baseline.PROVIDERS if p is not llm_baseline.ADAPTION} == {"USD"}
 

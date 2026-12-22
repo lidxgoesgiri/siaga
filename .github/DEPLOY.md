@@ -41,8 +41,8 @@ order settles both without a commit:
    - `ADAPTION_API_KEY`, `GEMINI_API_KEY` and `GROQ_API_KEY`: keys from Adaption, Google AI Studio
      and the Groq console. The server asks Adaption first, then Gemini, Groq and OpenRouter, and
      skips a provider without a key; one that is out of credits or quota sits out while the next
-     one answers. The models have defaults (`gemma-4-26b-a4b-it`, `gemini-3.5-flash-lite`,
-     `openai/gpt-oss-20b`); `SIAGA_ADAPTION_MODEL`, `SIAGA_GEMINI_MODEL` and `SIAGA_GROQ_MODEL`
+     one answers. The models have defaults (`nemotron-SEA-LION-v4.8-120b-a12b`,
+     `gemini-3.5-flash-lite`, `openai/gpt-oss-20b`); `SIAGA_ADAPTION_MODEL`, `SIAGA_GEMINI_MODEL` and `SIAGA_GROQ_MODEL`
      change them;
    - `OPENROUTER_API_KEY` and `SIAGA_LLM_MODEL`: the OpenRouter key and a current `:free` model
      that supports structured outputs. Every key may stay empty: the LLM is then off (`breaker`,

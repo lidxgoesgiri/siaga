@@ -56,7 +56,7 @@ ADAPTION = Provider(
     "https://api.prod.adaptionlabs.ai/api/v1/chat/completions",
     "ADAPTION_API_KEY",
     "SIAGA_ADAPTION_MODEL",
-    "gemma-4-26b-a4b-it",
+    "nemotron-SEA-LION-v4.8-120b-a12b",
     {"reasoning_effort": "none"},
     currency="credits",
 )
@@ -92,7 +92,7 @@ PROVIDERS = (ADAPTION, GEMINI, GROQ, OPENROUTER)
 # (docs.adaptionlabs.ai/inference-stacks/models). OpenRouter reports each call's cost itself.
 # SIAGA_LLM_PRICE="<input>,<output>" prices another model.
 LIST_PRICES: dict[tuple[str, str], tuple[float, float]] = {
-    ("adaption", "gemma-4-26b-a4b-it"): (0.077, 0.26),
+    ("adaption", "nemotron-SEA-LION-v4.8-120b-a12b"): (0.08, 0.45),
     ("gemini", "gemini-3.5-flash-lite"): (0.30, 2.50),
     ("groq", "openai/gpt-oss-20b"): (0.075, 0.30),
 }

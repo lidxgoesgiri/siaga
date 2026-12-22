@@ -51,8 +51,11 @@ pub const ADAPTION_BASE_URL: &str = "https://api.prod.adaptionlabs.ai/api/v1";
 pub const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
 /// Groq's OpenAI-compatible API base.
 pub const GROQ_BASE_URL: &str = "https://api.groq.com/openai/v1";
-/// Adaption's model unless `SIAGA_ADAPTION_MODEL` names another: one of the cheapest it hosts.
-pub const ADAPTION_DEFAULT_MODEL: &str = "gemma-4-26b-a4b-it";
+/// Adaption's model unless `SIAGA_ADAPTION_MODEL` names another. AI Singapore trained it for
+/// Southeast Asian languages. Of the three low-priced models tried on 20 made-up messages each
+/// (Dec 22, 2026), only this one always answered with valid JSON; `gemma-4-26b-a4b-it` and
+/// `qwen4-35b-a3b` sometimes repeated one need until the token limit cut them off.
+pub const ADAPTION_DEFAULT_MODEL: &str = "nemotron-SEA-LION-v4.8-120b-a12b";
 /// Gemini's model unless `SIAGA_GEMINI_MODEL` names another: the low-cost model Google recommends
 /// for new projects, which thinks minimally by default.
 pub const GEMINI_DEFAULT_MODEL: &str = "gemini-3.5-flash-lite";
