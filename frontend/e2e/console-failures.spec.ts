@@ -31,7 +31,7 @@ test('offers a recorded run while the server wakes, and plays it with actions of
   await showSection(page, 'Queue')
   const above = page.getByRole('list', { name: 'Above the line' })
   await expect(above.getByRole('listitem').first()).toBeVisible()
-  await expect(above.getByText('recorded run', { exact: true }).first()).toBeVisible()
+  await expect(above.getByText('Data origin: recorded run').first()).toBeVisible()
   await expect(above.getByRole('button', { name: 'Receipt' }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0)
   await expect(page.getByText('Actions are off while a recorded run plays.')).toHaveCount(1)
