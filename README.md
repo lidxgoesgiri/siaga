@@ -119,7 +119,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels; a dispatcher's "wrong class" replaces the label of its message. Messages without a dataset label (webhook, typed) are not measured: in production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
-| LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. With an Adaption, Gemini or Groq key the server asks those first, in that order, and falls back across providers. The Adaption route has run against the real API on a local server; Gemini, Groq and the fallback are tested against a mock provider. |
+| LLM extraction and promotion | **Real on the hosted demo** | `nemotron-SEA-LION-v4.8-120b-a12b`, an open model hosted by Adaption, answers against a JSON schema; each extraction names the model that answered. The daily cap is in the note below. When Adaption cannot answer, the server asks Gemini, Groq and OpenRouter in that order, each only if its key is set. That fallback is tested against a mock provider, not on the hosted demo. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026 with `nemotron-SEA-LION-v4.8-120b-a12b`, hosted by Adaption. Both methods and the gate alone were measured on the same leave-one-event-out messages, drawn with a committed seed; 69 are urgent and 23 ask for help, so the intervals are wide (`eval/results/llm_only.json`, `eval/results/siaga_llm.json`). |
 | Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
@@ -128,7 +128,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Cost per 1,000 messages | **Measured, at list price** | From the tokens of that run, in Adaption's credits: 0.0214 for the LLM alone, 0.0020 for LLM promotion at α = 5%. Adaption publishes no dollar value for a credit. The classifier path makes no paid API calls. |
 
 > [!NOTE]
-> **The LLM quota.** The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields.
+> **The LLM quota.** The server caps itself at 50 requests a day by default (`SIAGA_LLM_PER_DAY`), and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields.
 
 ## 🧪 Evaluation
 
@@ -322,7 +322,7 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 
 | Layer | Stack |
 |---|---|
-| Server | Rust 1.97, axum, tokio, sqlx, Postgres 16 |
+| Server | Rust 1.97, axum, tokio, sqlx, Postgres (tested on 16, hosted on 18) |
 | Gate | fastembed (ONNX Runtime) with `all-MiniLM-L6-v2`, logistic regression, statrs |
 | LLM | An open model hosted by Adaption, Gemini, Groq or free OpenRouter models, answers against a JSON schema |
 | Training and evaluation | Python 3.12+, uv, scikit-learn, NumPy, SciPy, fastembed |
@@ -330,7 +330,7 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 | Tests and lints | cargo test, clippy, rustfmt, Vitest 5, Playwright with axe, oxlint, pytest, ruff |
 | Contracts | JSON Schema 2020-12, OpenAPI 3.1, AsyncAPI 3.0 |
 | Map and places | OpenFreeMap tiles (OpenMapTiles schema, OpenStreetMap data), GeoNames `cities15000` |
-| Hosting and CI | GitHub Actions, GHCR, Render, Vercel, Docker |
+| Hosting and CI | GitHub Actions, GHCR, Render, Neon, Vercel, Docker |
 | Load test | `oha` 1.17.0 |
 
 ## 🎮 Demo walkthrough
@@ -487,7 +487,7 @@ Three failures appeared only on the hosted instance. Each was reproduced before 
 
 - **What happened.** With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind.
 - **Cause.** A replay may make 20 LLM calls, and the limiter lets 15 start in a minute. Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
-- **Fix.** A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`).
+- **Fix.** A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. A waiting call counts against the replay's 20, so an extraction beyond them is refused at once instead of joining the line. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`).
 - **Measured.** On the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off. Measured again on Dec 6 with the fix deployed, on the same replay: while calls 16 to 19 waited for the next minute, 121 other extractions came out, where before the fix none did. The longest pause between two extractions was 12.6 seconds, in a stretch of the event that has no posts for 82 minutes.
 
 ### Three weaknesses, closed the same way
