@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { POINTERS, STUB_BASEMAP, stubBasemap } from './helpers.ts'
 
 /*
@@ -35,8 +35,8 @@ test('the drawings take the colors of a new theme', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   /** Pixels of a canvas that have the color a token has now. */
-  const painted = (canvas: string, token: string) =>
-    page.locator(canvas).evaluate((node: HTMLCanvasElement, token) => {
+  const painted = (canvas: Locator, token: string) =>
+    canvas.evaluate((node: HTMLCanvasElement, token) => {
       const hex = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
       const wanted = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
       const { data } = node.getContext('2d')!.getImageData(0, 0, node.width, node.height)
@@ -48,12 +48,14 @@ test('the drawings take the colors of a new theme', async ({ page }) => {
       return count
     }, token)
 
-  const word = '[data-testid="footer-wordmark"] canvas'
+  // By its region: the pattern behind the next section adds a canvas for a moment, to look for a GPU.
+  const hero = page.getByRole('region', { name: 'The calls for help' }).locator('canvas')
+  const word = page.getByTestId('footer-wordmark').locator('canvas')
   await page.locator('footer').scrollIntoViewIfNeeded()
   for (const name of ['Switch to light mode', 'Switch to dark mode', 'Switch to light mode']) {
     await page.getByRole('button', { name }).click()
-    await expect.poll(() => painted('main canvas', '--emergency'), name).toBeGreaterThan(100)
-    await expect.poll(() => painted('main canvas', '--ink-dim'), name).toBeGreaterThan(100)
+    await expect.poll(() => painted(hero, '--emergency'), name).toBeGreaterThan(100)
+    await expect.poll(() => painted(hero, '--ink-dim'), name).toBeGreaterThan(100)
     await expect.poll(() => painted(word, '--ink-dim'), name).toBeGreaterThan(100)
   }
 })
