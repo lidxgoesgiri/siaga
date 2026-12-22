@@ -65,9 +65,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const follow = () => {
       const next = systemTheme()
       showTheme(next)
-      setState({ theme: next, picked: false })
+      setState((now) => (now.theme === next ? now : { theme: next, picked: false }))
     }
     system.addEventListener('change', follow)
+    // The system may have changed since the first render, which takes a while on a slow phone.
+    follow()
     return () => system.removeEventListener('change', follow)
   }, [picked])
 

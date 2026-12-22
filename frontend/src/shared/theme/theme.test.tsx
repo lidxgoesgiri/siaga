@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { useLayoutEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { THEME_COLOR, THEME_STORAGE_KEY, ThemeProvider, useTheme } from './theme'
 
@@ -48,6 +49,20 @@ describe('ThemeProvider', () => {
     act(() => result.current.setTheme('light'))
     act(() => system.setDark(true))
     expect(result.current.theme).toBe('light')
+  })
+
+  it('notices when the system changes while the page is still starting', () => {
+    const system = mockSystem(false)
+    const { result } = renderHook(
+      () => {
+        // After the first render and before the provider listens to the system.
+        useLayoutEffect(() => system.setDark(true), [])
+        return useTheme()
+      },
+      { wrapper: ThemeProvider },
+    )
+    expect(result.current.theme).toBe('dark')
+    expect(root.classList.contains('dark')).toBe(true)
   })
 
   it.each([
