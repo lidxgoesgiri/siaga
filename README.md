@@ -119,13 +119,13 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels; a dispatcher's "wrong class" replaces the label of its message. Messages without a dataset label (webhook, typed) are not measured: in production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
-| LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. With an Adaption, Gemini or Groq key the server asks those first, in that order, and falls back across providers; that path is tested against a mock provider, like the rest. |
+| LLM extraction and promotion | **Real on the hosted demo** | Free OpenRouter models answer against a JSON schema, and extractions have come back live since the reasoning fix (see [What broke on the hosted instance](#-what-broke-on-the-hosted-instance)). The quota is in the note below. With an Adaption, Gemini or Groq key the server asks those first, in that order, and falls back across providers. The Adaption route has run against the real API on a local server; Gemini, Groq and the fallback are tested against a mock provider. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
-| LLM-only baseline (B2), Siaga with LLM promotion | **Not run** | OpenRouter's 50 free requests a day, shared with the live demo, cannot cover them; the runners can also ask a model hosted by Adaption, Gemini or Groq. Both runners are built and tested against a mock, on the same 500-message sample with the server's own prompt, and record calls, tokens and cost per 1,000 messages (`siaga-eval b2`, `siaga-eval siaga-llm`; `eval/results/baselines_status.json`). |
+| LLM-only baseline (B2), Siaga with LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026 with `nemotron-SEA-LION-v4.8-120b-a12b`, hosted by Adaption. Both methods and the gate alone were measured on the same leave-one-event-out messages, drawn with a committed seed; 69 are urgent and 23 ask for help, so the intervals are wide (`eval/results/llm_only.json`, `eval/results/siaga_llm.json`). |
 | Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
-| Cost per 1,000 messages | **Not measured** | The demo's LLM calls go to free OpenRouter models, and the classifier path makes no paid API calls. The evaluation runners price the tokens of Adaption (in its credits), Gemini and Groq at list price, so B2 and Siaga with LLM promotion will report it when they run. |
+| Cost per 1,000 messages | **Measured, at list price** | From the tokens of that run, in Adaption's credits: 0.0214 for the LLM alone, 0.0020 for LLM promotion at α = 5%. Adaption publishes no dollar value for a credit. The classifier path makes no paid API calls. |
 
 > [!NOTE]
 > **The LLM quota.** The free tier allows 50 requests a day for the whole account, and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields.
@@ -145,19 +145,21 @@ Baselines run on the same messages:
 | Baseline | What it is | Status |
 |---|---|---|
 | B1 | A keyword filter whose word list is in the pre-registration | Run |
-| B2 | An LLM alone | Not run: 50 free requests a day cannot cover it (runner built, `siaga-eval b2`) |
+| B2 | An LLM alone | Run, on 500 of the messages |
 | B3 | The classifier with a fixed 0.5 threshold | Run |
 | B4 | Siaga: the classifier with calibrated thresholds | Run |
-| B4 with LLM promotion | Siaga with the LLM moving borderline messages up | Not run: it needs the LLM, like B2 |
+| B4 with LLM promotion | Siaga with the LLM moving borderline messages up | Run, on the same 500 |
 
 Read together:
 
 - The keyword filter misses more urgent messages than the limit allows, and the fixed 0.5 threshold misses a quarter of them.
 - The calibrated thresholds stay under α and pay for it in reading load, which grows as α shrinks.
 - Two of the 18 held-out disasters went over α = 5%. That is the assumption failing on new data, and it is why the console tracks the running miss rate.
+- An LLM alone makes people read little and misses a lot: 16 of 69 urgent messages (23.2%) on a sample of 500, with 15.6% read. On the same messages Siaga at α = 5% missed 1, with 63.0% read. The LLM's label has no threshold to move, so nothing says in advance how much it will miss.
+- LLM promotion changed little. Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent. What the LLM adds in the demo is the fields on the cards.
 
 <details>
-<summary><b>All evaluation tables</b>: in-distribution, leave-one-event-out, per held-out event, lockbox</summary>
+<summary><b>All evaluation tables</b>: in-distribution, leave-one-event-out, per held-out event, lockbox, the LLM on 500 messages</summary>
 
 <!-- tables:begin eval -->
 Missed = share of positives the gate sends to the low-priority summary (false negative rate), with 95% Clopper-Pearson intervals. Read by people = share of all messages sent to the queue. The guarantee covers in-distribution data only; leave-one-event-out shows what happens on a new disaster.
@@ -185,13 +187,9 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 | Siaga, calibrated (B4) at α = 2% | 0.4% [0.3%, 0.5%] | 1 of 18 | 0.9% [0.6%, 1.3%] | 85.3% |
 | Siaga, calibrated (B4) at α = 5% | 1.8% [1.5%, 2.1%] | 2 of 18 | 2.5% [2.0%, 3.2%] | 65.3% |
 | Siaga, calibrated (B4) at α = 10% | 4.8% [4.4%, 5.3%] | 2 of 18 | 6.7% [5.8%, 7.8%] | 47.1% |
-| B2 (llm_only) | not run | | | |
-| B4 with LLM promotion (siaga_llm) | not run | | | |
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 
-B2 (llm_only): not run. A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so the runner (siaga-eval b2) can also ask a model hosted by Adaption, Gemini or Groq. It is tested against a mock and records calls, tokens and cost.
-B4 with LLM promotion (siaga_llm): not run. Needs the LLM, like B2: on B2's 500-message sample it asks the model about every message in the doubt band (0.8 <= g < 1). The runner (siaga-eval siaga-llm) is built and tested against a mock.
 
 ### Siaga at α = 5%, per held-out event (P0)
 
@@ -229,6 +227,20 @@ _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T0
 | Siaga, calibrated (B4) at α = 10% | 2.2% [0.1%, 11.5%] | 2.2% [0.1%, 11.5%] | 42.9% |
 
 _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-04T04:43:48Z._
+
+### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
+
+| Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | Messages sent to the LLM per 1,000 | Tokens per 1,000 | Cost per 1,000 |
+|---|---|---|---|---|---|---|
+| LLM only (B2), `nemotron-SEA-LION-v4.8-120b-a12b` | 23.2% [13.9%, 34.9%] | 30.4% [13.2%, 52.9%] | 15.6% | 1000.0 | 193,652 | 0.0214 credits |
+| Siaga (B4) at α = 2% | 0.0% [0.0%, 5.2%] | 0.0% [0.0%, 14.8%] | 87.2% | 0 | 0 | 0 |
+| Siaga with LLM promotion at α = 2%, `nemotron-SEA-LION-v4.8-120b-a12b` | 0.0% [0.0%, 5.2%] | 0.0% [0.0%, 14.8%] | 87.2% | 14.0 | 4,182 | 0.0007 credits |
+| Siaga (B4) at α = 5% | 1.4% [0.0%, 7.8%] | 0.0% [0.0%, 14.8%] | 63.0% | 0 | 0 | 0 |
+| Siaga with LLM promotion at α = 5%, `nemotron-SEA-LION-v4.8-120b-a12b` | 1.4% [0.0%, 7.8%] | 0.0% [0.0%, 14.8%] | 63.0% | 40.0 | 11,960 | 0.0020 credits |
+| Siaga (B4) at α = 10% | 10.1% [4.2%, 19.8%] | 8.7% [1.1%, 28.0%] | 43.4% | 0 | 0 | 0 |
+| Siaga with LLM promotion at α = 10%, `nemotron-SEA-LION-v4.8-120b-a12b` | 8.7% [3.3%, 18.0%] | 4.3% [0.1%, 21.9%] | 44.0% | 34.0 | 10,294 | 0.0017 credits |
+
+_Source: `eval/results/llm_only.json`, commit `773df4bc7f8f`, generated 2026-12-22T15:16:25Z._ _Source: `eval/results/siaga_llm.json`, commit `69bb76d4cf81`, generated 2026-12-22T14:39:07Z._
 <!-- tables:end eval -->
 
 </details>
@@ -491,7 +503,7 @@ Found while testing the hosted demo. Each fix has a test.
 - **The guarantee needs similar data.** It holds for messages exchangeable with the calibration set. On new disasters it held for most events but not all (see the per-event table in `eval/results/README_TABLES.md`).
 - **English only.** HumAID is English. Indonesian messages are processed but their accuracy is not evaluated.
 - **The reading load is high at small α.** At α = 2% people read most messages; that is the price of the limit with this classifier.
-- **No LLM results yet.** The LLM-only baseline, LLM promotion, extraction accuracy and the cost per 1,000 messages are not measured.
+- **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
 - **Replay, not live feeds.** There is no ingest from X, WhatsApp or SMS; the webhook accepts any source.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
 - **Free hosting.** The hosted API runs on a free instance that sleeps when idle and has 0.1 CPU; the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.

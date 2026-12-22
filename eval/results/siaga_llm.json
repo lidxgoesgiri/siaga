@@ -1,0 +1,171 @@
+{
+  "commit": "69bb76d4cf81ccb5ad9da0525b4e0acd0d9a9af0",
+  "generated_at": "2026-12-22T14:39:07Z",
+  "fixture": false,
+  "preregistration_commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "method": "siaga_llm",
+  "provider": "adaption",
+  "model": "nemotron-SEA-LION-v4.8-120b-a12b",
+  "currency": "credits",
+  "price_per_million_tokens": [
+    0.08,
+    0.45
+  ],
+  "run_date": "2026-12-22",
+  "sample": {
+    "size": 500,
+    "seed": 20261205,
+    "design": "proportional, event x P0"
+  },
+  "doubt_band": 0.8,
+  "prompt": "backend/crates/llm/src/schema.rs (SYSTEM_PROMPT, answer_schema)",
+  "results": [
+    {
+      "alpha": 0.02,
+      "n": 500,
+      "doubt_band": 7,
+      "p0": {
+        "n_positive": 69,
+        "gate": {
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.05205805786307967
+        },
+        "gate_and_llm": {
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.05205805786307967
+        },
+        "promoted_positive": 0
+      },
+      "requests": {
+        "n_positive": 23,
+        "gate": {
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.14818512891522437
+        },
+        "gate_and_llm": {
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.14818512891522437
+        },
+        "promoted_positive": 0
+      },
+      "read_share": {
+        "gate": 0.872,
+        "gate_and_llm": 0.872
+      },
+      "promoted": 0,
+      "failed_llm": 0,
+      "usage_per_1000_messages": {
+        "llm_messages": 14.0,
+        "prompt_tokens": 3222,
+        "completion_tokens": 960,
+        "cost": 0.00069
+      }
+    },
+    {
+      "alpha": 0.05,
+      "n": 500,
+      "doubt_band": 20,
+      "p0": {
+        "n_positive": 69,
+        "gate": {
+          "n_missed": 1,
+          "fnr": 0.014492753623188406,
+          "fnr_ci_low": 0.0003668574447408342,
+          "fnr_ci_high": 0.0781235357401634
+        },
+        "gate_and_llm": {
+          "n_missed": 1,
+          "fnr": 0.014492753623188406,
+          "fnr_ci_low": 0.0003668574447408342,
+          "fnr_ci_high": 0.0781235357401634
+        },
+        "promoted_positive": 0
+      },
+      "requests": {
+        "n_positive": 23,
+        "gate": {
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.14818512891522437
+        },
+        "gate_and_llm": {
+          "n_missed": 0,
+          "fnr": 0.0,
+          "fnr_ci_low": 0.0,
+          "fnr_ci_high": 0.14818512891522437
+        },
+        "promoted_positive": 0
+      },
+      "read_share": {
+        "gate": 0.63,
+        "gate_and_llm": 0.63
+      },
+      "promoted": 0,
+      "failed_llm": 0,
+      "usage_per_1000_messages": {
+        "llm_messages": 40.0,
+        "prompt_tokens": 9138,
+        "completion_tokens": 2822,
+        "cost": 0.002001
+      }
+    },
+    {
+      "alpha": 0.1,
+      "n": 500,
+      "doubt_band": 17,
+      "p0": {
+        "n_positive": 69,
+        "gate": {
+          "n_missed": 7,
+          "fnr": 0.10144927536231885,
+          "fnr_ci_low": 0.04177087817693836,
+          "fnr_ci_high": 0.19791848235141232
+        },
+        "gate_and_llm": {
+          "n_missed": 6,
+          "fnr": 0.08695652173913043,
+          "fnr_ci_low": 0.032582914859286015,
+          "fnr_ci_high": 0.17972073330054653
+        },
+        "promoted_positive": 1
+      },
+      "requests": {
+        "n_positive": 23,
+        "gate": {
+          "n_missed": 2,
+          "fnr": 0.08695652173913043,
+          "fnr_ci_low": 0.01070996603787589,
+          "fnr_ci_high": 0.2803793359094109
+        },
+        "gate_and_llm": {
+          "n_missed": 1,
+          "fnr": 0.043478260869565216,
+          "fnr_ci_low": 0.0011001686304415005,
+          "fnr_ci_high": 0.2194866074534804
+        },
+        "promoted_positive": 1
+      },
+      "read_share": {
+        "gate": 0.434,
+        "gate_and_llm": 0.44
+      },
+      "promoted": 3,
+      "failed_llm": 0,
+      "usage_per_1000_messages": {
+        "llm_messages": 34.0,
+        "prompt_tokens": 7848,
+        "completion_tokens": 2446,
+        "cost": 0.001729
+      }
+    }
+  ]
+}

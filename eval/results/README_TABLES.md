@@ -27,13 +27,9 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 | Siaga, calibrated (B4) at α = 2% | 0.4% [0.3%, 0.5%] | 1 of 18 | 0.9% [0.6%, 1.3%] | 85.3% |
 | Siaga, calibrated (B4) at α = 5% | 1.8% [1.5%, 2.1%] | 2 of 18 | 2.5% [2.0%, 3.2%] | 65.3% |
 | Siaga, calibrated (B4) at α = 10% | 4.8% [4.4%, 5.3%] | 2 of 18 | 6.7% [5.8%, 7.8%] | 47.1% |
-| B2 (llm_only) | not run | | | |
-| B4 with LLM promotion (siaga_llm) | not run | | | |
 
 _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 
-B2 (llm_only): not run. A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so the runner (siaga-eval b2) can also ask a model hosted by Adaption, Gemini or Groq. It is tested against a mock and records calls, tokens and cost.
-B4 with LLM promotion (siaga_llm): not run. Needs the LLM, like B2: on B2's 500-message sample it asks the model about every message in the doubt band (0.8 <= g < 1). The runner (siaga-eval siaga-llm) is built and tested against a mock.
 
 ### Siaga at α = 5%, per held-out event (P0)
 
@@ -71,3 +67,17 @@ _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T0
 | Siaga, calibrated (B4) at α = 10% | 2.2% [0.1%, 11.5%] | 2.2% [0.1%, 11.5%] | 42.9% |
 
 _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-04T04:43:48Z._
+
+### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
+
+| Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | Messages sent to the LLM per 1,000 | Tokens per 1,000 | Cost per 1,000 |
+|---|---|---|---|---|---|---|
+| LLM only (B2), `nemotron-SEA-LION-v4.8-120b-a12b` | 23.2% [13.9%, 34.9%] | 30.4% [13.2%, 52.9%] | 15.6% | 1000.0 | 193,652 | 0.0214 credits |
+| Siaga (B4) at α = 2% | 0.0% [0.0%, 5.2%] | 0.0% [0.0%, 14.8%] | 87.2% | 0 | 0 | 0 |
+| Siaga with LLM promotion at α = 2%, `nemotron-SEA-LION-v4.8-120b-a12b` | 0.0% [0.0%, 5.2%] | 0.0% [0.0%, 14.8%] | 87.2% | 14.0 | 4,182 | 0.0007 credits |
+| Siaga (B4) at α = 5% | 1.4% [0.0%, 7.8%] | 0.0% [0.0%, 14.8%] | 63.0% | 0 | 0 | 0 |
+| Siaga with LLM promotion at α = 5%, `nemotron-SEA-LION-v4.8-120b-a12b` | 1.4% [0.0%, 7.8%] | 0.0% [0.0%, 14.8%] | 63.0% | 40.0 | 11,960 | 0.0020 credits |
+| Siaga (B4) at α = 10% | 10.1% [4.2%, 19.8%] | 8.7% [1.1%, 28.0%] | 43.4% | 0 | 0 | 0 |
+| Siaga with LLM promotion at α = 10%, `nemotron-SEA-LION-v4.8-120b-a12b` | 8.7% [3.3%, 18.0%] | 4.3% [0.1%, 21.9%] | 44.0% | 34.0 | 10,294 | 0.0017 credits |
+
+_Source: `eval/results/llm_only.json`, commit `773df4bc7f8f`, generated 2026-12-22T15:16:25Z._ _Source: `eval/results/siaga_llm.json`, commit `69bb76d4cf81`, generated 2026-12-22T14:39:07Z._

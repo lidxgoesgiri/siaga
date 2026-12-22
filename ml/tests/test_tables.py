@@ -81,9 +81,16 @@ def test_unknown_block_is_reported(sandbox: Path) -> None:
 
 
 def test_not_run_lines_name_their_method_in_table_order() -> None:
-    text = tables.render()
-    rows = [line.split(" | ")[0].lstrip("| ") for line in text.splitlines() if line.endswith("| not run | | | |")]
-    notes = [line.split(": not run.")[0] for line in text.splitlines() if ": not run. " in line]
+    status = {
+        "baselines": {
+            "keyword": {"id": "B1", "status": "run"},
+            "llm_only": {"id": "B2", "status": "not_run", "reason": "No key."},
+            "siaga_llm": {"id": "B4 with LLM promotion", "status": "not_run", "reason": "Needs the LLM."},
+        }
+    }
+    lines = tables.loeo_table(tables.load("loeo.json"), None, status)
+    rows = [line.split(" | ")[0].lstrip("| ") for line in lines if line.endswith("| not run | | | |")]
+    notes = [line.split(": not run.")[0] for line in lines if ": not run. " in line]
     assert rows == notes == ["B2 (llm_only)", "B4 with LLM promotion (siaga_llm)"]
 
 
