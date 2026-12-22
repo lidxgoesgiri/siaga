@@ -102,7 +102,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 | 🤖 **MCP server** | `POST /mcp` speaks the Model Context Protocol: seven read-only tools let an agent read events, a run, its guarantees, queue, incidents, receipts and summary. See [For agents](#-for-agents-the-mcp-server). |
 | **Receipts** | Every decision has a receipt with its scores, thresholds, model and calibration versions and audit draw. A receipt never changes. |
 | **Simulate LLM down** | Forces the LLM's circuit breaker open, on purpose. The badge changes and the guarantee panel still holds. |
-| **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class. |
+| **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each action can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
 | **Try a message** | Type a message of your own and send it to the gate. It is decided out of turn, with a receipt, and the console says whether it passed the line. |
 | **Searchable summary** | Messages below the line fold into a summary with counts per class and a search box. |
 | 🗺️ **Incident map** | Queued messages with a place cluster into incidents on a MapLibre map. Red marks unactioned urgent cards. |
@@ -328,7 +328,7 @@ Open the live URL in a private window. The landing explains the method with the 
 1. **Replay.** Messages arrive at their original pace, sped up. Urgent ones fill the queue above the τ line, the rest fold into the summary, and incidents appear on the map.
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
-4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. Actions are stored next to the gate's receipt, which never changes.
+4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. "Undo" takes an action back for 5 seconds; after that it is stored next to the gate's receipt, which never changes.
 5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line.
 6. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
 

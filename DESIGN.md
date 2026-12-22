@@ -400,7 +400,7 @@ The τ line is a solid 2px rule with square ends, always horizontal. Buttons are
 - **LLM-promoted** (`queue-card-promoted`): above the line with the `llm-badge` beside its g, which stays below 1 because promotion does not change g. Red means "passed the gate", so its edge is `{colors.ink-dim}`; "Urgent", the badge and the urgency chip say why it is there.
 - **Audit sample** (`queue-card-audit`): below the line, part of the 3% audit sample: 1px `{colors.verify}` border and edge, "Audit sample" in cyan with an icon.
 
-Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Medical, Logistics), labelled "demo roles"; "Wrong class" opens the 10 HumAID classes and saves the choice as an audit label. "Undo" stands at the end of the row for 5 seconds after an action, and only then does the action go to the server; an action that could not be saved leaves the card, which says why. A recorded run takes no actions: its cards keep "Receipt" only, and the queue header says so once.
+Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Medical, Logistics), labelled "demo roles"; "Wrong class" opens the 10 HumAID classes and saves the choice as an audit label. "Undo" stands at the end of the row for 5 seconds after an action, and only then does the action go to the server. Leaving the page or switching to another tab sends it at once. An action that could not be saved leaves the card, which says why. A recorded run takes no actions: its cards keep "Receipt" only, and the queue header says so once.
 
 The queue header counts the cards to act on and the cards above the line; on a phone the Queue tab repeats the first number. "Unactioned only" hides the actioned cards, except one that can still be undone and the one that has the focus.
 
@@ -451,7 +451,7 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 | API still unreachable after 90 s | "Watch a recorded run" |
 | SSE dropped | `reconnect-banner`, then resume with `Last-Event-ID` |
 | Recorded run playing | Every card labelled "fallback: recorded run"; no action buttons, and one line in the queue header says so. "Try the live server" and "New replay" leave it |
-| Basemap tiles missing | A line above the map with "Retry tiles", and coordinates in the incident list. When not one tile loaded, the markers stand on a labelled grid of latitudes and longitudes |
+| Basemap tiles missing, or none within 15 s | A line above the map with "Retry tiles", and coordinates in the incident list. When not one tile loaded, the markers stand on a labelled grid of latitudes and longitudes |
 | Action not saved | The card returns to its earlier state with "Not saved" and the reason, and the queue header counts such cards |
 
 ## Motion
@@ -531,13 +531,14 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 | Mobile | < 768px | Console tabs: Queue, Map, Controls. Landing pins off; display-xl clamps toward 44px |
 
 ### Touch Targets
-- Buttons and α options are 36px tall with a fine pointer and at least 44px with a coarse one; tabs are at least 44px, and card actions keep 8px between them, 12px where they wrap. Fields use 16px text below 640px, so iOS does not zoom the page.
+- Every control outside running text is at least 36px tall with a fine pointer and 44px with a coarse one, the headings of folds and the map's zoom buttons included; only the footer's links are 28px with a fine pointer. Tabs are always at least 44px, and card actions keep 8px between them, 12px where they wrap.
+- Fields use 16px text below 640px, and at every width with a coarse pointer, so iOS does not zoom the page.
 - A tap dims links and buttons to 80% while it is held, in place of the browser's own flash.
 
 ### Collapsing Strategy
 - Console: the Queue tab keeps the threshold line, the summary fold and the audit cards together. While a run plays on a phone, the header is one row and its title is there for screen readers only.
 - Landing: the architecture diagram shows from 1280px, where its labels keep their size, and the same steps are a list below that; two-column sections stack; "How it works" shows its four visuals in sequence; the first screen still holds "Open live console" and the hero's τ line.
-- Images: the console preview is a real Playwright screenshot of the same build, AVIF or WebP at its own aspect ratio, never cropped; the hero canvas redraws on resize at no more than DPR 2.
+- Images: the console preview is a real Playwright screenshot of the live console, AVIF or WebP at its own aspect ratio, never cropped; the hero canvas redraws on resize at no more than DPR 2.
 
 ## Accessibility
 
@@ -569,6 +570,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - The specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and marks key phrases with ink at weight 500, with no line.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
 - Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
+- The console preview, which is also the README's first image, still shows the console of December 6, 2026. `frontend/src/landing/scripts/capture-console.mjs` takes it again and needs the live server.
 - Not covered yet: marker contrast against the basemap tiles (style not chosen), form error states, and a light mode (the palette is dark mode only).
 
 ## Sources
