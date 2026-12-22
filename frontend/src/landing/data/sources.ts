@@ -1,4 +1,4 @@
-import type { Calibration, EventCatalog, EventStats, HeroSample, LoadtestResult, LoeoResults } from '@/contract'
+import type { Calibration, EventCatalog, EventStats, HeroSample, LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
 import { repoPath, type Provenance, type Sourced } from './provenance'
 
 /*
@@ -18,11 +18,32 @@ const calibrationFiles = import.meta.glob<Calibration>('@data/calibration/*.json
 const statsFiles = import.meta.glob<EventStats>('@data/stats/*.json', { import: 'default' })
 const loadtestFiles = import.meta.glob<LoadtestResult>('@loadtest/results/*.json', { import: 'default' })
 const catalogFiles = import.meta.glob<EventCatalog>('@data/events.json', { import: 'default' })
-const baselineFiles = import.meta.glob<BaselinesStatus>('@eval/results/baselines_status.json', { import: 'default' })
+const promotionFiles = import.meta.glob<Promotion>('@eval/results/siaga_llm.json', { import: 'default' })
 
-/** Which evaluation methods were run, and why the others were not (eval/results/baselines_status.json). */
-export interface BaselinesStatus extends Provenance {
-  baselines: Record<string, { id: string; status: 'run' | 'not_run'; reason?: string }>
+type MissRate = Pick<LoeoResult, 'fnr' | 'fnr_ci_low' | 'fnr_ci_high'>
+
+/** Misses of the gate alone and of the gate with the LLM, and the missed posts the LLM moved up. */
+interface GateAndLlm {
+  n_positive: number
+  gate: MissRate
+  gate_and_llm: MissRate
+  promoted_positive: number
+}
+
+/** The LLM behind the gate, asked about the posts just under the line in a sample (eval/results/siaga_llm.json). */
+export interface Promotion extends Provenance {
+  provider: string
+  model: string
+  sample: { size: number }
+  results: {
+    alpha: number
+    /** Posts just under the line, which the LLM read. */
+    doubt_band: number
+    promoted: number
+    p0: GateAndLlm
+    requests: GateAndLlm
+    read_share: { gate: number; gate_and_llm: number }
+  }[]
 }
 
 async function loadAll<T extends Provenance>(files: Record<string, Loader<T>>): Promise<Sourced<T>[]> {
@@ -35,9 +56,18 @@ function fixture<T extends Provenance>(data: unknown, file: string): Sourced<T> 
   return { data: data as T, file }
 }
 
-export async function loadBaselines(): Promise<Sourced<BaselinesStatus> | null> {
-  const [real] = await loadAll(baselineFiles)
+export async function loadPromotion(): Promise<Sourced<Promotion> | null> {
+  const [real] = await loadAll(promotionFiles)
   return real ?? null
+}
+
+/** The LLM on one sample of posts: asked about each of them, and behind the gate. */
+export async function loadLlmSample() {
+  const promotion = await loadPromotion()
+  if (!promotion) return null
+  // Named fields, so the build leaves the file's 500 single answers out of the download.
+  const { commit, generated_at, fixture, summary } = await import('@eval/results/llm_only.json')
+  return { promotion, llmOnly: { data: { commit, generated_at, fixture, summary }, file: 'eval/results/llm_only.json' } }
 }
 
 export async function loadLoeo(): Promise<Sourced<LoeoResults> | null> {

@@ -7,18 +7,20 @@ import { EASE, STAGGER } from '@/shared/motion/tokens'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountUp } from '../components/CountUp'
 import { Reveal } from '../components/Reveal'
-import { NotRun } from '../components/NotRun'
 import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { alphaLabel, count, fixed, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
-import { loadBaselines, loadLoadtests, loadLoeo, type BaselinesStatus } from '../data/sources'
+import { loadLlmSample, loadLoadtests, loadLoeo } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import { useElementSize } from '../hooks/useElementSize'
 
 type Target = 'p0' | 'requests'
+type LlmSource = NonNullable<Awaited<ReturnType<typeof loadLlmSample>>>
+/** What the chart and its table show of a method. */
+type Row = Pick<LoeoResult, 'method' | 'label' | 'alpha' | 'fnr' | 'fnr_ci_low' | 'fnr_ci_high' | 'read_share'>
 
 /** The methods in the order the chart lists them: baselines first, Siaga last. */
 const ORDER = ['keyword', 'llm_only', 'threshold_0_5', 'siaga', 'siaga_llm']
@@ -26,7 +28,7 @@ const ORDER = ['keyword', 'llm_only', 'threshold_0_5', 'siaga', 'siaga_llm']
 export function Evidence() {
   const loeo = useAsyncData(loadLoeo)
   const loadtests = useAsyncData(loadLoadtests)
-  const baselines = useAsyncData(loadBaselines)
+  const llm = useAsyncData(loadLlmSample)
   return (
     <Section id="evidence" labelledBy="evidence-title">
       <div className="flex flex-col gap-12">
@@ -42,7 +44,7 @@ export function Evidence() {
           }
         />
         {loeo.status === 'loading' ? null : loeo.status === 'ready' && loeo.value ? (
-          <LoeoPanel source={loeo.value} baselines={baselines.status === 'ready' ? baselines.value : null} />
+          <LoeoPanel source={loeo.value} llm={llm.status === 'ready' ? llm.value : null} />
         ) : (
           <Pending file="eval/results/loeo.json" what="Leave-one-event-out results" />
         )}
@@ -56,13 +58,7 @@ export function Evidence() {
   )
 }
 
-function LoeoPanel({
-  source,
-  baselines,
-}: {
-  source: Sourced<LoeoResults>
-  baselines: Sourced<BaselinesStatus> | null
-}) {
+function LoeoPanel({ source, llm }: { source: Sourced<LoeoResults>; llm: LlmSource | null }) {
   const loeo = source.data
   const [target, setTarget] = useState<Target>('p0')
   // The dial's stops are the contract's alphas; the results file types its list as numbers.
@@ -132,33 +128,87 @@ function LoeoPanel({
         </dl>
       ) : null}
 
-      <TableToggle
+      <MissRates
         caption="Leave-one-event-out miss rate and read share per method"
-        chart={<DotWhisker rows={rows} alpha={alpha} />}
-        table={
-          <DataTable
-            caption="Leave-one-event-out miss rate and read share per method"
-            head={['Method', 'Miss rate', '95% CI low', '95% CI high', 'Read by people', 'Events']}
-            rows={rows.map((r) => [
-              r.label,
-              r.fnr === null ? '—' : percent(r.fnr),
-              r.fnr_ci_low === null ? '—' : percent(r.fnr_ci_low),
-              r.fnr_ci_high === null ? '—' : percent(r.fnr_ci_high),
-              percent(r.read_share),
-              count(r.n_events),
-            ])}
-          />
-        }
+        label="Miss rate with its 95% interval, against α, and the share of posts read by people, for each method"
+        rows={rows}
+        alpha={alpha}
+        last={['Events', (r) => count(r.n_events)]}
       />
-      {baselines ? (
-        <NotRun summary="Two methods are not run yet: LLM only, and Siaga with the LLM" methods={ORDER} source={baselines} />
-      ) : null}
       <p className="text-sm text-ink-dim">
         Pooled over {count(loeo.events.length)} held-out events. The lockbox event stayed sealed until the protocol
         was fixed; see the timeline below.
       </p>
       <SourceNote source={source} />
+      {llm ? <LlmSample llm={llm} alpha={alpha} target={target} /> : null}
     </Reveal>
+  )
+}
+
+/** The LLM on its own and behind the gate, beside the gate alone, on the one sample all three were run on. */
+function LlmSample({ llm: { llmOnly, promotion }, alpha, target }: { llm: LlmSource; alpha: Alpha; target: Target }) {
+  const { model, provider, results, sample } = promotion.data
+  const at = results.find((r) => r.alpha === alpha)
+  if (!at) return null
+  const { gate, gate_and_llm, n_positive } = at[target]
+  const size = count(sample.size)
+  const rows = [
+    { method: 'llm_only', label: 'LLM only (B2)', alpha: null, asked: sample.size, ...llmOnly.data.summary[target] },
+    { method: 'siaga', label: 'Siaga, calibrated (B4)', alpha, asked: 0, ...gate, read_share: at.read_share.gate },
+    { method: 'siaga_llm', label: 'Siaga with the LLM', alpha, asked: at.doubt_band, ...gate_and_llm, read_share: at.read_share.gate_and_llm },
+  ]
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-6" title={`${sourceTitle(llmOnly)}. ${sourceTitle(promotion)}`}>
+      <h3 className="font-display text-2xl leading-tight font-semibold">Siaga and an LLM on the same {size} posts</h3>
+      <p className="max-w-prose text-sm text-ink-dim">
+        {count(n_positive)} of the posts are {target === 'p0' ? 'urgent' : 'requests for help'}, so the intervals are wide. On its
+        own, the LLM is asked about every post. Behind the gate, it is asked about the {count(at.doubt_band)} just under the line.
+        The model is {model}, hosted by <span className="capitalize">{provider}</span>.
+      </p>
+      <MissRates
+        caption="Miss rate and read share on the LLM's sample, per method"
+        label="The LLM's sample: miss rate with its 95% interval, against α, and the share of posts read by people, for each method"
+        rows={rows}
+        alpha={alpha}
+        last={['Posts sent to the LLM', (r) => count(r.asked)]}
+      />
+    </div>
+  )
+}
+
+/** Miss rate and read share of each method: the chart, and the same numbers as a table with one column more. */
+function MissRates<R extends Row>({
+  caption,
+  label,
+  rows,
+  alpha,
+  last: [lastHead, lastCell],
+}: {
+  caption: string
+  label: string
+  rows: R[]
+  alpha: number
+  last: [head: string, cell: (row: R) => string]
+}) {
+  return (
+    <TableToggle
+      caption={caption}
+      chart={<DotWhisker rows={rows} alpha={alpha} label={label} />}
+      table={
+        <DataTable
+          caption={caption}
+          head={['Method', 'Miss rate', '95% CI low', '95% CI high', 'Read by people', lastHead]}
+          rows={rows.map((r) => [
+            r.label,
+            r.fnr === null ? '—' : percent(r.fnr),
+            r.fnr_ci_low === null ? '—' : percent(r.fnr_ci_low),
+            r.fnr_ci_high === null ? '—' : percent(r.fnr_ci_high),
+            percent(r.read_share),
+            lastCell(r),
+          ])}
+        />
+      }
+    />
   )
 }
 
@@ -183,7 +233,7 @@ const VALUE_W = 48
  * since a method can only look safe by sending everything to people. Whiskers grow once when the
  * chart enters the screen.
  */
-function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
+function DotWhisker({ rows, alpha, label }: { rows: Row[]; alpha: number; label: string }) {
   const [ref, { width }] = useElementSize<HTMLDivElement>()
   const { reducedMotion } = useMotion()
   // On a phone each label sits on its own line above the interval.
@@ -204,7 +254,7 @@ function DotWhisker({ rows, alpha }: { rows: LoeoResult[]; alpha: number }) {
           width={width}
           height={height}
           role="img"
-          aria-label="Miss rate with its 95% interval, against α, and the share of posts read by people, for each method"
+          aria-label={label}
         >
           <line x1={x(alpha)} x2={x(alpha)} y1={20} y2={bottom} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="4 4" />
           <text x={Math.max(x(alpha), plotX0 + 16)} y={13} textAnchor="middle" className="fill-ink font-mono text-xs">

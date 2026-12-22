@@ -3,13 +3,12 @@ import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { LoeoResult, LoeoResults } from '@/contract'
 import { cn } from '@/shared/lib/utils'
-import { NotRun } from '../components/NotRun'
 import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { alphaLabel, count, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
-import { loadBaselines, loadLoeo } from '../data/sources'
+import { loadLoeo, loadPromotion, type Promotion } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import { CONSOLE_HREF } from '../links'
 
@@ -28,7 +27,7 @@ function gateAlone(loeo: LoeoResults): LoeoResult | undefined {
 
 export function FailSafe() {
   const loeo = useAsyncData(loadLoeo)
-  const baselines = useAsyncData(loadBaselines)
+  const promotion = useAsyncData(loadPromotion)
   const source = loeo.status === 'ready' ? loeo.value : null
   const gate = source ? gateAlone(source.data) : undefined
 
@@ -45,13 +44,7 @@ export function FailSafe() {
         ) : (
           <Pending file="eval/results/loeo.json" what="The gate's results without the LLM" />
         )}
-        {baselines.status === 'ready' && baselines.value ? (
-          <NotRun
-            summary="How many posts the LLM moves up is not measured yet"
-            methods={['siaga_llm']}
-            source={baselines.value}
-          />
-        ) : null}
+        {promotion.status === 'ready' && promotion.value ? <MovedUp source={promotion.value} /> : null}
       </div>
     </Section>
   )
@@ -133,6 +126,21 @@ function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: Loe
         Press “Simulate LLM down” in the live console
       </Link>
     </>
+  )
+}
+
+/** What asking the LLM about the posts just under the line changed, at each limit. */
+function MovedUp({ source }: { source: Sourced<Promotion> }) {
+  const { results, sample } = source.data
+  const counts = results.map(
+    (r) =>
+      `${r.promoted} of ${r.doubt_band} at α = ${alphaLabel(r.alpha)}` +
+      (r.promoted > 0 ? ` (${r.p0.promoted_positive} urgent)` : ''),
+  )
+  return (
+    <p className="max-w-prose text-sm text-ink-dim" title={sourceTitle(source)}>
+      Posts just under the line that the LLM moved up, in a sample of {count(sample.size)}: {counts.join(', ')}.
+    </p>
   )
 }
 

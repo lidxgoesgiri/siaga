@@ -453,11 +453,10 @@ Both come from the aljazeera entry's LIVE badge, recut in cyan as evidence: neve
 - **`map-marker-urgent`** and **`map-marker-idle`**: a red disc with a `{colors.on-emergency}` report count and a 2px canvas ring while the incident still has unactioned urgent cards; a hollow ink-dim ring with an ink-dim count once all are actioned. The incident list under the map says the same in words. MapLibre with OpenFreeMap's dark basemap, or its light one (positron) in the light theme; no API key, OpenStreetMap attribution. A theme switch loads the other basemap and keeps the view and the markers.
 - **`timeline-dot`**: the eval-protocol timeline (pre-registration, lockbox, leave-one-event-out, results) borrows the aljazeera dot-on-rail pattern in neutral: 10px ink dots (hollow `{colors.control-border}` rings until reached) on a 2px hairline rail, each beside what was fixed at that step, with its real date where the results record one. The commit behind a step shows in its hover text. The rail fills in ink-dim as you scroll (scaleY); a reached dot swaps from hollow to filled by opacity.
 
-### Terms, Sources and Missing Results
+### Terms and Sources
 - **`term-hint`**: α, τ and P0 carry a dotted underline where the text first uses them. A press opens a short definition under that line in `{colors.surface-2}`, as wide as the paragraph, so it fits a 320px screen. Escape, a press elsewhere or moving the keyboard focus away closes it.
 - **`help-popover`**: a "?" in the console header opens the queue's shortcuts and the meaning of α, τ and g, α and τ in the words of `term-hint`. It closes the same way.
 - **`source-note`**: a badge, "Fixture data, development only", on a card that shows sample data; a card with committed results has none. Its file and its commit show in the hover text of the numbers.
-- **`not-run-note`**: a method without a result is named in a folded note, with a plain sentence that says why (`NotRun.tsx`); the full reasons are in `eval/results/baselines_status.json`, which the hover text names. No number stands in for it.
 
 ### Inputs and Footer
 - **`text-input`**: "Search the summary", and the message box of the folded section "Try a message" at the end of the right panel, headed "Sent to an external AI model that may log text. Do not enter personal data." Its results are labelled "live", or "AI details unavailable (quota reached)".
