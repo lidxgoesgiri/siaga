@@ -20,7 +20,7 @@ export function TermHint({ term, definition }: { term: string; definition: strin
         {term}
       </button>
       {/* On the page before its text, so a screen reader announces the definition as it opens. */}
-      <span role="status">
+      <span aria-live="polite">
         {open ? (
           <span className="absolute inset-x-0 z-10 mt-1 block rounded-md border border-input bg-surface-raised px-3 py-2 text-sm leading-normal font-normal text-ink transition-opacity duration-(--dur-micro) starting:opacity-0">
             {definition}

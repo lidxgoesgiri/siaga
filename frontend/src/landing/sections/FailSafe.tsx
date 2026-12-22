@@ -64,7 +64,7 @@ function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: Loe
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-        <label className="inline-flex cursor-pointer items-center gap-3 font-semibold text-ink pointer-coarse:min-h-11">
+        <label className="inline-flex min-h-9 cursor-pointer items-center gap-3 font-semibold text-ink pointer-coarse:min-h-11">
           <button
             type="button"
             role="switch"
@@ -127,7 +127,7 @@ function Walkthrough({ source, gate }: { source: Sourced<LoeoResults>; gate: Loe
       <Link
         to={CONSOLE_HREF}
         viewTransition
-        className="inline-flex w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11"
+        className="inline-flex min-h-9 w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11"
       >
         Press “Simulate LLM down” in the live console
       </Link>

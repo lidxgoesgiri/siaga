@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectNoSeriousA11yIssues } from './helpers'
+import { expectNoSeriousA11yIssues, POINTERS, undersized } from './helpers'
 
 /** The page's `scroll-padding-top`: where a section starts, just below the 57px header. */
 const SECTION_TOP = 72
@@ -17,6 +17,30 @@ test('the first click on a section link lands on that section', async ({ page })
   await expect(page.locator('#evidence')).toHaveCount(1)
   // The result files above it are in, so the page no longer grows.
   await page.waitForLoadState('networkidle')
+  await expect.poll(() => topOf(page, '#evidence')).toBe(SECTION_TOP)
+})
+
+test('a link pressed right after the page grew lands on its section', async ({ page }) => {
+  // The address asks for the sections at once, so an idle network means their result files are in.
+  await page.goto('/#problem')
+  await expect(page.locator('#evidence')).toBeAttached()
+  await page.waitForLoadState('networkidle')
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const menu = nav.getByRole('button', { name: 'Open navigation menu' })
+  if (await menu.isVisible()) await menu.click()
+  await nav.getByRole('link', { name: 'Evidence' }).hover()
+  // Stands in for sections that fill in at the last moment: Lenis, which measures the page 250 ms
+  // after a change, has only seen it one screen high when the button goes down.
+  await page.addStyleTag({ content: 'main:not([data-filled]) { height: 100vh; overflow: hidden }' })
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    const fill = () => document.querySelector('main')?.setAttribute('data-filled', '')
+    window.addEventListener('pointerdown', fill, { once: true })
+  })
+  await page.mouse.down()
+  // Two frames, so the page has reported its new height before the click.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await page.mouse.up()
   await expect.poll(() => topOf(page, '#evidence')).toBe(SECTION_TOP)
 })
 
@@ -48,32 +72,18 @@ test('every section passes axe once it has been seen', async ({ page, reducedMot
   await expectNoSeriousA11yIssues(page, 'landing')
 })
 
-test.describe('on a touch screen', () => {
-  test.use({ hasTouch: true, isMobile: true })
+for (const { pointer, min, use } of POINTERS) {
+  test.describe(`with ${pointer}`, () => {
+    test.use(use)
 
-  test('controls are at least 44px each way, and lists do not zoom a phone', async ({ page, viewport }) => {
-    await page.goto('/#evidence')
-    await expect(page.getByRole('combobox', { name: 'Event' })).toBeVisible()
-    await page.waitForLoadState('networkidle')
-    const controls = await page
-      .locator('main :is(button, select, label:has([type="radio"]), label:has([role="switch"]))')
-      .evaluateAll((nodes) =>
-        nodes
-          // The switch is pressed through its label, and terms inside a sentence follow its line height.
-          .filter((node) => !(node.getAttribute('role') === 'switch' && node.closest('label')) && !node.closest('p'))
-          .map((node) => ({
-            name: `${node.tagName.toLowerCase()} "${(node.textContent ?? '').trim().slice(0, 30)}"`,
-            height: (node as HTMLElement).offsetHeight,
-            width: (node as HTMLElement).offsetWidth,
-            field: node.tagName === 'SELECT',
-            text: parseFloat(getComputedStyle(node).fontSize),
-          })),
-      )
-    expect(controls.length).toBeGreaterThan(8)
-    expect(controls.filter((control) => Math.min(control.height, control.width) < 44)).toEqual([])
-    if ((viewport?.width ?? 0) < 640) expect(controls.filter((control) => control.field && control.text < 16)).toEqual([])
+    test(`controls are at least ${min}px each way, and fields do not zoom a phone`, async ({ page }) => {
+      await page.goto('/#evidence')
+      await expect(page.getByRole('combobox', { name: 'Event' })).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(await undersized(page, { min })).toEqual([])
+    })
   })
-})
+}
 
 test('a term opens its definition from the keyboard, inside the screen, and closes on Escape', async ({ page, viewport }) => {
   await page.goto('/')
@@ -83,7 +93,7 @@ test('a term opens its definition from the keyboard, inside the screen, and clos
     await term.focus()
     await page.keyboard.press('Enter')
     await expect(term).toHaveAttribute('aria-expanded', 'true')
-    const definition = term.locator('xpath=following-sibling::*[@role="status"]/*')
+    const definition = term.locator('xpath=following-sibling::*[@aria-live]/*')
     const [box, line] = await Promise.all([definition.boundingBox(), term.boundingBox()])
     expect(box?.x).toBeGreaterThanOrEqual(0)
     expect((box?.x ?? width) + (box?.width ?? width)).toBeLessThanOrEqual(width)

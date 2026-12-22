@@ -20,7 +20,11 @@ export function useLenis(): void {
       const lenis = new Lenis({ autoRaf: true, anchors: true, lerp: 0.12 })
       lenisControl.current = lenis
       document.documentElement.classList.add('lenis')
+      // Lenis measures the page 250 ms after it last grew. A link clicked before that would stop at the old bottom.
+      const measure = () => lenis.dimensions.resize()
+      window.addEventListener('click', measure, true)
       destroy = () => {
+        window.removeEventListener('click', measure, true)
         lenis.destroy()
         lenisControl.current = null
         document.documentElement.classList.remove('lenis')

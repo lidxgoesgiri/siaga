@@ -20,15 +20,16 @@ describe('TermHint', () => {
     expect(term.tagName).toBe('BUTTON')
     expect(term.getAttribute('aria-expanded')).toBe('false')
     // The live region is there before its text, so the definition is announced when it opens.
-    expect(screen.getByRole('status').textContent).toBe('')
+    const live = term.parentElement?.querySelector('[aria-live="polite"]')
+    expect(live?.textContent).toBe('')
 
     fireEvent.click(term)
     expect(term.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByRole('status').textContent).toBe(DEFINITION)
+    expect(live?.textContent).toBe(DEFINITION)
 
     fireEvent.keyDown(term, { key: 'Escape' })
     expect(term.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByRole('status').textContent).toBe('')
+    expect(live?.textContent).toBe('')
   })
 
   it.each([

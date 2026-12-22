@@ -104,7 +104,7 @@ function ChartHeader({
             name="event"
             value={selected.data.event}
             onChange={(e) => onChange(e.target.value)}
-            className="h-9 rounded-md border border-input bg-surface-raised px-2 text-base text-ink pointer-coarse:min-h-11 sm:text-sm"
+            className="h-9 rounded-md border border-input bg-surface-raised px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
           >
             {all.map((s) => (
               <option key={s.data.event} value={s.data.event}>

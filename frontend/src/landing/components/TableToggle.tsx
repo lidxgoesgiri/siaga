@@ -12,7 +12,7 @@ export function TableToggle({ chart, table, caption }: { chart: ReactNode; table
           aria-expanded={asTable}
           aria-controls={id}
           onClick={() => setAsTable((v) => !v)}
-          className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised pointer-coarse:min-h-11"
+          className="inline-flex h-9 items-center rounded-md border border-input px-3 text-xs font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised pointer-coarse:min-h-11"
         >
           {asTable ? 'View as chart' : 'View as table'}
         </button>

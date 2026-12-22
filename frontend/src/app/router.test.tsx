@@ -41,6 +41,8 @@ describe('routes', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'The calls for help, found in the flood.' })).toBeDefined()
     const hero = within(screen.getByRole('main'))
     expect(hero.getByRole('link', { name: 'Open live console' }).getAttribute('href')).toBe('/console')
+    // The only status there: scripts and screen readers find the server's state by its role.
+    expect(hero.getByRole('status').textContent).toMatch(/demo/i)
     expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
   })
 

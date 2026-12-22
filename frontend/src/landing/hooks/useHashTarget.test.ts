@@ -81,4 +81,12 @@ describe('useHashTarget', () => {
     pageGrows()
     expect(jumps).toEqual(['reset', 'guarantee'])
   })
+
+  it('follows a clicked link when the page grows before the hashchange event', () => {
+    renderHook(() => useHashTarget())
+    window.dispatchEvent(new Event('pointerdown'))
+    window.history.replaceState(null, '', '/#guarantee')
+    pageGrows()
+    expect(jumps).toEqual(['guarantee'])
+  })
 })

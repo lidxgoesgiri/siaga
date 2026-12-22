@@ -15,10 +15,14 @@ const SETTLE_MS = 10_000
 export function useHashTarget(): void {
   useEffect(() => {
     let settledAt = 0
+    let followed = ''
     const settle = () => {
       settledAt = performance.now() + SETTLE_MS
+      followed = window.location.hash
     }
     const align = () => {
+      // The page can grow between the click on a link and its hashchange event.
+      if (window.location.hash !== followed) settle()
       if (performance.now() >= settledAt) return
       const section = document.getElementById(window.location.hash.slice(1))
       if (!section) return
