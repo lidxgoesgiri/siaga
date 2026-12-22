@@ -22,6 +22,17 @@ export function formatScore(value: number | null | undefined, digits = 3): strin
   return value.toFixed(digits)
 }
 
+const NO_DETAILS: Record<string, string> = {
+  failed: 'AI details unavailable (no usable answer)',
+  quota: 'AI details unavailable (quota reached)',
+  breaker: 'AI details unavailable (AI offline)',
+}
+
+/** Why a message has no AI details, from the status of its extraction. */
+export function noDetails(status: string): string {
+  return NO_DETAILS[status] ?? 'AI details unavailable'
+}
+
 /** "1 message", "2 messages". */
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`

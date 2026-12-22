@@ -371,7 +371,7 @@ describe('QueueCard', () => {
   })
 
   it.each([
-    ['failed', 'invalid output'],
+    ['failed', 'no usable answer'],
     ['quota', 'quota reached'],
     ['breaker', 'AI offline'],
   ] as const)('says why the AI details of a card are missing (%s)', (status, why) => {

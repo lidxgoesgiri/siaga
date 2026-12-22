@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { EventStats, HeroMessage } from '@/contract'
+import type { EventStats, HeroSample } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
 import { Section, Pending } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
 import { Reveal } from '../components/Reveal'
-import { count, hourLabel, percent } from '../data/format'
+import { count, eventName, hourLabel, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
@@ -70,7 +70,7 @@ export function Problem({ hero }: { hero: HeroState }) {
         ) : (
           <Pending file="data/stats/<event>.json" what="Tweets per hour for each event" />
         )}
-        {hero.status === 'ready' ? <PostStrip messages={hero.source.data.messages} /> : null}
+        {hero.status === 'ready' ? <PostStrip sample={hero.source.data} /> : null}
       </div>
     </Section>
   )
@@ -197,16 +197,16 @@ function P0Rings({ stats }: { stats: EventStats }) {
   return <div ref={area} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[min(100%,46rem)]" />
 }
 
-function PostStrip({ messages }: { messages: readonly HeroMessage[] }) {
+function PostStrip({ sample }: { sample: HeroSample }) {
   // Every fifth post in arrival order, P0 or not: the strip shows the stream as it was.
   const picked = useMemo(
-    () => [...messages].sort((a, b) => a.t - b.t).filter((_, i) => i % 5 === 0).slice(0, 18),
-    [messages],
+    () => [...sample.messages].sort((a, b) => a.t - b.t).filter((_, i) => i % 5 === 0).slice(0, 18),
+    [sample],
   )
   if (picked.length === 0) return null
   return (
     <InfiniteMovingCards
-      label="Real posts from the hero sample"
+      label={`Real posts from ${sample.event_name || eventName(sample.event)}`}
       seconds={110}
       items={picked.map((m) => ({
         key: m.id,

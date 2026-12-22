@@ -127,7 +127,7 @@ describe('LandingPage', () => {
     renderLanding()
     fireEvent.wheel(window)
     // Focus pauses the strip (landing.css), so it has to be able to take focus.
-    const strip = await screen.findByRole('group', { name: 'Real posts from the hero sample' }, { timeout: 8000 })
+    const strip = await screen.findByRole('group', { name: `Real posts from ${sample.event_name}` }, { timeout: 8000 })
     expect(strip.tabIndex).toBe(0)
     expect(strip.getAttribute('aria-roledescription')).toBe('marquee')
 

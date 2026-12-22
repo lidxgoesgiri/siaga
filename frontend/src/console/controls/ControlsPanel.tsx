@@ -9,7 +9,7 @@ import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { useLatest } from '@/shared/hooks/use-latest'
 import { DURATION_MS } from '@/shared/motion/tokens'
-import { formatScore } from '../format'
+import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import type { ConsoleState } from '../data/store'
 import { Fold } from './Fold'
@@ -465,7 +465,7 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
                   {sentCard.passed ? 'Passed the gate' : sentCard.promoted ? 'Promoted by the LLM' : 'Below the line'} (g{' '}
                   <span className="font-mono tabular-nums">{formatScore(sentCard.g, 2)}</span>)
                   <OriginLabel origin={sentCard.origin} />
-                  {sentCard.extraction?.status === 'quota' && <span>no extraction: quota</span>}
+                  {sentCard.extraction?.status === 'quota' && <span>{noDetails('quota')}</span>}
                 </>
               ) : (
                 'Sent. Waiting for the decision on the stream.'

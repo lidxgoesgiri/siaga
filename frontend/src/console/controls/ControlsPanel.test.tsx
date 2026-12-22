@@ -78,6 +78,16 @@ describe('ControlsPanel', () => {
     expect(screen.getByText(/Below the line/).textContent).toContain('0.12')
   })
 
+  it('says in the words of the card why a tried message has no AI details', async () => {
+    const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage: async () => 'sent-1' }
+    const extraction = { status: 'quota', needs: [], location: null, people: null, urgency: null, contact: null, summary: null, origin: 'live', model: null }
+    const sent = { ...card('sent-1', 'We are trapped', true), extraction } as Card
+    render(wrap(<ControlsPanel state={{ ...initialConsoleState(), cards: [sent] }} source={source} onNewRun={() => {}} />))
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: sent.text } })
+    fireEvent.submit(screen.getByLabelText('Message').closest('form') as HTMLFormElement)
+    expect(await screen.findByText('AI details unavailable (quota reached)')).toBeDefined()
+  })
+
   it('shows the guardrail step and turns the guardrail off', async () => {
     const setGuardrail = vi.fn(async (auto: boolean) => auto)
     const mock = createMockSource()
@@ -107,7 +117,7 @@ describe('ControlsPanel', () => {
     const status = screen.getByText(/Lowered α from 10% to 5%/).closest('p') as HTMLElement
     expect(status.textContent).toContain('54 of 239 missed')
     expect(screen.getByText(source.info.runId)).toBeDefined()
-    expect(screen.queryByText(/MCP/)).toBeNull()
+    expect(screen.queryByText(/mcp/i)).toBeNull()
 
     const toggle = screen.getByRole('button', { name: 'Lower α on alarm' })
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
