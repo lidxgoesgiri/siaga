@@ -44,7 +44,7 @@ Self-hosted through [Fontsource](https://fontsource.org/) npm packages; the page
 
 | Component | Source | Licence | Where |
 |---|---|---|---|
-| GlyphBackground | [Animate UI](https://animate-ui.com/docs/components/backgrounds/glyph) by Elliot Sutton ([imskyleen/animate-ui](https://github.com/imskyleen/animate-ui)) | [MIT with the Commons Clause](https://github.com/imskyleen/animate-ui/blob/main/LICENSE.md); the copyright notice is kept in the file | `frontend/src/landing/vendor/animate-ui/glyph.tsx`, installed from the registry and changed (the file lists the changes) |
+| GlyphBackground | [Animate UI](https://animate-ui.com/docs/backgrounds/glyph) by Elliot Sutton ([imskyleen/animate-ui](https://github.com/imskyleen/animate-ui)) | [MIT with the Commons Clause](https://github.com/imskyleen/animate-ui/blob/main/LICENSE.md); the copyright notice is kept in the file | `frontend/src/landing/vendor/animate-ui/glyph.tsx`, installed from the registry and changed (the file lists the changes) |
 | Timeline, sticky scroll reveal, infinite moving cards, container scroll animation | [Aceternity UI](https://ui.aceternity.com/components) | [Aceternity UI licence](https://ui.aceternity.com/licence) | `frontend/src/landing/vendor/aceternity/`, rewritten without demo content; each file links to its component page |
 
 Animate UI's notice, as kept in the file: "Copyright (c) Elliot Sutton (imskyleen). MIT License with the Commons Clause: https://github.com/imskyleen/animate-ui/blob/main/LICENSE.md. This notice must be kept."
