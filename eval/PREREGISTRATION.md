@@ -138,3 +138,12 @@ main results.
   1,000 messages is the cost OpenRouter reports, or the tokens at the provider's list price (recorded
   with the results), whether or not the run itself was billed. Reason: OpenRouter's free tier (50
   requests a day, shared with the live demo) cannot cover the 500-message sample.
+- **Dec 22, 2026: B2 and B4 with LLM promotion may ask a model hosted by Adaption.** Fixed before any
+  LLM run: the server now asks Adaption first, so the runners' order is Adaption, Gemini, Groq,
+  OpenRouter. Sample, prompts, schemas and temperature stay as they are, and reasoning is off
+  (`reasoning_effort` `none`). The model is the server's, `gemma-4-26b-a4b-it` unless a check before
+  the run replaces it; that check looks only at whether a model returns valid JSON and how fast, on
+  made-up messages, never at a result on the sample. Adaption prices in credits and publishes no
+  dollar value for one, so its cost per 1,000 messages is reported in credits at its list price. A run
+  stops at the first answer that says the account has no credits left. Reason: the demo's LLM moves
+  to Adaption, and the evaluation should measure the model the demo uses.

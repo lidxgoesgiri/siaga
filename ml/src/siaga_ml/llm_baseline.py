@@ -1,13 +1,14 @@
 """B2: LLM only. An LLM labels a stratified sample of 500 leave-one-event-out messages as urgent
 (P0) or not, with no classifier and no threshold.
 
-The runner asks the first provider with a key, in the server's order: Gemini (GEMINI_API_KEY), Groq
-(GROQ_API_KEY), OpenRouter (OPENROUTER_API_KEY). The model is SIAGA_B2_MODEL, else the server's
-model for that provider. Without a key or a model it does not run, and the results say so: no
-number is ever made up. Responses are cached per (provider, model, text hash) under data/raw/llm/,
-so a rerun after a quota stop resumes where it stopped. Every call records its tokens and its cost:
-the cost OpenRouter reports, or the tokens at the model's list price (LIST_PRICES, or
-SIAGA_LLM_PRICE), so the results give calls, tokens and cost per 1,000 messages.
+The runner asks the first provider with a key, in the server's order: Adaption (ADAPTION_API_KEY),
+Gemini (GEMINI_API_KEY), Groq (GROQ_API_KEY), OpenRouter (OPENROUTER_API_KEY). The model is
+SIAGA_B2_MODEL, else the server's model for that provider. Without a key or a model it does not run,
+and the results say so: no number is ever made up. Responses are cached per (provider, model, text
+hash) under data/raw/llm/, so a rerun after a quota stop resumes where it stopped. Every call records
+its tokens and its cost: the cost OpenRouter reports, or the tokens at the model's list price
+(LIST_PRICES, or SIAGA_LLM_PRICE), so the results give calls, tokens and cost per 1,000 messages.
+Costs are in USD, except Adaption's: it prices in credits, and the results say so.
 
 Requests ask for as little reasoning as each provider allows, as the server does: reasoning models
 can spend the whole token budget on it.
@@ -46,8 +47,19 @@ class Provider:
     # As little reasoning as the provider allows (the server's SIAGA_LLM_REASONING=off), and
     # OpenRouter's routing and usage accounting.
     extra: dict[str, Any]
+    # What its prices, and so the costs in the results, are counted in.
+    currency: str = "USD"
 
 
+ADAPTION = Provider(
+    "adaption",
+    "https://api.prod.adaptionlabs.ai/api/v1/chat/completions",
+    "ADAPTION_API_KEY",
+    "SIAGA_ADAPTION_MODEL",
+    "gemma-4-26b-a4b-it",
+    {"reasoning_effort": "none"},
+    currency="credits",
+)
 GEMINI = Provider(
     "gemini",
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -73,12 +85,14 @@ OPENROUTER = Provider(
     {"reasoning": {"enabled": False}, "usage": {"include": True}, "provider": {"require_parameters": True}},
 )
 # The server's order: the runners ask the first provider with a key.
-PROVIDERS = (GEMINI, GROQ, OPENROUTER)
+PROVIDERS = (ADAPTION, GEMINI, GROQ, OPENROUTER)
 
-# List prices in USD per million input and output tokens, as published on Dec 14, 2026
-# (ai.google.dev/gemini-api/docs/pricing, console.groq.com/docs/models). OpenRouter reports each
-# call's cost itself. SIAGA_LLM_PRICE="<input>,<output>" prices another model.
+# List prices per million input and output tokens, in the provider's currency, as published on
+# Dec 14, 2026 (ai.google.dev/gemini-api/docs/pricing, console.groq.com/docs/models) and Dec 22, 2026
+# (docs.adaptionlabs.ai/inference-stacks/models). OpenRouter reports each call's cost itself.
+# SIAGA_LLM_PRICE="<input>,<output>" prices another model.
 LIST_PRICES: dict[tuple[str, str], tuple[float, float]] = {
+    ("adaption", "gemma-4-26b-a4b-it"): (0.077, 0.26),
     ("gemini", "gemini-3.5-flash-lite"): (0.30, 2.50),
     ("groq", "openai/gpt-oss-20b"): (0.075, 0.30),
 }
@@ -130,8 +144,8 @@ def choose_provider(provider: Provider | None, api_key: str | None, what: str) -
 
 
 def list_price(provider: Provider, model: str, what: str) -> tuple[float, float] | None:
-    """USD per million input and output tokens: SIAGA_LLM_PRICE, else LIST_PRICES. None for
-    OpenRouter, which reports what each call cost."""
+    """Per million input and output tokens, in the provider's currency: SIAGA_LLM_PRICE, else
+    LIST_PRICES. None for OpenRouter, which reports what each call cost."""
     if provider is OPENROUTER:
         return None
     raw = os.environ.get("SIAGA_LLM_PRICE")
@@ -139,22 +153,25 @@ def list_price(provider: Provider, model: str, what: str) -> tuple[float, float]
         try:
             price_in, price_out = (float(part) for part in raw.split(","))
         except ValueError:
-            raise NotRun(f"SIAGA_LLM_PRICE is {raw!r}, not '<input>,<output>' in USD per million tokens.") from None
+            raise NotRun(
+                f"SIAGA_LLM_PRICE is {raw!r}, not '<input>,<output>' in {provider.currency} per million tokens."
+            ) from None
         return price_in, price_out
     price = LIST_PRICES.get((provider.name, model))
     if price is None:
         raise NotRun(
             f"No list price for {provider.name} model {model}: set SIAGA_LLM_PRICE=<input>,<output> "
-            f"(USD per million tokens), so {what} reports its cost."
+            f"({provider.currency} per million tokens), so {what} reports its cost."
         )
     return price
 
 
 def daily_quota(status: int, payload: Any) -> bool:
-    """A 429 for a spent daily quota, as the server reads one: OpenRouter writes
-    `free-models-per-day`, Groq `requests per day (RPD)`, Gemini a quota id with `PerDay`."""
+    """No quota or credits left, as the server reads it: a 402, or a 429 for the daily quota, where
+    OpenRouter writes `free-models-per-day`, Groq `requests per day (RPD)`, Gemini a quota id with
+    `PerDay`."""
     text = json.dumps(payload).lower()
-    return status == 429 and any(k in text for k in ("per-day", "per day", "perday", "daily"))
+    return status == 402 or (status == 429 and any(k in text for k in ("per-day", "per day", "perday", "daily")))
 
 
 @dataclass(frozen=True)
@@ -167,7 +184,7 @@ class Prediction:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    cost_usd: float = 0.0
+    cost: float = 0.0
 
     @property
     def flagged(self) -> bool:
@@ -222,19 +239,19 @@ class Usage:
 
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    cost_usd: float = 0.0
+    cost: float = 0.0
 
     def __add__(self, other: Usage) -> Usage:
         return Usage(
             self.prompt_tokens + other.prompt_tokens,
             self.completion_tokens + other.completion_tokens,
-            self.cost_usd + other.cost_usd,
+            self.cost + other.cost,
         )
 
 
 def parse_usage(response: dict[str, Any], price: tuple[float, float] | None = None) -> Usage:
-    """Tokens and cost: the cost the provider reports (OpenRouter), else the tokens at `price` (USD
-    per million input and output tokens)."""
+    """Tokens and cost: the cost the provider reports (OpenRouter), else the tokens at `price` (per
+    million input and output tokens)."""
     usage = response.get("usage") or {}
     prompt = int(usage.get("prompt_tokens") or 0)
     completion = int(usage.get("completion_tokens") or 0)
@@ -341,7 +358,7 @@ class Runner:
                 return category, None, calls, spent
             error = f"HTTP {status}"
             if daily_quota(status, payload):
-                raise NotRun(f"{self.provider.name} daily quota reached after {self.calls} calls; rerun after reset.")
+                raise NotRun(f"{self.provider.name}: no quota or credits left after {self.calls} calls; rerun later.")
             if status in (400, 401, 403):
                 raise NotRun(f"{self.provider.name} refused the request ({error}); B2 not run.")
             if attempt == 0:
@@ -362,7 +379,7 @@ class Runner:
                     calls,
                     usage.prompt_tokens,
                     usage.completion_tokens,
-                    round(usage.cost_usd, 8),
+                    round(usage.cost, 8),
                 )
             )
         return out
@@ -393,13 +410,13 @@ def usage_per_1000(predictions: Sequence[Prediction]) -> dict[str, Any]:
         "llm_messages": len(answered),
         "prompt_tokens": sum(p.prompt_tokens for p in predictions),
         "completion_tokens": sum(p.completion_tokens for p in predictions),
-        "cost_usd": round(sum(p.cost_usd for p in predictions), 8),
+        "cost": round(sum(p.cost for p in predictions), 8),
     }
     scale = 1000 / n if n else 0.0
     per_1000 = {
         "llm_messages": round(total["llm_messages"] * scale, 1),
         "prompt_tokens": round(total["prompt_tokens"] * scale),
         "completion_tokens": round(total["completion_tokens"] * scale),
-        "cost_usd": round(total["cost_usd"] * scale, 6),
+        "cost": round(total["cost"] * scale, 6),
     }
     return {"total": total, "per_1000_messages": per_1000}

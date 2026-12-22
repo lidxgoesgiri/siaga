@@ -53,14 +53,19 @@ def test_the_first_provider_with_a_key_is_asked(monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
     r = Runner(cache_dir=tmp_path)
     assert (r.provider.name, r.model) == ("gemini", "gemini-3.5-flash-lite")
+    monkeypatch.setenv("ADAPTION_API_KEY", "adaption-key")
+    r = Runner(cache_dir=tmp_path)
+    assert (r.provider.name, r.api_key, r.model) == ("adaption", "adaption-key", "gemma-4-26b-a4b-it")
 
 
 def test_each_provider_gets_the_servers_fields() -> None:
+    adaption = llm_baseline.request_body("a", "x", llm_baseline.ADAPTION)
+    assert adaption["reasoning_effort"] == "none"
     gemini = llm_baseline.request_body("g", "x", llm_baseline.GEMINI)
     assert gemini["reasoning_effort"] == "minimal"
     groq = llm_baseline.request_body("q", "x", llm_baseline.GROQ)
     assert groq["reasoning_effort"] == "low"
-    for body in (gemini, groq):
+    for body in (adaption, gemini, groq):
         assert "provider" not in body and "reasoning" not in body and "usage" not in body
     assert llm_baseline.request_body("o", "x")["provider"] == {"require_parameters": True}
 
@@ -77,12 +82,31 @@ def test_without_a_reported_cost_the_tokens_are_priced(monkeypatch: pytest.Monke
         return Runner(provider=groq, api_key="k", model=model, transport=transport, cache_dir=tmp_path)
 
     # Groq's list price for its default model, per million input and output tokens.
-    assert runner(None).classify_with_usage("help")[3].cost_usd == pytest.approx((400 * 0.075 + 100 * 0.30) / 1e6)
+    assert runner(None).classify_with_usage("help")[3].cost == pytest.approx((400 * 0.075 + 100 * 0.30) / 1e6)
     monkeypatch.setenv("SIAGA_LLM_PRICE", "1, 2")
-    assert runner("other").classify_with_usage("help")[3].cost_usd == pytest.approx((400 * 1 + 100 * 2) / 1e6)
+    assert runner("other").classify_with_usage("help")[3].cost == pytest.approx((400 * 1 + 100 * 2) / 1e6)
     monkeypatch.delenv("SIAGA_LLM_PRICE")
     with pytest.raises(NotRun, match="SIAGA_LLM_PRICE"):
         runner("unpriced")
+
+
+def test_adaption_is_priced_in_its_credits_and_never_shown_as_dollars() -> None:
+    assert llm_baseline.list_price(llm_baseline.ADAPTION, "gemma-4-26b-a4b-it", "B2") == (0.077, 0.26)
+    assert llm_baseline.ADAPTION.currency == "credits"
+    assert {p.currency for p in llm_baseline.PROVIDERS if p is not llm_baseline.ADAPTION} == {"USD"}
+
+
+def test_no_credits_left_stops_the_run_at_the_first_refusal(tmp_path: Path) -> None:
+    calls = []
+
+    def transport(b: dict[str, Any], h: dict[str, str]) -> tuple[int, Any]:
+        calls.append(b)
+        return 402, {"error": {"message": "Insufficient credits"}}
+
+    r = Runner(provider=llm_baseline.ADAPTION, api_key="k", transport=transport, cache_dir=tmp_path)
+    with pytest.raises(NotRun, match="quota or credits"):
+        r.classify("x")
+    assert len(calls) == 1
 
 
 GEMINI_DAILY = {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}
@@ -181,7 +205,7 @@ def test_usage_is_recorded_and_scaled_to_1000_messages(tmp_path: Path) -> None:
         "llm_messages": 1000.0,
         "prompt_tokens": 200000,
         "completion_tokens": 10000,
-        "cost_usd": 0.1,
+        "cost": 0.1,
     }
     # From the cache: no new request, the same usage, as a fresh run would pay it.
     again = Runner(api_key="k", model="m", transport=transport, cache_dir=tmp_path, sleep=lambda s: None).run(sample)

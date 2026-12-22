@@ -71,7 +71,7 @@ const STEPS = [
   ['Audit sample', 'takes 3% of the posts under the line at random for labeling, so misses can be counted live.'],
   [
     'LLM extraction',
-    'reads queued posts for needs, places and head counts through Gemini, Groq or OpenRouter, each behind its own circuit breaker. It can promote a post, never demote one.',
+    'reads queued posts for needs, places and head counts through Adaption, Gemini, Groq or OpenRouter, each behind its own circuit breaker. It can promote a post, never demote one.',
   ],
   ['SSE stream', 'pushes every decision and the guarantee status to the browser.'],
   ['Console', 'shows the queue above the line and the summary below it.'],

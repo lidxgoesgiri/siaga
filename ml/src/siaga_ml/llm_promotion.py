@@ -8,12 +8,12 @@ and schema (backend/crates/llm/src/schema.rs), and is promoted into the queue wh
 `emergency`. The LLM can only add to the queue: the gate's decisions stay as they are.
 
 The comparison with B2 is on the same messages: how many urgent messages each misses, how much
-each makes people read, and how many model calls, tokens and dollars each spends per 1,000
-messages. The runner asks the first provider with a key, in the server's order (Gemini, Groq,
-OpenRouter), with the server's model for it (SIAGA_GEMINI_MODEL, SIAGA_GROQ_MODEL or
-SIAGA_LLM_MODEL, then the server's default, then SIAGA_B2_MODEL); without a key or a model it does
-not run. Answers are cached per (provider, model, text hash) under data/raw/llm/promotion/, so a
-rerun after a quota stop resumes where it stopped.
+each makes people read, and how many model calls and tokens each takes and what they cost per 1,000
+messages. The runner asks the first provider with a key, in the server's order (Adaption, Gemini,
+Groq, OpenRouter), with the server's model for it (SIAGA_ADAPTION_MODEL, SIAGA_GEMINI_MODEL,
+SIAGA_GROQ_MODEL or SIAGA_LLM_MODEL, then the server's default, then SIAGA_B2_MODEL); without a key
+or a model it does not run. Answers are cached per (provider, model, text hash) under
+data/raw/llm/promotion/, so a rerun after a quota stop resumes where it stopped.
 """
 
 from __future__ import annotations
@@ -200,7 +200,7 @@ class PromotionRunner:
                 return Judgement(emergency, None, calls, spent)
             error = f"HTTP {status}"
             if daily_quota(status, payload):
-                raise NotRun(f"{self.provider.name} daily quota reached after {self.calls} calls; rerun after reset.")
+                raise NotRun(f"{self.provider.name}: no quota or credits left after {self.calls} calls; rerun later.")
             if status in (400, 401, 403):
                 raise NotRun(f"{self.provider.name} refused the request ({error}); Siaga with LLM promotion not run.")
             if attempt == 0:
@@ -291,7 +291,7 @@ def compare(scored: Scored, alpha: float, judgements: dict[str, Judgement]) -> d
         "llm_messages": round(len(asked_ids) * scale, 1),
         "prompt_tokens": round(spent.prompt_tokens * scale),
         "completion_tokens": round(spent.completion_tokens * scale),
-        "cost_usd": round(spent.cost_usd * scale, 6),
+        "cost": round(spent.cost * scale, 6),
     }
     return out
 

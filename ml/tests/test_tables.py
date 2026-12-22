@@ -87,6 +87,20 @@ def test_not_run_lines_name_their_method_in_table_order() -> None:
     assert rows == notes == ["B2 (llm_only)", "B4 with LLM promotion (siaga_llm)"]
 
 
+@pytest.mark.parametrize(("currency", "shown"), [("USD", "$0.0520"), ("credits", "0.0520 credits")])
+def test_llm_costs_are_shown_in_the_providers_currency(currency: str, shown: str) -> None:
+    rates = {"fnr": 0.1, "fnr_ci_low": 0.05, "fnr_ci_high": 0.2, "read_share": 0.3}
+    head = {"commit": "0123abc", "generated_at": "2026-12-22T00:00:00Z", "model": "m", "currency": currency}
+    per = {"llm_messages": 250.0, "prompt_tokens": 1000, "completion_tokens": 200, "cost": 0.052}
+    both = {"gate": rates, "gate_and_llm": rates}
+    share = {"gate": 0.3, "gate_and_llm": 0.31}
+    b2 = head | {"summary": {"p0": rates, "requests": rates, "usage": {"per_1000_messages": per}}}
+    row = {"alpha": 0.05, "p0": both, "requests": both, "read_share": share, "usage_per_1000_messages": per}
+    lines = tables.llm_sample_table(b2, head | {"results": [row]})
+    costs = [line.split(" | ")[-1].removesuffix(" |") for line in lines if line.startswith(("| LLM only", "| Siaga"))]
+    assert costs == [shown, "0", shown]
+
+
 def test_cli_check_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tables, "check", lambda: ["differs"])
     assert cli.main(["tables", "--check"]) == 1

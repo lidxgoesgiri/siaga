@@ -1,4 +1,4 @@
-//! LLM extraction through OpenAI-compatible chat completions: Gemini, Groq and OpenRouter.
+//! LLM extraction through OpenAI-compatible chat completions: Adaption, Gemini, Groq and OpenRouter.
 //!
 //! Requests ask for a strict JSON schema and fall back to JSON mode; at most two retries; limits
 //! per minute, per run, in flight and per day; answers cached by text hash, in memory and in an
@@ -45,10 +45,14 @@ use crate::store::AnswerStore;
 
 /// OpenRouter's API base; requests go to `{base_url}/chat/completions`.
 pub const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
+/// Adaption's OpenAI-compatible API base, for the open models it hosts.
+pub const ADAPTION_BASE_URL: &str = "https://api.prod.adaptionlabs.ai/api/v1";
 /// Gemini's OpenAI-compatible API base.
 pub const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
 /// Groq's OpenAI-compatible API base.
 pub const GROQ_BASE_URL: &str = "https://api.groq.com/openai/v1";
+/// Adaption's model unless `SIAGA_ADAPTION_MODEL` names another: one of the cheapest it hosts.
+pub const ADAPTION_DEFAULT_MODEL: &str = "gemma-4-26b-a4b-it";
 /// Gemini's model unless `SIAGA_GEMINI_MODEL` names another: the low-cost model Google recommends
 /// for new projects, which thinks minimally by default.
 pub const GEMINI_DEFAULT_MODEL: &str = "gemini-3.5-flash-lite";
@@ -89,8 +93,8 @@ impl Default for Limits {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reasoning {
     /// Asks for the least reasoning each provider allows: OpenRouter's `reasoning.enabled` false,
-    /// Gemini's `reasoning_effort` `minimal`, Groq's `low`. Reasoning models otherwise can spend
-    /// all of `max_tokens` on it, which leaves the answer empty.
+    /// Adaption's `reasoning_effort` `none`, Gemini's `minimal`, Groq's `low`. Reasoning models
+    /// otherwise can spend all of `max_tokens` on it, which leaves the answer empty.
     Off,
     /// Sends none of these, so the model's default applies. For models without the parameter: at
     /// OpenRouter, with `provider.require_parameters`, they would find no endpoint.
@@ -100,6 +104,7 @@ pub enum Reasoning {
 /// Who serves a [`Route`]. All speak the chat completions API; they differ in a few request fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
+    Adaption,
     Gemini,
     Groq,
     OpenRouter,
@@ -108,19 +113,20 @@ pub enum Provider {
 impl Provider {
     pub fn name(self) -> &'static str {
         match self {
+            Provider::Adaption => "adaption",
             Provider::Gemini => "gemini",
             Provider::Groq => "groq",
             Provider::OpenRouter => "openrouter",
         }
     }
 
-    /// When a provider whose daily quota is spent is asked again. OpenRouter resets its free-model
-    /// quota at 00:00 UTC; Gemini resets at midnight Pacific time and Groq refills over the day,
-    /// so those two are asked again after an hour.
+    /// When a provider whose daily quota or credit is spent is asked again. OpenRouter resets its
+    /// free-model quota at 00:00 UTC. Adaption adds credits once a month, Gemini resets at midnight
+    /// Pacific time and Groq refills over the day, so those three are asked again after an hour.
     fn quota_back(self, now: DateTime<Utc>) -> DateTime<Utc> {
         match self {
             Provider::OpenRouter => next_utc_midnight(now),
-            Provider::Gemini | Provider::Groq => now + chrono::Duration::hours(1),
+            Provider::Adaption | Provider::Gemini | Provider::Groq => now + chrono::Duration::hours(1),
         }
     }
 }
@@ -183,9 +189,10 @@ impl LlmConfig {
         Self::from_vars(|name| std::env::var(name).ok())
     }
 
-    /// From variables read through `lookup`. Routes, in this order: Gemini with `GEMINI_API_KEY`
-    /// (model `SIAGA_GEMINI_MODEL`, else [`GEMINI_DEFAULT_MODEL`]); Groq with `GROQ_API_KEY`
-    /// (`SIAGA_GROQ_MODEL`, else [`GROQ_DEFAULT_MODEL`]); OpenRouter with `OPENROUTER_API_KEY` and
+    /// From variables read through `lookup`. Routes, in this order: Adaption with
+    /// `ADAPTION_API_KEY` (model `SIAGA_ADAPTION_MODEL`, else [`ADAPTION_DEFAULT_MODEL`]); Gemini
+    /// with `GEMINI_API_KEY` (`SIAGA_GEMINI_MODEL`, else [`GEMINI_DEFAULT_MODEL`]); Groq with
+    /// `GROQ_API_KEY` (`SIAGA_GROQ_MODEL`, else [`GROQ_DEFAULT_MODEL`]); OpenRouter with `OPENROUTER_API_KEY` and
     /// `SIAGA_LLM_MODEL`, then its `SIAGA_LLM_FALLBACK_MODELS` (comma-separated), at
     /// `SIAGA_LLM_BASE_URL`. Limits: `SIAGA_LLM_PER_DAY`, `SIAGA_LLM_PER_RUN`,
     /// `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`; also `SIAGA_LLM_REFERER` and
@@ -200,6 +207,13 @@ impl LlmConfig {
         let num = |name: &str, default: u32| var(name).and_then(|v| v.parse().ok()).unwrap_or(default);
         let mut routes = Vec::new();
         for (provider, key, model, default_model, base_url) in [
+            (
+                Provider::Adaption,
+                "ADAPTION_API_KEY",
+                "SIAGA_ADAPTION_MODEL",
+                ADAPTION_DEFAULT_MODEL,
+                ADAPTION_BASE_URL,
+            ),
             (
                 Provider::Gemini,
                 "GEMINI_API_KEY",
@@ -1102,6 +1116,7 @@ mod tests {
         };
         let s = |v: &str| v.to_string();
         let all = from(&[
+            ("ADAPTION_API_KEY", "a"),
             ("GEMINI_API_KEY", "g"),
             ("GROQ_API_KEY", "q"),
             ("OPENROUTER_API_KEY", "o"),
@@ -1111,15 +1126,17 @@ mod tests {
         assert_eq!(
             routes(&all),
             vec![
+                (Provider::Adaption, s("a"), s(ADAPTION_DEFAULT_MODEL)),
                 (Provider::Gemini, s("g"), s(GEMINI_DEFAULT_MODEL)),
                 (Provider::Groq, s("q"), s(GROQ_DEFAULT_MODEL)),
                 (Provider::OpenRouter, s("o"), s("m:free")),
                 (Provider::OpenRouter, s("o"), s("b:free")),
             ]
         );
-        assert_eq!(all.routes[0].base_url, GEMINI_BASE_URL);
-        assert_eq!(all.routes[1].base_url, GROQ_BASE_URL);
-        assert_eq!(all.routes[2].base_url, OPENROUTER_BASE_URL);
+        assert_eq!(all.routes[0].base_url, ADAPTION_BASE_URL);
+        assert_eq!(all.routes[1].base_url, GEMINI_BASE_URL);
+        assert_eq!(all.routes[2].base_url, GROQ_BASE_URL);
+        assert_eq!(all.routes[3].base_url, OPENROUTER_BASE_URL);
         // A model variable picks another model; an empty key, or OpenRouter without a model, is
         // no route.
         let some = from(&[

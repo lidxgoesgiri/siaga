@@ -20,9 +20,10 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    wait behind the posts a replay has queued.
 3. **LLM.** Extraction workers fill the fields of queue cards and check doubt-band messages
    (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. The server asks
-   Gemini, then Groq, then OpenRouter, each only with its key. A rate limit or an error hands the
-   request to the next one; each provider has its own breaker, so a spent daily quota, a refused
-   key or an outage keeps that provider out while the others answer. Without any key every
+   Adaption, then Gemini, then Groq, then OpenRouter, each only with its key. A rate limit or an
+   error hands the request to the next one; each provider has its own breaker, so a spent daily
+   quota or credit balance, a refused key or an outage keeps that provider out while the others
+   answer. Without any key every
    extraction reports status `breaker` (reason `auth`) and nothing is sent; the gate is unaffected.
 4. **Incidents.** With `SIAGA_GEONAMES_PATH`, queue cards with a place go through geocoding and
    clustering (`cluster` jobs). The clustering reuses the gate's embedding of the message when it is
@@ -72,12 +73,13 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
 | `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
-| `GEMINI_API_KEY`, `SIAGA_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini, asked first; skipped without the key |
-| `GROQ_API_KEY`, `SIAGA_GROQ_MODEL` | `openai/gpt-oss-20b` | Groq, asked second; skipped without the key |
+| `ADAPTION_API_KEY`, `SIAGA_ADAPTION_MODEL` | `gemma-4-26b-a4b-it` | An open model hosted by Adaption, asked first; skipped without the key |
+| `GEMINI_API_KEY`, `SIAGA_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini, asked second; skipped without the key |
+| `GROQ_API_KEY`, `SIAGA_GROQ_MODEL` | `openai/gpt-oss-20b` | Groq, asked third; skipped without the key |
 | `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | OpenRouter, asked last; both needed. Without any key the LLM is off |
 | `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | OpenRouter's comma-separated fallback models, API base and attribution header |
 | `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | This server's LLM call limits across providers, read by `siaga_llm::LlmConfig::from_env` |
-| `SIAGA_LLM_REASONING` | `off` | `off` asks for as little reasoning as each provider allows (OpenRouter `reasoning.enabled: false`, Gemini `reasoning_effort: minimal`, Groq `low`): reasoning models otherwise can spend all 512 tokens on it, leaving no answer. `model` sends none of these, for a model without the parameter |
+| `SIAGA_LLM_REASONING` | `off` | `off` asks for as little reasoning as each provider allows (OpenRouter `reasoning.enabled: false`, Adaption `reasoning_effort: none`, Gemini `minimal`, Groq `low`): reasoning models otherwise can spend all 512 tokens on it, leaving no answer. `model` sends none of these, for a model without the parameter |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
 | `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |
 | `SIAGA_DEV_DOUBLES` | | `1`: hash embedder, reference gate and no LLM, for tests and quick runs without the model download. Scores mean nothing |

@@ -81,8 +81,8 @@ async fn serve() -> Result<(), String> {
         let llm = siaga_llm::LlmConfig::from_env();
         if llm.routes.is_empty() {
             tracing::warn!(
-                "no LLM key (GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY with SIAGA_LLM_MODEL): \
-                 extraction is off, the gate is unaffected"
+                "no LLM key (ADAPTION_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY \
+                 with SIAGA_LLM_MODEL): extraction is off, the gate is unaffected"
             );
         } else {
             let routes: Vec<String> = llm

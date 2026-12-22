@@ -25,7 +25,7 @@ Run them in `ml/`. If uv fails on TLS: `export UV_SYSTEM_CERTS=1; unset UV_NATIV
 | `uv run siaga-eval run` | Embeddings (cached in `data/raw/embeddings/`), models, calibration, in-distribution and leave-one-event-out results, hero sample, replay corpora, golden parity scores |
 | `uv run siaga-eval tables` | `eval/results/README_TABLES.md` from the result files |
 | `uv run siaga-eval check` | Recomputes every tau from `data/calibration-scores/` and fails on any difference |
-| `uv run siaga-eval b2` | LLM-only baseline; asks the first provider with a key (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`) with `SIAGA_B2_MODEL` or the server's model for it |
+| `uv run siaga-eval b2` | LLM-only baseline; asks the first provider with a key (`ADAPTION_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`) with `SIAGA_B2_MODEL` or the server's model for it |
 | `uv run siaga-eval siaga-llm` | B4 with LLM promotion on B2's sample, with the same provider and the server's model |
 | `uv run siaga-eval lockbox --confirm` | Opens the lockbox event once (refuses if `eval/results/lockbox.json` exists) |
 

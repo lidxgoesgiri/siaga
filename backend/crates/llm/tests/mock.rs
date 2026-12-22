@@ -840,6 +840,11 @@ async fn two_providers(limits: Option<Limits>) -> (Arc<Mock>, LlmExtractor, Manu
     (mock, e, clock)
 }
 
+/// Adaption's 402 for an account without credits.
+fn no_credits() -> Reply {
+    error(402, "Insufficient credits")
+}
+
 /// Gemini's 429 for a spent daily quota: the window is in the violated quota's id.
 fn gemini_daily() -> Reply {
     Reply {
@@ -913,6 +918,40 @@ async fn a_provider_out_of_daily_quota_sits_out_while_the_next_answers() {
         ExtractionStatus::Ok
     );
     assert_eq!(mock.body(3)["model"], "gemini-mock", "asked again after an hour");
+}
+
+#[tokio::test]
+async fn a_provider_out_of_credits_sits_out_while_the_next_answers() {
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    c.routes = vec![
+        route(Provider::Adaption, &url, "adaption-key", "adaption-mock"),
+        route(Provider::Gemini, &url, "gemini-key", "gemini-mock"),
+    ];
+    let clock = clock();
+    let e = LlmExtractor::with_clock(c, Arc::new(clock.clone()));
+    let run = Uuid::now_v7();
+    mock.push([no_credits()]);
+    assert_eq!(
+        e.extract(&queue(run, "a")).await.extraction.status,
+        ExtractionStatus::Ok
+    );
+    assert_eq!(mock.body(0)["model"], "adaption-mock");
+    assert_eq!(
+        mock.header(0, "authorization").as_deref(),
+        Some("Bearer adaption-key")
+    );
+    assert_eq!(mock.body(1)["model"], "gemini-mock");
+    e.extract(&queue(run, "b")).await;
+    assert_eq!(mock.count(), 3, "one request, not a second try without credits");
+    assert_eq!(mock.body(2)["model"], "gemini-mock");
+    clock.advance(Duration::from_secs(3601));
+    e.extract(&queue(run, "c")).await;
+    assert_eq!(
+        mock.body(3)["model"],
+        "adaption-mock",
+        "asked again after an hour"
+    );
 }
 
 #[tokio::test]

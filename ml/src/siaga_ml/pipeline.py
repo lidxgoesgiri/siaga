@@ -260,8 +260,8 @@ def write_baselines_status() -> None:
 B2_NOT_RUN = (
     "A deviation from the pre-registration, until it runs. On OpenRouter's free tier (50 requests a day, shared "
     "with the live demo) even the pre-registered fallback of 150 messages takes three days of the whole quota, so "
-    "since December 14 the runner (siaga-eval b2) can also ask Gemini or Groq. It is tested against a mock and "
-    "records calls, tokens and cost."
+    "the runner (siaga-eval b2) can also ask a model hosted by Adaption, Gemini or Groq. It is tested against a mock "
+    "and records calls, tokens and cost."
 )
 
 
@@ -382,8 +382,10 @@ def run_b2() -> None:
         "method": "llm_only",
         "provider": runner.provider.name,
         "model": runner.model,
-        # USD per million input and output tokens; null when the provider reports each cost (OpenRouter).
-        "price_usd_per_million_tokens": runner.price,
+        # What the costs and prices are counted in: USD, or Adaption's credits.
+        "currency": runner.provider.currency,
+        # Per million input and output tokens; null when the provider reports each cost (OpenRouter).
+        "price_per_million_tokens": runner.price,
         "run_date": datetime.now(UTC).date().isoformat(),
         "sample": {"size": len(sample), "seed": llm_baseline.SAMPLE_SEED, "design": "proportional, event x P0"},
         "summary": llm_baseline.summary(predictions),
@@ -443,8 +445,10 @@ def run_siaga_llm() -> None:
         "method": "siaga_llm",
         "provider": runner.provider.name,
         "model": runner.model,
-        # USD per million input and output tokens; null when the provider reports each cost (OpenRouter).
-        "price_usd_per_million_tokens": runner.price,
+        # What the costs and prices are counted in: USD, or Adaption's credits.
+        "currency": runner.provider.currency,
+        # Per million input and output tokens; null when the provider reports each cost (OpenRouter).
+        "price_per_million_tokens": runner.price,
         "run_date": datetime.now(UTC).date().isoformat(),
         "sample": {"size": len(sample), "seed": llm_baseline.SAMPLE_SEED, "design": "proportional, event x P0"},
         "doubt_band": llm_promotion.DOUBT_BAND,

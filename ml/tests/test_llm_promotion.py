@@ -109,6 +109,19 @@ def test_runner_judges_caches_and_counts(tmp_path: Path) -> None:
     assert len(seen) == 3
 
 
+def test_no_credits_left_stops_the_run_at_the_first_refusal(tmp_path: Path) -> None:
+    calls = []
+
+    def transport(b: dict[str, Any], h: dict[str, str]) -> tuple[int, Any]:
+        calls.append(b)
+        return 402, {"error": {"message": "Insufficient credits"}}
+
+    r = PromotionRunner(provider=llm_baseline.ADAPTION, api_key="k", transport=transport, cache_dir=tmp_path)
+    with pytest.raises(NotRun, match="quota or credits"):
+        r.judge("x")
+    assert len(calls) == 1
+
+
 def test_promotion_only_adds_to_the_queue() -> None:
     labels = ["requests_or_urgent_needs", "requests_or_urgent_needs", "injured_or_dead_people", "sympathy_and_support"]
     msgs = [Message(str(i), f"m{i}", lbl, "test", "a_2017") for i, lbl in enumerate(labels)]
@@ -128,5 +141,5 @@ def test_promotion_only_adds_to_the_queue() -> None:
         "llm_messages": 750.0,
         "prompt_tokens": 225000,
         "completion_tokens": 30000,
-        "cost_usd": 0.15,
+        "cost": 0.15,
     }

@@ -69,8 +69,8 @@ impl std::error::Error for CallError {}
 /// The request body: `max_tokens` 512, temperature 0, and the fields each provider needs. OpenRouter
 /// gets `provider.require_parameters`, so it only routes to providers that honour
 /// `response_format`. With [`Reasoning::Off`] a reasoning model spends the tokens on the answer:
-/// OpenRouter gets `reasoning.enabled` false, Gemini `reasoning_effort` `minimal` (Gemini 3 models
-/// cannot turn thinking off) and Groq `low` (gpt-oss always reasons).
+/// OpenRouter gets `reasoning.enabled` false, Adaption `reasoning_effort` `none`, Gemini `minimal`
+/// (Gemini 3 models cannot turn thinking off) and Groq `low` (gpt-oss always reasons).
 pub(crate) fn body(request: &ChatRequest<'_>, provider: Provider, reasoning: Reasoning) -> Value {
     let mut system = SYSTEM_PROMPT.to_string();
     if request.mode == Mode::Json {
@@ -107,9 +107,10 @@ pub(crate) fn body(request: &ChatRequest<'_>, provider: Provider, reasoning: Rea
                 body["reasoning"] = json!({ "enabled": false });
             }
         }
+        Provider::Adaption if off => body["reasoning_effort"] = json!("none"),
         Provider::Gemini if off => body["reasoning_effort"] = json!("minimal"),
         Provider::Groq if off => body["reasoning_effort"] = json!("low"),
-        Provider::Gemini | Provider::Groq => {}
+        Provider::Adaption | Provider::Gemini | Provider::Groq => {}
     }
     body
 }
@@ -307,17 +308,19 @@ mod tests {
             text: "help",
             repair: None,
         };
+        let adaption = body(&request, Provider::Adaption, Reasoning::Off);
+        assert_eq!(adaption["reasoning_effort"], "none");
         let gemini = body(&request, Provider::Gemini, Reasoning::Off);
         assert_eq!(gemini["reasoning_effort"], "minimal");
         let groq = body(&request, Provider::Groq, Reasoning::Off);
         assert_eq!(groq["reasoning_effort"], "low");
-        for b in [&gemini, &groq] {
+        for b in [&adaption, &gemini, &groq] {
             // OpenRouter's own fields stay with OpenRouter.
             assert!(b.get("provider").is_none() && b.get("reasoning").is_none(), "{b}");
             assert_eq!(b["response_format"]["json_schema"]["strict"], true);
             assert_eq!(b["max_tokens"], 512);
         }
-        for provider in [Provider::Gemini, Provider::Groq] {
+        for provider in [Provider::Adaption, Provider::Gemini, Provider::Groq] {
             assert!(
                 body(&request, provider, Reasoning::Model)
                     .get("reasoning_effort")

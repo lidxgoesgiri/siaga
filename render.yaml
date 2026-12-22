@@ -28,6 +28,8 @@ services:
       - key: SIAGA_DEDUP_KEY
         generateValue: true
       # LLM keys, asked in this order; any may stay empty (with none the LLM is off, the gate works).
+      - key: ADAPTION_API_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
@@ -53,8 +55,9 @@ services:
         value: "1"
       - key: SIAGA_GATE_BATCH
         value: "16"
-      # Optional LLM settings (read by siaga-llm): OpenRouter's model, needed with its key; Gemini
-      # and Groq have defaults (SIAGA_GEMINI_MODEL, SIAGA_GROQ_MODEL to change them).
+      # Optional LLM settings (read by siaga-llm): OpenRouter's model, needed with its key; Adaption,
+      # Gemini and Groq have defaults (SIAGA_ADAPTION_MODEL, SIAGA_GEMINI_MODEL and SIAGA_GROQ_MODEL
+      # change them).
       - key: SIAGA_LLM_MODEL
         sync: false
       - key: RUST_LOG

@@ -1,6 +1,6 @@
 [package]
 name = "siaga-llm"
-description = "LLM extraction and doubt-band promotion through Gemini, Groq or OpenRouter, behind circuit breakers and quotas."
+description = "LLM extraction and doubt-band promotion through Adaption, Gemini, Groq or OpenRouter, behind circuit breakers and quotas."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
