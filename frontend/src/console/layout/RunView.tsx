@@ -1,4 +1,5 @@
-import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useInstantLayoutTransition } from 'motion/react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useMediaQuery } from '@/shared/hooks/use-media-query'
 import { useThrottledValue } from '@/shared/hooks/use-throttled-value'
 import { cn } from '@/shared/lib/utils'
@@ -34,11 +35,19 @@ export function RunView({ source, onNewRun }: RunViewProps) {
   const wide = useMediaQuery('(min-width: 768px)')
   const [tab, setTab] = useState<Tab>('queue')
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null)
+  const skipLayoutAnimation = useInstantLayoutTransition()
 
-  const showCard = useCallback((id: string) => {
-    setTab('queue')
+  const openTab = (id: Tab) => {
+    // Else Motion moves the cards of a closing queue to the corner of the screen, and a quick way
+    // back finds them there.
+    if (id !== tab) skipLayoutAnimation()
+    setTab(id)
+  }
+
+  const showCard = (id: string) => {
+    openTab('queue')
     setFocusRequest((previous) => ({ id, nonce: (previous?.nonce ?? 0) + 1 }))
-  }, [])
+  }
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
@@ -46,7 +55,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
     event.preventDefault()
     const next = TABS[(index + step + TABS.length) % TABS.length]
     if (!next) return
-    setTab(next.id)
+    openTab(next.id)
     document.getElementById(`console-tab-${next.id}`)?.focus()
   }
 
@@ -81,7 +90,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
               aria-selected={tab === t.id}
               aria-controls={`console-panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => setTab(t.id)}
+              onClick={() => openTab(t.id)}
               onKeyDown={(event) => onTabKey(event, index)}
               className={cn(
                 'relative min-h-11 text-sm font-semibold',

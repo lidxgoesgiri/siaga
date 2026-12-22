@@ -1,7 +1,8 @@
 /*
   Dispatcher actions with a way back. The API cannot take an action back, so "Undo" works before
   the request leaves: an action shows on its card at once, waits UNDO_MS and is then sent.
-  Leaving the run or the page sends what still waits.
+  Leaving the run or the page sends what still waits, and so does another tab or app coming to
+  the front: from there the browser can close the page without another event.
 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ActionApplied, ActionRequest, Card } from '@/contract'
@@ -65,9 +66,14 @@ export function useActions(run: ConsoleState, source: RunSource): { state: Conso
     const sendAll = () => {
       for (const { send } of waiting.values()) send()
     }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') sendAll()
+    }
     window.addEventListener('pagehide', sendAll)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('pagehide', sendAll)
+      document.removeEventListener('visibilitychange', onVisibility)
       sendAll()
     }
   }, [])

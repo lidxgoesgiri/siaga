@@ -102,6 +102,35 @@ test('keeps the map usable without basemap tiles and loads them again on request
   expect(errors).toEqual([])
 })
 
+test('stops waiting for a tile host that never answers', async ({ page }) => {
+  await page.clock.install()
+  // An overloaded host takes the request and says nothing, so there is no error to act on.
+  await page.route('https://tiles.openfreemap.org/**', () => {})
+  await page.route('**/data/recorded-run.ndjson', (route) =>
+    route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
+  )
+  await page.goto('/console?source=recorded')
+  await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
+  await showSection(page, 'Map')
+  const loading = page.getByText('Loading map tiles…')
+  await expect(loading).toBeVisible()
+
+  // A page in the background asks for no tiles, so the time there says nothing about the host.
+  const inBackground = (hidden: boolean) =>
+    page.evaluate((value) => Object.defineProperty(document, 'hidden', { value, configurable: true }), hidden)
+  await inBackground(true)
+  await page.clock.runFor(20_000)
+  await expect(loading).toBeVisible()
+
+  await inBackground(false)
+  await page.clock.runFor(20_000)
+  await expect(page.getByRole('status').filter({ hasText: 'Basemap tiles unavailable' })).toBeVisible()
+  await page.getByRole('button', { name: 'Retry tiles' }).click()
+  await expect(loading).toBeVisible()
+  await page.clock.runFor(20_000)
+  await expect(page.getByRole('button', { name: 'Retry tiles' })).toBeVisible()
+})
+
 test('says when no recorded run is published', async ({ page }) => {
   await page.route('**/data/recorded-run.ndjson', (route) => route.fulfill({ status: 404, body: 'not found' }))
   await page.goto('/console?source=recorded')

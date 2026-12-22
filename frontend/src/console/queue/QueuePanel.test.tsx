@@ -4,7 +4,7 @@ import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
 import { parseRecording, type Card, type Receipt } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
-import { applyEnvelopes, initialConsoleState } from '../data/store'
+import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
 import { QueueCard } from './QueueCard'
 import { QueuePanel, type QueuePanelProps } from './QueuePanel'
 import { UNDO_MS, useActions } from './use-actions'
@@ -40,8 +40,8 @@ const RECORDED_REASON = 'Actions are off while a recorded run plays.'
 type FocusRequest = QueuePanelProps['focusRequest']
 
 /** The panel as RunView feeds it. */
-function Queue({ source, focusRequest }: { source: RunSource; focusRequest: FocusRequest }) {
-  const { state: shown, actions } = useActions(state, source)
+function Queue({ source, focusRequest, run }: { source: RunSource; focusRequest: FocusRequest; run: ConsoleState }) {
+  const { state: shown, actions } = useActions(run, source)
   return (
     <QueuePanel
       state={shown}
@@ -53,9 +53,9 @@ function Queue({ source, focusRequest }: { source: RunSource; focusRequest: Focu
   )
 }
 
-const queue = (source: RunSource, focusRequest: FocusRequest = null) => (
+const queue = (source: RunSource, focusRequest: FocusRequest = null, run = state) => (
   <MotionPreferenceProvider>
-    <Queue source={source} focusRequest={focusRequest} />
+    <Queue source={source} focusRequest={focusRequest} run={run} />
   </MotionPreferenceProvider>
 )
 
@@ -171,7 +171,58 @@ describe('QueuePanel', () => {
 
     rerender(queue(source, { id: actioned.id, nonce: 1 }))
     expect(card()).not.toBeNull()
-    expect(document.activeElement).toBe(card())
+    await waitFor(() => expect(document.activeElement).toBe(card()))
+  })
+
+  it('keeps the card that the map asks for on the list when new cards push it down', async () => {
+    const source = fakeSource()
+    const withCards = (...ids: number[]) => ({
+      ...state,
+      cards: ids.map((id): Card => ({ ...(state.cards[0] as Card), id: `card-${id}` })),
+    })
+    // More than the 40 cards that the list starts with.
+    const ids = Array.from({ length: 45 }, (_, i) => i)
+    const request = { id: 'card-44', nonce: 1 }
+    const { rerender } = render(queue(source, null, withCards(...ids)))
+    rerender(queue(source, request, withCards(...ids)))
+    const asked = document.querySelector('article[data-card-id="card-44"]')
+    await waitFor(() => expect(document.activeElement).toBe(asked))
+
+    rerender(queue(source, request, withCards(100, 101, ...ids)))
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(document.activeElement).toBe(asked)
+  })
+
+  it('focuses a card at the place it will rest while its list still moves', async () => {
+    const source = fakeSource()
+    const { rerender } = render(queue(source))
+    const { id } = state.cards[3] as Card
+    const card = document.querySelector(`article[data-card-id="${id}"]`) as HTMLElement
+    const item = card.parentElement as HTMLElement
+    const transforms: string[] = []
+    card.addEventListener('focus', () => {
+      transforms.push(item.style.transform)
+      queueMicrotask(() => transforms.push(item.style.transform))
+    })
+    // Motion moves a list item with a transform, and the browser scrolls to where it is in that frame.
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+      setTimeout(() => {
+        item.style.transform = 'translateY(-300px)'
+        frame(0)
+      }, 0),
+    )
+    rerender(queue(source, { id, nonce: 1 }))
+    await waitFor(() => expect(transforms).toEqual(['none', 'translateY(-300px)']))
+  })
+
+  it('runs a shortcut on the card whose button has the focus', () => {
+    const list = renderQueue(fakeSource())
+    const [first, second] = within(list).getAllByRole('article') as [HTMLElement, HTMLElement]
+    const receipt = within(second).getByRole('button', { name: 'Receipt' })
+    act(() => receipt.focus())
+    fireEvent.keyDown(receipt, { key: 'a' })
+    expect(within(second).getByText(/^Acknowledged/)).toBeDefined()
+    expect(within(first).getByText('Urgent')).toBeDefined()
   })
 
   it('goes from the τ line to the summary', () => {
@@ -248,6 +299,18 @@ describe('dispatcher actions', () => {
     expect(applyAction).toHaveBeenCalledTimes(2)
     vi.advanceTimersByTime(UNDO_MS)
     expect(applyAction).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends a waiting action when the tab goes to the background', () => {
+    // From there a phone can close the page without another event.
+    const applyAction = vi.fn(async () => {})
+    const first = firstCard(renderQueue(fakeSource({ applyAction })))
+    fireEvent.click(within(first).getByRole('button', { name: 'Acknowledge' }))
+    fireEvent(document, new Event('visibilitychange'))
+    expect(applyAction).not.toHaveBeenCalled()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    fireEvent(document, new Event('visibilitychange'))
+    expect(applyAction).toHaveBeenCalledTimes(1)
   })
 
   it('opens a card again when its action was not saved, and says so above the queue', async () => {

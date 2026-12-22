@@ -130,7 +130,7 @@ function ReplayControls({ state, source, onNewRun }: ControlsPanelProps) {
               autoComplete="off"
               value={speed}
               onChange={(event) => void run(() => source.setSpeed(Number(event.target.value)))}
-              className="h-9 rounded-md border border-input bg-canvas px-2 font-mono text-base text-ink tabular-nums sm:text-sm pointer-coarse:min-h-11"
+              className="h-9 rounded-md border border-input bg-canvas px-2 font-mono text-base text-ink tabular-nums sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
             >
               {speeds.map((value) => (
                 <option key={value} value={value}>
@@ -449,7 +449,7 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
             rows={3}
             aria-describedby={`${id}-warning${offReason ? ` ${id}-reason` : ''}`}
             onChange={(event) => setText(event.target.value)}
-            className="rounded-md border border-input bg-canvas px-3 py-2 text-base sm:text-sm text-ink"
+            className="rounded-md border border-input bg-canvas px-3 py-2 text-base sm:text-sm text-ink pointer-coarse:text-base"
           />
           <Button
             type="submit"

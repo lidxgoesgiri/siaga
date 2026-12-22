@@ -60,20 +60,20 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
       setActiveId(focusRequest.id)
     }
   }
-  useEffect(() => {
-    if (focusRequest) refs.current.get(focusRequest.id)?.focus()
-  }, [focusRequest])
 
   // With the filter on, a card that can still be undone stays, and so does the active card: it
   // must not go away with the focus.
   const cards = unactionedOnly
     ? state.cards.filter((c) => c.action === null || actions.waiting.has(c.id) || c.id === activeId)
     : state.cards
+  // It also stays when new cards push it past the limit.
+  const listed = cards.filter((c, index) => index < limit || c.id === activeId)
+  const hidden = cards.length - listed.length
 
   const byId = new Map(state.cards.map((c) => [c.id, c]))
   const above = menu
     ? menu.order.map((id) => byId.get(id)).filter((c): c is Card => c !== undefined)
-    : cards.slice(0, limit)
+    : listed
   const held = menu ? cards.filter((c) => !menu.order.includes(c.id)).length : 0
   const openMenu = (id: string, next: OpenMenu) =>
     setMenu(next ? { id, menu: next, order: above.map((c) => c.id) } : null)
@@ -82,15 +82,32 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
   const activeIndex = visible.findIndex((c) => c.id === activeId)
   const tabStopId = activeIndex === -1 ? (visible[0]?.id ?? null) : activeId
 
-  const focusCard = useCallback((id: string, options?: FocusOptions) => {
-    setActiveId(id)
-    requestAnimationFrame(() => refs.current.get(id)?.focus(options))
+  const focusNextFrame = useCallback((id: string, options?: FocusOptions) => {
+    // By then Motion has measured the list. It would take an earlier scroll for cards on the move.
+    requestAnimationFrame(() => {
+      const card = refs.current.get(id)
+      const item = card?.parentElement
+      if (!card || !item) return
+      // Motion moves an item with a transform; without it the browser scrolls to where the card will rest.
+      const { transform } = item.style
+      item.style.transform = 'none'
+      card.focus(options)
+      item.style.transform = transform
+    })
   }, [])
+  useEffect(() => {
+    if (focusRequest) focusNextFrame(focusRequest.id)
+  }, [focusRequest, focusNextFrame])
 
-  const act = (card: Card, request: ActionRequest) => {
+  const focusCard = (id: string, options?: FocusOptions) => {
+    setActiveId(id)
+    focusNextFrame(id, options)
+  }
+
+  const act = (card: Card, request: ActionRequest, options?: FocusOptions) => {
     actions.act(card, request)
     // The button that was just pressed goes away; the card takes its focus.
-    focusCard(card.id, { preventScroll: true })
+    focusCard(card.id, options)
   }
 
   const loadReceipt = useCallback(
@@ -170,9 +187,6 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
       exit={animate ? { opacity: 0, transition: { duration: exitDuration(ENTER_MS) / 1000 } } : { opacity: 0, transition: { duration: 0 } }}
       transition={{ duration: ENTER_MS / 1000, ease: EASE.out, layout: layoutTransition }}
       role="listitem"
-      // Cards out of view are not painted. That clips each item to its box, so the padding
-      // leaves room for the card's focus ring.
-      className="-m-1 p-1 [contain-intrinsic-size:auto_180px] [content-visibility:auto]"
     >
       <QueueCard
         ref={(node) => {
@@ -186,7 +200,8 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
         menu={menu?.id === card.id ? menu.menu : null}
         onMenuChange={(next) => openMenu(card.id, next)}
         onFocusCard={() => setActiveId(card.id)}
-        onAction={(request) => act(card, request)}
+        // Its button is on screen, so the list holds still.
+        onAction={(request) => act(card, request, { preventScroll: true })}
         onUndo={actions.waiting.has(card.id) ? () => actions.undo(card.id) : null}
         error={actions.errors[card.id] ?? null}
         actionsOff={offReason !== null}
@@ -268,9 +283,9 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
                   : 'No message has passed the gate yet.'}
             </p>
           )}
-          {cards.length > limit && (
+          {hidden > 0 && (
             <Button size="sm" className="self-start" onClick={() => setLimit(limit + PAGE)}>
-              Show {Math.min(PAGE, cards.length - limit)} more of {cards.length - limit}
+              Show {Math.min(PAGE, hidden)} more of {hidden}
             </Button>
           )}
           {/* The line stays at the bottom edge while its place in the list is further down. Its padding

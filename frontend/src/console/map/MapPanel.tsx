@@ -33,7 +33,8 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
   const sorted = [...state.incidents].sort((a, b) => b.open_urgent - a.open_urgent || b.count - a.count)
 
   return (
-    <section aria-labelledby="map-title" className="flex min-h-0 flex-1 flex-col">
+    // Scrolls where the map, the open incident and the list do not fit together, as on a tablet.
+    <section aria-labelledby="map-title" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <header className="flex items-baseline gap-3 border-b border-border px-4 py-3">
         <h2 id="map-title" className="font-display text-xl font-semibold">
           Incidents
@@ -64,7 +65,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
         <div className="relative min-h-[260px] flex-[3]">
           {tiles === 'loading' && (
             // Beside the zoom buttons, in the margin that the fitted view keeps free of markers.
-            <p className="pointer-events-none absolute top-3 right-14 z-10 rounded-md bg-canvas px-2 py-1 text-xs text-ink-dim">
+            <p className="pointer-events-none absolute top-3 right-16 z-10 rounded-md bg-canvas px-2 py-1 text-xs text-ink-dim">
               Loading map tiles…
             </p>
           )}
@@ -94,7 +95,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
           onShowCard={onShowCard}
         />
       )}
-      <div className={cn('min-h-0 overflow-y-auto border-t border-border', mapFailed ? 'flex-1' : 'max-h-[40%] flex-[2]')}>
+      <div className={cn('min-h-24 overflow-y-auto border-t border-border', mapFailed ? 'flex-1' : 'max-h-[40%] flex-[2]')}>
         {sorted.length === 0 ? (
           <p className="px-4 py-3 text-sm text-ink-dim">No incident yet. Urgent reports that share a place and time form one.</p>
         ) : (

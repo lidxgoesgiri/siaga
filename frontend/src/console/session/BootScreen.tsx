@@ -213,7 +213,7 @@ function Setup({
           autoComplete="off"
           value={eventId}
           onChange={(e) => setEventId(e.target.value)}
-          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11"
+          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
         >
           {events.map((e) => (
             <option key={e.id} value={e.id}>
@@ -236,7 +236,7 @@ function Setup({
           autoComplete="off"
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
-          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 font-mono text-base text-ink tabular-nums sm:text-sm pointer-coarse:min-h-11"
+          className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 font-mono text-base text-ink tabular-nums sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
         >
           {SPEEDS.map((s) => (
             <option key={s} value={s}>

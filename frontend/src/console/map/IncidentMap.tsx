@@ -12,6 +12,9 @@ import { BASEMAP_ATTRIBUTION, BASEMAP_STYLE_URL, gridStyle } from './basemap'
 // MapLibre loads its tile worker from a separate file; point it at the copy Vite emits.
 setWorkerUrl(workerUrl)
 
+/** Seconds without a single tile after which the host counts as down. */
+const BASEMAP_WAIT_S = 15
+
 export interface IncidentMapProps {
   incidents: Incident[]
   selectedId: string | null
@@ -65,7 +68,17 @@ export default function IncidentMap({
     const key = bounds.toArray().flat().map((n) => n.toFixed(2)).join()
     if (key === fittedTo.current) return
     fittedTo.current = key
-    instance.fitBounds(bounds, { padding: 60, maxZoom: 9, duration: animate ? 600 : 0 })
+    // Clear of the buttons in the top corners, which are larger for a finger.
+    const padding = { top: 66, right: 72, bottom: 60, left: 60 }
+    instance.fitBounds(bounds, { padding, maxZoom: 9, duration: animate ? 600 : 0 })
+  })
+  const basemapFailed = useLatest(() => {
+    // A basemap with some tiles missing is still better than the grid.
+    if (basemap.current === 'loading') {
+      basemap.current = 'grid'
+      map.current?.setStyle(gridStyle(), { diff: false })
+    }
+    onTileError()
   })
   const onSelectRef = useLatest(onSelect)
   // Adds, moves, restyles and removes markers to match the incidents; nothing until the map exists.
@@ -140,22 +153,16 @@ export default function IncidentMap({
       instance.addControl(new AttributionControl({ compact: false }), 'bottom-right')
     }
     instance.on('sourcedata', useSourceCredit)
-    instance.on('sourcedata', (event) => {
-      if (!event.tile || basemap.current !== 'loading') return
+    const drawn = () => {
+      if (basemap.current !== 'loading') return
       basemap.current = 'drawn'
       onTilesReady()
+    }
+    instance.on('sourcedata', (event) => {
+      if (event.tile) drawn()
     })
-    instance.on('idle', () => {
-      if (basemap.current !== 'grid') onTilesReady()
-    })
-    instance.on('error', () => {
-      // A basemap with some tiles missing is still better than the grid.
-      if (basemap.current === 'loading') {
-        basemap.current = 'grid'
-        instance.setStyle(gridStyle(), { diff: false })
-      }
-      onTileError()
-    })
+    instance.on('idle', drawn)
+    instance.on('error', () => basemapFailed.current())
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     instance.touchZoomRotate.disableRotation()
     // Only a move made by hand carries the DOM event that started it.
@@ -181,17 +188,26 @@ export default function IncidentMap({
       following.current = true
       fittedTo.current = ''
     }
-  }, [onUnavailable, onTileError, onTilesReady, fit, syncMarkers])
+  }, [onUnavailable, basemapFailed, onTilesReady, fit, syncMarkers])
 
   useEffect(() => {
     const instance = map.current
-    if (!instance || attempt === 0) return
-    basemap.current = 'loading'
-    // Without diff: false an unchanged style would keep its failed tiles.
-    instance.setStyle(BASEMAP_STYLE_URL, { diff: false })
-    // The button that was pressed is gone.
-    instance.getCanvas().focus()
-  }, [attempt])
+    if (!instance) return
+    if (attempt > 0) {
+      basemap.current = 'loading'
+      // Without diff: false an unchanged style would keep its failed tiles.
+      instance.setStyle(BASEMAP_STYLE_URL, { diff: false })
+      // The button that was pressed is gone.
+      instance.getCanvas().focus()
+    }
+    // A host that hangs raises no error. In the background the map asks for nothing, so that time does not count.
+    let seconds = 0
+    const wait = setInterval(() => {
+      if (basemap.current !== 'loading') clearInterval(wait)
+      else if (!document.hidden && ++seconds === BASEMAP_WAIT_S) basemapFailed.current()
+    }, 1_000)
+    return () => clearInterval(wait)
+  }, [attempt, basemapFailed])
 
   useEffect(() => {
     syncMarkers.current()

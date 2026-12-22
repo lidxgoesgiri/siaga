@@ -124,7 +124,7 @@ export function SummaryFold({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Words in the message"
-              className="h-9 w-full rounded-md border border-input bg-canvas pr-3 pl-8 text-base text-ink placeholder:text-ink-dim sm:text-sm pointer-coarse:min-h-11"
+              className="h-9 w-full rounded-md border border-input bg-canvas pr-3 pl-8 text-base text-ink placeholder:text-ink-dim sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
             />
           </div>
           {!server && trimmed !== '' && (

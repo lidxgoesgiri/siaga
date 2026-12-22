@@ -153,9 +153,9 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
           'Not measured: these messages have no dataset labels.'
         )}
       </p>
-      <div className="mt-3 border-t border-border pt-3">
+      <div className="mt-3 border-t border-border pt-1">
         <Fold summary={<span className="text-xs font-semibold">Calibration details</span>}>
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
             <Stat label="δ" value={formatScore(state.delta, 3)} />
             <Stat label="n calibration" value={state.n.toLocaleString('en-US')} />
             <Stat label="k missed in calibration" value={state.k === null ? '–' : String(state.k)} />

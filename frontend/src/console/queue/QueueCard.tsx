@@ -93,9 +93,7 @@ export function QueueCard({
       data-card-id={card.id}
       tabIndex={active ? 0 : -1}
       aria-labelledby={`${id}-status ${id}-text`}
-      onFocus={(event) => {
-        if (event.target === event.currentTarget) onFocusCard()
-      }}
+      onFocus={onFocusCard}
       className={cn(
         'relative overflow-hidden rounded-lg border py-3 pr-4 pl-5 text-sm',
         actioned ? 'border-border bg-canvas text-ink-dim' : 'border-border bg-surface text-ink',
@@ -276,7 +274,7 @@ export function QueueCard({
               autoComplete="off"
               value={wrongClass}
               onChange={(event) => setWrongClass(event.target.value as HumaidClass)}
-              className="h-8 max-w-full scroll-mb-20 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11"
+              className="h-9 max-w-full scroll-mb-20 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
             >
               {HUMAID_CLASSES.map((value) => (
                 <option key={value} value={value}>
