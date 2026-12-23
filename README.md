@@ -21,7 +21,7 @@ No login needed.
 
 ![The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
 
-_The console on the hosted demo, about fifty seconds into a replay of Hurricane Maria at 300×._
+_The console on the hosted demo, about thirty-five seconds into a replay of Hurricane Maria at 300×._
 
 </div>
 

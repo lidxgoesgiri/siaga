@@ -593,7 +593,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - The specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and marks key phrases with ink at weight 500, with no line.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
 - Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
-- The console preview, which is also the README's first image, still shows the console of December 6, 2026. `frontend/src/landing/scripts/capture-console.mjs` takes it again and needs the live server; `--theme=light` takes a light one, which the landing does not show yet.
+- The console preview, which is also the README's first image, is the dark console in both themes. `frontend/src/landing/scripts/capture-console.mjs` takes it and needs the live server; `--theme=light` takes a light one, which the landing does not show yet.
 - Not covered yet: form error states.
 
 ## Sources
