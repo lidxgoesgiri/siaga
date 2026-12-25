@@ -58,6 +58,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `SIAGA_METRICS_TOKEN` | | Bearer token for `GET /metrics`; unset keeps the metrics public (no message text, no secret) |
 | `SIAGA_ALLOWED_ORIGIN` | | The static site's origin for CORS; unset means same-origin only |
 | `SIAGA_TRUSTED_PROXIES` | 0 | Proxies whose `X-Forwarded-For` entry is trusted (1 on Render) |
+| `RENDER_EXTERNAL_URL` | | This server's public address; Render sets it. With it the server asks its own `/healthz` every 5 minutes until January 9, 2027, 17:00 UTC, so that Render's free plan does not put it to sleep |
 | `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |
 | `SIAGA_RUN_TTL_S` / `SIAGA_RUN_IDLE_S` | 86400 / 1800 | Run deletion / stop after being paused this long |
 | `SIAGA_AUDIT_RATE` | 0.03 | Audit sample share below the line |
