@@ -101,6 +101,17 @@ describe('recording source', () => {
     }
   })
 
+  it('keeps a message with a word of distress in the queue at every α', async () => {
+    const { source, state } = start('mock')
+    vi.advanceTimersByTime(lastAt * 0.7)
+    const word = () => state().cards.filter((c) => c.distress_word !== undefined).map((c) => c.id).sort()
+    const before = word()
+    expect(before.length).toBeGreaterThan(0)
+    await source.setAlpha(0.1)
+    expect(word()).toEqual(before)
+    expect(state().cards.some((c) => c.distress_word !== undefined && !c.passed)).toBe(true)
+  })
+
   it('applies actions and the LLM switch in the mock', async () => {
     const { source, state } = start('mock')
     vi.advanceTimersByTime(5000)

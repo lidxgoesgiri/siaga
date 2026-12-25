@@ -468,14 +468,8 @@ async fn shutdown_drains_the_batch_in_hand() {
     assert_eq!(decided + queued, 40);
 }
 
-async fn decided_run(app: &common::TestApp, n: usize) -> Uuid {
-    let run = new_run(app, true).await;
-    let texts: Vec<String> = (0..n).map(|i| format!("report {i} from the shelter")).collect();
-    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-    for chunk in refs.chunks(500) {
-        let reply = send(app.router(), ingest_request(&ingest_body(run, chunk))).await;
-        assert_eq!(reply.status, StatusCode::ACCEPTED);
-    }
+/// Runs every queued gate job, as the workers would.
+async fn decide_all(app: &common::TestApp) {
     loop {
         let batch = siaga_server::jobs::claim(
             &app.state.pool,
@@ -491,6 +485,17 @@ async fn decided_run(app: &common::TestApp, n: usize) -> Uuid {
         }
         gate_worker::process(&app.state, &batch).await.unwrap();
     }
+}
+
+async fn decided_run(app: &common::TestApp, n: usize) -> Uuid {
+    let run = new_run(app, true).await;
+    let texts: Vec<String> = (0..n).map(|i| format!("report {i} from the shelter")).collect();
+    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+    for chunk in refs.chunks(500) {
+        let reply = send(app.router(), ingest_request(&ingest_body(run, chunk))).await;
+        assert_eq!(reply.status, StatusCode::ACCEPTED);
+    }
+    decide_all(app).await;
     run
 }
 
@@ -504,8 +509,8 @@ async fn alpha_changes_regate_from_stored_scores() {
     assert_eq!(before.decided, 120);
     assert_eq!(before.cards.len() as u64 + before.summary.total, 120);
     assert!(
-        before.cards.windows(2).all(|w| w[0].g >= w[1].g),
-        "highest g first"
+        before.cards.windows(2).all(|w| w[0].s0 >= w[1].s0),
+        "most urgent first"
     );
 
     let put = send(
@@ -972,7 +977,10 @@ async fn a_client_too_far_behind_gets_a_fresh_snapshot() {
 
 #[tokio::test]
 async fn a_replay_streams_every_message_in_event_time_order() {
-    let app = app!();
+    let app = app!(Options {
+        embedder: Arc::new(common::SpreadEmbedder::default()),
+        ..Options::default()
+    });
     let mut workers = spawn_workers(
         &app.state,
         Workers {
@@ -1557,6 +1565,7 @@ async fn a_stopped_run_asks_the_extractor_for_cached_answers_only() {
     let extractor = Arc::new(RecordsMayCall::default());
     let app = app!(Options {
         extractor: extractor.clone(),
+        embedder: Arc::new(common::SpreadEmbedder::default()),
         ..Options::default()
     });
     let run = decided_run(&app, 40).await;
@@ -1639,75 +1648,6 @@ async fn a_phone_number_never_reaches_the_database() {
 }
 
 #[tokio::test]
-async fn lowering_alpha_queues_the_extraction_of_cards_that_moved_up() {
-    let app = app!();
-    let created = common::create_run(
-        &app,
-        serde_json::json!({ "event": common::event_id(), "alpha": 0.1, "start_paused": true }),
-    )
-    .await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
-    let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
-    let texts: Vec<String> = (0..120)
-        .map(|i| format!("update {i} from the river bank"))
-        .collect();
-    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-    let reply = send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
-    assert_eq!(reply.status, StatusCode::ACCEPTED);
-    loop {
-        let batch = siaga_server::jobs::claim(
-            &app.state.pool,
-            siaga_server::jobs::JobKind::Gate,
-            500,
-            Duration::from_secs(30),
-            "test",
-        )
-        .await
-        .unwrap();
-        if batch.is_empty() {
-            break;
-        }
-        gate_worker::process(&app.state, &batch).await.unwrap();
-    }
-    let put = send(
-        app.router(),
-        json_request(
-            "PUT",
-            &format!("/v1/runs/{run}/alpha"),
-            &serde_json::json!({ "alpha": 0.05 }),
-        ),
-    )
-    .await;
-    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
-    let queue: QueueSnapshot = serde_json::from_value(
-        send(app.router(), get(&format!("/v1/runs/{run}/queue")))
-            .await
-            .body,
-    )
-    .unwrap();
-    let cards: Vec<Uuid> = queue.cards.iter().map(|c| c.id).collect();
-    assert!(!cards.is_empty());
-    // Every card in the queue at the new alpha is extracted or about to be.
-    let waiting: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM jobs WHERE kind = 'extract' AND purpose = 'queue' AND message_id = ANY($1)",
-    )
-    .bind(&cards)
-    .fetch_one(&app.state.pool)
-    .await
-    .unwrap();
-    assert_eq!(waiting, cards.len() as i64);
-    // The change, the snapshot and the guarantee went out together: one audit entry, the newest
-    // snapshot right before the newest guarantee.
-    let kinds: Vec<String> =
-        sqlx::query_scalar("SELECT kind FROM run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 2")
-            .bind(run)
-            .fetch_all(&app.state.pool)
-            .await
-            .unwrap();
-    assert_eq!(kinds, ["guarantee.updated", "queue.snapshot"]);
-}
-
-#[tokio::test]
 async fn with_no_certified_threshold_nothing_is_below_the_line() {
     let catalog = common::catalog(1000.0, |c| {
         for e in &mut c.entries {
@@ -1750,8 +1690,8 @@ async fn with_no_certified_threshold_nothing_is_below_the_line() {
     assert_eq!(queue.summary.total, 0);
 }
 
-/// A paused run at `alpha` with `n` webhook messages decided: no dataset labels anywhere.
-async fn live_run_at(app: &common::TestApp, alpha: f64, n: usize) -> Uuid {
+/// A paused run at `alpha` with these webhook messages decided: no dataset labels anywhere.
+async fn live_run_of(app: &common::TestApp, alpha: f64, texts: &[String]) -> Uuid {
     let created = common::create_run(
         app,
         serde_json::json!({ "event": common::event_id(), "alpha": alpha, "start_paused": true }),
@@ -1759,28 +1699,18 @@ async fn live_run_at(app: &common::TestApp, alpha: f64, n: usize) -> Uuid {
     .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
     let run: Uuid = created.body["id"].as_str().unwrap().parse().unwrap();
-    let texts: Vec<String> = (0..n)
-        .map(|i| format!("field report {i} near the bridge"))
-        .collect();
     let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
     let reply = send(app.router(), ingest_request(&ingest_body(run, &refs))).await;
     assert_eq!(reply.status, StatusCode::ACCEPTED);
-    loop {
-        let batch = siaga_server::jobs::claim(
-            &app.state.pool,
-            siaga_server::jobs::JobKind::Gate,
-            500,
-            Duration::from_secs(30),
-            "test",
-        )
-        .await
-        .unwrap();
-        if batch.is_empty() {
-            break;
-        }
-        gate_worker::process(&app.state, &batch).await.unwrap();
-    }
+    decide_all(app).await;
     run
+}
+
+async fn live_run_at(app: &common::TestApp, alpha: f64, n: usize) -> Uuid {
+    let texts: Vec<String> = (0..n)
+        .map(|i| format!("field report {i} near the bridge"))
+        .collect();
+    live_run_of(app, alpha, &texts).await
 }
 
 /// A paused run at `alpha` with `n` decided messages that carry a dataset label (`label`), as a
@@ -1816,21 +1746,7 @@ async fn labelled_run_at(
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    loop {
-        let batch = siaga_server::jobs::claim(
-            &app.state.pool,
-            siaga_server::jobs::JobKind::Gate,
-            500,
-            Duration::from_secs(30),
-            "test",
-        )
-        .await
-        .unwrap();
-        if batch.is_empty() {
-            break;
-        }
-        gate_worker::process(&app.state, &batch).await.unwrap();
-    }
+    decide_all(app).await;
     run
 }
 
@@ -2168,6 +2084,7 @@ impl Extractor for StopsForShutdown {
 async fn a_deferred_extraction_leaves_its_job_for_after_the_restart() {
     let app = app!(Options {
         extractor: Arc::new(StopsForShutdown::default()),
+        embedder: Arc::new(common::SpreadEmbedder::default()),
         ..Options::default()
     });
     let run = decided_run(&app, 20).await;
@@ -2251,15 +2168,29 @@ async fn the_gate_decides_at_the_alpha_the_run_has_when_it_stores_the_receipts()
     assert_eq!(at_new, 20);
 }
 
-#[tokio::test]
-async fn a_checked_doubt_band_card_that_moves_up_gets_its_place_on_the_map() {
-    let app = app!(Options {
-        geo: true,
-        ..Options::default()
-    });
-    let run = live_run_at(&app, 0.1, 120).await;
-    // The extraction worker answers every job: queue cards, and the doubt band's promotion checks
-    // (the stand-in LLM promotes nothing).
+/// Every other text holds a word of distress, so each kind of message comes up: passed or not, with
+/// the word or without.
+fn mixed_texts(n: usize) -> Vec<String> {
+    (0..n)
+        .map(|i| match i % 2 {
+            0 => format!("family {i} trapped near the bridge"),
+            _ => format!("field report {i} near the bridge"),
+        })
+        .collect()
+}
+
+async fn queue_of(app: &common::TestApp, run: Uuid) -> QueueSnapshot {
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}/queue"))).await;
+    serde_json::from_value(reply.body).unwrap()
+}
+
+async fn guarantee_of(app: &common::TestApp, run: Uuid) -> GuaranteeUpdated {
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}/guarantee"))).await;
+    serde_json::from_value(reply.body).unwrap()
+}
+
+/// Answers every queued extraction (the stand-in LLM is off and promotes nothing).
+async fn answer_extractions(app: &common::TestApp) {
     loop {
         let batch = siaga_server::jobs::claim(
             &app.state.pool,
@@ -2279,6 +2210,158 @@ async fn a_checked_doubt_band_card_that_moves_up_gets_its_place_on_the_map() {
                 .unwrap();
         }
     }
+}
+
+/// A plain word of distress puts a message in the queue whatever its score. The gate is untouched:
+/// its miss stays a miss, and the audit sample is drawn only from what nobody will read.
+#[tokio::test]
+async fn a_word_of_distress_reaches_the_queue_whatever_the_score() {
+    let mut config = common::test_config();
+    config.audit_rate = 1.0;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let texts: Vec<String> = (0..60)
+        .map(|i| format!("family {i} trapped near the bridge"))
+        .collect();
+    let run = live_run_of(&app, 0.1, &texts).await;
+    let not_passed = count(
+        &app.state,
+        "SELECT count(*) FROM decisions WHERE run_id = $1 AND NOT passed",
+        run,
+    )
+    .await;
+    assert!(not_passed > 0, "the run needs messages the gate did not pass");
+
+    let queue = queue_of(&app, run).await;
+    assert_eq!((queue.cards.len(), queue.summary.total), (60, 0));
+    assert!(
+        queue
+            .cards
+            .iter()
+            .all(|c| c.distress_word.as_deref() == Some("trapped"))
+    );
+    assert!(queue.audit.is_empty());
+    let below: SummaryPage = serde_json::from_value(
+        send(app.router(), get(&format!("/v1/runs/{run}/summary")))
+            .await
+            .body,
+    )
+    .unwrap();
+    assert_eq!(below.total, 0);
+
+    // Urgent, as a replayed post's dataset label says.
+    sqlx::query("UPDATE messages SET is_p0 = true, label = 'requests_or_urgent_needs' WHERE run_id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let g = guarantee_of(&app, run).await;
+    assert_eq!((g.queued, g.audited), (60, 0));
+    assert_eq!(g.guarantees[0].running_missed, not_passed as u64);
+}
+
+/// A run has few LLM calls. They go to what is likely urgent and to what the gate nearly passed;
+/// every other queue card goes straight to the map.
+#[tokio::test]
+async fn the_llm_reads_likely_urgent_and_nearly_passed_messages() {
+    let app = app!(Options {
+        embedder: Arc::new(common::SpreadEmbedder::default()),
+        geo: Some(Arc::new(common::NoPlace)),
+        ..Options::default()
+    });
+    let run = live_run_of(&app, 0.1, &mixed_texts(160)).await;
+    let rows: Vec<(bool, f64, f64, bool, Option<String>, bool)> = sqlx::query_as(
+        "SELECT d.passed, d.s0, d.g, d.distress_word IS NOT NULL,
+                (SELECT j.purpose FROM jobs j WHERE j.kind = 'extract' AND j.message_id = d.message_id),
+                EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'cluster' AND j.message_id = d.message_id)
+           FROM decisions d WHERE d.run_id = $1",
+    )
+    .bind(run)
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    let mut seen = [0; 5];
+    for (passed, s0, g, word, purpose, to_the_map) in rows {
+        let (kind, reads, mapped) = match (passed, word) {
+            (true, _) if s0 >= 0.5 => (0, Some("queue"), false),
+            (true, _) => (1, None, true),
+            (false, _) if g >= 0.8 => (2, Some("promotion"), false),
+            (false, true) => (3, None, true),
+            (false, false) => (4, None, false),
+        };
+        assert_eq!(
+            (purpose.as_deref(), to_the_map),
+            (reads, mapped),
+            "passed {passed}, s0 {s0}, g {g}, word {word}"
+        );
+        seen[kind] += 1;
+    }
+    assert!(seen.iter().all(|n| *n > 0), "every kind must come up: {seen:?}");
+}
+
+/// Someone who types a message waits for the whole answer: the LLM reads it whatever its score.
+#[tokio::test]
+async fn a_typed_message_always_goes_to_the_llm() {
+    let mut config = common::test_config();
+    config.try_per_run = 20;
+    let app = app!(Options {
+        config,
+        embedder: Arc::new(common::SpreadEmbedder::default()),
+        ..Options::default()
+    });
+    let run = new_run(&app, true).await;
+    for i in 0..20 {
+        let reply = send(
+            app.router(),
+            json_request(
+                "POST",
+                &format!("/v1/runs/{run}/messages"),
+                &serde_json::json!({ "text": format!("typed report {i}") }),
+            ),
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
+    }
+    // No worker runs in this test: each one is decided out of turn.
+    assert!(eventually(10, || async { count(&app.state, DECISIONS, run).await == 20 }).await);
+    let far_below = "SELECT count(*) FROM decisions WHERE run_id = $1 AND NOT passed AND g < 0.8";
+    assert!(count(&app.state, far_below, run).await > 0);
+    let unread = "SELECT count(*) FROM decisions d WHERE d.run_id = $1 AND NOT EXISTS (
+                    SELECT 1 FROM jobs j WHERE j.kind = 'extract' AND j.message_id = d.message_id
+                       AND j.purpose = CASE WHEN d.passed THEN 'queue' ELSE 'promotion' END)";
+    assert_eq!(count(&app.state, unread, run).await, 0);
+}
+
+/// Every queue card is headed for the map: one the LLM read, one it did not, one it left below the
+/// line although a word of distress keeps it in the queue, and after a lower alpha the ones that
+/// moved up, whether the LLM had checked them or not.
+#[tokio::test]
+async fn every_queue_card_is_headed_for_the_map() {
+    let app = app!(Options {
+        geo: Some(Arc::new(common::NoPlace)),
+        ..Options::default()
+    });
+    let run = live_run_of(&app, 0.1, &mixed_texts(160)).await;
+    answer_extractions(&app).await;
+    let unplaced = |cards: Vec<Uuid>| {
+        let pool = app.state.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM UNNEST($1::uuid[]) AS c(id)
+                  WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'cluster' AND j.message_id = c.id)",
+            )
+            .bind(cards)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let ids = |q: &QueueSnapshot| q.cards.iter().map(|c| c.id).collect::<Vec<Uuid>>();
+    let before = ids(&queue_of(&app, run).await);
+    assert_eq!(unplaced(before.clone()).await, 0);
+
     let put = send(
         app.router(),
         json_request(
@@ -2289,28 +2372,65 @@ async fn a_checked_doubt_band_card_that_moves_up_gets_its_place_on_the_map() {
     )
     .await;
     assert_eq!(put.status, StatusCode::OK, "{}", put.body);
-    // Checked below the line at 10%, in the queue at 5%.
-    const CHECKED_AND_UP: &str =
-        "SELECT count(*) FROM decisions d JOIN extractions e ON e.message_id = d.message_id
-         WHERE d.run_id = $1 AND NOT d.passed AND NOT e.promoted
-           AND d.s0 >= (SELECT tau FROM calibrations c JOIN runs r ON r.model_id = c.model_id
-                         AND r.calibration_version = c.version
-                        WHERE r.id = d.run_id AND c.score = 's0' AND c.alpha = 0.05)";
-    let moved = count(&app.state, CHECKED_AND_UP, run).await;
-    assert!(
-        moved > 0,
-        "the data must have a checked doubt-band card that moves up"
-    );
-    let unplaced = count(
+    let after = ids(&queue_of(&app, run).await);
+    assert!(after.len() > before.len(), "no card moved up");
+    assert_eq!(unplaced(after).await, 0);
+    // A card that moves up scored far under likely urgent: it costs no LLM call.
+    let extractions = count(
         &app.state,
-        format!(
-            "{CHECKED_AND_UP} AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'cluster' AND j.message_id = d.message_id)"
-        )
-        .leak(),
+        "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'extract'",
         run,
     )
     .await;
-    assert_eq!(unplaced, 0, "every such card waits for its place on the map");
+    assert_eq!(extractions, 0);
+}
+
+/// An incident is urgent while a likely urgent card in it waits for someone. A card that is in the
+/// queue only because the line is drawn low does not make it so.
+#[tokio::test]
+async fn an_incident_counts_the_likely_urgent_cards_nobody_has_acted_on() {
+    let app = app!(Options {
+        embedder: Arc::new(common::SpreadEmbedder::default()),
+        geo: Some(Arc::new(common::OneTown)),
+        ..Options::default()
+    });
+    let run = live_run_of(&app, 0.05, &mixed_texts(40)).await;
+    answer_extractions(&app).await;
+    let mut only_map = only_gate(0);
+    only_map.cluster = true;
+    let mut workers = spawn_workers(&app.state, only_map);
+    let waiting = "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'cluster'";
+    assert!(eventually(20, || async { count(&app.state, waiting, run).await == 0 }).await);
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
+
+    let queue = queue_of(&app, run).await;
+    let urgent: Vec<Uuid> = queue.cards.iter().filter(|c| c.s0 >= 0.5).map(|c| c.id).collect();
+    assert!(!urgent.is_empty() && urgent.len() < queue.cards.len());
+    let incident = || async {
+        let mut all = siaga_server::view::incidents(&app.state.pool, run).await.unwrap();
+        assert_eq!(all.len(), 1, "one town, one incident");
+        all.remove(0)
+    };
+    let open = incident().await;
+    assert_eq!(open.message_ids.len(), queue.cards.len());
+    assert_eq!(open.open_urgent, urgent.len() as u64);
+    assert_eq!(open.priority, siaga_contract::IncidentPriority::Urgent);
+
+    for id in &urgent {
+        let mut request = json_request(
+            "POST",
+            &format!("/v1/messages/{id}/actions"),
+            &serde_json::json!({ "action": "acknowledge" }),
+        );
+        request
+            .headers_mut()
+            .insert("idempotency-key", id.to_string().parse().unwrap());
+        assert_eq!(send(app.router(), request).await.status, StatusCode::CREATED);
+    }
+    let done = incident().await;
+    assert_eq!(done.open_urgent, 0);
+    assert_eq!(done.priority, siaga_contract::IncidentPriority::Normal);
 }
 
 #[tokio::test]

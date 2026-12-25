@@ -9,7 +9,7 @@
   "properties": {
     "alpha": { "$ref": "../common.schema.json#/$defs/Alpha" },
     "cards": {
-      "description": "Above the line (passed or promoted), ordered by g descending then received_at ascending.",
+      "description": "The queue: passed, promoted, holding a word of distress, or acted on. Most urgent first, by the larger of s0 and, for a card the LLM promoted or called highly urgent, 0.5; then received_at ascending.",
       "type": "array",
       "items": { "$ref": "../shared/card.schema.json" }
     },
@@ -19,7 +19,7 @@
       "items": { "$ref": "../shared/card.schema.json" }
     },
     "summary": {
-      "description": "Messages below the line, counted per class.",
+      "description": "Messages outside the queue, counted per class.",
       "type": "object",
       "additionalProperties": false,
       "required": ["total", "by_class"],

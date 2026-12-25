@@ -1,4 +1,4 @@
-import { AlertOctagon, ShieldCheck, ShieldOff } from 'lucide-react'
+import { AlertOctagon, ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { motion, useAnimationControls } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import type { AlphaOption, GuaranteeState, GuaranteeUpdated } from '@/contract'
@@ -77,6 +77,8 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
   const flash = useAnimationControls()
   const wasAlarm = useRef(state.alarm)
   const alarm = state.active && state.alarm
+  // Over the limit so far, on too few messages to tell.
+  const above = state.active && !alarm && (state.fnr_running ?? 0) > state.alpha
   const { title, score } = TITLES[state.score]
 
   useEffect(() => {
@@ -108,17 +110,25 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
       <p
         className={cn(
           'mt-1 flex items-center gap-1.5 text-sm font-semibold',
-          !state.active ? 'text-ink-dim' : alarm ? 'text-emergency' : 'text-verify',
+          !state.active ? 'text-ink-dim' : alarm ? 'text-emergency' : above ? 'text-ink' : 'text-verify',
         )}
       >
         {!state.active ? (
           <ShieldOff aria-hidden="true" className="size-4" />
         ) : alarm ? (
           <AlertOctagon aria-hidden="true" className="size-4" />
+        ) : above ? (
+          <ShieldAlert aria-hidden="true" className="size-4" />
         ) : (
           <ShieldCheck aria-hidden="true" className="size-4" />
         )}
-        {!state.active ? `Not active at α ${formatAlpha(state.alpha)}` : alarm ? 'Alarm' : 'Guarantee holds'}
+        {!state.active
+          ? `Not active at α ${formatAlpha(state.alpha)}`
+          : alarm
+            ? 'Alarm'
+            : above
+              ? 'No alarm, but above α so far'
+              : 'Guarantee holds'}
       </p>
       {!state.active && reason && <p className="mt-1 text-xs text-ink-dim">{reason}</p>}
       {alarm && (
@@ -127,7 +137,13 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
           is evidence this run misses more urgent messages than the limit allows.
         </p>
       )}
-      {state.active && !alarm && (
+      {above && (
+        <p className="mt-1 text-xs text-ink">
+          {state.running_missed} of {state.running_n} labelled urgent messages are too few to tell: the miss rate may be
+          as low as {formatPercent(state.fnr_lcb)}, under α ({formatAlpha(state.alpha)}).
+        </p>
+      )}
+      {state.active && !alarm && !above && (
         <p className="mt-1 text-xs text-ink-dim">
           At most {formatAlpha(state.alpha)} of these missed, with {formatPercent(1 - state.delta * 2, 0)} confidence
           for both bounds together.

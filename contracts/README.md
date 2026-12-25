@@ -6,7 +6,7 @@ so the server, the core logic, the ML pipeline and the two screens can be built 
 | Path | What it is |
 | --- | --- |
 | `openapi.yaml` | HTTP API (OpenAPI 3.1). Bodies are the JSON Schemas below. |
-| `asyncapi.yaml` | The 8 server-sent events of `GET /v1/runs/{run_id}/stream` (AsyncAPI 3.0). |
+| `asyncapi.yaml` | The 9 server-sent events of `GET /v1/runs/{run_id}/stream` (AsyncAPI 3.0). |
 | `schemas/` | JSON Schema 2020-12, one file per type: `common`, `data/`, `shared/`, `sse/`, `api/`. |
 | `schema-map.json` | Which schema every committed data file must satisfy, by path. |
 | `fixtures/` | Synthetic examples of every contract, each marked `"fixture": true`. |
@@ -36,7 +36,8 @@ npx --yes @asyncapi/cli@6.3.1 validate contracts/asyncapi.yaml
 ## Conventions
 
 - Field names are `snake_case`. Every object sets `additionalProperties: false`.
-- Nullable fields are required and hold `null`; optional fields exist only in request bodies.
+- Nullable fields are required and hold `null`; optional fields exist only in request bodies, and for
+  what older recordings lack (`corrections`, `distress_word`).
 - Ids minted by the server are UUIDv7 strings. Tweet ids are decimal strings, never numbers.
 - Times are RFC 3339 in UTC. `t` fields are seconds since the event's first message.
 - Every data or result file starts with `commit`, `generated_at` and `fixture`. A `-dirty` commit

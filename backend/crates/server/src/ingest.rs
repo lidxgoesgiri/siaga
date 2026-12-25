@@ -16,6 +16,8 @@ use siaga_core::privacy::mask_phones;
 pub const MAX_TEXT_BYTES: usize = 4096;
 /// Most messages in one ingest batch.
 pub const MAX_BATCH: usize = 500;
+/// Source of a message typed into the console.
+pub const CONSOLE: &str = "console";
 
 /// A message about to be stored.
 #[derive(Debug, Clone)]

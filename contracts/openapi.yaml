@@ -427,7 +427,7 @@ paths:
       summary: Server-sent events of a run
       description: |
         `text/event-stream`. Each event has `id` (per-run sequence, +1 per event), `event` (one of the
-        8 names in contracts/asyncapi.yaml) and `data` (one JSON line matching the event's schema).
+        9 names in contracts/asyncapi.yaml) and `data` (one JSON line matching the event's schema).
         A new connection first gets run.state, llm.state, queue.snapshot and guarantee.updated. With
         Last-Event-ID the server replays the missed events from the run log, or sends a fresh
         queue.snapshot when more than 1,000 were missed. The server sends a comment line every 15 s

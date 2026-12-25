@@ -146,6 +146,56 @@ def lockbox_table(doc: dict[str, Any]) -> list[str]:
     return lines
 
 
+def first_cards_line(doc: dict[str, Any]) -> str:
+    """One sentence on the order of the queue, for the README's first numbers."""
+    s = doc["summary"]
+    top, oldest = (s["first"][name]["20"]["mean"] for name in ("most_likely_urgent_first", "oldest_first"))
+    return (
+        f"On the same held-out events {pct(top)} of the first 20 cards are urgent, against {pct(oldest)} when the "
+        f"queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after "
+        f"reading {pct(s['read_for_90']['median'])} of all messages (median event)."
+    )
+
+
+def queue_order_table(doc: dict[str, Any]) -> list[str]:
+    """What a dispatcher meets first, and what the "Urgent" label and the words of distress do."""
+    s = doc["summary"]
+
+    def cell(name: str, n: str) -> str:
+        v = s["first"][name][n]
+        return f"{pct(v['mean'])} (lowest event {pct(v['lowest'])})"
+
+    reads, label, words = s["read_for_90"], s["label"], s["words"]
+    worst = s["first"]["most_likely_urgent_first"]["100"]["lowest_event"]
+    n_urgent = next(r["n_urgent"] for r in doc["per_event"] if r["event"] == worst)
+    return [
+        f"### What a dispatcher meets first ({len(doc['events'])} held-out events, {A} = {doc['alpha']:.0%})",
+        "",
+        "| Order of the queue | Urgent among the first 20 cards | Urgent among the first 100 cards |",
+        "|---|---|---|",
+        *(
+            f"| {title} | {cell(name, '20')} | {cell(name, '100')} |"
+            for name, title in (
+                ("most_likely_urgent_first", "Most likely urgent first"),
+                ("oldest_first", "Oldest first"),
+            )
+        ),
+        "",
+        f"The lowest event is `{worst}`, which has {n_urgent} urgent messages in all.",
+        "",
+        f"A dispatcher who works from the top has met 90% of an event's urgent messages after reading "
+        f"{pct(reads['median'])} of its messages in the median event, {pct(reads['highest'])} at most; "
+        f"the whole queue is {pct(s['queue_share'])}. The label *Urgent* is right on {pct(label['precision'])} of "
+        f"its cards and is on {pct(label['recall'])} of the urgent messages. Words of distress bring "
+        f"{words['n_added']:,} more messages into the queue, {words['n_added_urgent']:,} of them labelled urgent: "
+        f"{words['n_missed_before']:,} missed urgent messages become {words['n_missed_after']:,}.",
+        "",
+        "Added after the pre-registered runs, as an amendment to the pre-registration says.",
+        "",
+        source(doc, "queue_order.json"),
+    ]
+
+
 INTRO = (
     "Missed = share of positives the gate sends to the low-priority summary (false negative rate), "
     "with 95% Clopper-Pearson intervals. Read by people = share of all messages sent to the queue. "
@@ -210,6 +260,9 @@ def eval_parts() -> list[list[str]]:
     lock = load("lockbox.json")
     if lock:
         parts.append(lockbox_table(lock))
+    order = load("queue_order.json")
+    if order:
+        parts.append(queue_order_table(order))
     b2, promotion = load("llm_only.json"), load("siaga_llm.json")
     if b2 or promotion:
         parts.append(llm_sample_table(b2, promotion))
@@ -250,6 +303,7 @@ def headline() -> str | None:
         return None
     within = l_p0["n_events"] - l_p0["violations"]
     lock = load("lockbox.json")
+    order = load("queue_order.json")
     lock_n = lock["results"][0]["n_messages"] if lock else 0
     total = l_p0["n_messages"] + lock_n
     n_events = l_p0["n_events"] + (1 if lock else 0)
@@ -264,12 +318,14 @@ def headline() -> str | None:
             f"- **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed "
             f"within {a:.0%} on {within} of {l_p0['n_events']} events (pooled miss rate {ci(l_p0)}), "
             f"with people reading {pct(l_p0['read_share'])} of messages.",
+            *([f"- **What a dispatcher meets first.** {first_cards_line(order)}"] if order else []),
             f"- **The data.** {total:,} labelled tweets from {n_events} disasters (HumAID): "
             f"{l_p0['n_messages']:,} in the {l_p0['n_events']} leave-one-event-out events and "
             f"{lock_n:,} in the lockbox event.",
             "",
-            "_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and "
-            "`eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._",
+            "_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`"
+            + (", `eval/results/queue_order.json`" if order else "")
+            + " and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._",
         ]
     )
 

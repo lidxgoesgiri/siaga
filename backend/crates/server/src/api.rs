@@ -683,7 +683,7 @@ pub async fn try_message(
     let message = NewMessage {
         id: Uuid::now_v7(),
         run_id: id,
-        source: "console".to_owned(),
+        source: ingest::CONSOLE.to_owned(),
         external_id: None,
         text: body.text,
         sent_at: Utc::now(),

@@ -41,8 +41,8 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
           Incidents
         </h2>
         <p className="text-xs text-ink-dim">
-          <CountingNumber value={state.incidents.length} className="text-ink" /> on the map · red: unactioned urgent cards,
-          grey ring: all actioned
+          <CountingNumber value={state.incidents.length} className="text-ink" /> on the map · red: urgent cards to act on,
+          grey ring: none open
         </p>
       </header>
       <div className={cn(tilesFailed && 'flex items-center gap-3 border-b border-border px-4 py-2')}>
@@ -99,7 +99,7 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
       )}
       <div className={cn('min-h-24 overflow-y-auto border-t border-border', mapFailed ? 'flex-1' : 'max-h-[40%] flex-[2]')}>
         {sorted.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-ink-dim">No incident yet. Urgent reports that share a place and time form one.</p>
+          <p className="px-4 py-3 text-sm text-ink-dim">No incident yet. Reports in the queue that share a place and time form one.</p>
         ) : (
           <ul aria-label="Incident list" className="divide-y divide-border">
             {sorted.map((incident) => (
@@ -160,9 +160,9 @@ function IncidentDetails({
           <p className="text-xs text-ink-dim">
             <CountingNumber value={incident.count} className="text-ink" /> reports ·{' '}
             {incident.open_urgent > 0 ? (
-              <span className="text-emergency">{plural(incident.open_urgent, 'unactioned urgent card')}</span>
+              <span className="text-emergency">{plural(incident.open_urgent, 'urgent card')} to act on</span>
             ) : (
-              'all urgent cards actioned'
+              'no urgent card open'
             )}{' '}
             · <span className="font-mono tabular-nums">{formatClock(incident.first_at)}</span> to{' '}
             <span className="font-mono tabular-nums">{formatClock(incident.last_at)}</span>

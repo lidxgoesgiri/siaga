@@ -63,11 +63,11 @@ pub enum RunStatus {
 #[serde(deny_unknown_fields)]
 pub struct QueueSnapshot {
     pub alpha: Alpha,
-    /// Cards above the line plus promoted cards, highest g first.
+    /// The queue: passed, promoted, holding a word of distress, or acted on. Most urgent first.
     pub cards: Vec<Card>,
     /// Cards drawn for the audit sample from below the line.
     pub audit: Vec<Card>,
-    /// Counts of everything below the line.
+    /// Counts of everything outside the queue.
     pub summary: QueueSummary,
     pub decided: u64,
 }
@@ -95,6 +95,9 @@ pub struct MessageDecided {
     pub origin: Origin,
     pub audit: bool,
     pub receipt: Receipt,
+    /// As in [`Card::distress_word`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distress_word: Option<String>,
 }
 
 /// `extraction.done`: the LLM extraction for a message finished (or failed).

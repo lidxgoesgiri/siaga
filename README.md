@@ -27,7 +27,7 @@ _The console on the hosted demo, about thirty-five seconds into a replay of Hurr
 
 ## TL;DR
 
-- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue. The rest goes to a low-priority summary that stays searchable.
+- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue, the most likely urgent message on top. The rest goes to a low-priority summary that stays searchable.
 - **Who it is for.** Dispatchers who cannot read every message in time. An operator picks α, the share of urgent messages Siaga is allowed to miss.
 - **Why it is different.** The limit is a statistical guarantee: with 95% confidence, at most α of urgent messages skip the queue, as long as new messages resemble the calibration data. An LLM adds detail and may move a message up, but it never moves one out.
 - **How to check it.** The protocol was pre-registered, the tables on this page are generated from committed result files, and the demo replays real posts through a model trained without that disaster.
@@ -47,23 +47,25 @@ In a disaster, the urgent posts arrive buried in everything else.
 ```mermaid
 flowchart LR
   M[Message] --> C[Classifier<br/>scores s₀ and s₁]
-  C -->|"s₀ ≥ τ₀ or s₁ ≥ τ₁"| Q[Dispatcher queue]
+  C -->|"s₀ ≥ τ₀ or s₁ ≥ τ₁"| Q[Dispatcher queue<br/>most likely urgent first]
+  M -->|"trapped, send rescue, …"| Q
   C -->|otherwise| S[Low-priority summary<br/>searchable]
-  Q -.->|extract job| L[LLM]
+  Q -.->|likely urgent| L[LLM]
   S -.->|borderline only| L
   L -.->|fields; promotion up only| Q
 ```
 
 1. **Score.** A sentence embedding (`all-MiniLM-L6-v2`) and one logistic regression give each message two scores: s₀, how likely it is urgent, and s₁, how likely it is a request for help.
 2. **Calibrate.** For each score Siaga picks a threshold τ on labelled messages the classifier never trained on. With 95% confidence, at most α of each kind falls below its threshold.
-3. **Gate.** A message goes to the dispatcher's queue when either score clears its threshold. The rest go to the low-priority summary, and the gate draws a random 3% of them as an audit sample.
-4. **Extract, upward only.** An LLM fills in structured fields for queued messages and may move a borderline message up into the queue. It never moves one out.
+3. **Gate.** A message goes to the dispatcher's queue when either score clears its threshold. So does a message with a plain word of distress, such as "trapped" or "send rescue", whatever its score. The rest go to the low-priority summary, and the gate draws a random 3% of them as an audit sample.
+4. **Order.** The queue starts with the message most likely to be urgent. From s₀ = 0.5 a card is labelled *Urgent*, under that *To check*. The line is set low so that little is missed, which is why most cards are there to be ruled out.
+5. **Extract, upward only.** An LLM fills in structured fields for the likely urgent messages and may move a borderline message up into the queue. It never moves one out.
 
 The gate decides queue or summary without the LLM. When the LLM is wrong, slow or down, the limit still holds and only the reading load changes.
 
 ## 📐 The guarantee, in plain words
 
-The promise: with 95% confidence, at most α of urgent messages fall below their threshold, and at most α of requests for help fall below theirs. A message that clears either threshold goes to the queue.
+The promise: with 95% confidence, at most α of urgent messages fall below their threshold, and at most α of requests for help fall below theirs. A message that clears either threshold goes to the queue. The words of distress and the LLM can only add messages to it, and the promise does not count on them: a miss is an urgent message under both thresholds, even when a word brought it to a person.
 
 | Term | Plain meaning |
 |---|---|
@@ -97,17 +99,18 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 |---|---|
 | 🎞️ **Replay** | Plays a real disaster in its original order and rhythm, sped up. Hurricane Maria (2017) at 300× is offered first; any other event or speed can be picked in the same form. |
 | 🎚️ **The α dial** | Moves the line between 2%, 5% and 10%. An α change re-gates every unactioned message without touching a receipt. α values the calibration data cannot certify are disabled, with the reason. |
-| **Guarantee panel** | Shows each guarantee's α, δ, τ, calibration counts and upper bound, next to the running miss rate with its anytime-valid bounds and how many labels came from dispatcher corrections. |
+| **Guarantee panel** | Shows each guarantee's α, δ, τ, calibration counts and upper bound, next to the running miss rate with its anytime-valid bounds and how many labels came from dispatcher corrections. When that rate is above α but rests on too few labels to raise the alarm, the panel says so. |
+| **Honest labels** | Cards run from most to least likely urgent. *Urgent* means a score of 0.5 or more, *To check* anything under it. A card that only a word of distress brought in names the word. |
 | 🛡️ **Shift guardrail** | When a guarantee's alarm fires, the server lowers α one certified step by itself, logs the evidence (`actor: guardrail`) and tells the console why. It never raises α. On by default; one switch per run. |
 | 🤖 **MCP server** | `POST /mcp` speaks the Model Context Protocol: seven read-only tools let an agent read events, a run, its guarantees, queue, incidents, receipts and summary. See [For agents](#-for-agents-the-mcp-server). |
 | **Receipts** | Every decision has a receipt with its scores, thresholds, model and calibration versions and audit draw. A receipt never changes. |
 | **Simulate LLM down** | Forces the LLM's circuit breaker open, on purpose. The badge changes and the guarantee panel still holds. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each action can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
-| **Try a message** | Type a message of your own and send it to the gate. It is decided out of turn, with a receipt, and the console says whether it passed the line. |
+| **Try a message** | Type a message of your own and send it to the gate. It is decided out of turn, with a receipt. The console says whether it passed the line or which word of distress brought it in, and opens its card. |
 | **Searchable summary** | Messages below the line fold into a summary with counts per class and a search box. |
-| 🗺️ **Incident map** | Queued messages with a place cluster into incidents on a MapLibre map. Red marks unactioned urgent cards. |
+| 🗺️ **Incident map** | Queued messages with a place cluster into incidents on a MapLibre map. Red marks places with a likely urgent card that nobody has acted on. |
 | **Offline geocoding** | Place names resolve against GeoNames `cities15000`, held in memory. No external API. |
-| **LLM fields** | Queue cards show the LLM's urgency, needs, location and contact, and say when the answer came from the cache. |
+| **LLM fields** | Likely urgent cards show the LLM's urgency, needs, location and contact, and say when the answer came from the cache. |
 | 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "recorded run". |
 | **Webhook ingest** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 
@@ -115,7 +118,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json` and `eva
 
 | Part | Status | Details |
 |---|---|---|
-| Messages | **Real** | 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://crisisnlp.qcri.org/humaid_dataset)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Nothing is read live from social media. |
+| Messages | **Real** | 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://huggingface.co/datasets/QCRI/HumAID-events)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Nothing is read live from social media. |
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels; a dispatcher's "wrong class" replaces the label of its message. Messages without a dataset label (webhook, typed) are not measured: in production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
@@ -284,10 +287,10 @@ flowchart LR
   R & W & T --> I[Ingest<br/>dedup, size and rate limits]
   I -->|message + gate job,<br/>one transaction| PG[(Postgres<br/>messages, job queue,<br/>receipts, run log)]
   PG -->|SKIP LOCKED| G[Gate workers<br/>MiniLM embedding,<br/>classifier, thresholds]
-  G -->|above the line| Q[Dispatcher queue]
+  G -->|above the line,<br/>or a word of distress| Q[Dispatcher queue<br/>most likely urgent first]
   G -->|below the line| S[Low-priority summary]
   G -->|random 3% below the line| A[Audit lane]
-  Q -.->|extract job| L[LLM worker<br/>Adaption, Gemini,<br/>Groq, OpenRouter,<br/>breakers, quotas]
+  Q -.->|likely urgent| L[LLM worker<br/>Adaption, Gemini,<br/>Groq, OpenRouter,<br/>breakers, quotas]
   S -.->|borderline only| L
   L -.->|fields; promotion up only| Q
   Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
@@ -337,11 +340,11 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 
 Open the live URL in a private window. The landing explains the method with the real evaluation data. **Open live console** offers a replay of Hurricane Maria (2017) at 300×, and any other event or speed can be picked in the same form.
 
-1. **Replay.** Messages arrive at their original pace, sped up. Urgent ones fill the queue above the τ line, the rest fold into the summary, and incidents appear on the map.
+1. **Replay.** Messages arrive at their original pace, sped up. Those above the τ line fill the queue, the most likely urgent on top, the rest fold into the summary, and incidents appear on the map.
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
 4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. "Undo" takes an action back for 5 seconds; after that it is stored next to the gate's receipt, which never changes.
-5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line.
+5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line. Try "Bridge collapsed with cars on it, send rescue": its scores leave it under the line at α = 5%, and the word brings it to the queue.
 6. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
 
 ## 🤖 For agents: the MCP server
@@ -353,7 +356,7 @@ Open the live URL in a private window. The landing explains the method with the 
 | `siaga_list_events` | The replayable events and the α options their calibration certifies |
 | `siaga_get_run` | A run's status, progress, α, LLM state and guardrail switch |
 | `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
-| `siaga_get_queue` | The top cards above the line in reading order, with the LLM's fields |
+| `siaga_get_queue` | The top cards of the queue, most likely urgent first, with the LLM's fields |
 | `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
 | `siaga_inspect_receipt` | The immutable receipt of one decision |
 | `siaga_search_summary` | Messages below the line, searchable and paged |

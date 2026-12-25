@@ -71,10 +71,10 @@ const STEPS = [
   ['Audit sample', 'takes 3% of the posts under the line at random for labeling, so misses can be counted live.'],
   [
     'LLM extraction',
-    'reads queued posts for needs, places and head counts through Adaption. Gemini, Groq and OpenRouter stand in when it cannot answer, each behind its own circuit breaker. The LLM can promote a post, never demote one.',
+    'reads the likely urgent posts for needs, places and head counts through Adaption. Gemini, Groq and OpenRouter stand in when it cannot answer, each behind its own circuit breaker. The LLM can promote a post, never demote one.',
   ],
   ['SSE stream', 'pushes every decision and the guarantee status to the browser.'],
-  ['Console', 'shows the queue above the line and the summary below it.'],
+  ['Console', 'shows the queue, most likely urgent first, and the summary below the line.'],
 ] as const
 
 /** Drawn at its own size inside the page column, so its 12px labels are 12px on screen. */

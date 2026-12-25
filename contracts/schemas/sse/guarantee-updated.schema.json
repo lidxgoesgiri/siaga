@@ -17,7 +17,7 @@
       "items": { "$ref": "../shared/guarantee-state.schema.json" }
     },
     "decided": { "type": "integer", "minimum": 0 },
-    "queued": { "description": "Messages above the line, promoted ones included.", "type": "integer", "minimum": 0 },
+    "queued": { "description": "Messages in the queue: above the line, promoted, holding a word of distress, or acted on.", "type": "integer", "minimum": 0 },
     "promoted": { "type": "integer", "minimum": 0 },
     "audited": { "type": "integer", "minimum": 0 },
     "read_share": { "description": "queued / decided; null while nothing is decided.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },

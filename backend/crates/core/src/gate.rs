@@ -14,6 +14,10 @@ use siaga_contract::{
 
 use crate::CoreError;
 
+/// From this s0 on a message is called urgent: it is more likely urgent than not. The gate's line
+/// lies far lower, so the queue also holds messages that only might be.
+pub const LIKELY_URGENT: f64 = 0.5;
+
 /// Classifier output for one message.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scores {

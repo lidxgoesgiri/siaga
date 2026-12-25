@@ -1,7 +1,7 @@
 //! LLM extraction and incident clustering, after the gate and outside the guarantee.
 //!
-//! An extraction can promote a doubt-band message into the queue; nothing here can take a message
-//! out of the queue. When the LLM is off, down or out of quota the extractor says so in the
+//! An extraction can promote a message from below the line into the queue; nothing here can take a
+//! message out of the queue. When the LLM is off, down or out of quota the extractor says so in the
 //! extraction status and the gate carries on unaffected.
 
 use std::time::{Duration, Instant};
@@ -10,7 +10,7 @@ use tokio::task::JoinHandle;
 use tracing::Instrument;
 
 use siaga_contract::{ExtractionDone, ExtractionStatus, IncidentPriority, SseEvent};
-use siaga_core::{ClusterInput, ExtractPurpose, ExtractRequest, Thresholds};
+use siaga_core::{ClusterInput, ExtractPurpose, ExtractRequest, LIKELY_URGENT, Thresholds};
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -116,10 +116,11 @@ fn status_str(s: ExtractionStatus) -> &'static str {
 }
 
 /// Runs one extraction job: asks the extractor, stores the extraction and its event, and queues the
-/// clustering of a queue card or a promotion.
+/// clustering of a queue card.
 pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let m = sqlx::query!(
-        r#"SELECT m.text_masked, d.passed, r.status = 'stopped' AS "stopped!",
+        r#"SELECT m.text_masked, d.passed, d.distress_word IS NOT NULL AS "distress!",
+                  r.status = 'stopped' AS "stopped!",
                   EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = m.id) AS "done!"
              FROM messages m
              JOIN decisions d ON d.message_id = m.id
@@ -212,8 +213,8 @@ pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError>
     if inserted.is_some() {
         let done = ExtractionDone::new(job.message_id, x.clone(), promoted);
         hub::append(&mut tx, job.run_id, &[SseEvent::ExtractionDone(done)]).await?;
-        // A queue card (at decision time, or after a lower alpha moved it up) or a promotion.
-        if state.geo.is_some() && (purpose == ExtractPurpose::Queue || promoted) {
+        // A card in the queue: passed, promoted just now, or there for its word of distress.
+        if state.geo.is_some() && (purpose == ExtractPurpose::Queue || promoted || m.distress) {
             jobs::enqueue(
                 &mut tx,
                 JobKind::Cluster,
@@ -355,9 +356,10 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Recounts the urgent cards nobody has acted on, and the priority, of the run's incidents (or of
-/// `only`), at the run's current `thresholds`: a card in the queue counts, one that fell below the
-/// line after an alpha change does not. Returns the incidents whose count or priority changed.
+/// Recounts the likely urgent cards nobody has acted on, and the priority, of the run's incidents
+/// (or of `only`), at the run's current `thresholds`: a card counts while it is in the queue and
+/// stands at [`LIKELY_URGENT`] or higher there (`view::priority`). Returns the incidents whose
+/// count or priority changed.
 pub async fn refresh_open_urgent(
     conn: &mut sqlx::PgConnection,
     run_id: Uuid,
@@ -369,7 +371,8 @@ pub async fn refresh_open_urgent(
                SELECT im.incident_id AS id,
                       (count(*) FILTER (
                            WHERE ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
-                                  OR coalesce(e.promoted, false))
+                                  OR coalesce(e.promoted, false) OR d.distress_word IS NOT NULL)
+                             AND (d.s0 >= $6 OR coalesce(e.promoted OR e.urgency = 'high', false))
                              AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = im.message_id)
                        ))::int AS open
                  FROM incident_messages im
@@ -390,7 +393,8 @@ pub async fn refresh_open_urgent(
         thresholds.tau0,
         thresholds.tau1,
         thresholds.tau0.is_none() && thresholds.tau1.is_none(),
-        only
+        only,
+        LIKELY_URGENT
     )
     .fetch_all(conn)
     .await

@@ -9,8 +9,8 @@ use uuid::Uuid;
 pub enum ExtractPurpose {
     /// Fill the structured fields of a card in the queue.
     Queue,
-    /// A message in the doubt band below the line: fill the fields and judge whether it is urgent
-    /// enough to promote into the queue.
+    /// A message below the line (nearly passed, or typed into the console): fill the fields and
+    /// judge whether it is urgent enough to promote into the queue.
     Promotion,
 }
 

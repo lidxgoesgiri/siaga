@@ -1,8 +1,7 @@
 //! Moving a run's line to another alpha.
 //!
-//! One transaction changes the alpha, queues the extraction of every card that moved up, re-draws
-//! the queue from the stored scores, recounts the incidents and appends all of it to the run's
-//! log. The caller holds the run row locked from the start, and every append takes that lock
+//! One transaction changes the alpha, sends every card that moved up to the map, re-draws the queue
+//! from the stored scores, recounts the incidents and appends all of it to the run's log. The caller holds the run row locked from the start, and every append takes that lock
 //! first, so the snapshot holds exactly the decisions logged before it and no client ever sees a
 //! queue at one alpha next to a guarantee at another.
 
@@ -42,8 +41,7 @@ impl Actor {
 pub struct Changed {
     /// The run after the change.
     pub run: RunRow,
-    /// Extraction or clustering jobs were queued for cards that moved up; the caller wakes the
-    /// workers.
+    /// Clustering jobs were queued for cards that moved up; the caller wakes the workers.
     pub queued: bool,
 }
 
@@ -73,46 +71,14 @@ pub async fn change(
     }
     audit_as(&mut *tx, run.id, actor.as_str(), "alpha", payload).await?;
 
-    // A card that moved up gets its extraction now, and its place on the map after that. A card
-    // already extracted, or waiting for it, is left alone.
-    let moved_up: Vec<Uuid> = sqlx::query_scalar!(
-        r#"SELECT d.message_id FROM decisions d
-            WHERE d.run_id = $1
-              AND ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false))
-              AND NOT EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = d.message_id)
-            ORDER BY d.decided_at, d.message_id"#,
-        run.id,
-        thresholds.tau0,
-        thresholds.tau1,
-        thresholds.tau0.is_none() && thresholds.tau1.is_none()
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    let queued = if moved_up.is_empty() {
-        false
-    } else {
-        let runs = vec![run.id; moved_up.len()];
-        let purposes = vec![Some("queue".to_owned()); moved_up.len()];
-        let added = jobs::enqueue(&mut *tx, JobKind::Extract, &runs, &moved_up, &purposes).await?;
-        // A doubt-band message still waiting for its promotion check is a queue card now: it gets
-        // a card's extraction, and its place on the map after that.
-        sqlx::query!(
-            "UPDATE jobs SET purpose = 'queue'
-              WHERE kind = 'extract' AND status = 'queued' AND purpose = 'promotion'
-                AND message_id = ANY($1)",
-            &moved_up
-        )
-        .execute(&mut *tx)
-        .await?;
-        added > 0
-    };
-    // A doubt-band card the LLM checked and did not promote has its extraction already, but was
-    // never placed on the map: it is a queue card now.
-    let placed = if state.geo.is_some() {
-        let to_place: Vec<Uuid> = sqlx::query_scalar!(
+    // A card that moved up gets its place on the map now. Every other queue card is there already,
+    // or on its way. The LLM is not asked: the highest certified line lies far under likely urgent.
+    let queued = if state.geo.is_some() {
+        let moved_up: Vec<Uuid> = sqlx::query_scalar!(
             r#"SELECT d.message_id FROM decisions d
-                 JOIN extractions e ON e.message_id = d.message_id
-                WHERE d.run_id = $1 AND NOT d.passed AND NOT e.promoted
+                 LEFT JOIN extractions e ON e.message_id = d.message_id
+                WHERE d.run_id = $1 AND NOT d.passed AND d.distress_word IS NULL
+                  AND NOT coalesce(e.promoted, false)
                   AND ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false))
                   AND NOT EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = d.message_id)
                   AND NOT EXISTS (SELECT 1 FROM places p WHERE p.message_id = d.message_id)
@@ -124,20 +90,12 @@ pub async fn change(
         )
         .fetch_all(&mut *tx)
         .await?;
-        let runs = vec![run.id; to_place.len()];
-        jobs::enqueue(
-            &mut *tx,
-            JobKind::Cluster,
-            &runs,
-            &to_place,
-            &vec![None; to_place.len()],
-        )
-        .await?
-            > 0
+        let runs = vec![run.id; moved_up.len()];
+        let purposes = vec![None; moved_up.len()];
+        jobs::enqueue(&mut *tx, JobKind::Cluster, &runs, &moved_up, &purposes).await? > 0
     } else {
         false
     };
-    let queued = queued || placed;
 
     let updated = run::load(&mut *tx, run.id, false).await?;
     let snapshot = view::snapshot(state, &mut *tx, &updated).await?;

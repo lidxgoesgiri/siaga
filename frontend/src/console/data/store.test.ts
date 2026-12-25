@@ -6,6 +6,7 @@ import {
   applyEnvelopes,
   applyIncidents,
   compareCards,
+  inQueue,
   initialConsoleState,
   searchBelowLine,
   type ConsoleState,
@@ -41,7 +42,52 @@ describe('console store', () => {
     const state = foldUntil((e) => e.event === 'llm.state' && e.data.breaker === 'open')
     const sorted = [...state.cards].sort(compareCards)
     expect(state.cards.map((c) => c.id)).toEqual(sorted.map((c) => c.id))
-    expect(state.cards.every((c) => c.passed || c.promoted)).toBe(true)
+    expect(state.cards.every(inQueue)).toBe(true)
+  })
+
+  it('puts the likeliest urgent card first, and lets the LLM only raise one', () => {
+    const card = (id: string, more: Partial<Card>): Card => ({
+      ...(foldUntil((e) => e.event === 'action.applied').cards[0] as Card),
+      extraction: null,
+      id,
+      ...more,
+    })
+    const read = (urgency: 'low' | 'high') => ({ urgency }) as Card['extraction']
+    const cards = [
+      card('far past the line', { s0: 0.2, g: 9 }),
+      card('raised by the LLM', { s0: 0.1, g: 1.5, extraction: read('high') }),
+      card('likeliest', { s0: 0.9, g: 2 }),
+      card('not lowered by the LLM', { s0: 0.7, g: 3, extraction: read('low') }),
+    ]
+    expect(cards.sort(compareCards).map((c) => c.id)).toEqual([
+      'likeliest',
+      'not lowered by the LLM',
+      'raised by the LLM',
+      'far past the line',
+    ])
+  })
+
+  it('queues a message below the line that holds a word of distress', () => {
+    const below = recording.events.find((e) => e.event === 'message.decided' && !e.data.passed && !e.data.audit && !e.data.distress_word) as SseEnvelope
+    const decided = { ...below, data: { ...below.data, distress_word: 'trapped' } } as SseEnvelope
+    const state = applyEnvelope(initialConsoleState(), decided)
+    expect(state.cards.map((c) => c.distress_word)).toEqual(['trapped'])
+    expect(state.summary.total).toBe(0)
+    expect(state.below).toEqual([])
+  })
+
+  it('counts an arrival when a card is, or becomes, likely urgent', () => {
+    const passed = recording.events.filter((e) => e.event === 'message.decided' && e.data.passed)
+    const likely = passed.find((e) => (e.data as { s0: number }).s0 >= 0.5) as SseEnvelope
+    const check = passed.find((e) => (e.data as { s0: number }).s0 < 0.5) as SseEnvelope
+    const done = recording.events.find((e) => e.event === 'extraction.done') as SseEnvelope
+    const arrivals = (...events: SseEnvelope[]) =>
+      applyEnvelopes(initialConsoleState(), events.map((e, i) => ({ ...e, id: i + 1 }) as SseEnvelope)).arrivals
+    expect(arrivals(check)).toBe(0)
+    expect(arrivals(check, likely)).toBe(1)
+    const high = { ...done, data: { ...done.data, id: (check.data as { id: string }).id, urgency: 'high', promoted: false } } as SseEnvelope
+    expect(arrivals(check, high)).toBe(1)
+    expect(arrivals(check, high, high)).toBe(1)
   })
 
   it('applies dispatcher actions and LLM promotion', () => {

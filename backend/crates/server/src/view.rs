@@ -2,7 +2,8 @@
 //!
 //! The line is always drawn at the run's current alpha from the stored scores, so an alpha change
 //! re-gates every message without touching a decision. A card is in the queue when it passes at
-//! the current alpha, was promoted by the LLM, or was already acted on (actioned cards stay).
+//! the current alpha, was promoted by the LLM, holds a word of distress, or was already acted on
+//! (actioned cards stay).
 
 use std::collections::HashMap;
 
@@ -11,7 +12,7 @@ use siaga_contract::{
     GuaranteeState, GuaranteeUpdated, HumaidClass, Incident, IncidentPriority, LabelSource, MessageDetail,
     Need, Origin, QueueSnapshot, QueueSummary, Receipt, ScoreName, SummaryPage, Timestamp, Urgency,
 };
-use siaga_core::{Gate, Scores, Thresholds};
+use siaga_core::{Gate, LIKELY_URGENT, Scores, Thresholds};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -20,19 +21,26 @@ use crate::run::{self, RunRow};
 use crate::state::AppState;
 use siaga_core::stats::MissMonitor;
 
-/// Position above the line: g from high to low, then oldest first. An LLM urgency of "high" can
-/// only move a card up, so it sorts as if g were at least 1. The console orders cards the same way
-/// (`frontend/src/console/data/store.ts`, `sortKey`).
-fn sort_key(card: &Card) -> f64 {
-    match card.extraction.as_ref().and_then(|e| e.urgency) {
-        Some(Urgency::High) => card.g.max(1.0),
-        _ => card.g,
+/// Where a card stands in the queue: the model's probability that it is urgent (s0), and for a
+/// card the LLM promoted or called highly urgent at least [`LIKELY_URGENT`]. The LLM can only move
+/// a card up. The console orders cards the same way (`frontend/src/console/data/store.ts`,
+/// `priority`).
+///
+/// Not g: g takes the larger of two ratios, and the requests threshold lies so low that a post the
+/// model finds 10% urgent can stand above one it finds 90% urgent.
+fn priority(card: &Card) -> f64 {
+    let urgency = card.extraction.as_ref().and_then(|e| e.urgency);
+    if card.promoted || urgency == Some(Urgency::High) {
+        card.s0.max(LIKELY_URGENT)
+    } else {
+        card.s0
     }
 }
 
+/// Most urgent first, then oldest first.
 fn compare_cards(a: &Card, b: &Card) -> std::cmp::Ordering {
-    sort_key(b)
-        .total_cmp(&sort_key(a))
+    priority(b)
+        .total_cmp(&priority(a))
         .then(a.received_at.cmp(&b.received_at))
 }
 
@@ -96,6 +104,7 @@ pub struct CardRow {
     pub s1: f64,
     pub class: String,
     pub audit: bool,
+    pub distress_word: Option<String>,
     pub e_status: Option<String>,
     pub e_needs: Option<serde_json::Value>,
     pub e_location: Option<String>,
@@ -154,7 +163,7 @@ impl CardRow {
         };
         let decision = gate.decide(&scores, thresholds);
         let action = self.action();
-        let in_queue = decision.passed || self.promoted || action.is_some();
+        let in_queue = decision.passed || self.promoted || self.distress_word.is_some() || action.is_some();
         let card = Card {
             id: self.id,
             text: self.text_masked.clone(),
@@ -171,6 +180,7 @@ impl CardRow {
             extraction: self.extraction(),
             incident_id: self.incident_id,
             action,
+            distress_word: self.distress_word.clone(),
         };
         (card, in_queue)
     }
@@ -186,6 +196,7 @@ pub async fn card_rows<'e>(
         CardRow,
         r#"
         SELECT m.id, m.text_masked, m.t, m.received_at, m.origin, d.s0, d.s1, d.class, d.audit,
+               d.distress_word,
                e.status AS "e_status?", e.needs AS "e_needs?", e.location AS "e_location?",
                e.people AS "e_people?", e.urgency AS "e_urgency?", e.contact AS "e_contact?",
                e.summary AS "e_summary?", e.origin AS "e_origin?", e.model AS "e_model?",
@@ -283,7 +294,7 @@ pub async fn guarantee(
                    -- The gate alone; with no certified threshold every message goes to a human.
                    ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)) AS passed,
                    ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
-                    OR coalesce(e.promoted, false)
+                    OR coalesce(e.promoted, false) OR d.distress_word IS NOT NULL
                     OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue
               FROM decisions d
               JOIN messages m ON m.id = d.message_id
@@ -296,7 +307,8 @@ pub async fn guarantee(
                count(*) FILTER (WHERE promoted) AS "promoted!",
                count(*) FILTER (WHERE audit AND NOT in_queue) AS "audited!",
                count(*) FILTER (WHERE is_p0) AS "p0_n!",
-               -- A miss is the gate's: a later LLM promotion or dispatcher action does not undo it.
+               -- A miss is the gate's: a word of distress, a later LLM promotion or a dispatcher's
+               -- action does not undo it.
                count(*) FILTER (WHERE is_p0 AND NOT passed) AS "p0_missed!",
                count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS "req_n!",
                count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS "req_missed!",
@@ -398,7 +410,7 @@ pub async fn summary(
              WHERE d.run_id = $1
                -- With no certified threshold every message goes to a human: nothing is below.
                AND NOT ($8 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
-                        OR coalesce(e.promoted, false)
+                        OR coalesce(e.promoted, false) OR d.distress_word IS NOT NULL
                         OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))
                AND ($4::text IS NULL OR m.text_masked ILIKE $4 ESCAPE '\')
                AND ($5::text IS NULL OR d.class = $5)
@@ -461,7 +473,7 @@ async fn count_below(
               LEFT JOIN extractions e ON e.message_id = d.message_id
             WHERE d.run_id = $1
               AND NOT ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
-                       OR coalesce(e.promoted, false)
+                       OR coalesce(e.promoted, false) OR d.distress_word IS NOT NULL
                        OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id))
               AND ($5::text IS NULL OR m.text_masked ILIKE $5 ESCAPE '\')
               AND ($6::text IS NULL OR d.class = $6)"#,
@@ -600,16 +612,16 @@ pub async fn message_detail(state: &AppState, message_id: Uuid) -> AppResult<Mes
 mod tests {
     use super::*;
 
-    fn card(g: f64, second: i64, urgency: Option<Urgency>) -> Card {
+    fn card(s0: f64, second: i64, urgency: Option<Urgency>) -> Card {
         Card {
             id: Uuid::now_v7(),
             text: String::new(),
             t: 0.0,
             received_at: chrono::DateTime::from_timestamp(second, 0).expect("time"),
-            s0: 0.0,
+            s0,
             s1: 0.0,
-            g,
-            passed: g >= 1.0,
+            g: 1.0,
+            passed: true,
             promoted: false,
             class: HumaidClass::RequestsOrUrgentNeeds,
             origin: Origin::Replay,
@@ -627,20 +639,26 @@ mod tests {
             }),
             incident_id: None,
             action: None,
+            distress_word: None,
         }
     }
 
     #[test]
-    fn high_urgency_sorts_as_if_g_were_at_least_one() {
+    fn the_most_urgent_card_comes_first_and_the_llm_can_only_raise_one() {
+        let promoted = Card {
+            promoted: true,
+            ..card(0.02, 0, None)
+        };
         let mut cards = [
-            card(1.5, 1, None),
-            card(0.9, 2, Some(Urgency::High)),
-            card(1.0, 3, None),
-            card(0.95, 0, Some(Urgency::Low)),
+            card(0.3, 1, None),
+            card(0.9, 2, Some(Urgency::Low)),
+            card(0.1, 3, Some(Urgency::High)),
+            promoted,
+            card(0.5, 4, None),
         ];
         cards.sort_by(compare_cards);
-        let order: Vec<f64> = cards.iter().map(|c| c.g).collect();
-        // 0.9 (high) ties with 1.0 at key 1 and is older, so it comes first.
-        assert_eq!(order, vec![1.5, 0.9, 1.0, 0.95]);
+        let order: Vec<i64> = cards.iter().map(|c| c.received_at.timestamp()).collect();
+        // The promoted card and the one called highly urgent stand at 0.5: the oldest goes first.
+        assert_eq!(order, vec![2, 0, 3, 4, 1]);
     }
 }

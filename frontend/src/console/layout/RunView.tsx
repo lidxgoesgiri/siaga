@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/utils'
 import { COUNTER_MAX_HZ } from '@/shared/motion/tokens'
 import { ControlsPanel } from '../controls/ControlsPanel'
 import type { RunSource } from '../data/source'
+import { isLikelyUrgent } from '../data/store'
 import { useRun } from '../data/use-run'
 import { LiveAnnouncer } from '../feedback/LiveAnnouncer'
 import { ReconnectBanner } from '../feedback/ReconnectBanner'
@@ -66,7 +67,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
 
   // One pair of numbers for the tab and the queue header, so the two never differ.
   const counted = useThrottledValue(state.cards, 1000 / COUNTER_MAX_HZ)
-  const counts = { unactioned: counted.filter((c) => c.action === null).length, above: counted.length }
+  const counts = { urgent: counted.filter((c) => c.action === null && isLikelyUrgent(c)).length, queued: counted.length }
 
   const panel = (id: Tab, className: string, children: ReactNode) => (
     <div
@@ -103,9 +104,9 @@ export function RunView({ source, onNewRun }: RunViewProps) {
               )}
             >
               {t.label}
-              {t.id === 'queue' && counts.unactioned > 0 && (
+              {t.id === 'queue' && counts.urgent > 0 && (
                 <span className="ml-1.5 font-mono text-xs text-emergency tabular-nums">
-                  {counts.unactioned.toLocaleString('en-US')}
+                  {counts.urgent.toLocaleString('en-US')}
                   <span className="sr-only"> urgent to act on</span>
                 </span>
               )}
@@ -137,7 +138,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'controls',
           'flex-1 overflow-y-auto md:col-start-2 md:row-start-1 lg:col-start-3 lg:border-l lg:border-border',
-          <ControlsPanel state={state} source={{ ...source, setAlpha }} onNewRun={onNewRun} />,
+          <ControlsPanel state={state} source={{ ...source, setAlpha }} onNewRun={onNewRun} onShowCard={showCard} />,
         )}
       </div>
     </div>

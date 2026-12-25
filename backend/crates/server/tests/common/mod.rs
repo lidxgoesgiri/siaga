@@ -93,8 +93,23 @@ pub struct Options {
     pub catalog: Catalog,
     pub embedder: Arc<dyn Embedder>,
     pub extractor: Arc<dyn Extractor>,
-    /// Geocoding on, with a gazetteer that knows no place: clustering jobs are queued and complete.
-    pub geo: bool,
+    /// Geocoding on, with this gazetteer: queue cards are headed for the map.
+    pub geo: Option<Arc<dyn siaga_core::Geocoder>>,
+}
+
+/// A gazetteer that finds the same town in every text.
+pub struct OneTown;
+
+impl siaga_core::Geocoder for OneTown {
+    fn geocode(&self, _text: &str, _bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+        Some(siaga_core::Place {
+            name: "Aluva".into(),
+            lat: 10.1,
+            lon: 76.35,
+            geonameid: 1278985,
+            confidence: 1.0,
+        })
+    }
 }
 
 /// A gazetteer that finds nothing.
@@ -113,7 +128,7 @@ impl Default for Options {
             catalog: catalog(1000.0, |_| {}),
             embedder: Arc::new(HashEmbedder::new(384)),
             extractor: Arc::new(OffExtractor::new()),
-            geo: false,
+            geo: None,
         }
     }
 }
@@ -172,9 +187,9 @@ pub async fn app(options: Options) -> Option<TestApp> {
         catalog: options.catalog,
         embedder: options.embedder,
         extractor: options.extractor,
-        geo: options.geo.then(|| {
+        geo: options.geo.map(|geocoder| {
             (
-                Arc::new(NoPlace) as Arc<dyn siaga_core::Geocoder>,
+                geocoder,
                 Box::new(|| {
                     Box::new(siaga_geo::OnlineClusterer::new(
                         siaga_geo::ClusterConfig::default(),
@@ -333,6 +348,34 @@ pub async fn read_until(body: Body, secs: u64, done: impl Fn(&[Frame]) -> bool) 
         }
     }
     frames
+}
+
+/// Hash vectors drawn out so the scores spread from near 0 to near 1. Plain ones stay between 0.1
+/// and 0.5, where no message is likely urgent.
+#[derive(Debug)]
+pub struct SpreadEmbedder(HashEmbedder);
+
+impl Default for SpreadEmbedder {
+    fn default() -> Self {
+        Self(HashEmbedder::new(384))
+    }
+}
+
+#[async_trait]
+impl Embedder for SpreadEmbedder {
+    fn model(&self) -> &str {
+        "dev-hash-spread"
+    }
+
+    fn dim(&self) -> usize {
+        self.0.dim()
+    }
+
+    async fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, CoreError> {
+        let mut vectors = self.0.embed(texts).await?;
+        vectors.iter_mut().flatten().for_each(|v| *v *= 8.0);
+        Ok(vectors)
+    }
 }
 
 /// An embedder that never answers: a worker using it hangs mid-batch, like one that crashed.

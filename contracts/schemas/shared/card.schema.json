@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/shared/card.schema.json",
   "title": "Card",
-  "description": "A message as the console shows it. Above the threshold line when passed or promoted; audit samples are shown below it. The client never recomputes the gate.",
+  "description": "A message as the console shows it. In the queue when passed or promoted, when it holds a word of distress, or once a dispatcher acted on it; audit samples are shown below the line. The client never recomputes the gate.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "text", "t", "received_at", "s0", "s1", "g", "passed", "promoted", "class", "origin", "audit", "extraction", "incident_id", "action"],
@@ -28,6 +28,11 @@
     "action": {
       "description": "Latest dispatcher action; null while unactioned.",
       "oneOf": [{ "$ref": "../sse/action-applied.schema.json" }, { "type": "null" }]
+    },
+    "distress_word": {
+      "description": "The first word or phrase of distress in the text, in lower case. It puts the message in the queue whatever the gate decided, and changes neither g nor the order. Absent when there is none.",
+      "type": "string",
+      "minLength": 1
     }
   }
 }

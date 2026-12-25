@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/button'
 import { DURATION_MS, EASE, exitDuration } from '@/shared/motion/tokens'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
-import type { ConsoleState } from '../data/store'
+import { inQueue, type ConsoleState } from '../data/store'
 import { plural } from '../format'
 import { QueueCard, type OpenMenu } from './QueueCard'
 import { SummaryFold } from './SummaryFold'
@@ -24,8 +24,8 @@ export interface QueuePanelProps {
   state: ConsoleState
   source: RunSource
   actions: QueueActions
-  /** Cards above the line; the Queue tab shows the same numbers. */
-  counts: { unactioned: number; above: number }
+  /** Urgent cards without an action, and all cards in the queue; the Queue tab shows the same number. */
+  counts: { urgent: number; queued: number }
   /** Set by the map: focus this card. The nonce makes a repeated request count. */
   focusRequest: { id: string; nonce: number } | null
 }
@@ -143,7 +143,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
     // The other shortcuts act on a card.
     const current = visible[activeIndex === -1 ? 0 : activeIndex]
     if (!current || offReason) return
-    const open = current.action === null && (current.passed || current.promoted)
+    const open = current.action === null && inQueue(current)
     switch (event.key) {
       case 'a':
         if (!open) return
@@ -237,8 +237,8 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
           )}
         </div>
         <p className="text-xs text-ink-dim">
-          <span className="font-mono text-ink tabular-nums">{counts.unactioned.toLocaleString('en-US')}</span> to act on ·{' '}
-          <span className="font-mono text-ink tabular-nums">{counts.above.toLocaleString('en-US')}</span> above the line
+          <span className="font-mono text-ink tabular-nums">{counts.urgent.toLocaleString('en-US')}</span> urgent to act on ·{' '}
+          <span className="font-mono text-ink tabular-nums">{counts.queued.toLocaleString('en-US')}</span> in the queue
         </p>
         {offReason === null ? (
           <p id="queue-shortcuts" className="text-xs text-ink-dim pointer-coarse:hidden">
@@ -271,16 +271,16 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
               {held} new {held === 1 ? 'card waits' : 'cards wait'} until you close the open menu.
             </p>
           )}
-          <div role="list" aria-label="Above the line" className="flex flex-col gap-2">
+          <div role="list" aria-label="Dispatcher queue" className="flex flex-col gap-2">
             <AnimatePresence initial={false}>{above.map(renderCard)}</AnimatePresence>
           </div>
           {cards.length === 0 && (
             <p className="px-1 py-6 text-sm text-ink-dim">
               {state.cards.length > 0
-                ? 'Every card above the line has an action. Turn off “Unactioned only” to see them.'
+                ? 'Every card in the queue has an action. Turn off “Unactioned only” to see them.'
                 : state.run?.status === 'stopped'
-                  ? 'No message passed the gate in this run.'
-                  : 'No message has passed the gate yet.'}
+                  ? 'No message reached the queue in this run.'
+                  : 'No message has reached the queue yet.'}
             </p>
           )}
           {hidden > 0 && (

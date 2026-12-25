@@ -35,6 +35,9 @@ function fakeSource(overrides: Partial<RunSource> = {}): RunSource {
   }
 }
 
+/** The list starts with 40 cards; "Show more" adds to them. */
+const FIRST_PAGE = Math.min(state.cards.length, 40)
+
 const RECORDED_REASON = 'Actions are off while a recorded run plays.'
 
 type FocusRequest = QueuePanelProps['focusRequest']
@@ -47,7 +50,7 @@ function Queue({ source, focusRequest, run }: { source: RunSource; focusRequest:
       state={shown}
       source={source}
       actions={actions}
-      counts={{ unactioned: 0, above: shown.cards.length }}
+      counts={{ urgent: 0, queued: shown.cards.length }}
       focusRequest={focusRequest}
     />
   )
@@ -61,7 +64,7 @@ const queue = (source: RunSource, focusRequest: FocusRequest = null, run = state
 
 function renderQueue(source: RunSource) {
   render(queue(source))
-  return screen.getByRole('list', { name: 'Above the line' })
+  return screen.getByRole('list', { name: 'Dispatcher queue' })
 }
 
 const firstCard = (list: HTMLElement) => within(list).getAllByRole('article')[0] as HTMLElement
@@ -77,9 +80,9 @@ beforeEach(() => {
 })
 
 describe('QueuePanel', () => {
-  it('lists the cards above the τ line, then the summary', () => {
+  it('lists the queue above the τ line, then the summary', () => {
     const list = renderQueue(fakeSource())
-    expect(within(list).getAllByRole('article').length).toBe(state.cards.length)
+    expect(within(list).getAllByRole('article')).toHaveLength(FIRST_PAGE)
     expect(screen.getByRole('separator', { name: /Threshold line/ }).textContent).toContain('α 5%')
     expect(screen.getByRole('button', { name: /Summary below the line/ })).toBeDefined()
   })
@@ -132,7 +135,7 @@ describe('QueuePanel', () => {
     for (const name of ['Acknowledge', 'Assign', 'Wrong class']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
-    expect(within(list).getAllByRole('button', { name: 'Receipt' })).toHaveLength(state.cards.length)
+    expect(within(list).getAllByRole('button', { name: 'Receipt' })).toHaveLength(FIRST_PAGE)
     // Controls and hints for actions would lead nowhere.
     expect(screen.queryByRole('button', { name: 'Unactioned only' })).toBeNull()
     expect(screen.queryByText(/acknowledge/)).toBeNull()
@@ -368,6 +371,32 @@ describe('QueueCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Receipt' }))
     expect(screen.getByText('1.2500')).toBeDefined()
     expect(screen.queryByText('0.8000')).toBeNull()
+  })
+
+  const bare = (more: Partial<Card>): Card => ({ ...(state.cards[0] as Card), extraction: null, action: null, promoted: false, ...more })
+
+  it('calls a card urgent from a score of one half, or when the LLM says so', () => {
+    const { unmount } = renderCard(bare({ s0: 0.5 }), null)
+    expect(screen.getByText('Urgent')).toBeDefined()
+    expect(screen.getByText('0.50')).toBeDefined()
+    unmount()
+    const second = renderCard(bare({ s0: 0.49 }), null)
+    expect(screen.queryByText('Urgent')).toBeNull()
+    expect(screen.getByText('To check')).toBeDefined()
+    second.unmount()
+    renderCard(bare({ s0: 0.02, passed: false, promoted: true }), null)
+    expect(screen.getByText('Urgent')).toBeDefined()
+  })
+
+  it('says which word of distress put a card below the line in the queue', () => {
+    const { unmount } = renderCard(bare({ s0: 0.01, passed: false, distress_word: 'trapped' }), null)
+    expect(screen.getByText('Word of distress: trapped')).toBeDefined()
+    expect(screen.getByText('To check')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeDefined()
+    unmount()
+    // Above the line it would be there without the word.
+    renderCard(bare({ s0: 0.6, passed: true, distress_word: 'trapped' }), null)
+    expect(screen.queryByText(/Word of distress/)).toBeNull()
   })
 
   it.each([

@@ -32,8 +32,9 @@ const STEPS: StickyStep[] = [
     title: 'Gate, summarize, audit',
     body: (
       <p>
-        Posts above the line go to the dispatcher queue. The rest go to a low-priority summary, and a random 3% of them
-        are pulled out for a person to label, so missed posts show up in the live numbers.
+        Posts above the line go to the dispatcher queue, the most likely urgent on top. So does any post with a word
+        such as “trapped”. The rest go to a low-priority summary, and a random 3% of them are pulled out for a person to
+        label.
       </p>
     ),
   },
@@ -41,8 +42,8 @@ const STEPS: StickyStep[] = [
     title: 'Extract, but only upward',
     body: (
       <p>
-        An LLM reads queued and summary posts for needs, places and head counts. It may lift a post into the queue,
-        marked LLM, but never push one down. If it is slow, wrong or offline, the gate&apos;s bound still holds.
+        An LLM reads the likely urgent and the borderline posts for needs, places and head counts. It may lift a post
+        into the queue, marked LLM, but never push one down. If it is slow, wrong or offline, the gate&apos;s bound still holds.
       </p>
     ),
   },

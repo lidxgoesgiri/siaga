@@ -6,7 +6,7 @@ export const LINKS = {
   readme: `${REPO_URL}#readme`,
   preregistration: `${REPO_URL}/blob/main/eval/PREREGISTRATION.md`,
   credits: `${REPO_URL}/blob/main/CREDITS.md`,
-  humaid: 'https://crisisnlp.qcri.org/humaid_dataset',
+  humaid: 'https://huggingface.co/datasets/QCRI/HumAID-events',
   humaidLicense: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
   /** The demo video on YouTube, as README links it; null hides its links. */
   video: 'https://youtu.be/amLYY-qzO-o' as string | null,

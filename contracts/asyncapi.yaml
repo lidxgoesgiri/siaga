@@ -130,7 +130,7 @@ components:
     queueSnapshot:
       name: queue.snapshot
       title: Queue snapshot
-      summary: Cards above the line, the audit lane and per-class summary counts.
+      summary: The queue, the audit lane and the per-class counts of everything else.
       description: |
         Sent on connect, after an alpha change (g recomputed from stored scores for unactioned
         messages; actioned cards stay), and to a client more than 1,000 events behind. Same body as
@@ -148,7 +148,8 @@ components:
       title: Message decided
       summary: One gate decision with its receipt. Sent once per message.
       description: |
-        A client that keeps only the queue adds below-line messages to the summary counts by class.
+        A client that keeps only the queue adds the messages outside it (not passed and without a
+        distress_word) to the summary counts by class.
         Audit samples have audit true and go to the audit lane.
       headers:
         type: object
@@ -163,8 +164,8 @@ components:
       title: Extraction done
       summary: Result of an LLM extraction attempt (ok, failed, quota or breaker).
       description: |
-        promoted true means the LLM judged a message in the doubt band below the line urgent and
-        moved it into the queue; it never moves a message down. A client without that card fetches
+        promoted true means the LLM judged a message below the line urgent and moved it into the
+        queue; it never moves a message down. A client without that card fetches
         GET /v1/messages/{id}.
       headers:
         type: object

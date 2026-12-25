@@ -11,7 +11,7 @@ import { useLatest } from '@/shared/hooks/use-latest'
 import { DURATION_MS } from '@/shared/motion/tokens'
 import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
-import type { ConsoleState } from '../data/store'
+import { inQueue, type ConsoleState } from '../data/store'
 import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
 
@@ -19,10 +19,12 @@ export interface ControlsPanelProps {
   state: ConsoleState
   source: RunSource
   onNewRun: () => void
+  /** Asks the queue to focus a card (and the phone layout to switch to the queue tab). */
+  onShowCard: (id: string) => void
 }
 
 /** Right column: guarantees, the α dial, replay controls, metrics, the LLM switch and "Try a message". */
-export function ControlsPanel({ state, source, onNewRun }: ControlsPanelProps) {
+export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsPanelProps) {
   return (
     <div className="divide-y divide-border px-4 *:py-4">
       <ReplayControls state={state} source={source} onNewRun={onNewRun} />
@@ -31,7 +33,7 @@ export function ControlsPanel({ state, source, onNewRun }: ControlsPanelProps) {
       <GuaranteePanel guarantee={state.guarantee} alphaOptions={source.info.alphaOptions} />
       <Metrics state={state} />
       <LlmControls llm={state.llm} source={source} />
-      <TryMessageBox state={state} source={source} />
+      <TryMessageBox state={state} source={source} onShowCard={onShowCard} />
     </div>
   )
 }
@@ -49,7 +51,7 @@ function useActionError() {
   return { error, run }
 }
 
-function ReplayControls({ state, source, onNewRun }: ControlsPanelProps) {
+function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'onShowCard'>) {
   const id = useId()
   const { error, run } = useActionError()
   const status = state.run?.status ?? 'playing'
@@ -386,14 +388,14 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
         {offReason ??
           (open
             ? 'Extraction has stopped. The gate still filters every message and both guarantees still apply; new cards show no extracted fields.'
-            : 'The LLM fills in needs, place and people for queued messages and can move a message up, never down.')}
+            : 'The LLM fills in needs, place and people for likely urgent messages. It also reads those just below the line and can move one up, never down.')}
       </p>
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>
   )
 }
 
-function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSource }) {
+function TryMessageBox({ state, source, onShowCard }: Omit<ControlsPanelProps, 'onNewRun'>) {
   const id = useId()
   const [text, setText] = useState('')
   // The id the API gave the message: its card's text may be masked or match another post.
@@ -462,10 +464,22 @@ function TryMessageBox({ state, source }: { state: ConsoleState; source: RunSour
             <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
               {sentCard ? (
                 <>
-                  {sentCard.passed ? 'Passed the gate' : sentCard.promoted ? 'Promoted by the LLM' : 'Below the line'} (g{' '}
+                  {sentCard.passed
+                    ? 'Passed the gate'
+                    : sentCard.promoted
+                      ? 'Promoted by the LLM'
+                      : sentCard.distress_word
+                        ? `In the queue by a word of distress (“${sentCard.distress_word}”)`
+                        : 'Below the line'}{' '}
+                  (g{' '}
                   <span className="font-mono tabular-nums">{formatScore(sentCard.g, 2)}</span>)
                   <OriginLabel origin={sentCard.origin} />
                   {sentCard.extraction?.status === 'quota' && <span>{noDetails('quota')}</span>}
+                  {inQueue(sentCard) && (
+                    <Button size="sm" onClick={() => onShowCard(sentCard.id)}>
+                      Show in queue
+                    </Button>
+                  )}
                 </>
               ) : (
                 'Sent. Waiting for the decision on the stream.'

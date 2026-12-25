@@ -22,7 +22,7 @@ import type {
   SseEventMap,
   SseEventName,
 } from '@/contract'
-import { applyEnvelope, initialConsoleState, type ConsoleState } from './store'
+import { applyEnvelope, initialConsoleState, inQueue, isLikelyUrgent, type ConsoleState } from './store'
 import { appliedAction, type RunInfo, type RunSource, type RunSourceListener } from './source'
 
 export interface RecordingSourceOptions {
@@ -320,7 +320,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       if (!card) throw new Error('This card is no longer in the queue.')
       const batch: SseEnvelope[] = [envelope('action.applied', appliedAction(messageId, action))]
       const incident = shadow.incidents.find((i) => i.message_ids.includes(messageId))
-      const urgent = (card.passed || card.promoted) && card.action === null
+      const urgent = inQueue(card) && isLikelyUrgent(card) && card.action === null
       if (incident && urgent && action.action !== 'wrong_class') {
         const open_urgent = Math.max(0, incident.open_urgent - 1)
         batch.push(envelope('incident.upserted', { ...incident, open_urgent }))
@@ -343,21 +343,21 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       const g = round6(gateValue(card.s0, card.s1, thresholds))
       return { ...card, g, passed: g >= 1 }
     })
-    const above = regated.filter((c) => c.passed || c.promoted || c.action !== null)
-    const rest = regated.filter((c) => !(c.passed || c.promoted || c.action !== null))
+    const queued = regated.filter(inQueue)
+    const rest = regated.filter((c) => !inQueue(c))
     const by_class = { ...shadow.summary.by_class }
     for (const key of Object.keys(by_class) as (keyof typeof by_class)[]) by_class[key] = 0
     for (const card of rest) by_class[card.class] += 1
     const batch: SseEnvelope[] = [
       envelope('queue.snapshot', {
         alpha: at,
-        cards: above,
+        cards: queued,
         audit: rest.filter((c) => c.audit),
         summary: { total: rest.length, by_class },
         decided: shadow.decided,
       }),
     ]
-    if (shadow.guarantee) batch.push(envelope('guarantee.updated', guaranteeAt(shadow.guarantee, at, above.length)))
+    if (shadow.guarantee) batch.push(envelope('guarantee.updated', guaranteeAt(shadow.guarantee, at, queued.length)))
     return batch
   }
 

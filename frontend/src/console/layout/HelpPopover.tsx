@@ -18,6 +18,7 @@ const ACTION_KEYS = [
 ] as const
 
 const SYMBOLS = [
+  ['score', 'How likely the post is urgent, from 0 to 1. The queue is in this order, and from 0.5 a card is called urgent.'],
   ['α', TERMS.alpha],
   ['τ', TERMS.tau],
   ['g', 'The post’s score divided by τ, the higher of its two scores. At 1 or more the post goes to a person.'],
