@@ -6,6 +6,10 @@
  */
 export type ActionRequest = AcknowledgeAction | AssignAction | WrongClassAction
 /**
+ * POST /v1/drafts/{id}/decision body. The person names the team, so an approval can send another one than the draft suggests.
+ */
+export type DraftDecision = ApproveDraft | DismissDraft
+/**
  * POST /v1/messages body: one message, or a batch of at most 500. Each message is at most 4 KB of UTF-8 and the whole body at most 1 MB (413 otherwise). A message identical to one already in the run (hash of source, text and sent_at) is not processed twice.
  */
 export type IngestRequest = IngestMessage | IngestBatch
@@ -83,6 +87,19 @@ export type ActionKind = 'acknowledge' | 'assign' | 'wrong_class'
  * Demo roles from the server config, labeled "demo roles" in the UI.
  */
 export type DemoRole = 'sar' | 'medical' | 'logistics'
+/**
+ * working = the agent is still reading; ready = waits for a person; approved and dismissed = a person decided; nothing = the reports ask for no team, so there is nothing to decide.
+ */
+export type DraftStatus = 'working' | 'ready' | 'approved' | 'dismissed' | 'nothing'
+/**
+ * agent = a language model wrote it and plain code checked it; rules = the classifier's urgent reports and a word list.
+ */
+export type DraftAuthor = 'agent' | 'rules'
+/**
+ * The agent: read, search, draft, nothing. Plain code: sent_back (a claim does not hold), checked (every claim holds), rules (drafted without the model). The dispatcher: approved, dismissed.
+ */
+export type DraftStepKind =
+  'read' | 'search' | 'draft' | 'nothing' | 'sent_back' | 'checked' | 'rules' | 'approved' | 'dismissed'
 export type RunStatus = 'playing' | 'paused' | 'stopped'
 
 export interface AcknowledgeAction {
@@ -95,6 +112,19 @@ export interface AssignAction {
 export interface WrongClassAction {
   action: 'wrong_class'
   class: HumaidClass
+}
+export interface ApproveDraft {
+  decision: 'approve'
+  role: DemoRole
+}
+export interface DismissDraft {
+  decision: 'dismiss'
+}
+/**
+ * GET /v1/runs/{id}/drafts: the drafts of a run, newest first.
+ */
+export interface DraftList {
+  drafts: Draft[]
 }
 /**
  * The one error format of the API. 429 and 503 responses also send a Retry-After header; retry_after_s repeats it in the body so a cross-origin client can read it without exposed headers.
@@ -1104,6 +1134,75 @@ export interface ActionApplied {
   role: DemoRole | null
   class: HumaidClass | null
   at: Timestamp
+}
+/**
+ * Payload of draft.updated, sent at every step of the incident agent, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name, need and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.
+ */
+export interface Draft {
+  id: Uuid
+  incident_id: Uuid
+  /**
+   * The place of the incident, or a more exact one that a cited report names.
+   */
+  place: string
+  status: DraftStatus
+  /**
+   * Who wrote the draft; null until there is one.
+   */
+  author: DraftAuthor | null
+  /**
+   * LLM model id of the last answer; null when no model answered.
+   */
+  model: string | null
+  /**
+   * live = at least one answer of the model was asked for this draft; cache = every answer comes from an earlier run that read the same reports; null when no model answered.
+   */
+  origin: Origin | null
+  /**
+   * The team the draft would send; once approved, the team the dispatcher sent.
+   */
+  team: DemoRole | null
+  /**
+   * One or two sentences on who needs what.
+   */
+  summary: string | null
+  needs: Need[]
+  /**
+   * People who need help, when a cited report gives the number.
+   */
+  people: number | null
+  /**
+   * Every report the agent read. The steps number them by their place in this list, from 1. Empty until it has read them.
+   */
+  reports: DraftReport[]
+  /**
+   * What happened so far, oldest first.
+   */
+  steps: DraftStep[]
+  created_at: Timestamp
+  /**
+   * When a person approved or dismissed the draft; null before.
+   */
+  decided_at: Timestamp | null
+}
+export interface DraftReport {
+  message_id: Uuid
+  /**
+   * incident = the map put it at this place; search = one of the agent's searches found it.
+   */
+  found: 'incident' | 'search'
+  /**
+   * The words the draft cites it for; null for a report the draft does not cite. An approval assigns the cited reports.
+   */
+  quote: string | null
+}
+export interface DraftStep {
+  at: Timestamp
+  kind: DraftStepKind
+  /**
+   * One line for the dispatcher.
+   */
+  text: string
 }
 /**
  * Payload of extraction.done, sent for every extraction attempt. promoted = true means the LLM judged a below-line message urgent and moved it into the queue; a client without that card fetches GET /v1/messages/{id}.

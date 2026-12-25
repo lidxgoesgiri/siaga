@@ -3,6 +3,7 @@
 // name, and how a recorded run is laid out.
 import type {
   ActionApplied,
+  Draft,
   ExtractionDone,
   GuaranteeUpdated,
   GuardrailTightened,
@@ -27,6 +28,7 @@ export type SseEventMap = {
   'llm.state': LlmState
   'action.applied': ActionApplied
   'guardrail.tightened': GuardrailTightened
+  'draft.updated': Draft
 }
 
 export type SseEventName = keyof SseEventMap
@@ -42,6 +44,7 @@ export const SSE_EVENT_NAMES = [
   'llm.state',
   'action.applied',
   'guardrail.tightened',
+  'draft.updated',
 ] as const satisfies readonly SseEventName[]
 
 export const isSseEventName = (value: string): value is SseEventName =>

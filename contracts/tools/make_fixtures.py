@@ -72,6 +72,12 @@ HERO_EVENT = "synthetic_hurricane_2017"
 HERO_MODEL = f"loeo-{HERO_EVENT}"
 DOUBT_BAND = 0.6  # below-line messages with g at or above this are checked by the LLM
 LIKELY_URGENT = 0.5  # cards from this priority on are called urgent and read by the LLM
+# The team that handles a need (backend/crates/core/src/agent.rs, team_for).
+TEAMS = {
+    "sar": ("rescue", "evacuation", "missing_person"),
+    "medical": ("medical",),
+    "logistics": ("food", "water", "shelter", "power", "transport"),
+}
 
 # The server's word net, read from its source so there is one pattern.
 WORD_NET = ROOT / "backend" / "crates" / "core" / "src" / "net.rs"
@@ -1423,6 +1429,7 @@ class MockRun:
         self.lines: list[tuple[int, str, dict[str, Any]]] = []
         self.cards: list[CardState] = []
         self.incidents: dict[str, dict[str, Any]] = {}
+        self.drafts: list[dict[str, Any]] = []
         self.seq = 100
         self.llm_down = False
         self.quota_left = 20
@@ -1600,6 +1607,95 @@ class MockRun:
             inc = next(i for i in self.incidents.values() if i["id"] == c.incident_id)
             self.emit(at_ms + 5, "incident.upserted", self.incident_json(inc))
 
+    def draft(self, at_ms: int, inc: dict[str, Any]) -> None:
+        """Simulated incident agent: reads the reports of one place, searches once, drafts one
+        assignment and corrects a number no report gives. Without the LLM the rules draft."""
+        cards: list[CardState] = list(inc["cards"])
+        urgent = [c for c in cards if c.open_urgent]
+        by_team = {t: [c for c in urgent if set(needs) & set(c.msg.template.needs)] for t, needs in TEAMS.items()}
+        team = max(by_team, key=lambda t: len(by_team[t]))
+        cited = by_team[team]
+        reports = [{"message_id": c.id, "found": "incident", "quote": None} for c in cards]
+        numbers = " and ".join(str(cards.index(c) + 1) for c in cited)
+        # Ids of their own, so a draft does not shift the ids of the messages after it.
+        draft: dict[str, Any] = {
+            "id": uuid7(self.start_ms + at_ms, 5000 + len(self.drafts)),
+            "incident_id": inc["id"],
+            "place": inc["place"],
+            "status": "working",
+            "author": None,
+            "model": None,
+            "origin": None,
+            "team": None,
+            "summary": None,
+            "needs": [],
+            "people": None,
+            "reports": reports,
+            "steps": [],
+            "created_at": iso_ms(self.start_ms + at_ms),
+            "decided_at": None,
+        }
+        self.drafts.append(draft)
+
+        def step(after_ms: int, *steps: tuple[str, str], **changed: Any) -> None:
+            at = iso_ms(self.start_ms + at_ms + after_ms)
+            draft.update(changed)
+            draft["steps"] = draft["steps"] + [{"at": at, "kind": kind, "text": text} for kind, text in steps]
+            self.emit(at_ms + after_ms, "draft.updated", dict(draft))
+
+        def quoted() -> list[dict[str, Any]]:
+            ids = {c.id: c.msg.text for c in cited}
+            return [r | {"quote": ids.get(r["message_id"])} for r in reports]
+
+        read = ("read", f"Read {len(cards)} reports from {inc['place']}.")
+        needs = list(dict.fromkeys(n for c in cited for n in c.msg.template.needs if n in TEAMS[team]))
+        if self.llm_down:
+            ask = ("report", "asks") if len(cited) == 1 else ("reports", "ask")
+            words = {"missing_person": "a search for missing people", "medical": "medical help"}
+            asked = " and ".join(words.get(n, n) for n in needs)
+            step(
+                3000,
+                read,
+                ("rules", "The language model is off, so rules drafted this from the urgent reports."),
+                status="ready",
+                author="rules",
+                team=team,
+                summary=f"{len(cited)} urgent {ask[0]} from {inc['place']} {ask[1]} for {asked}.",
+                needs=needs,
+                reports=quoted(),
+            )
+            return
+        step(3000, read)
+        street = next((c.msg.street for c in cited if c.msg.street), None)
+        if street is not None:
+            more = [c for c in self.cards if c not in cards and street in c.msg.text and not c.actions][:6]
+            reports = reports + [{"message_id": c.id, "found": "search", "quote": None} for c in more]
+            found = {0: "nothing new", 1: "1 more report"}.get(len(more), f"{len(more)} more reports")
+            text = f"Searched for “{street}”: {found}. Others may have reported from the same street."
+            step(4200, ("search", text), model=LLM_MODEL, origin="live", reports=reports)
+        plural = "reports" if len(cited) > 1 else "report"
+        name = "SAR" if team == "sar" else team
+        drafted = ("draft", f"Drafted an assignment for the {name} team from {plural} {numbers}.")
+        people = next((c.msg.people() for c in cited if c.msg.people() not in (None, 1)), None)
+        given = people is None or any(str(people) in c.msg.text for c in cited)
+        if not given:
+            step(5600, drafted, ("sent_back", f"Sent back: The number {people} is in no cited report."))
+        step(
+            5600 if given else 7000,
+            drafted,
+            ("checked", "Checked: every quote, number, name and place is in the cited reports."),
+            status="ready",
+            author="agent",
+            model=LLM_MODEL,
+            origin="live",
+            place=cited[0].msg.location,
+            team=team,
+            summary=" ".join(c.msg.summary() for c in cited),
+            needs=needs,
+            people=people if given else None,
+            reports=quoted(),
+        )
+
     # the run ---------------------------------------------------------------------------
     def play(self) -> None:
         self.emit(0, "run.state", {"status": "playing", "speed": SPEED, "progress": 0.0})
@@ -1674,6 +1770,10 @@ class MockRun:
                 if (promoted or ex["urgency"] == "high") and c.incident_id is not None:
                     inc = next(v for v in self.incidents.values() if v["id"] == c.incident_id)
                     self.emit(at + 920, "incident.upserted", self.incident_json(inc))
+            inc = self.incidents.get(m.city) if c.incident_id is not None else None
+            drafted = inc is not None and any(d["incident_id"] == inc["id"] for d in self.drafts)
+            if inc is not None and not drafted and sum(card.open_urgent for card in inc["cards"]) >= 2:
+                self.draft(at + 30, inc)
             if c.in_queue and len(acted) < 3 and i >= 6:
                 kind = ("acknowledge", "assign", "wrong_class")[len(acted)]
                 if kind == "wrong_class" and m.is_p0:
@@ -1813,6 +1913,30 @@ def api_files(
     page = [c.card() for c in below[:10]]
     incidents = [run.incident_json(i) for i in run.incidents.values()]
     all_actions = [a for c in run.cards for a in c.actions]
+    first = run.drafts[0]
+    decided_at = iso_ms(int(RECORDED_AT.timestamp() * 1000) + 40_000)
+    n_cited = sum(r["quote"] is not None for r in first["reports"])
+
+    def decided(status: str, text: str) -> dict[str, Any]:
+        step = {"at": decided_at, "kind": status, "text": text}
+        return first | {"status": status, "steps": first["steps"] + [step], "decided_at": decided_at}
+
+    unread = {"author": None, "team": None, "summary": None, "needs": [], "people": None}
+    seen = [r | {"quote": None} for r in first["reports"]]
+    news = "Nothing to assign: These reports are news of the death toll."
+    other_drafts = [
+        first | unread | {"status": "working", "model": None, "origin": None, "reports": [], "steps": []},
+        decided("approved", f"Approved: {n_cited} reports assigned to the SAR team."),
+        decided("dismissed", "Dismissed."),
+        first
+        | unread
+        | {
+            "status": "nothing",
+            "origin": "cache",
+            "reports": seen,
+            "steps": [first["steps"][0], {"at": first["steps"][1]["at"], "kind": "nothing", "text": news}],
+        },
+    ]
     ingest_one = {
         "run_id": run.run_id,
         "source": "webhook",
@@ -1917,6 +2041,16 @@ def api_files(
         ),
         "incidents": collection(
             "api/incident-list.schema.json", "GET /v1/runs/{run_id}/incidents.", [{"incidents": incidents}]
+        ),
+        "drafts": collection(
+            "api/draft-list.schema.json",
+            "GET /v1/runs/{run_id}/drafts: the mock run's drafts, then one in every other state.",
+            [{"drafts": run.drafts[::-1]}, {"drafts": other_drafts}],
+        ),
+        "draft-decision": collection(
+            "api/draft-decision.schema.json",
+            "POST /v1/drafts/{draft_id}/decision bodies.",
+            [{"decision": "approve", "role": "sar"}, {"decision": "dismiss"}],
         ),
         "message-detail": collection("api/message-detail.schema.json", "GET /v1/messages/{message_id}.", details),
         "action-request": collection(

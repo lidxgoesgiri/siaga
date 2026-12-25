@@ -32,6 +32,8 @@ macro_rules! schema_types {
 
 schema_types! {
     "api/action-request.schema.json" => ActionRequest,
+    "api/draft-decision.schema.json" => DraftDecision,
+    "api/draft-list.schema.json" => DraftList,
     "api/error.schema.json" => ApiError,
     "api/event-list.schema.json" => EventList,
     "api/health.schema.json" => Health,
@@ -67,6 +69,7 @@ schema_types! {
     "shared/guarantee-state.schema.json" => GuaranteeState,
     "shared/receipt.schema.json" => Receipt,
     "sse/action-applied.schema.json" => ActionApplied,
+    "sse/draft-updated.schema.json" => Draft,
     "sse/envelope.schema.json" => SseEnvelope,
     "sse/extraction-done.schema.json" => ExtractionDone,
     "sse/guarantee-updated.schema.json" => GuaranteeUpdated,

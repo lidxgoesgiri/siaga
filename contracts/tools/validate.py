@@ -425,6 +425,25 @@ def inv_incident(doc: dict[str, Any]) -> list[str]:
     return errs
 
 
+def inv_draft(doc: dict[str, Any]) -> list[str]:
+    errs = []
+    cited = sum(r["quote"] is not None for r in doc["reports"])
+    written = [doc["author"], doc["team"], doc["summary"]]
+    if doc["status"] in ("ready", "approved", "dismissed"):
+        if None in written or not cited:
+            errs.append("a finished draft has an author, a team, a summary and a cited report")
+    elif written != [None] * 3 or cited:
+        errs.append("a draft in the works, or one with nothing to assign, claims nothing yet")
+    if (doc["decided_at"] is None) != (doc["status"] not in ("approved", "dismissed")):
+        errs.append("decided_at is set exactly when a person decided")
+    if (doc["model"] is None) != (doc["origin"] is None) or (doc["author"] == "agent" and doc["model"] is None):
+        errs.append("model and origin come together, and an agent's draft has both")
+    times = [parse_ts(s["at"]) for s in doc["steps"]]
+    if times != sorted(times):
+        errs.append("steps are in order of time")
+    return errs
+
+
 P0_CLASSES = ("requests_or_urgent_needs", "injured_or_dead_people", "missing_or_found_people")
 
 INVARIANTS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
@@ -443,6 +462,8 @@ INVARIANTS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
     "sse/queue-snapshot.schema.json": inv_queue,
     "sse/guarantee-updated.schema.json": inv_guarantee,
     "sse/incident-upserted.schema.json": inv_incident,
+    "sse/draft-updated.schema.json": inv_draft,
+    "api/draft-list.schema.json": lambda doc: [e for d in doc["drafts"] for e in inv_draft(d)],
 }
 
 

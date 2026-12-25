@@ -50,6 +50,7 @@ channels:
       llmState: { $ref: '#/components/messages/llmState' }
       actionApplied: { $ref: '#/components/messages/actionApplied' }
       guardrailTightened: { $ref: '#/components/messages/guardrailTightened' }
+      draftUpdated: { $ref: '#/components/messages/draftUpdated' }
 
 operations:
   sendRunState:
@@ -106,6 +107,12 @@ operations:
     summary: An active guarantee was in alarm and the server lowered alpha one step.
     messages:
       - $ref: '#/channels/runStream/messages/guardrailTightened'
+  sendDraftUpdated:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: The incident agent took a step, or a dispatcher decided its draft.
+    messages:
+      - $ref: '#/channels/runStream/messages/draftUpdated'
 
 components:
   schemas:
@@ -237,3 +244,18 @@ components:
           id: { $ref: '#/components/schemas/EventSequence' }
           event: { const: guardrail.tightened }
       payload: { $ref: 'schemas/sse/guardrail-tightened.schema.json' }
+
+    draftUpdated:
+      name: draft.updated
+      title: Draft updated
+      summary: >-
+        The whole draft after a step of the incident agent (read, search, draft, sent back,
+        checked) or after a dispatcher approved or dismissed it. An approval also sends one
+        action.applied per cited report, and incident.upserted.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: draft.updated }
+      payload: { $ref: 'schemas/sse/draft-updated.schema.json' }
