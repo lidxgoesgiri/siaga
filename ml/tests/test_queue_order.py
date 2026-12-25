@@ -70,14 +70,17 @@ def test_the_table_names_both_orders() -> None:
         "alpha": 0.05,
         "events": ["flood", "fire"],
         "summary": queue_order.summary([event_with_100(), event_with_100()]),
-        "per_event": [event_with_100()],
+        "per_event": [event_with_100(), event_with_100() | {"event": "fire", "read_for_90": None}],
     }
     text = "\n".join(tables.queue_order_table(doc))
     assert "| Most likely urgent first | 100.0% (lowest event 100.0%) | 90.0% (lowest event 90.0%) |" in text
     assert "| Oldest first | 50.0% (lowest event 50.0%) | 40.0% (lowest event 40.0%) |" in text
     assert "The lowest event is `flood`, which has 3 urgent messages in all." in text
     assert "eval/results/queue_order.json" in text
-    assert "100.0% of the first 20 cards are urgent, against 50.0%" in tables.first_cards_line(doc)
+    assert "The queue of `fire` holds fewer than 90% of its urgent messages" in text
+    line = tables.first_cards_line(doc)
+    assert "100.0% of the first 20 cards are urgent, against 50.0%" in line
+    assert line.endswith("(median event; the queue of `fire` holds fewer than 90% of them).")
 
 
 def event_with_100() -> dict:

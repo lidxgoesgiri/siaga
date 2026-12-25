@@ -146,14 +146,21 @@ def lockbox_table(doc: dict[str, Any]) -> list[str]:
     return lines
 
 
+def short_queues(doc: dict[str, Any]) -> str:
+    """The events whose queue holds fewer than 90% of their urgent messages, or ""."""
+    return ", ".join(f"`{r['event']}`" for r in doc["per_event"] if r["read_for_90"] is None)
+
+
 def first_cards_line(doc: dict[str, Any]) -> str:
     """One sentence on the order of the queue, for the README's first numbers."""
     s = doc["summary"]
     top, oldest = (s["first"][name]["20"]["mean"] for name in ("most_likely_urgent_first", "oldest_first"))
+    short = short_queues(doc)
+    but = f"; the queue of {short} holds fewer than 90% of them" if short else ""
     return (
         f"On the same held-out events {pct(top)} of the first 20 cards are urgent, against {pct(oldest)} when the "
         f"queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after "
-        f"reading {pct(s['read_for_90']['median'])} of all messages (median event)."
+        f"reading {pct(s['read_for_90']['median'])} of all messages (median event{but})."
     )
 
 
@@ -168,6 +175,7 @@ def queue_order_table(doc: dict[str, Any]) -> list[str]:
     reads, label, words = s["read_for_90"], s["label"], s["words"]
     worst = s["first"]["most_likely_urgent_first"]["100"]["lowest_event"]
     n_urgent = next(r["n_urgent"] for r in doc["per_event"] if r["event"] == worst)
+    short = short_queues(doc)
     return [
         f"### What a dispatcher meets first ({len(doc['events'])} held-out events, {A} = {doc['alpha']:.0%})",
         "",
@@ -185,7 +193,13 @@ def queue_order_table(doc: dict[str, Any]) -> list[str]:
         "",
         f"A dispatcher who works from the top has met 90% of an event's urgent messages after reading "
         f"{pct(reads['median'])} of its messages in the median event, {pct(reads['highest'])} at most; "
-        f"the whole queue is {pct(s['queue_share'])}. The label *Urgent* is right on {pct(label['precision'])} of "
+        f"the whole queue is {pct(s['queue_share'])}. "
+        + (
+            f"The queue of {short} holds fewer than 90% of its urgent messages, so it is not in that median. "
+            if short
+            else ""
+        )
+        + f"The label *Urgent* is right on {pct(label['precision'])} of "
         f"its cards and is on {pct(label['recall'])} of the urgent messages. Words of distress bring "
         f"{words['n_added']:,} more messages into the queue, {words['n_added_urgent']:,} of them labelled urgent: "
         f"{words['n_missed_before']:,} missed urgent messages become {words['n_missed_after']:,}.",
