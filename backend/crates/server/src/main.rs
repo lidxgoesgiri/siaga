@@ -7,7 +7,7 @@ use metrics_exporter_prometheus::PrometheusBuilder;
 use siaga_core::{ClassifierGate, Embedder, Extractor, FastEmbedder, Gate};
 use siaga_server::catalog::{Catalog, GateFactory};
 use siaga_server::dev::{HashEmbedder, OffExtractor};
-use siaga_server::{AppState, Config, MIGRATOR, Parts, Workers, router, spawn_workers};
+use siaga_server::{AppState, Config, MIGRATOR, Parts, Workers, keep_awake, router, spawn_workers};
 use sqlx::postgres::PgPoolOptions;
 use tokio_util::sync::CancellationToken;
 use tracing_subscriber::EnvFilter;
@@ -150,6 +150,12 @@ async fn serve() -> Result<(), String> {
     tracing::info!(port, commit = state.config.commit.as_deref(), "listening");
 
     let mut tasks = spawn_workers(&state, workers);
+    tasks.spawn(keep_awake::run(
+        state.config.external_url.clone(),
+        keep_awake::EVERY,
+        keep_awake::UNTIL,
+        state.shutdown.clone(),
+    ));
     let stopping = state.shutdown.clone();
     tokio::spawn(async move {
         stopping.cancelled().await;

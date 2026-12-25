@@ -83,6 +83,9 @@ pub struct Config {
     pub geonames_path: Option<PathBuf>,
     /// fastembed model cache (`SIAGA_EMBED_CACHE`, default `.fastembed_cache`).
     pub model_cache: PathBuf,
+    /// This server's public address (`RENDER_EXTERNAL_URL`, which Render sets). With it the server
+    /// keeps itself awake (see `keep_awake`).
+    pub external_url: Option<String>,
 }
 
 impl std::fmt::Debug for Config {
@@ -146,6 +149,7 @@ impl Default for Config {
             dev_doubles: false,
             geonames_path: None,
             model_cache: PathBuf::from(".fastembed_cache"),
+            external_url: None,
         }
     }
 }
@@ -198,6 +202,7 @@ impl Config {
             dev_doubles: get("SIAGA_DEV_DOUBLES").is_some_and(|v| v == "1" || v == "true"),
             geonames_path: get("SIAGA_GEONAMES_PATH").map(PathBuf::from),
             model_cache: get("SIAGA_EMBED_CACHE").map_or(d.model_cache, PathBuf::from),
+            external_url: get("RENDER_EXTERNAL_URL"),
         })
         .and_then(Self::validated)
     }

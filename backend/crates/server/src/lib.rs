@@ -17,6 +17,7 @@ pub mod guardrail;
 pub mod hub;
 pub mod ingest;
 pub mod jobs;
+pub mod keep_awake;
 pub mod llm_answers;
 pub mod llm_quota;
 pub mod maintenance;
