@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording } from '@/contract'
+import { parseRecording, type Incident } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import { applyEnvelopes, initialConsoleState } from '../data/store'
+import { incidentLabel } from './incident-label'
 import type { IncidentMapProps } from './IncidentMap'
 import { MapPanel } from './MapPanel'
 
@@ -32,6 +33,12 @@ beforeEach(() => {
 })
 
 describe('MapPanel', () => {
+  it('names an incident without calling its reports urgent when none is', () => {
+    const incident = { ...(state.incidents[0] as Incident), place: 'Aluva', count: 3 }
+    expect(incidentLabel({ ...incident, open_urgent: 2 })).toBe('Aluva: 3 reports, 2 urgent to act on')
+    expect(incidentLabel({ ...incident, open_urgent: 0 })).toBe('Aluva: 3 reports, no urgent card open')
+  })
+
   it('says that the basemap is missing, lists the coordinates and loads it again on request', async () => {
     render(
       <MotionPreferenceProvider>

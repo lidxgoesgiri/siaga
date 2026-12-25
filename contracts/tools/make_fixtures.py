@@ -71,6 +71,11 @@ LLM_MODEL = "fixture/extractor:free"
 HERO_EVENT = "synthetic_hurricane_2017"
 HERO_MODEL = f"loeo-{HERO_EVENT}"
 DOUBT_BAND = 0.6  # below-line messages with g at or above this are checked by the LLM
+LIKELY_URGENT = 0.5  # cards from this priority on are called urgent and read by the LLM
+
+# The server's word net, read from its source so there is one pattern.
+WORD_NET = ROOT / "backend" / "crates" / "core" / "src" / "net.rs"
+DISTRESS = re.compile("".join(re.findall(r'^\s*r"(.*)",$', WORD_NET.read_text(encoding="utf-8"), re.M)))
 
 # Simulation knobs, tuned so the score distributions look like a usable but imperfect classifier.
 W_SCALE = 10.0
@@ -1367,6 +1372,12 @@ class CardState:
     incident_id: str | None = None
     actions: list[dict[str, Any]] = field(default_factory=list)
 
+    @property
+    def distress(self) -> dict[str, str]:
+        """The optional distress_word field: present only when the text holds one."""
+        found = DISTRESS.search(self.msg.text)
+        return {"distress_word": found.group(0).lower()} if found else {}
+
     def card(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -1384,11 +1395,21 @@ class CardState:
             "extraction": self.extraction,
             "incident_id": self.incident_id,
             "action": self.actions[-1] if self.actions else None,
-        }
+        } | self.distress
 
     @property
-    def above(self) -> bool:
-        return self.passed or self.promoted
+    def in_queue(self) -> bool:
+        return self.passed or self.promoted or bool(self.distress) or bool(self.actions)
+
+    @property
+    def priority(self) -> float:
+        """Where the card stands in the queue: s0, raised to 0.5 by the LLM's word."""
+        called_high = self.extraction is not None and self.extraction["urgency"] == "high"
+        return max(self.msg.s0, LIKELY_URGENT if self.promoted or called_high else 0.0)
+
+    @property
+    def open_urgent(self) -> bool:
+        return self.in_queue and self.priority >= LIKELY_URGENT and not self.actions
 
 
 class MockRun:
@@ -1470,7 +1491,7 @@ class MockRun:
                     "alarm": lcb is not None and lcb > self.alpha,
                 }
             )
-        queued = sum(1 for c in self.cards if c.above or c.actions)
+        queued = sum(1 for c in self.cards if c.in_queue)
         decided = len(self.cards)
         return {
             "alpha": self.alpha,
@@ -1479,14 +1500,14 @@ class MockRun:
             "decided": decided,
             "queued": queued,
             "promoted": sum(1 for c in self.cards if c.promoted),
-            "audited": sum(1 for c in self.cards if c.audit),
+            "audited": sum(1 for c in self.cards if c.audit and not c.in_queue),
             "read_share": r6(queued / decided) if decided else None,
             "corrections": 0,
         }
 
     def snapshot(self) -> dict[str, Any]:
-        queue = [c for c in self.cards if c.above or c.actions]
-        queue.sort(key=lambda c: (-c.g, c.received_ms))
+        queue = [c for c in self.cards if c.in_queue]
+        queue.sort(key=lambda c: (-c.priority, c.received_ms))
         audit = sorted((c for c in self.cards if c.audit and c not in queue), key=lambda c: -c.received_ms)
         below = [c for c in self.cards if c not in queue]
         by_class = {k: 0 for k in CLASSES}
@@ -1549,7 +1570,7 @@ class MockRun:
 
     def incident_json(self, inc: dict[str, Any]) -> dict[str, Any]:
         cards: list[CardState] = inc["cards"]
-        urgent = any(c.above for c in cards)
+        open_urgent = sum(c.open_urgent for c in cards)
         lat, lon = inc["lat"], inc["lon"]
         return {
             "id": inc["id"],
@@ -1557,8 +1578,8 @@ class MockRun:
             "lon": lon,
             "place": inc["place"],
             "count": len(cards),
-            "priority": "urgent" if urgent else "normal",
-            "open_urgent": sum(1 for c in cards if c.above and not c.actions),
+            "priority": "urgent" if open_urgent else "normal",
+            "open_urgent": open_urgent,
             "message_ids": [c.id for c in cards],
             "first_at": iso_ms(inc["first_ms"]),
             "last_at": iso_ms(max(c.received_ms for c in cards)),
@@ -1605,7 +1626,7 @@ class MockRun:
             g = self.cal.gate(m.s0, m.s1, self.alpha)
             passed = g >= 1
             audit = False
-            if not passed:
+            if not passed and not DISTRESS.search(m.text):
                 below_seen += 1
                 if audit_left and below_seen % 9 == 4:
                     audit, audit_left = True, audit_left - 1
@@ -1637,11 +1658,12 @@ class MockRun:
                     "origin": "replay",
                     "audit": audit,
                     "receipt": self.receipt(c),
-                },
+                }
+                | c.distress,
             )
             if m.city in CITY_COORDS and (m.street is not None or m.is_p0):
                 self.touch_incident(at + 20, c)
-            if passed or g >= DOUBT_BAND:
+            if (c.in_queue and m.s0 >= LIKELY_URGENT) or (not passed and g >= DOUBT_BAND):
                 # Simulated LLM: in the doubt band it promotes P0 messages and other urgent ones.
                 urgent = m.is_p0 or m.template.urgency != "low"
                 promoted = not passed and urgent and not self.llm_down
@@ -1649,10 +1671,10 @@ class MockRun:
                 c.promoted = promoted
                 c.extraction = ex
                 self.emit(at + 900, "extraction.done", {"id": c.id} | ex | {"promoted": promoted})
-                if promoted and c.incident_id is not None:
+                if (promoted or ex["urgency"] == "high") and c.incident_id is not None:
                     inc = next(v for v in self.incidents.values() if v["id"] == c.incident_id)
                     self.emit(at + 920, "incident.upserted", self.incident_json(inc))
-            if c.above and len(acted) < 3 and i >= 6:
+            if c.in_queue and len(acted) < 3 and i >= 6:
                 kind = ("acknowledge", "assign", "wrong_class")[len(acted)]
                 if kind == "wrong_class" and m.is_p0:
                     pass
@@ -1786,7 +1808,7 @@ def api_files(
         )
     assert len(queue_cards) == len(run.cards)
 
-    below = [c for c in run.cards if not (c.above or c.actions)]
+    below = [c for c in run.cards if not c.in_queue]
     below.sort(key=lambda c: -c.received_ms)
     page = [c.card() for c in below[:10]]
     incidents = [run.incident_json(i) for i in run.incidents.values()]

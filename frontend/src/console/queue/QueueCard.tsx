@@ -5,6 +5,7 @@ import { OriginLabel } from '@/shared/components/OriginLabel'
 import { CLASS_LABEL, HUMAID_CLASSES, formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
+import { inQueue, isLikelyUrgent } from '../data/store'
 import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
 
@@ -36,7 +37,7 @@ export interface QueueCardProps {
   ref?: Ref<HTMLElement>
 }
 
-function statusOf(card: Card): { text: string; tone: 'urgent' | 'done' | 'audit' } {
+function statusOf(card: Card): { text: string; tone: 'urgent' | 'check' | 'done' | 'audit' } {
   const action = card.action
   if (action?.action === 'acknowledge') return { text: `Acknowledged ${formatClock(action.at)}`, tone: 'done' }
   if (action?.action === 'assign') {
@@ -45,11 +46,13 @@ function statusOf(card: Card): { text: string; tone: 'urgent' | 'done' | 'audit'
   if (action?.action === 'wrong_class') {
     return { text: `Wrong class: ${action.class ? CLASS_LABEL[action.class] : 'relabelled'}`, tone: 'done' }
   }
-  if (!card.passed && !card.promoted) return { text: 'Audit sample', tone: 'audit' }
-  return { text: 'Urgent', tone: 'urgent' }
+  if (!inQueue(card)) return { text: 'Audit sample', tone: 'audit' }
+  return isLikelyUrgent(card) ? { text: 'Urgent', tone: 'urgent' } : { text: 'To check', tone: 'check' }
 }
 
-/** A message card. Above the line it is urgent until actioned; below the line it is an audit sample. */
+const EDGE = { urgent: 'bg-emergency', check: 'bg-ink-dim', done: 'bg-input', audit: 'bg-verify' } as const
+
+/** A message card: in the queue it is urgent or to check until actioned; below the line it is an audit sample. */
 export function QueueCard({
   card,
   receipt,
@@ -70,16 +73,8 @@ export function QueueCard({
   const [wrongClass, setWrongClass] = useState<HumaidClass>(card.class)
   const status = statusOf(card)
   const actioned = card.action !== null
-  const aboveLine = card.passed || card.promoted
+  const queued = inQueue(card)
   const extraction = card.extraction
-
-  const edge = aboveLine
-    ? actioned
-      ? 'bg-input'
-      : card.promoted && !card.passed
-        ? 'bg-ink-dim'
-        : 'bg-emergency'
-    : 'bg-verify'
 
   return (
     <article
@@ -91,11 +86,11 @@ export function QueueCard({
       className={cn(
         'relative overflow-hidden rounded-lg border py-3 pr-4 pl-5 text-sm',
         actioned ? 'border-border bg-canvas text-ink-dim' : 'border-border bg-surface text-ink',
-        !aboveLine && 'border-verify',
+        !queued && 'border-verify',
         active && 'ring-1 ring-input',
       )}
     >
-      <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-[3px]', edge)} />
+      <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-[3px]', EDGE[status.tone])} />
       <div className="flex items-start justify-between gap-3 text-xs">
         <span
           id={`${id}-status`}
@@ -118,7 +113,7 @@ export function QueueCard({
             </span>
           )}
           <span>
-            <span className="sr-only">gate value </span>g {formatScore(card.g, 2)}
+            score <span title="How likely the message is urgent, from 0 to 1 (s0)">{formatScore(card.s0, 2)}</span>
           </span>
           <span>
             <span className="sr-only">event time </span>
@@ -133,6 +128,12 @@ export function QueueCard({
         {extraction?.urgency && (
           <span className="rounded-sm border border-input bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
             LLM urgency: {extraction.urgency}
+          </span>
+        )}
+        {/* Without the word it would be below the line. */}
+        {card.distress_word && !card.passed && !card.promoted && (
+          <span className="rounded-sm border border-input bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
+            Word of distress: {card.distress_word}
           </span>
         )}
         <OriginLabel origin={card.origin} recorded={recorded} />
@@ -185,7 +186,7 @@ export function QueueCard({
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
-        {aboveLine && !actioned && !actionsOff && (
+        {queued && !actioned && !actionsOff && (
           <>
             <Button size="sm" aria-keyshortcuts="a" onClick={() => onAction({ action: 'acknowledge' })}>
               Acknowledge

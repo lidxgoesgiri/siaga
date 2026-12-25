@@ -1,0 +1,544 @@
+{
+  "commit": "23042bea7d9574d5d254d0f44f34d2499abe2660",
+  "generated_at": "2026-12-25T23:13:14Z",
+  "fixture": false,
+  "preregistration_commit": "42776ee8c6153ce8552213669c352a768ed8a962",
+  "note": "Added on December 26, 2026, after the pre-registered runs: what a dispatcher meets first. Each event is scored by the model trained and calibrated without it, once all its messages are in.",
+  "alpha": 0.05,
+  "likely_urgent": 0.5,
+  "events": [
+    "california_wildfires_2018",
+    "canada_wildfires_2016",
+    "cyclone_idai_2019",
+    "ecuador_earthquake_2016",
+    "greece_wildfires_2018",
+    "hurricane_dorian_2019",
+    "hurricane_florence_2018",
+    "hurricane_harvey_2017",
+    "hurricane_irma_2017",
+    "hurricane_maria_2017",
+    "hurricane_matthew_2016",
+    "italy_earthquake_aug_2016",
+    "kaikoura_earthquake_2016",
+    "kerala_floods_2018",
+    "maryland_floods_2018",
+    "pakistan_earthquake_2019",
+    "puebla_mexico_earthquake_2017",
+    "srilanka_floods_2017"
+  ],
+  "summary": {
+    "first": {
+      "most_likely_urgent_first": {
+        "20": {
+          "mean": 0.9472222222222223,
+          "lowest": 0.3,
+          "lowest_event": "canada_wildfires_2016"
+        },
+        "100": {
+          "mean": 0.8811111111111112,
+          "lowest": 0.1,
+          "lowest_event": "canada_wildfires_2016"
+        }
+      },
+      "oldest_first": {
+        "20": {
+          "mean": 0.23888888888888893,
+          "lowest": 0.0,
+          "lowest_event": "canada_wildfires_2016"
+        },
+        "100": {
+          "mean": 0.24388888888888893,
+          "lowest": 0.01,
+          "lowest_event": "hurricane_florence_2018"
+        }
+      }
+    },
+    "read_for_90": {
+      "median": 0.3142857142857143,
+      "highest": 0.5107816711590296,
+      "n_events": 17
+    },
+    "queue_share": 0.6574714492520508,
+    "label": {
+      "precision": 0.8714884179398719,
+      "recall": 0.6911951529365777,
+      "share": 0.10878773256125678
+    },
+    "words": {
+      "n_added": 320,
+      "n_added_urgent": 9,
+      "n_missed_before": 183,
+      "n_missed_after": 174
+    }
+  },
+  "per_event": [
+    {
+      "event": "california_wildfires_2018",
+      "n_messages": 7376,
+      "n_urgent": 2204,
+      "n_queue": 4977,
+      "n_missed": 42,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.3,
+          "100": 0.37
+        }
+      },
+      "read_for_90": 0.3240238611713666,
+      "label": {
+        "n": 1899,
+        "n_urgent": 1778
+      },
+      "words": {
+        "n_added": 20,
+        "n_added_urgent": 2
+      }
+    },
+    {
+      "event": "canada_wildfires_2016",
+      "n_messages": 2242,
+      "n_urgent": 20,
+      "n_queue": 1239,
+      "n_missed": 0,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 0.3,
+          "100": 0.1
+        },
+        "oldest_first": {
+          "20": 0.0,
+          "100": 0.02
+        }
+      },
+      "read_for_90": 0.16547725245316683,
+      "label": {
+        "n": 18,
+        "n_urgent": 5
+      },
+      "words": {
+        "n_added": 1,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "cyclone_idai_2019",
+      "n_messages": 3933,
+      "n_urgent": 595,
+      "n_queue": 2895,
+      "n_missed": 23,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.25,
+          "100": 0.28
+        }
+      },
+      "read_for_90": 0.3686753114670735,
+      "label": {
+        "n": 388,
+        "n_urgent": 337
+      },
+      "words": {
+        "n_added": 27,
+        "n_added_urgent": 1
+      }
+    },
+    {
+      "event": "ecuador_earthquake_2016",
+      "n_messages": 1563,
+      "n_urgent": 646,
+      "n_queue": 1269,
+      "n_missed": 2,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.75,
+          "100": 0.72
+        }
+      },
+      "read_for_90": 0.40051183621241204,
+      "label": {
+        "n": 607,
+        "n_urgent": 571
+      },
+      "words": {
+        "n_added": 12,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "greece_wildfires_2018",
+      "n_messages": 1515,
+      "n_urgent": 540,
+      "n_queue": 1242,
+      "n_missed": 2,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.5,
+          "100": 0.56
+        }
+      },
+      "read_for_90": 0.38547854785478547,
+      "label": {
+        "n": 479,
+        "n_urgent": 435
+      },
+      "words": {
+        "n_added": 3,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "hurricane_dorian_2019",
+      "n_messages": 7613,
+      "n_urgent": 239,
+      "n_queue": 2958,
+      "n_missed": 39,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 0.9,
+          "100": 0.52
+        },
+        "oldest_first": {
+          "20": 0.05,
+          "100": 0.08
+        }
+      },
+      "read_for_90": null,
+      "label": {
+        "n": 128,
+        "n_urgent": 63
+      },
+      "words": {
+        "n_added": 32,
+        "n_added_urgent": 2
+      }
+    },
+    {
+      "event": "hurricane_florence_2018",
+      "n_messages": 6264,
+      "n_urgent": 351,
+      "n_queue": 3472,
+      "n_missed": 4,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 0.98
+        },
+        "oldest_first": {
+          "20": 0.05,
+          "100": 0.01
+        }
+      },
+      "read_for_90": 0.11749680715197956,
+      "label": {
+        "n": 360,
+        "n_urgent": 280
+      },
+      "words": {
+        "n_added": 43,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "hurricane_harvey_2017",
+      "n_messages": 9112,
+      "n_urgent": 1031,
+      "n_queue": 5783,
+      "n_missed": 18,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.0,
+          "100": 0.06
+        }
+      },
+      "read_for_90": 0.19907813871817384,
+      "label": {
+        "n": 802,
+        "n_urgent": 700
+      },
+      "words": {
+        "n_added": 34,
+        "n_added_urgent": 1
+      }
+    },
+    {
+      "event": "hurricane_irma_2017",
+      "n_messages": 9399,
+      "n_urgent": 1020,
+      "n_queue": 5852,
+      "n_missed": 9,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.1,
+          "100": 0.16
+        }
+      },
+      "read_for_90": 0.1333120544738802,
+      "label": {
+        "n": 961,
+        "n_urgent": 828
+      },
+      "words": {
+        "n_added": 39,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "hurricane_maria_2017",
+      "n_messages": 7278,
+      "n_urgent": 1013,
+      "n_queue": 5261,
+      "n_missed": 6,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 1.0
+        },
+        "oldest_first": {
+          "20": 0.15,
+          "100": 0.22
+        }
+      },
+      "read_for_90": 0.32646331409727947,
+      "label": {
+        "n": 575,
+        "n_urgent": 472
+      },
+      "words": {
+        "n_added": 16,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "hurricane_matthew_2016",
+      "n_messages": 1654,
+      "n_urgent": 277,
+      "n_queue": 1335,
+      "n_missed": 0,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 0.98
+        },
+        "oldest_first": {
+          "20": 0.3,
+          "100": 0.15
+        }
+      },
+      "read_for_90": 0.19951632406287786,
+      "label": {
+        "n": 246,
+        "n_urgent": 219
+      },
+      "words": {
+        "n_added": 4,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "italy_earthquake_aug_2016",
+      "n_messages": 1201,
+      "n_urgent": 204,
+      "n_queue": 812,
+      "n_missed": 0,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 0.97
+        },
+        "oldest_first": {
+          "20": 0.4,
+          "100": 0.22
+        }
+      },
+      "read_for_90": 0.20815986677768525,
+      "label": {
+        "n": 172,
+        "n_urgent": 162
+      },
+      "words": {
+        "n_added": 18,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "kaikoura_earthquake_2016",
+      "n_messages": 2195,
+      "n_urgent": 129,
+      "n_queue": 1204,
+      "n_missed": 0,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 0.95,
+          "100": 0.88
+        },
+        "oldest_first": {
+          "20": 0.0,
+          "100": 0.03
+        }
+      },
+      "read_for_90": 0.15079726651480638,
+      "label": {
+        "n": 116,
+        "n_urgent": 95
+      },
+      "words": {
+        "n_added": 10,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "kerala_floods_2018",
+      "n_messages": 7984,
+      "n_urgent": 953,
+      "n_queue": 6969,
+      "n_missed": 3,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 0.98
+        },
+        "oldest_first": {
+          "20": 0.45,
+          "100": 0.36
+        }
+      },
+      "read_for_90": 0.33792585170340683,
+      "label": {
+        "n": 666,
+        "n_urgent": 506
+      },
+      "words": {
+        "n_added": 21,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "maryland_floods_2018",
+      "n_messages": 742,
+      "n_urgent": 196,
+      "n_queue": 409,
+      "n_missed": 16,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 0.95,
+          "100": 0.86
+        },
+        "oldest_first": {
+          "20": 0.4,
+          "100": 0.47
+        }
+      },
+      "read_for_90": 0.5107816711590296,
+      "label": {
+        "n": 54,
+        "n_urgent": 50
+      },
+      "words": {
+        "n_added": 2,
+        "n_added_urgent": 0
+      }
+    },
+    {
+      "event": "pakistan_earthquake_2019",
+      "n_messages": 1958,
+      "n_urgent": 420,
+      "n_queue": 1344,
+      "n_missed": 15,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 0.95,
+          "100": 0.99
+        },
+        "oldest_first": {
+          "20": 0.3,
+          "100": 0.19
+        }
+      },
+      "read_for_90": 0.3181818181818182,
+      "label": {
+        "n": 313,
+        "n_urgent": 288
+      },
+      "words": {
+        "n_added": 18,
+        "n_added_urgent": 2
+      }
+    },
+    {
+      "event": "puebla_mexico_earthquake_2017",
+      "n_messages": 2015,
+      "n_urgent": 315,
+      "n_queue": 1579,
+      "n_missed": 3,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 0.99
+        },
+        "oldest_first": {
+          "20": 0.15,
+          "100": 0.26
+        }
+      },
+      "read_for_90": 0.22779156327543423,
+      "label": {
+        "n": 285,
+        "n_urgent": 243
+      },
+      "words": {
+        "n_added": 20,
+        "n_added_urgent": 1
+      }
+    },
+    {
+      "event": "srilanka_floods_2017",
+      "n_messages": 560,
+      "n_urgent": 80,
+      "n_queue": 450,
+      "n_missed": 1,
+      "first": {
+        "most_likely_urgent_first": {
+          "20": 1.0,
+          "100": 0.61
+        },
+        "oldest_first": {
+          "20": 0.15,
+          "100": 0.23
+        }
+      },
+      "read_for_90": 0.3142857142857143,
+      "label": {
+        "n": 47,
+        "n_urgent": 41
+      },
+      "words": {
+        "n_added": 0,
+        "n_added_urgent": 0
+      }
+    }
+  ]
+}

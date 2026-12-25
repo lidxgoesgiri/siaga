@@ -1,0 +1,92 @@
+"""The order of the queue, the "Urgent" label and the words of distress on a held-out event."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from siaga_ml import queue_order, tables
+
+
+def row() -> dict:
+    """Five messages: three pass the line, one is in the queue by a word alone, one is not read."""
+    return queue_order.event_row(
+        "flood",
+        s0=np.array([0.20, 0.90, 0.05, 0.60, 0.01]),
+        g=np.array([2.0, 9.0, 0.5, 6.0, 0.1]),
+        urgent=np.array([False, True, True, True, False]),
+        ms=np.array([1, 5, 3, 4, 2]),
+        distress=np.array([False, True, True, False, False]),
+        first=(2,),
+    )
+
+
+def test_the_first_cards_depend_on_the_order() -> None:
+    assert row()["first"] == {
+        "most_likely_urgent_first": {"2": 1.0},  # 0.90 and 0.60
+        "oldest_first": {"2": 0.5},  # the card of time 1 is not urgent, that of time 3 is
+    }
+
+
+def test_reading_from_the_top_stops_when_the_share_is_reached() -> None:
+    assert row()["read_for_90"] == pytest.approx(4 / 5)  # the last urgent card is the fourth
+    order, urgent = np.array([0, 1, 2]), np.array([True, True, False, True])
+    assert queue_order.read_share(order, urgent, 0.6) == pytest.approx(2 / 4)
+    assert queue_order.read_share(order, urgent, 0.9) is None  # one urgent message is not in the queue
+
+
+def test_the_label_and_the_words_are_counted_apart_from_the_gate() -> None:
+    r = row()
+    assert (r["n_messages"], r["n_urgent"], r["n_queue"], r["n_missed"]) == (5, 3, 4, 1)
+    assert r["label"] == {"n": 2, "n_urgent": 2}
+    assert r["words"] == {"n_added": 1, "n_added_urgent": 1}  # the other word is on a message that passed
+
+
+def test_the_summary_pools_counts_and_keeps_the_worst_event() -> None:
+    worse = row() | {
+        "event": "fire",
+        "first": {"most_likely_urgent_first": {"2": 0.5}, "oldest_first": {"2": 0.0}},
+        "read_for_90": None,
+    }
+    s = queue_order.summary([row(), worse])
+    assert s["first"]["most_likely_urgent_first"]["2"] == {"mean": 0.75, "lowest": 0.5, "lowest_event": "fire"}
+    assert s["label"] == {"precision": 1.0, "recall": pytest.approx(4 / 6), "share": pytest.approx(4 / 10)}
+    assert s["words"] == {"n_added": 2, "n_added_urgent": 2, "n_missed_before": 2, "n_missed_after": 0}
+    assert s["queue_share"] == pytest.approx(8 / 10)
+    assert s["read_for_90"] == {"median": pytest.approx(0.8), "highest": pytest.approx(0.8), "n_events": 1}
+
+
+def test_the_words_are_the_servers() -> None:
+    words = queue_order.distress_words()
+    assert words.search("Building collapsed on 5th street, people screaming under the rubble")
+    assert words.search("Family of 5 ON THEIR ROOFTOP in Aluva")
+    assert not words.search("Donate to the relief fund today #KeralaSOS")
+
+
+def test_the_table_names_both_orders() -> None:
+    doc = {
+        "commit": "0123abcdef0123",
+        "generated_at": "2026-12-26T00:00:00Z",
+        "alpha": 0.05,
+        "events": ["flood", "fire"],
+        "summary": queue_order.summary([event_with_100(), event_with_100()]),
+        "per_event": [event_with_100(), event_with_100() | {"event": "fire", "read_for_90": None}],
+    }
+    text = "\n".join(tables.queue_order_table(doc))
+    assert "| Most likely urgent first | 100.0% (lowest event 100.0%) | 90.0% (lowest event 90.0%) |" in text
+    assert "| Oldest first | 50.0% (lowest event 50.0%) | 40.0% (lowest event 40.0%) |" in text
+    assert "The lowest event is `flood`, which has 3 urgent messages in all." in text
+    assert "eval/results/queue_order.json" in text
+    assert "The queue of `fire` holds fewer than 90% of its urgent messages" in text
+    line = tables.first_cards_line(doc)
+    assert "100.0% of the first 20 cards are urgent, against 50.0%" in line
+    assert line.endswith("(median event; the queue of `fire` holds fewer than 90% of them).")
+
+
+def event_with_100() -> dict:
+    return row() | {
+        "first": {
+            "most_likely_urgent_first": {"20": 1.0, "100": 0.9},
+            "oldest_first": {"20": 0.5, "100": 0.4},
+        }
+    }

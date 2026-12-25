@@ -29,7 +29,7 @@ test('offers a recorded run while the server wakes, and plays it with actions of
 
   await expect(page.getByRole('banner').getByText('Recorded run')).toBeVisible()
   await showSection(page, 'Queue')
-  const above = page.getByRole('list', { name: 'Above the line' })
+  const above = page.getByRole('list', { name: 'Dispatcher queue' })
   await expect(above.getByRole('listitem').first()).toBeVisible()
   await expect(above.getByText('Data origin: recorded run').first()).toBeVisible()
   await expect(above.getByRole('button', { name: 'Receipt' }).first()).toBeVisible()
@@ -176,7 +176,7 @@ test('shows "Reconnecting" when the stream drops and resumes with Last-Event-ID'
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 10_000 })
 
   await showSection(page, 'Queue')
-  const above = page.getByRole('list', { name: 'Above the line' })
+  const above = page.getByRole('list', { name: 'Dispatcher queue' })
   const card = above.locator('article').filter({ hasText: 'Urgent' }).first()
   await card.getByRole('button', { name: 'Acknowledge' }).click()
   // The action waits 5 s for an undo before it is sent.

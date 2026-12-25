@@ -181,7 +181,8 @@ for (const { pointer, min, use } of POINTERS) {
       await page.goto('/#evidence')
       await expect(page.getByRole('combobox', { name: 'Event' })).toBeVisible()
       await page.waitForLoadState('networkidle')
-      expect(await undersized(page, { min })).toEqual([])
+      // A section that is still scaling into place measures a pixel short: wait until it rests.
+      await expect.poll(() => undersized(page, { min })).toEqual([])
     })
   })
 }

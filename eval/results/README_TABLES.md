@@ -68,6 +68,21 @@ _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T0
 
 _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-04T04:43:48Z._
 
+### What a dispatcher meets first (18 held-out events, α = 5%)
+
+| Order of the queue | Urgent among the first 20 cards | Urgent among the first 100 cards |
+|---|---|---|
+| Most likely urgent first | 94.7% (lowest event 30.0%) | 88.1% (lowest event 10.0%) |
+| Oldest first | 23.9% (lowest event 0.0%) | 24.4% (lowest event 1.0%) |
+
+The lowest event is `canada_wildfires_2016`, which has 20 urgent messages in all.
+
+A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
+
+Added after the pre-registered runs, as an amendment to the pre-registration says.
+
+_Source: `eval/results/queue_order.json`, commit `23042bea7d95`, generated 2026-12-25T23:13:14Z._
+
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 
 | Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | Messages sent to the LLM per 1,000 | Tokens per 1,000 | Cost per 1,000 |

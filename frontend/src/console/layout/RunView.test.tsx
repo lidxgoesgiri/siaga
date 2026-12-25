@@ -69,13 +69,13 @@ describe('RunView', () => {
         <RunView source={{ ...mock, applyAction }} onNewRun={() => {}} />
       </MotionPreferenceProvider>,
     )
-    // The run's first urgent message: above the line at 5%, below it at 10%.
+    // The run's first queue card: above the line at 5%, below it at 10%.
     await act(() => vi.advanceTimersByTimeAsync(1_000))
     fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Controls' }))
     fireEvent.click(screen.getByRole('radio', { name: '10%' }))
     await act(() => vi.advanceTimersByTimeAsync(1_000))
     expect(screen.getByRole('separator', { hidden: true }).textContent).toContain('α 10%')
-    expect(screen.getByText(/to act on/).textContent).toBe('0 to act on · 1 above the line')
+    expect(screen.getByText(/to act on/).textContent).toBe('0 urgent to act on · 1 in the queue')
   })
 })

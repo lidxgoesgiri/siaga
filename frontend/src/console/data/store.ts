@@ -30,7 +30,7 @@ export interface ConsoleState {
   run: RunState | null
   llm: LlmState | null
   alpha: Alpha | null
-  /** Above the line: passed or promoted, in display order. */
+  /** The dispatcher queue, in display order: every card for which inQueue holds. */
   cards: Card[]
   /** Audit samples below the line, newest first. */
   audit: Card[]
@@ -43,7 +43,7 @@ export interface ConsoleState {
   receipts: Record<string, Receipt>
   /** Id of the last envelope applied; the stream resumes after it. */
   lastEventId: number
-  /** How many cards entered the queue (passed or promoted) since the run began, for the live region. */
+  /** How many cards came as likely urgent, or became so, since the run began, for the live region. */
   arrivals: number
   /** How many queue.snapshot events were applied; a change marks an alpha re-sort. */
   snapshots: number
@@ -82,16 +82,24 @@ export const initialConsoleState = (): ConsoleState => ({
   guardrail: [],
 })
 
-/**
- * Display order above the line: g from high to low, then oldest first, as the server orders a
- * snapshot. An LLM urgency of "high" can only move a card up: it sorts as if g were at least 1.
- */
-export function sortKey(card: Card): number {
-  return card.extraction?.urgency === 'high' ? Math.max(card.g, 1) : card.g
+/** From this priority a card is called urgent (LIKELY_URGENT on the server). */
+export const LIKELY_URGENT = 0.5
+
+/** How likely a card is urgent: its score s0. The LLM can only raise it, to LIKELY_URGENT. */
+export function priority(card: Card): number {
+  const raised = card.promoted || card.extraction?.urgency === 'high'
+  return raised ? Math.max(card.s0, LIKELY_URGENT) : card.s0
 }
 
+export const isLikelyUrgent = (card: Card): boolean => priority(card) >= LIKELY_URGENT
+
+/** People read it: it passed the gate, the LLM promoted it, it holds a word of distress, or someone acted on it. */
+export const inQueue = (card: Card): boolean =>
+  card.passed || card.promoted || card.distress_word !== undefined || card.action !== null
+
+/** Queue order: priority from high to low, then oldest first, as the server orders a snapshot. */
 export function compareCards(a: Card, b: Card): number {
-  const byKey = sortKey(b) - sortKey(a)
+  const byKey = priority(b) - priority(a)
   if (byKey !== 0) return byKey
   return a.received_at < b.received_at ? -1 : a.received_at > b.received_at ? 1 : 0
 }
@@ -115,6 +123,7 @@ export function cardFromDecision(message: MessageDecided): Card {
     g: message.g,
     passed: message.passed,
     promoted: false,
+    distress_word: message.distress_word,
     class: message.class,
     origin: message.origin,
     audit: message.audit,
@@ -150,13 +159,13 @@ function onDecided(state: ConsoleState, message: MessageDecided): ConsoleState {
   const card = cardFromDecision(message)
   const receipts = { ...state.receipts, [message.id]: message.receipt }
   const decided = state.decided + 1
-  if (message.passed) {
+  if (inQueue(card)) {
     return {
       ...state,
       receipts,
       decided,
       cards: insertSorted(state.cards, card),
-      arrivals: state.arrivals + 1,
+      arrivals: state.arrivals + (isLikelyUrgent(card) ? 1 : 0),
     }
   }
   const summary = {
@@ -172,10 +181,11 @@ function onDecided(state: ConsoleState, message: MessageDecided): ConsoleState {
 function onExtraction(state: ConsoleState, done: ExtractionDone): ConsoleState {
   const extraction = extractionFrom(done)
   const withExtraction = (card: Card): Card => ({ ...card, extraction })
-  const inQueue = state.cards.find((c) => c.id === done.id)
-  if (inQueue) {
-    const updated = { ...withExtraction(inQueue), promoted: inQueue.promoted || done.promoted }
-    return { ...state, cards: insertSorted(state.cards, updated) }
+  const queued = state.cards.find((c) => c.id === done.id)
+  if (queued) {
+    const updated = { ...withExtraction(queued), promoted: queued.promoted || done.promoted }
+    const raised = isLikelyUrgent(updated) && !isLikelyUrgent(queued)
+    return { ...state, cards: insertSorted(state.cards, updated), arrivals: state.arrivals + (raised ? 1 : 0) }
   }
   const known = findBelow(state, done.id)
   if (!known) return state
@@ -186,7 +196,7 @@ function onExtraction(state: ConsoleState, done: ExtractionDone): ConsoleState {
       below: updateIn(state.below, done.id, withExtraction),
     }
   }
-  // The LLM moved a below-the-line message into the queue. Its g stays as it was.
+  // The LLM moved a below-the-line message into the queue. Its scores stay as they were.
   const promoted: Card = { ...withExtraction(known), promoted: true }
   return { ...intoQueue(state, promoted), arrivals: state.arrivals + 1 }
 }
@@ -233,8 +243,7 @@ function onAction(state: ConsoleState, action: ActionApplied): ConsoleState {
   if (state.cards.some((c) => c.id === action.message_id)) {
     return { ...state, cards: updateIn(state.cards, action.message_id, apply) }
   }
-  // An actioned message stays in the queue, as the server's next snapshot will have it
-  // (in_queue = passed || promoted || action).
+  // An actioned message stays in the queue, as the server's next snapshot will have it.
   const known = findBelow(state, action.message_id)
   return known ? intoQueue(state, apply(known)) : state
 }

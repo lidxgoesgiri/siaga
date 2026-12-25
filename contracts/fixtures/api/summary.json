@@ -37,17 +37,7 @@
           "class": "other_relevant_information",
           "origin": "replay",
           "audit": false,
-          "extraction": {
-            "status": "breaker",
-            "needs": [],
-            "location": null,
-            "people": null,
-            "urgency": null,
-            "contact": null,
-            "summary": null,
-            "origin": "live",
-            "model": null
-          },
+          "extraction": null,
           "incident_id": null,
           "action": null
         },
@@ -81,17 +71,7 @@
           "class": "caution_and_advice",
           "origin": "replay",
           "audit": false,
-          "extraction": {
-            "status": "breaker",
-            "needs": [],
-            "location": null,
-            "people": null,
-            "urgency": null,
-            "contact": null,
-            "summary": null,
-            "origin": "live",
-            "model": null
-          },
+          "extraction": null,
           "incident_id": null,
           "action": null
         },
@@ -176,17 +156,7 @@
           "class": "not_humanitarian",
           "origin": "replay",
           "audit": false,
-          "extraction": {
-            "status": "breaker",
-            "needs": [],
-            "location": null,
-            "people": null,
-            "urgency": null,
-            "contact": null,
-            "summary": null,
-            "origin": "live",
-            "model": null
-          },
+          "extraction": null,
           "incident_id": null,
           "action": null
         },
@@ -208,7 +178,7 @@
           "action": null
         }
       ],
-      "total": 96,
+      "total": 92,
       "next_cursor": "cursor-fixture-2"
     },
     {

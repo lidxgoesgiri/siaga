@@ -7,11 +7,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use siaga_contract::{Alpha, MessageDecided, SseEvent};
-use siaga_core::Gate;
+use siaga_core::{Gate, LIKELY_URGENT, distress_word};
 use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::hub;
+use crate::ingest;
 use crate::jobs::{self, Job, JobKind};
 use crate::run::{self, RunRow};
 use crate::state::SharedState;
@@ -88,6 +89,7 @@ pub async fn decide_now(state: SharedState, message_id: Uuid) {
 struct Msg {
     id: Uuid,
     run_id: Uuid,
+    source: String,
     text_masked: String,
     t: f64,
     received_at: chrono::DateTime<chrono::Utc>,
@@ -104,7 +106,7 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
     let message_ids: Vec<Uuid> = batch.iter().map(|j| j.message_id).collect();
     let messages: Vec<Msg> = sqlx::query_as!(
         Msg,
-        r#"SELECT m.id, m.run_id, m.text_masked, m.t, m.received_at, m.origin, m.label, m.is_p0
+        r#"SELECT m.id, m.run_id, m.source, m.text_masked, m.t, m.received_at, m.origin, m.label, m.is_p0
              FROM messages m
             WHERE m.id = ANY($1)
               AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.message_id = m.id)
@@ -186,7 +188,9 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         let thresholds = run::thresholds(gate.as_ref(), Alpha::from_value(*alpha).unwrap_or(Alpha::Five));
         let decision = gate.decide(&scores, &thresholds);
         let seed = r.audit_seed.max(0) as u64;
-        let audit = !decision.passed && audit_draw(seed, m.id, r.audit_rate);
+        let distress_word = distress_word(&m.text_masked);
+        // The sample is drawn from what nobody will read.
+        let audit = !decision.passed && distress_word.is_none() && audit_draw(seed, m.id, r.audit_rate);
         let latency_ms = started.elapsed().as_secs_f64() * 1e3;
         let receipt = receipt(
             gate.as_ref(),
@@ -217,6 +221,7 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
                 origin: parse_origin(&m.origin),
                 audit,
                 receipt,
+                distress_word,
             },
         });
     }
@@ -250,16 +255,17 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
     let seed: Vec<i64> = rows.iter().map(|r| r.decided.receipt.audit_seed as i64).collect();
     let decided_at: Vec<chrono::DateTime<chrono::Utc>> =
         rows.iter().map(|r| r.decided.receipt.decided_at).collect();
+    let words: Vec<Option<String>> = rows.iter().map(|r| r.decided.distress_word.clone()).collect();
 
     let inserted: Vec<Uuid> = sqlx::query_scalar!(
         r#"
         INSERT INTO decisions (message_id, run_id, s0, s1, probs, class, g, passed, alpha, tau0, tau1,
                                model_id, model_version, calibration_version, audit, audit_rate,
-                               audit_seed, latency_ms, decided_at)
+                               audit_seed, latency_ms, decided_at, distress_word)
         SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::float8[], $4::float8[], $5::jsonb[], $6::text[],
                              $7::float8[], $8::bool[], $9::float8[], $10::float8[], $11::float8[],
                              $12::text[], $13::text[], $14::text[], $15::bool[], $16::float8[],
-                             $17::bigint[], $18::float8[], $19::timestamptz[])
+                             $17::bigint[], $18::float8[], $19::timestamptz[], $20::text[])
         ON CONFLICT (message_id) DO NOTHING
         RETURNING message_id
         "#,
@@ -282,6 +288,7 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         &seed,
         &latency,
         &decided_at,
+        &words as &[Option<String>],
     )
     .fetch_all(&mut *tx)
     .await?;
@@ -289,8 +296,11 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
 
     // Audit lane: an audited replay message brings its dataset label.
     let (mut al_runs, mut al_msgs, mut al_class, mut al_p0) = (vec![], vec![], vec![], vec![]);
-    // LLM work: queue cards get extraction, the doubt band gets a promotion check.
+    // The LLM reads what is likely urgent, what the gate nearly passed, and what someone typed and
+    // waits for. Every other queue card goes straight to the map: a run has few LLM calls, and in
+    // order of arrival they would be gone before the first urgent card.
     let (mut x_runs, mut x_msgs, mut x_purpose) = (vec![], vec![], vec![]);
+    let (mut map_runs, mut map_msgs) = (vec![], vec![]);
     let mut events: HashMap<Uuid, Vec<SseEvent>> = HashMap::new();
     for r in rows.iter().filter(|r| inserted.contains(&r.decided.id)) {
         let m = &messages[r.msg_idx];
@@ -302,14 +312,19 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
             al_class.push(label.clone());
             al_p0.push(is_p0);
         }
-        if r.decided.passed {
+        let typed = m.source == ingest::CONSOLE;
+        let purpose = if r.decided.passed {
+            (typed || r.decided.s0 >= LIKELY_URGENT).then_some("queue")
+        } else {
+            (typed || r.decided.g >= state.config.doubt_band).then_some("promotion")
+        };
+        if let Some(purpose) = purpose {
             x_runs.push(m.run_id);
             x_msgs.push(m.id);
-            x_purpose.push(Some("queue".to_owned()));
-        } else if r.decided.g >= state.config.doubt_band {
-            x_runs.push(m.run_id);
-            x_msgs.push(m.id);
-            x_purpose.push(Some("promotion".to_owned()));
+            x_purpose.push(Some(purpose.to_owned()));
+        } else if state.geo.is_some() && (r.decided.passed || r.decided.distress_word.is_some()) {
+            map_runs.push(m.run_id);
+            map_msgs.push(m.id);
         }
         metrics::counter!("siaga_decisions_total", "passed" => r.decided.passed.to_string()).increment(1);
         events
@@ -331,19 +346,22 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         .await?;
     }
     jobs::enqueue(&mut tx, JobKind::Extract, &x_runs, &x_msgs, &x_purpose).await?;
+    let no_purpose = vec![None; map_msgs.len()];
+    jobs::enqueue(&mut tx, JobKind::Cluster, &map_runs, &map_msgs, &no_purpose).await?;
     for (run_id, evs) in &events {
         hub::append(&mut tx, *run_id, evs).await?;
     }
     jobs::complete(&mut tx, &job_ids).await?;
     tx.commit().await?;
-    // The messages headed for extraction may be clustered next: keep their embeddings.
-    for r in rows.into_iter().filter(|r| x_msgs.contains(&r.decided.id)) {
+    // These are placed on the map next, or may be after their extraction: keep their embeddings.
+    let next: std::collections::HashSet<Uuid> = x_msgs.into_iter().chain(map_msgs).collect();
+    for r in rows.into_iter().filter(|r| next.contains(&r.decided.id)) {
         state.embeddings.put(r.decided.id, r.embedding);
     }
     for run_id in events.keys() {
         state.hub.notify(*run_id);
     }
-    if !x_msgs.is_empty() {
+    if !next.is_empty() {
         state.jobs_ready.notify_waiters();
     }
     let per_message = started.elapsed().as_secs_f64() / messages.len() as f64;

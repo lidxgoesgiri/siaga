@@ -931,7 +931,7 @@ export interface CalibrationEntry {
   read_share: number | null
 }
 /**
- * A message as the console shows it. Above the threshold line when passed or promoted; audit samples are shown below it. The client never recomputes the gate.
+ * A message as the console shows it. In the queue when passed or promoted, when it holds a word of distress, or once a dispatcher acted on it; audit samples are shown below the line. The client never recomputes the gate.
  */
 export interface Card {
   id: Uuid
@@ -973,6 +973,10 @@ export interface Card {
    * Latest dispatcher action; null while unactioned.
    */
   action: ActionApplied | null
+  /**
+   * The first word or phrase of distress in the text, in lower case. It puts the message in the queue whatever the gate decided, and changes neither g nor the order. Absent when there is none.
+   */
+  distress_word?: string
 }
 /**
  * Structured fields the LLM extracted from a queued message. When status is not ok the fields are empty or null and the card says "AI details unavailable" with the status as the reason. Extraction never lowers a message's priority.
@@ -1138,7 +1142,7 @@ export interface GuaranteeUpdated {
   guarantees: GuaranteeState[]
   decided: number
   /**
-   * Messages above the line, promoted ones included.
+   * Messages in the queue: above the line, promoted, holding a word of distress, or acted on.
    */
   queued: number
   promoted: number
@@ -1189,11 +1193,11 @@ export interface Incident {
    */
   count: number
   /**
-   * urgent when the incident holds at least one message above the line.
+   * urgent while open_urgent > 0.
    */
   priority: 'urgent' | 'normal'
   /**
-   * Urgent cards of this incident not yet actioned.
+   * Queue cards of this incident that are likely urgent (s0 of at least 0.5, promoted by the LLM, or called highly urgent by it) and not yet actioned.
    */
   open_urgent: number
   /**
@@ -1226,7 +1230,7 @@ export interface LlmState {
   resets_at: Timestamp | null
 }
 /**
- * Payload of message.decided, sent once for every message the gate decides. A client that keeps only the queue counts below-line messages into the summary by class.
+ * Payload of message.decided, sent once for every message the gate decides. A client that keeps only the queue counts the messages outside it into the summary by class.
  */
 export interface MessageDecided {
   id: Uuid
@@ -1247,6 +1251,10 @@ export interface MessageDecided {
   origin: Origin
   audit: boolean
   receipt: Receipt
+  /**
+   * Same meaning as Card.distress_word.
+   */
+  distress_word?: string
 }
 /**
  * Payload of queue.snapshot (sent on connect, after an alpha change, and when a client is more than 1,000 events behind) and the response of GET /v1/runs/{id}/queue. After an alpha change the server recomputes g from stored scores for unactioned messages; actioned cards stay in the queue.
@@ -1254,7 +1262,7 @@ export interface MessageDecided {
 export interface QueueSnapshot {
   alpha: Alpha
   /**
-   * Above the line (passed or promoted), ordered by g descending then received_at ascending.
+   * The queue: passed, promoted, holding a word of distress, or acted on. Most urgent first, by the larger of s0 and, for a card the LLM promoted or called highly urgent, 0.5; then received_at ascending.
    */
   cards: Card[]
   /**
@@ -1262,7 +1270,7 @@ export interface QueueSnapshot {
    */
   audit: Card[]
   /**
-   * Messages below the line, counted per class.
+   * Messages outside the queue, counted per class.
    */
   summary: {
     total: number

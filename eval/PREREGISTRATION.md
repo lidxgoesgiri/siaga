@@ -149,3 +149,17 @@ main results.
   in credits at its list price. A run stops at the first answer that says the account has no credits
   left. Reason: the demo's LLM moves to Adaption, and the evaluation should measure the model the
   demo uses.
+- **Dec 26, 2026: the order of the queue, its label and words of distress.** Not pre-registered: added
+  after every run above, on the same held-out events, and described as such wherever it is shown. The
+  gate, its scores, its thresholds and every result file above stay as they are.
+  The queue ran by g, the distance over the line. The line is so low (s1 passes from about 0.002) that a
+  message which is hardly a request could stand far above it and in front of a clear cry for help. The
+  queue now runs by s0, high to low, then oldest first; a card with s0 >= 0.5 is labelled "Urgent", any
+  other "To check". A message with a plain word of distress (`backend/crates/core/src/net.rs`) goes to
+  the queue whatever its scores. It is still counted as missed when it is urgent and under the line, so
+  no miss rate in this repository changes. The words were chosen after looking at six of the 18 events,
+  so what they find there describes those events and promises nothing about a new one.
+  `siaga-eval queue-order` writes `eval/results/queue_order.json`: with the committed leave-one-event-out
+  models and calibrations at alpha 5%, once all messages of an event are in, the urgent share of the
+  first 20 and 100 cards in this order and oldest first, how much is read from the top until 90% of the
+  urgent messages are met, how often the label is right, and what the words add.

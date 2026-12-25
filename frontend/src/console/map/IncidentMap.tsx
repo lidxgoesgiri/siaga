@@ -42,7 +42,7 @@ function styleMarker(element: HTMLElement, incident: Incident, selected: boolean
 
 /**
  * MapLibre map of the run's incidents. A marker is a red disc with the report count while the
- * incident has unactioned urgent cards, and a hollow grey ring once all are actioned. When no
+ * incident has urgent cards to act on, and a hollow grey ring while it has none. When no
  * part of the basemap loads, a coordinate grid takes its place.
  */
 export default function IncidentMap({

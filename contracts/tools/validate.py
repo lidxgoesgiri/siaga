@@ -376,6 +376,12 @@ def inv_run(doc: dict[str, Any]) -> list[str]:
     return errs
 
 
+def priority(card: dict[str, Any]) -> float:
+    """Where a card stands in the queue: s0, raised to 0.5 when the LLM promoted it or called it urgent."""
+    called_high = card["extraction"] is not None and card["extraction"]["urgency"] == "high"
+    return max(card["s0"], 0.5 if card["promoted"] or called_high else 0.0)
+
+
 def inv_queue(doc: dict[str, Any]) -> list[str]:
     errs = []
     if sum(doc["summary"]["by_class"].values()) != doc["summary"]["total"]:
@@ -384,6 +390,9 @@ def inv_queue(doc: dict[str, Any]) -> list[str]:
         errs.append("cards plus summary cannot exceed decided")
     if any(not c["audit"] for c in doc["audit"]):
         errs.append("every card in audit has audit: true")
+    order = [(-priority(c), c["received_at"]) for c in doc["cards"]]
+    if order != sorted(order):
+        errs.append("cards are ordered most urgent first, then oldest first")
     return errs
 
 

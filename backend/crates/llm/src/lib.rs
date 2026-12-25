@@ -990,7 +990,7 @@ fn outcome_from(
             origin,
             model: Some(cached.model.clone()),
         },
-        // Only a doubt-band message can be promoted; nothing is ever demoted.
+        // Only a message below the line can be promoted; nothing is ever demoted.
         promote: purpose == ExtractPurpose::Promotion && a.emergency,
         usage,
         deferred: false,

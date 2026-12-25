@@ -13,11 +13,11 @@
     "place": { "description": "Geocoded place name; null when the location is uncertain.", "type": ["string", "null"], "minLength": 1 },
     "count": { "description": "Unique reports (echoes of the same report count once).", "type": "integer", "minimum": 1 },
     "priority": {
-      "description": "urgent when the incident holds at least one message above the line.",
+      "description": "urgent while open_urgent > 0.",
       "type": "string",
       "enum": ["urgent", "normal"]
     },
-    "open_urgent": { "description": "Urgent cards of this incident not yet actioned.", "type": "integer", "minimum": 0 },
+    "open_urgent": { "description": "Queue cards of this incident that are likely urgent (s0 of at least 0.5, promoted by the LLM, or called highly urgent by it) and not yet actioned.", "type": "integer", "minimum": 0 },
     "message_ids": {
       "type": "array",
       "minItems": 1,

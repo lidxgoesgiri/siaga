@@ -3,6 +3,7 @@
     uv run siaga-eval download        # HumAID into data/raw/humaid (not committed)
     uv run siaga-eval stats           # data/events.json and data/stats/<event>.json
     uv run siaga-eval run             # models, calibration, leave-one-event-out, hero, parity
+    uv run siaga-eval queue-order     # eval/results/queue_order.json: what a dispatcher meets first
     uv run siaga-eval tables          # eval/results/README_TABLES.md and README.md's tables
     uv run siaga-eval tables --check  # fail when either differs from the result files
     uv run siaga-eval check           # recompute every tau from the committed calibration scores
@@ -12,7 +13,7 @@
     uv run siaga-eval status          # eval/results/baselines_status.json alone (no LLM call)
     uv run siaga-eval lockbox --confirm   # once, after the protocol is final
 
-With no command it runs download, stats, run and tables (what `make eval` does).
+With no command it runs download, stats, run, queue-order and tables (what `make eval` does).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("stats")
     run = sub.add_parser("run")
     run.add_argument("--allow-unregistered", action="store_true", help="development only")
+    sub.add_parser("queue-order")
     tab = sub.add_parser("tables")
     tab.add_argument("--check", action="store_true", help="compare instead of writing")
     sub.add_parser("check")
@@ -42,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("all")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
-    from . import humaid, pipeline, tables
+    from . import humaid, pipeline, queue_order, tables
     from .provenance import Provenance
 
     command = args.command or "all"
@@ -52,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
         pipeline.write_stats(Provenance.capture(repo=pipeline.paths.REPO_ROOT))
     if command in ("run", "all"):
         pipeline.run(allow_unregistered=getattr(args, "allow_unregistered", False))
+    if command in ("queue-order", "all"):
+        queue_order.run()
     if command == "tables" and args.check:
         problems = tables.check()
         for p in problems:

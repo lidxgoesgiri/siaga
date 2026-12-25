@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording, type Card } from '@/contract'
+import { parseRecording, type Card, type GuaranteeState, type GuaranteeUpdated } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import { createMockSource } from '../data/mock'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
@@ -58,7 +58,7 @@ describe('ControlsPanel', () => {
   it('finds a tried message by the id the API gave it, not by its text', async () => {
     const tryMessage = vi.fn(async () => 'sent-1')
     const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage }
-    const panel = (state: ConsoleState) => wrap(<ControlsPanel state={state} source={source} onNewRun={() => {}} />)
+    const panel = (state: ConsoleState) => wrap(<ControlsPanel state={state} source={source} onNewRun={() => {}} onShowCard={() => {}} />)
     const { rerender } = render(panel(initialConsoleState()))
 
     const typed = 'Call 0812 3456 7890, we are trapped'
@@ -76,13 +76,35 @@ describe('ControlsPanel', () => {
       }),
     )
     expect(screen.getByText(/Below the line/).textContent).toContain('0.12')
+    expect(screen.queryByRole('button', { name: 'Show in queue' })).toBeNull()
+  })
+
+  it('says how a tried message reached the queue, and leads to its card', async () => {
+    const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage: async () => 'sent-1' }
+    const sent: Card = { ...card('sent-1', 'People are screaming under the rubble', false), distress_word: 'under the rubble' }
+    const onShowCard = vi.fn()
+    render(
+      wrap(
+        <ControlsPanel
+          state={{ ...initialConsoleState(), cards: [sent] }}
+          source={source}
+          onNewRun={() => {}}
+          onShowCard={onShowCard}
+        />,
+      ),
+    )
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: sent.text } })
+    fireEvent.submit(screen.getByLabelText('Message').closest('form') as HTMLFormElement)
+    expect(await screen.findByText(/In the queue by a word of distress \(“under the rubble”\)/)).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Show in queue' }))
+    expect(onShowCard).toHaveBeenCalledWith('sent-1')
   })
 
   it('says in the words of the card why a tried message has no AI details', async () => {
     const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage: async () => 'sent-1' }
     const extraction = { status: 'quota', needs: [], location: null, people: null, urgency: null, contact: null, summary: null, origin: 'live', model: null }
     const sent = { ...card('sent-1', 'We are trapped', true), extraction } as Card
-    render(wrap(<ControlsPanel state={{ ...initialConsoleState(), cards: [sent] }} source={source} onNewRun={() => {}} />))
+    render(wrap(<ControlsPanel state={{ ...initialConsoleState(), cards: [sent] }} source={source} onNewRun={() => {}} onShowCard={() => {}} />))
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: sent.text } })
     fireEvent.submit(screen.getByLabelText('Message').closest('form') as HTMLFormElement)
     expect(await screen.findByText('AI details unavailable (quota reached)')).toBeDefined()
@@ -111,6 +133,7 @@ describe('ControlsPanel', () => {
           }}
           source={source}
           onNewRun={() => {}}
+          onShowCard={() => {}}
         />,
       ),
     )
@@ -127,7 +150,7 @@ describe('ControlsPanel', () => {
   })
 
   it('folds the guardrail away in a recorded or mock run, where it cannot act', () => {
-    render(wrap(<ControlsPanel state={initialConsoleState()} source={createMockSource()} onNewRun={() => {}} />))
+    render(wrap(<ControlsPanel state={initialConsoleState()} source={createMockSource()} onNewRun={() => {}} onShowCard={() => {}} />))
     const fold = screen.getByRole('heading', { name: 'Shift guardrail' }).closest('details') as HTMLDetailsElement
     expect(fold.open).toBe(false)
     expect(fold.querySelector('summary')?.textContent).toContain('Live server only')
@@ -138,19 +161,19 @@ describe('ControlsPanel', () => {
   it('leaves a recorded run for the live server, and stops a live run before switching the event', async () => {
     const recorded = { ...createMockSource(), kind: 'recorded' as const, stop: vi.fn(async () => {}) }
     const onNewRun = vi.fn()
-    const { rerender } = render(wrap(<ControlsPanel state={playing} source={recorded} onNewRun={onNewRun} />))
+    const { rerender } = render(wrap(<ControlsPanel state={playing} source={recorded} onNewRun={onNewRun} onShowCard={() => {}} />))
     fireEvent.click(screen.getByRole('button', { name: 'Try the live server' }))
     expect(onNewRun).toHaveBeenCalledTimes(1)
 
     // A run left playing would hold one of the five shared slots.
     const live = { ...recorded, kind: 'live' as const, stop: vi.fn(async () => {}) }
-    rerender(wrap(<ControlsPanel state={playing} source={live} onNewRun={onNewRun} />))
+    rerender(wrap(<ControlsPanel state={playing} source={live} onNewRun={onNewRun} onShowCard={() => {}} />))
     fireEvent.click(screen.getByRole('button', { name: 'Switch event' }))
     expect(live.stop).toHaveBeenCalledTimes(1)
     expect(onNewRun).toHaveBeenCalledTimes(2)
 
     // Once it stopped, "New replay" does the same.
-    rerender(wrap(<ControlsPanel state={ended} source={live} onNewRun={onNewRun} />))
+    rerender(wrap(<ControlsPanel state={ended} source={live} onNewRun={onNewRun} onShowCard={() => {}} />))
     expect(screen.queryByRole('button', { name: 'Switch event' })).toBeNull()
     expect(screen.getByRole('button', { name: 'New replay' })).toBeDefined()
     const stop = screen.getByRole('button', { name: 'Stop' })
@@ -159,7 +182,7 @@ describe('ControlsPanel', () => {
   })
 
   it('leads each guarantee with three numbers and folds its calibration', () => {
-    render(wrap(<ControlsPanel state={ended} source={createMockSource()} onNewRun={() => {}} />))
+    render(wrap(<ControlsPanel state={ended} source={createMockSource()} onNewRun={() => {}} onShowCard={() => {}} />))
     const s0 = ended.guarantee?.guarantees[0] as NonNullable<ConsoleState['guarantee']>['guarantees'][number]
     const card = screen.getByRole('heading', { name: /Urgent messages, combined/ }).parentElement as HTMLElement
     const percent = (value: number | null) => `${((value ?? 0) * 100).toFixed(1)}%`
@@ -182,11 +205,22 @@ describe('ControlsPanel', () => {
     expect(screen.queryByText('Combined miss rate upper bound')).toBeNull()
   })
 
+  it('does not say a guarantee holds while its running miss rate is above α', () => {
+    const [first, ...rest] = (ended.guarantee as GuaranteeUpdated).guarantees
+    const above = { ...first, active: true, alarm: false, running_n: 8, running_missed: 1, fnr_running: 0.125, fnr_lcb: 0.004 } as GuaranteeState
+    const state = { ...ended, guarantee: { ...(ended.guarantee as GuaranteeUpdated), guarantees: [above, ...rest] } }
+    render(wrap(<ControlsPanel state={state} source={createMockSource()} onNewRun={() => {}} onShowCard={() => {}} />))
+    const card = screen.getByRole('heading', { name: /Urgent messages, combined/ }).parentElement as HTMLElement
+    expect(within(card).queryByText('Guarantee holds')).toBeNull()
+    expect(within(card).getByText('No alarm, but above α so far')).toBeDefined()
+    expect(within(card).getByText(/1 of 8 labelled urgent messages are too few to tell/)).toBeDefined()
+  })
+
   it('sends a tried message once, however often it is submitted, and says what the button waits for', async () => {
     let accept: (id: string) => void = () => {}
     const tryMessage = vi.fn(() => new Promise<string>((resolve) => (accept = resolve)))
     const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage }
-    render(wrap(<ControlsPanel state={playing} source={source} onNewRun={() => {}} />))
+    render(wrap(<ControlsPanel state={playing} source={source} onNewRun={() => {}} onShowCard={() => {}} />))
     const field = screen.getByLabelText('Message')
     expect(field.getAttribute('name')).toBe('try-message')
     expect(field.getAttribute('autocomplete')).toBe('off')
@@ -213,7 +247,7 @@ describe('ControlsPanel', () => {
     vi.useFakeTimers()
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => {}) } })
     const source = { ...createMockSource(), kind: 'live' as const }
-    render(wrap(<ControlsPanel state={playing} source={source} onNewRun={() => {}} />))
+    render(wrap(<ControlsPanel state={playing} source={source} onNewRun={() => {}} onShowCard={() => {}} />))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy the run id' })))
     expect(screen.getByText('Copied')).toBeDefined()
     act(() => vi.advanceTimersByTime(2_000))

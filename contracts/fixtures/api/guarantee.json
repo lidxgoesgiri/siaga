@@ -45,10 +45,10 @@
         }
       ],
       "decided": 127,
-      "queued": 31,
+      "queued": 35,
       "promoted": 1,
       "audited": 2,
-      "read_share": 0.244094,
+      "read_share": 0.275591,
       "corrections": 0
     }
   ]

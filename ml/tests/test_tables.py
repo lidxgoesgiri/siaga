@@ -46,7 +46,7 @@ def test_write_fills_blocks_and_keeps_the_rest(sandbox: Path) -> None:
     out = sandbox / "eval" / "results" / "README_TABLES.md"
     tables.write(out, readme)
     text = readme.read_text(encoding="utf-8")
-    assert "old" not in text and "text kept" in text and text.startswith("# Title\n")
+    assert "\nold\n" not in text and "text kept" in text and text.startswith("# Title\n")
     assert "16 of 18 events" in text  # from loeo.json, siaga at alpha 5%
     assert "| `spike_10x` | 500/s for 60 s |" in text
     assert "not on the hosted instance" in text

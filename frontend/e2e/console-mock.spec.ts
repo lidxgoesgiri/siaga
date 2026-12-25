@@ -17,9 +17,9 @@ test('plays a mock replay end to end', async ({ page }) => {
   await expectNoSeriousA11yIssues(page, 'setup')
   await page.getByRole('button', { name: 'Start replay' }).click()
 
-  // Queue: urgent cards above the τ line, each with a data-origin label.
+  // The queue above the τ line, each card with a data-origin label.
   await showSection(page, 'Queue')
-  const above = page.getByRole('list', { name: 'Above the line' })
+  const above = page.getByRole('list', { name: 'Dispatcher queue' })
   await expect(above.getByRole('listitem').first()).toBeVisible()
   await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('α 5%')
   await expect(above.getByRole('listitem').first().getByText('Data origin:')).toHaveCount(1)
@@ -117,7 +117,7 @@ test('pauses, resumes and keeps actioned cards in place after an alpha change', 
   await page.goto('/console?source=mock&rate=2')
   await page.getByRole('button', { name: 'Start replay' }).click()
   await showSection(page, 'Queue')
-  const above = page.getByRole('list', { name: 'Above the line' })
+  const above = page.getByRole('list', { name: 'Dispatcher queue' })
   await expect(above.getByRole('listitem').nth(2)).toBeVisible({ timeout: 15_000 })
 
   const card = above.locator('article').filter({ hasText: 'Urgent' }).first()
@@ -144,7 +144,7 @@ test('pauses, resumes and keeps actioned cards in place after an alpha change', 
 test('shows the whole card that the map or a shortcut is about', async ({ page }) => {
   await page.goto(MOCK_URL)
   await page.getByRole('button', { name: 'Start replay' }).click()
-  const above = page.getByRole('list', { name: 'Above the line' })
+  const above = page.getByRole('list', { name: 'Dispatcher queue' })
   await expect(above.getByRole('listitem').first()).toBeVisible()
   await showSection(page, 'Controls')
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })
@@ -188,7 +188,7 @@ test('finds the cards in place when the Queue tab is opened again at once', asyn
   test.skip((viewport?.width ?? 0) >= 768, 'The sections are tabs on phones only.')
   await page.goto(MOCK_URL)
   await page.getByRole('button', { name: 'Start replay' }).click()
-  const third = page.getByRole('list', { name: 'Above the line' }).getByRole('listitem').nth(2)
+  const third = page.getByRole('list', { name: 'Dispatcher queue' }).getByRole('listitem').nth(2)
   await expect(third).toBeVisible()
   await showSection(page, 'Controls')
   await page.getByRole('button', { name: 'Pause' }).click()
@@ -218,7 +218,7 @@ for (const { pointer, min, use } of POINTERS) {
       expect(await undersized(page, { min }), 'before the run').toEqual([])
       await start.click()
 
-      const above = page.getByRole('list', { name: 'Above the line' })
+      const above = page.getByRole('list', { name: 'Dispatcher queue' })
       await expect(above.getByRole('listitem').first()).toBeVisible()
       await showSection(page, 'Controls')
       await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })

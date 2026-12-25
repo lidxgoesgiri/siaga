@@ -63,6 +63,9 @@ pub struct Card {
     pub incident_id: Option<Uuid>,
     /// The latest operator action on this message.
     pub action: Option<ActionApplied>,
+    /// The first word of distress in the text: it alone puts the message in the queue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distress_word: Option<String>,
 }
 
 /// Structured fields the LLM extracted from a message (`shared/extraction`).
