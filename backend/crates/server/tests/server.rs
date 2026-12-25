@@ -1346,16 +1346,8 @@ async fn llm_answers_are_kept_in_postgres_and_expire() {
     assert_eq!(store.get(&key).await.unwrap(), None);
 
     let answer = siaga_llm::CachedAnswer {
-        answer: siaga_llm::schema::Answer {
-            needs: vec![siaga_contract::Need::Rescue],
-            location: Some("Main St".into()),
-            people: Some(2),
-            urgency: siaga_contract::Urgency::High,
-            contact: false,
-            summary: "Two people need rescue.".into(),
-            emergency: true,
-        },
-        model: "mock/model:free".into(),
+        answer: serde_json::json!({ "summary": "Two people need rescue.", "people": 2 }),
+        model: "mock/model:free".to_owned(),
     };
     store.put(&key, &answer).await.unwrap();
     // Another process on the same database reads it back unchanged.

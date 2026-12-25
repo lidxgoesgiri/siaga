@@ -1,7 +1,9 @@
-//! The LLM's answers in Postgres (`llm_answers`), keyed by the hash of the masked message text,
-//! so a restart does not send the provider a text it has already answered.
+//! The LLM's answers in Postgres (`llm_answers`), keyed by the hash of what was asked (a masked
+//! message text, or a question of the incident agent), so a restart does not send the provider a
+//! question it has already answered.
 
 use async_trait::async_trait;
+use serde_json::Value;
 use siaga_llm::CachedAnswer;
 use siaga_llm::store::AnswerStore;
 use sqlx::PgPool;
@@ -24,8 +26,8 @@ impl PgAnswerStore {
 
 #[async_trait]
 impl AnswerStore for PgAnswerStore {
-    async fn get(&self, key: &str) -> Result<Option<CachedAnswer>, String> {
-        let found = sqlx::query_scalar::<_, Json<CachedAnswer>>(GET)
+    async fn get(&self, key: &str) -> Result<Option<CachedAnswer<Value>>, String> {
+        let found = sqlx::query_scalar::<_, Json<CachedAnswer<Value>>>(GET)
             .bind(key)
             .fetch_optional(&self.pool)
             .await
@@ -33,7 +35,7 @@ impl AnswerStore for PgAnswerStore {
         Ok(found.map(|Json(answer)| answer))
     }
 
-    async fn put(&self, key: &str, answer: &CachedAnswer) -> Result<(), String> {
+    async fn put(&self, key: &str, answer: &CachedAnswer<Value>) -> Result<(), String> {
         sqlx::query(PUT)
             .bind(key)
             .bind(Json(answer))

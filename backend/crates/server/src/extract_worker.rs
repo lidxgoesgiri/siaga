@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::hub;
-use crate::ingest::origin_str;
+use crate::ingest::{CONSOLE, origin_str};
 use crate::jobs::{self, Job, JobKind};
 use crate::run;
 use crate::state::SharedState;
@@ -119,7 +119,7 @@ fn status_str(s: ExtractionStatus) -> &'static str {
 /// clustering of a queue card.
 pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let m = sqlx::query!(
-        r#"SELECT m.text_masked, d.passed, d.distress_word IS NOT NULL AS "distress!",
+        r#"SELECT m.text_masked, m.source, d.passed, d.distress_word IS NOT NULL AS "distress!",
                   r.status = 'stopped' AS "stopped!",
                   EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = m.id) AS "done!"
              FROM messages m
@@ -151,6 +151,7 @@ pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError>
         purpose,
         // A stopped run still gets answers the cache holds, but no new call.
         may_call: !m.stopped,
+        typed: m.source == CONSOLE,
     };
     let started = Instant::now();
     let outcome = state.extractor.extract(&request).await;

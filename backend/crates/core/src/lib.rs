@@ -9,6 +9,7 @@
 //! [`Extractor`] can only promote a message from below the line into the queue, never demote one.
 //! [`distress_word`] adds to the queue as well, and changes no score.
 
+pub mod agent;
 pub mod cluster;
 pub mod embed;
 pub mod error;
@@ -23,7 +24,9 @@ pub mod stats;
 pub use cluster::{ClusterInput, Clusterer};
 pub use embed::{Embedder, FastEmbedder, MINILM_DIM, MINILM_MODEL};
 pub use error::CoreError;
-pub use extract::{ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage};
+pub use extract::{
+    AgentReply, AgentTurn, ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage,
+};
 pub use gate::{ClassifierGate, Gate, GateDecision, LIKELY_URGENT, Scores, Thresholds};
 pub use geo::{Geocoder, Place};
 pub use net::distress_word;
