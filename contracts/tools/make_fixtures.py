@@ -73,17 +73,9 @@ HERO_MODEL = f"loeo-{HERO_EVENT}"
 DOUBT_BAND = 0.6  # below-line messages with g at or above this are checked by the LLM
 LIKELY_URGENT = 0.5  # cards from this priority on are called urgent and read by the LLM
 
-# The server's word net (backend/crates/core/src/net.rs), the same alternatives.
-DISTRESS = re.compile(
-    r"(?i)\b(?:trapped|stuck|stranded|buried|rubble|collapsed|collapsing|screaming|drowning|drowned"
-    r"|unconscious|bleeding|dying|heart attack|s\.?o\.?s|not breathing|can(?:no|['’]?)t breathe"
-    r"|(?:can(?:no|['’]?)t|unable to) (?:get out|escape|evacuate)"
-    r"|send (?:help|rescue|boats?|(?:an )?ambulance)|(?:help|rescue|save) us|please (?:rescue|save|send)"
-    r"|(?:needs?|needing|awaiting|waiting for) (?:to be )?(?:rescue|rescued|rescuing)"
-    r"|needs? (?:an? |some )?(?:urgent |immediate |medical )*(?:help|assistance|ambulance|doctor|evacuation)"
-    r"|on (?:the |a |my |our |their |his |her )?roof(?:top)?s?"
-    r"|water (?:is |levels? )?(?:is )?(?:still )?rising)\b"
-)
+# The server's word net, read from its source so there is one pattern.
+WORD_NET = ROOT / "backend" / "crates" / "core" / "src" / "net.rs"
+DISTRESS = re.compile("".join(re.findall(r'^\s*r"(.*)",$', WORD_NET.read_text(encoding="utf-8"), re.M)))
 
 # Simulation knobs, tuned so the score distributions look like a usable but imperfect classifier.
 W_SCALE = 10.0
