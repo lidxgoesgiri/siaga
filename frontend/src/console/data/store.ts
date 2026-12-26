@@ -91,10 +91,11 @@ export const LIKELY_URGENT = 0.5
 
 /**
  * How likely a card is urgent: its score s0. The LLM can only raise it, to LIKELY_URGENT, and so can a word of
- * distress in what a person sent. In a replayed post such a word is mostly news or a prayer.
+ * distress in what a person sent. In a replayed post such a word is mostly news or a prayer, also when a
+ * recorded run plays that post ("fallback").
  */
 export function priority(card: Card): number {
-  const cry = card.origin !== 'replay' && card.distress_word !== undefined
+  const cry = card.origin === 'live' && card.distress_word !== undefined
   const raised = card.promoted || card.extraction?.urgency === 'high' || cry
   return raised ? Math.max(card.s0, LIKELY_URGENT) : card.s0
 }

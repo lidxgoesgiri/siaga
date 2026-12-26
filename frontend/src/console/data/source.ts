@@ -51,6 +51,22 @@ export interface RunInfo {
   teamKeys?: TeamKeys
 }
 
+/** A draft of a recorded run, and when it was ready to decide, in milliseconds from the start of the recording. */
+export interface TourStop {
+  id: string
+  at: number
+}
+
+/** The drafts that the guided tour of a recorded run stops at. */
+export interface TourStops {
+  /** The first one of the model that raises no question, or else the first one. */
+  first: TourStop
+  /** The first one that came back from the check or the second agent and was then written again, with the reason. */
+  returned: (TourStop & { reason: string }) | null
+  /** The recording has a second agent. */
+  reviewed: boolean
+}
+
 /** What a run of the visitor's own messages has that a replay has not. */
 export interface OwnMessages {
   /** How many messages the run started with. */
@@ -70,8 +86,8 @@ export interface RunSource {
   readonly info: RunInfo
   /** Set when the run sorts the visitor's own messages and replays nothing. */
   readonly own?: OwnMessages
-  /** Dispatcher actions are off in a recorded run; the reason is shown next to them. */
-  readonly actionsDisabledReason: string | null
+  /** Set in a recorded run with a draft of the model: where its guided tour stops. */
+  readonly tour?: TourStops
   /** The "Try a message" box needs the live server; the reason is shown when it is off. */
   readonly tryMessageDisabledReason: string | null
   /** Starts delivering events. Returns a function that disconnects. */
@@ -80,6 +96,8 @@ export interface RunSource {
   pause: () => Promise<void>
   stop: () => Promise<void>
   setSpeed: (speed: number) => Promise<void>
+  /** Jumps ahead to a moment of a recorded run, never back. */
+  skipTo?: (at: number) => void
   setAlpha: (alpha: Alpha) => Promise<void>
   setLlm: (mode: SetLlm['mode']) => Promise<void>
   /** Turns the shift-response guardrail on or off; resolves to its new state. Null without a server. */

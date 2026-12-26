@@ -74,7 +74,6 @@ export function useActions(
 
   const act = useCallback(
     ({ id }: Card, request: ActionRequest) => {
-      if (source.actionsDisabledReason) return
       later(id, appliedAction(id, request), setActed, () => source.applyAction(id, request))
     },
     [source, later],
@@ -126,7 +125,6 @@ export function useActions(
 
   const decide = useCallback(
     (draft: Draft, decision: DraftDecision) => {
-      if (source.actionsDisabledReason) return
       const settled = new Set([...state.cards, ...state.audit].filter((card) => isSettled(card.action)).map((card) => card.id))
       const open = decision.decision === 'approve' ? citedIds(draft).filter((id) => !settled.has(id)) : []
       const shown: Decided = {

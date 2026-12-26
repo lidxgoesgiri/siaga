@@ -247,6 +247,12 @@ function Setup({
       <p className="text-ink-dim">
         Real posts from one event are sent to the gate at their original pace, sped up; gaps of more than half an hour
         in the data are cut short. Each post is either queued for a dispatcher or summarised below the threshold line.
+        {!mock && (
+          <>
+            {' '}
+            New here? <AskLink to="?source=recorded">Take the tour</AskLink> of a recorded run.
+          </>
+        )}
       </p>
       {mock && (
         <p className="rounded-md border border-verify px-3 py-2 text-xs text-verify">

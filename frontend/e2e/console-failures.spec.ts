@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await stubBasemap(page)
 })
 
-test('offers a recorded run while the server wakes, and plays it with actions off', async ({ page }) => {
+test('offers a recorded run while the server wakes, whose cards can be acted on', async ({ page }) => {
   await page.route('**/healthz', (route) => route.abort('connectionrefused'))
   await page.route('**/data/recorded-run.ndjson', (route) =>
     route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
@@ -33,8 +33,9 @@ test('offers a recorded run while the server wakes, and plays it with actions of
   await expect(above.getByRole('listitem').first()).toBeVisible()
   await expect(above.getByText('Data origin: recorded run').first()).toBeVisible()
   await expect(above.getByRole('button', { name: 'Receipt' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0)
-  await expect(page.getByText('Actions are off while a recorded run plays.')).toHaveCount(1)
+  await expect(page.getByText('A recorded run: what you decide stays on this screen.')).toBeVisible()
+  await above.getByRole('button', { name: 'Acknowledge' }).first().click()
+  await expect(above.getByText(/^Acknowledged/)).toBeVisible()
 
   await showSection(page, 'Controls')
   await expect(page.getByRole('radiogroup', { name: 'Missed-urgent limit α' })).toHaveAttribute('aria-disabled', 'true')
@@ -42,6 +43,44 @@ test('offers a recorded run while the server wakes, and plays it with actions of
   // Held still: a card that is fading in has no contrast to judge.
   await page.getByRole('button', { name: 'Pause' }).click()
   await expectNoSeriousA11yIssues(page, 'recorded run')
+})
+
+test('leads through a recorded run in five steps, up to a decision of the viewer', async ({ page }) => {
+  await page.route('**/data/recorded-run.ndjson', (route) =>
+    route.fulfill({ body: mockRun, contentType: 'application/x-ndjson' }),
+  )
+  await page.goto('/console?source=recorded')
+  const tour = page.getByRole('region', { name: 'Guided tour' })
+  const next = tour.getByRole('button', { name: 'Next' })
+  await expect(tour.getByRole('heading', { name: 'Posts arrive, the urgent ones rise' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Dispatcher queue' })).toBeInViewport()
+
+  await next.click()
+  await expect(tour.getByRole('heading', { name: 'You set how many may be missed' })).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Missed-urgent limit α' })).toBeInViewport()
+
+  // The recording has not come that far: the step brings its draft.
+  await next.click()
+  const drafts = page.getByRole('region', { name: /^Drafts to decide/ })
+  await expect(drafts.getByRole('list', { name: 'Steps' })).toHaveCount(1)
+  await expect(drafts.getByRole('article').first()).toBeInViewport()
+  await next.click()
+  await expect(tour).toContainText('“Sent back: The number 2 is in no cited report.”')
+  await expect(drafts.getByText('Sent back: The number 2 is in no cited report.')).toBeInViewport()
+
+  await next.click()
+  await expect(tour.getByRole('heading', { name: 'A person decides' })).toBeVisible()
+  const tops = await tour.getByRole('button').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))
+  expect(new Set(tops).size, 'the buttons stand in one row').toBe(1)
+  const approve = drafts.getByRole('button', { name: 'Approve', exact: true }).first()
+  await expect(approve).toBeInViewport()
+  await expectNoSeriousA11yIssues(page, 'guided tour')
+  await approve.click()
+  await expect(drafts.getByText(/^Approved/)).toBeInViewport()
+
+  await tour.getByRole('button', { name: 'Try the live server' }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(page).toHaveURL(/\/console$/)
 })
 
 test('says at once when the live server answers 503, and leads to the recorded run', async ({ page }) => {

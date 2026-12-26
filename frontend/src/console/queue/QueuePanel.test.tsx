@@ -17,7 +17,6 @@ function fakeSource(overrides: Partial<RunSource> = {}): RunSource {
   return {
     kind: 'mock',
     info: { runId: 'r', eventId: 'e', eventName: 'E', alphaOptions: [], speed: 300 },
-    actionsDisabledReason: null,
     tryMessageDisabledReason: null,
     connect: () => () => {},
     play: vi.fn(),
@@ -39,12 +38,12 @@ function fakeSource(overrides: Partial<RunSource> = {}): RunSource {
 /** The list starts with 40 cards; "Show more" adds to them. */
 const FIRST_PAGE = Math.min(state.cards.length, 40)
 
-const RECORDED_REASON = 'Actions are off while a recorded run plays.'
-
 type FocusRequest = QueuePanelProps['focusRequest']
 
+type Tour = QueuePanelProps['tour']
+
 /** The panel as RunView feeds it. */
-function Queue({ source, focusRequest, run }: { source: RunSource; focusRequest: FocusRequest; run: ConsoleState }) {
+function Queue({ source, focusRequest, run, tour }: { source: RunSource; focusRequest: FocusRequest; run: ConsoleState; tour?: Tour }) {
   const { state: shown, actions } = useActions(run, source)
   return (
     <QueuePanel
@@ -53,13 +52,14 @@ function Queue({ source, focusRequest, run }: { source: RunSource; focusRequest:
       actions={actions}
       counts={{ urgent: 0, queued: shown.cards.length }}
       focusRequest={focusRequest}
+      tour={tour}
     />
   )
 }
 
-const queue = (source: RunSource, focusRequest: FocusRequest = null, run = state) => (
+const queue = (source: RunSource, focusRequest: FocusRequest = null, run = state, tour?: Tour) => (
   <MotionPreferenceProvider>
-    <Queue source={source} focusRequest={focusRequest} run={run} />
+    <Queue source={source} focusRequest={focusRequest} run={run} tour={tour} />
   </MotionPreferenceProvider>
 )
 
@@ -152,27 +152,21 @@ describe('QueuePanel', () => {
     expect(await screen.findByRole('combobox', { name: /Correct class/ })).toBeDefined()
   })
 
-  it('says once that actions are off in a recorded run, and keeps the receipts', () => {
-    const list = renderQueue(fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON }))
-    expect(screen.getAllByText(RECORDED_REASON)).toHaveLength(1)
-    expect(within(list).queryByText(RECORDED_REASON)).toBeNull()
-    const described = screen.getByRole('group', { name: 'Queue cards' }).getAttribute('aria-describedby')
-    expect(document.getElementById(described ?? '')?.textContent).toBe(RECORDED_REASON)
-
-    for (const name of ['Acknowledge', 'Assign', 'Wrong class']) {
-      expect(screen.queryByRole('button', { name })).toBeNull()
-    }
-    expect(within(list).getAllByRole('button', { name: 'Receipt' })).toHaveLength(FIRST_PAGE)
-    // Controls and hints for actions would lead nowhere.
-    expect(screen.queryByRole('button', { name: 'Unactioned only' })).toBeNull()
-    expect(screen.queryByText(/acknowledge/)).toBeNull()
+  it('takes actions in a recorded run too, and says once that they stay on this screen', () => {
+    vi.useFakeTimers()
+    const source = fakeSource({ kind: 'recorded' })
+    const list = renderQueue(source)
+    const note = 'A recorded run: what you decide stays on this screen.'
+    expect(screen.getAllByText(note)).toHaveLength(1)
+    expect(within(list).queryByText(note)).toBeNull()
 
     const first = firstCard(list)
-    act(() => first.focus())
-    for (const key of ['a', 't', 'x']) fireEvent.keyDown(first, { key })
-    expect(within(first).getByText('Urgent')).toBeDefined()
-    expect(screen.queryByRole('group', { name: /Assign to/ })).toBeNull()
     expect(within(first).getByText('recorded run')).toBeDefined()
+    fireEvent.keyDown(first, { key: 'a' })
+    expect(within(first).getByText(/^Acknowledged/)).toBeDefined()
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(source.applyAction).toHaveBeenCalledExactlyOnceWith(state.cards[0]?.id, { action: 'acknowledge' })
+    vi.useRealTimers()
   })
 
   it('can show the unactioned cards only', async () => {
@@ -519,7 +513,7 @@ describe('drafts of the incident agent', () => {
 
   it('claim no second agent for a recorded run without one', () => {
     const unread: Draft = { ...beaumont, steps: beaumont.steps.filter((step) => step.kind !== 'agreed') }
-    const recorded = fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON })
+    const recorded = fakeSource({ kind: 'recorded' })
     const { rerender } = render(queue(recorded, null, withDrafts(unread)))
     expect(section().textContent).toContain('On the live server a second agent reviews them too.')
     rerender(queue(recorded, null, withDrafts(beaumont, unread)))
@@ -714,7 +708,7 @@ describe('drafts of the incident agent', () => {
     expect(said('Approved 09:01:00 UTC, 2 reports assigned, done 09:31:00 UTC')).not.toBeNull()
 
     // A recorded run has no teams that could answer.
-    rerender(queue(fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON }), null, withDrafts(done)))
+    rerender(queue(fakeSource({ kind: 'recorded' }), null, withDrafts(done)))
     expect(page()).toBeNull()
   })
 
@@ -739,12 +733,39 @@ describe('drafts of the incident agent', () => {
     expect(within(section()).getAllByRole('article')).toHaveLength(3)
   })
 
-  it('have no buttons in a recorded run', () => {
-    render(queue(fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON }), null, withDrafts(beaumont)))
-    expect(within(draftOf('Beaumont')).getByText(beaumont.summary as string)).toBeDefined()
-    for (const name of ['Approve', 'Another team', 'Dismiss']) {
-      expect(within(section()).queryByRole('button', { name })).toBeNull()
-    }
+  it('can be decided in a recorded run too', () => {
+    const source = fakeSource({ kind: 'recorded' })
+    render(queue(source, null, withDrafts(beaumont)))
+    press('Beaumont', 'Approve')
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(source.decideDraft).toHaveBeenCalledExactlyOnceWith(beaumont.id, { decision: 'approve', role: 'sar' })
+  })
+
+  it('stay in sight while the tour is about them: in the list, open, with their steps when it asks for these', () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ ...beaumont, id: `${beaumont.id}-${i}`, place: `Street ${i}` }))
+    // Newest first: the oldest is Street 4, so Street 0 is the last of five.
+    const run = withDrafts(...many)
+    const source = fakeSource()
+    const at = (steps: boolean) => queue(source, null, run, { draft: many[0]!.id, steps })
+    const { rerender } = render(at(true))
+    const expanded = (place: string) =>
+      within(draftOf(place)).getByRole('button', { name: /team to Street/ }).getAttribute('aria-expanded')
+    expect(expanded('Street 0')).toBe('true')
+    expect(within(draftOf('Street 0')).getByRole('list', { name: 'Steps' })).toBeDefined()
+    // The next one to decide waits as one line, so that one draft stands open.
+    expect(expanded('Street 4')).toBe('false')
+    expect(within(section()).getByRole('button', { name: 'Show 1 more draft' })).toBeDefined()
+
+    rerender(at(false))
+    expect(within(draftOf('Street 0')).queryByRole('list', { name: 'Steps' })).toBeNull()
+    press('Street 0', 'Approve')
+    // It stays open: what the approval did can be read there.
+    expect(expanded('Street 0')).toBe('true')
+    expect(within(draftOf('Street 0')).getByText(/^Approved .+, 2 reports assigned$/)).toBeDefined()
+
+    rerender(queue(source, null, run))
+    expect(within(section()).getByRole('button', { name: /^Show \d more drafts?$/ })).toBeDefined()
+    expect(expanded('Street 4')).toBe('true')
   })
 
   it('are not there without a draft', () => {
@@ -767,7 +788,6 @@ describe('QueueCard', () => {
         onAction={() => {}}
         onUndo={null}
         error={null}
-        actionsOff={false}
         showTime
         onLoadReceipt={null}
       />,

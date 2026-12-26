@@ -2,8 +2,9 @@
   Plays a recorded run (`*.ndjson`, contracts/schemas/sse/envelope.schema.json) through the same
   interface as the live stream. Two uses:
 
-  - "recorded": the fallback when the API cannot run a replay. Every card is relabelled
-    "fallback", and the dispatcher actions, the dial and the LLM switch are off.
+  - "recorded": the fallback when the API cannot run a replay, with a guided tour. Every card is
+    relabelled "fallback"; the dial and the LLM switch are off. What the viewer decides on cards and
+    drafts stays in the browser.
   - "mock": development and tests, from contracts/fixtures/sse/mock-run.ndjson. It also stands in
     for the server's side of the controls (dial, actions, LLM switch), using the calibration
     entries of the run's alpha options as the server would. The UI itself never computes the gate.
@@ -23,8 +24,10 @@ import type {
   SseEventMap,
   SseEventName,
 } from '@/contract'
+import { STEP_ACTOR } from '@/shared/lib/labels'
+import { placesApart } from '../queue/places-apart'
 import { applyEnvelope, citedIds, initialConsoleState, inQueue, isLikelyUrgent, isSettled, type ConsoleState } from './store'
-import { appliedAction, decidedDraft, type RunInfo, type RunSource, type RunSourceListener } from './source'
+import { appliedAction, decidedDraft, type RunInfo, type RunSource, type RunSourceListener, type TourStops } from './source'
 
 export interface RecordingSourceOptions {
   kind: 'mock' | 'recorded'
@@ -54,6 +57,24 @@ export function gateValue(s0: number, s1: number, { tau0, tau1 }: Thresholds): n
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6
 
+/** The drafts that are worth a stop: what the tour says about them holds for any recording that has them. */
+function tourStops(events: Recording['events']): TourStops | undefined {
+  const ready = events.flatMap((e) =>
+    e.event === 'draft.updated' && e.data.status === 'ready' && e.data.author === 'agent' ? [{ at: e.at_ms ?? 0, ...e.data }] : [],
+  )
+  const clear = ready.filter(
+    (d) => !d.objection && placesApart(d.summary ?? '', d.reports.flatMap((r) => r.quote ?? [])).length === 0,
+  )
+  const first = clear[0] ?? ready[0]
+  // The objection of a draft that was never written again stands on the draft itself.
+  const [returned = null] = ready.flatMap(({ id, at, objection, steps }) => {
+    const back = steps.find((s) => s.kind === 'sent_back' || s.kind === 'objected')
+    return back && !objection ? [{ id, at, reason: back.text }] : []
+  })
+  const reviewed = ready.some((d) => d.steps.some((s) => STEP_ACTOR[s.kind] === 'Reviewer'))
+  return first && { first: { id: first.id, at: first.at }, returned, reviewed }
+}
+
 export function createRecordingSource(options: RecordingSourceOptions): RunSource {
   const { kind, recording, info } = options
   const rate = options.rate ?? 1
@@ -76,6 +97,8 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
   /** The alpha the operator chose in the mock; null follows the recording. */
   let alpha: Alpha | null = null
   let llmDown = false
+  /** Urgent reports the viewer has dealt with. The recording does not know, and counts them on. */
+  const dealt = new Set<string>()
 
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
   const factor = () => (speed / recordedSpeed) * rate
@@ -103,14 +126,16 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
   /** Rewrites a recorded envelope for this playback. Returns null to drop it. */
   function transform(original: SseEnvelope): SseEnvelope | null {
     switch (original.event) {
-      case 'run.state':
+      case 'run.state': {
         // The viewer owns play and pause here; a recorded pause would stall the playback.
-        if (original.data.status === 'paused') return null
-        if (original.data.status === 'stopped') {
+        let { status } = original.data
+        if (status === 'paused') return null
+        if (status === 'stopped') {
           stopped = true
           playing = false
-        }
-        return envelope('run.state', { ...original.data, speed, progress: progressOf(original.data.progress) })
+        } else if (!playing) status = 'paused'
+        return envelope('run.state', { ...original.data, status, speed, progress: progressOf(original.data.progress) })
+      }
       case 'message.decided': {
         let data: MessageDecided = original.data
         if (kind === 'recorded') data = { ...data, origin: 'fallback' }
@@ -153,6 +178,11 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       case 'llm.state':
         if (interactive) llmDown = original.data.mode === 'simulated_down'
         return envelope('llm.state', original.data)
+      case 'incident.upserted': {
+        const { data } = original
+        const done = data.message_ids.filter((id) => dealt.has(id)).length
+        return envelope('incident.upserted', { ...data, open_urgent: Math.max(0, data.open_urgent - done) })
+      }
       case 'draft.updated': {
         const { data } = original
         return envelope('draft.updated', kind === 'recorded' && data.origin ? { ...data, origin: 'fallback' } : data)
@@ -241,7 +271,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       cursor += 1
       const next = transform(original)
       if (next) batch.push(next)
-      if (stopped || !playing) break
+      if (stopped) break
     }
     emit(batch)
     schedule()
@@ -260,7 +290,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
   const source: RunSource = {
     kind,
     info,
-    actionsDisabledReason: interactive ? null : 'Actions are off while a recorded run plays.',
+    tour: kind === 'recorded' ? tourStops(events) : undefined,
     tryMessageDisabledReason: interactive
       ? 'The mock run has no classifier; trying a message needs the live server.'
       : 'Trying a message needs the live server; a recorded run cannot gate new text.',
@@ -302,6 +332,12 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       emit([runState(stopped ? 'stopped' : playing ? 'playing' : 'paused')])
       schedule()
     },
+    skipTo(at) {
+      if (stopped || at <= currentPosition()) return
+      position = at
+      positionAt = now()
+      tick()
+    },
     async setAlpha(next) {
       requireInteractive('The alpha dial')
       const option = info.alphaOptions.find((o) => o.alpha === next)
@@ -325,20 +361,19 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       emit([envelope('llm.state', state)])
     },
     async applyAction(messageId: string, action: ActionRequest) {
-      requireInteractive('Dispatcher actions')
       const card = [...shadow.cards, ...shadow.audit, ...shadow.below].find((c) => c.id === messageId)
       if (!card) throw new Error('This card is no longer in the queue.')
       const batch: SseEnvelope[] = [envelope('action.applied', appliedAction(messageId, action))]
       const incident = shadow.incidents.find((i) => i.message_ids.includes(messageId))
-      const urgent = inQueue(card) && isLikelyUrgent(card) && card.action === null
-      if (incident && urgent && action.action !== 'wrong_class') {
+      const urgent = inQueue(card) && isLikelyUrgent(card) && card.action === null && action.action !== 'wrong_class'
+      if (urgent) dealt.add(messageId)
+      if (incident && urgent) {
         const open_urgent = Math.max(0, incident.open_urgent - 1)
         batch.push(envelope('incident.upserted', { ...incident, open_urgent }))
       }
       emit(batch)
     },
     async decideDraft(draftId: string, decision: DraftDecision) {
-      requireInteractive('Deciding a draft')
       const draft = shadow.drafts.find((d) => d.id === draftId)
       if (draft?.status !== 'ready') throw new Error('the draft has been decided already')
       const known = new Map([...shadow.cards, ...shadow.audit, ...shadow.below].map((c) => [c.id, c]))
