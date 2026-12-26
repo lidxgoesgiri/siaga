@@ -116,6 +116,12 @@ export async function loadQueueOrder() {
   return { data, file: 'eval/results/queue_order.json' }
 }
 
+/** Errors planted one at a time in the drafts of the recorded run, and how many the check sent back. */
+export async function loadAgentCheck() {
+  const { default: data } = await import('@eval/results/agent_check.json')
+  return { data, file: 'eval/results/agent_check.json' }
+}
+
 export async function loadLoeo(): Promise<Sourced<LoeoResults> | null> {
   const [real] = await loadAll(loeoFiles)
   if (real) return real

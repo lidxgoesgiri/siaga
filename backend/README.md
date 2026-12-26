@@ -9,7 +9,7 @@ Rust 1.97 (pinned in `rust-toolchain.toml`), one Cargo workspace. The server is 
 | `crates/server` | HTTP API, SSE stream and workers (`siaga-server` binary) |
 | `crates/llm` | LLM extraction, doubt-band promotion and the steps of the incident agent, through Adaption, Gemini, Groq or OpenRouter |
 | `crates/geo` | Offline geocoding with GeoNames and incident clustering |
-| `crates/cli` | `siaga-cli embed` and `siaga-cli score`, with the same code as the server |
+| `crates/cli` | `siaga-cli embed`, `siaga-cli score` and `siaga-cli planted-errors`, with the same code as the server |
 
 The gate decides from the classifier alone. `crates/core` must not depend on `crates/llm`, and an `Extractor` can only promote a message into the queue, never remove one. The agent only drafts: a report gets a team when a person decides.
 

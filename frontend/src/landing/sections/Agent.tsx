@@ -10,12 +10,14 @@ import { SectionHeading } from '../components/SectionHeading'
 import { count, fixed } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { splitAtQuote } from '../data/quote'
-import { loadDraftSample, type DraftSample } from '../data/sources'
+import { loadAgentCheck, loadDraftSample, type DraftSample } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import { CONSOLE_HREF } from '../links'
 
 const LINK =
   'inline-flex min-h-9 w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11'
+
+type AgentCheck = Awaited<ReturnType<typeof loadAgentCheck>>
 
 /** From this score the console calls a post urgent (LIKELY_URGENT on the server). */
 const LIKELY_URGENT = 0.5
@@ -23,6 +25,7 @@ const LIKELY_URGENT = 0.5
 /** One draft of the incident agent out of the recorded run, with the posts it cites and every step. */
 export function Agent() {
   const sample = useAsyncData(loadDraftSample)
+  const check = useAsyncData(loadAgentCheck)
   const source = sample.status === 'ready' ? sample.value : null
   return (
     <Section id="agent" labelledBy="agent-title">
@@ -38,8 +41,8 @@ export function Agent() {
         }
       />
       <div className="mt-12 flex flex-col gap-8">
-        {sample.status === 'loading' ? null : source ? (
-          <Example source={source} />
+        {sample.status === 'loading' || check.status === 'loading' ? null : source ? (
+          <Example source={source} check={check.status === 'ready' ? check.value : null} />
         ) : (
           <Pending file="data/agent/draft-sample.json" what="A draft of the agent" />
         )}
@@ -48,7 +51,7 @@ export function Agent() {
   )
 }
 
-function Example({ source }: { source: Sourced<DraftSample> }) {
+function Example({ source, check }: { source: Sourced<DraftSample>; check: AgentCheck | null }) {
   const { draft, event_name, reports, run } = source.data
   const posts = new Map(reports.map((report) => [report.id, report]))
   const cases = [
@@ -134,11 +137,7 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
             value={count(run.finished)}
             note={`from ${count(run.messages)} posts: ${cases.join(', ')}`}
           />
-          <Stat
-            label="Sent back by the check"
-            value={count(run.sent_back)}
-            note={run.sent_back > 0 ? 'with the reason, before anyone saw them' : 'every draft passed at the first try'}
-          />
+          {check ? <Planted source={check} /> : null}
           <Stat
             label="Posts the model cited that are urgent"
             value={`${count(run.cited_urgent)} of ${count(run.cited)}`}
@@ -197,9 +196,22 @@ function Cited({
   )
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
+function Planted({ source }: { source: AgentCheck }) {
+  const { drafts, errors } = source.data
+  const total = (key: 'planted' | 'sent_back') => count(errors.reduce((sum, error) => sum + error[key], 0))
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-input pl-4">
+    <Stat
+      label="Planted errors the check sent back"
+      value={`${total('sent_back')} of ${total('planted')}`}
+      note={`one at a time in the model’s ${count(drafts)} drafts. An item nobody asked for gets past it, so a person decides`}
+      title={sourceTitle(source)}
+    />
+  )
+}
+
+function Stat({ label, value, note, title }: { label: string; value: string; note: string; title?: string }) {
+  return (
+    <div title={title} className="flex flex-col gap-1 border-l-2 border-input pl-4">
       <dt className="text-xs text-ink-dim">{label}</dt>
       <dd className="font-mono text-3xl font-medium text-ink tabular-nums">{value}</dd>
       <dd className="text-xs text-ink-dim">{note}</dd>

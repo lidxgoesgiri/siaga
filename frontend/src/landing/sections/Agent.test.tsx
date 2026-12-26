@@ -2,12 +2,13 @@ import { render, screen, within } from '@testing-library/react'
 import { domMax, LazyMotion } from 'motion/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import agentCheck from '@eval/results/agent_check.json'
 import type { Draft } from '@/contract'
-import { loadDraftSample, type DraftSample } from '../data/sources'
+import { loadAgentCheck, loadDraftSample, type DraftSample } from '../data/sources'
 import type { Sourced } from '../data/provenance'
 import { Agent } from './Agent'
 
-vi.mock('../data/sources', () => ({ loadDraftSample: vi.fn() }))
+vi.mock('../data/sources', () => ({ loadAgentCheck: vi.fn(), loadDraftSample: vi.fn() }))
 
 const at = '2026-12-26T02:00:00Z'
 const draft: Draft = {
@@ -78,6 +79,7 @@ beforeEach(() => {
 
 async function renderAgent(loaded: Sourced<DraftSample> | null) {
   vi.mocked(loadDraftSample).mockResolvedValue(loaded)
+  vi.mocked(loadAgentCheck).mockResolvedValue({ data: agentCheck, file: 'eval/results/agent_check.json' })
   render(
     <MemoryRouter>
       <LazyMotion features={domMax} strict>
@@ -147,10 +149,25 @@ describe('Agent', () => {
     )
   })
 
-  it('reads well when the model drafted everything, nothing went back and no cited post was scored low', async () => {
-    const run = { ...sample.data.run, by_rules: 0, sent_back: 0, cited_low: 0, cited_low_urgent: 0 }
+  it('says how many planted errors the check sent back, and what gets past it', async () => {
+    await renderAgent(sample)
+    const stat = (await screen.findByText('Planted errors the check sent back')).parentElement!
+    const sum = (key: 'planted' | 'sent_back') => agentCheck.errors.reduce((total, error) => total + error[key], 0)
+    expect(stat.textContent).toContain(`${sum('sent_back')} of ${sum('planted')}`)
+    expect(stat.textContent).toContain(`the model’s ${agentCheck.drafts} drafts`)
+    expect(stat.getAttribute('title')).toBe(
+      `From eval/results/agent_check.json, commit ${agentCheck.commit.slice(0, 7)}`,
+    )
+    // The sentence under the number holds for the committed file.
+    expect(stat.textContent).toContain('An item nobody asked for gets past it')
+    expect(agentCheck.errors.find(({ error }) => error === 'item')?.sent_back).toBe(0)
+    expect(agentCheck.untouched_sent_back).toBe(0)
+  })
+
+  it('reads well when the model drafted everything and no cited post was scored low', async () => {
+    const run = { ...sample.data.run, by_rules: 0, cited_low: 0, cited_low_urgent: 0 }
     await renderAgent({ ...sample, data: { ...sample.data, run } })
-    expect(await screen.findByText('every draft passed at the first try')).toBeDefined()
+    expect(await screen.findByText('Cases in this run')).toBeDefined()
     expect(screen.queryByText('0 of 0')).toBeNull()
     expect(screen.queryByText(/by rules/)).toBeNull()
   })

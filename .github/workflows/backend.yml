@@ -1,12 +1,23 @@
 name: backend
 
-# The contract tests read contracts/, so a change there runs this workflow too.
+# The contract tests read contracts/, and one test counts the planted errors of agent_check.json
+# again from the recorded run, so a change there runs this workflow too.
 on:
   push:
     branches: [main]
-    paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
+    paths:
+      - "backend/**"
+      - "contracts/**"
+      - "eval/results/agent_check.json"
+      - "frontend/public/data/recorded-run.ndjson"
+      - ".github/workflows/backend.yml"
   pull_request:
-    paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
+    paths:
+      - "backend/**"
+      - "contracts/**"
+      - "eval/results/agent_check.json"
+      - "frontend/public/data/recorded-run.ndjson"
+      - ".github/workflows/backend.yml"
 
 permissions:
   contents: read
