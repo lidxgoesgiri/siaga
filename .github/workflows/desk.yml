@@ -38,6 +38,8 @@ jobs:
       - name: set up, start and check
         env:
           SIAGA_SITE: http://localhost
+          # Nothing here uses it, and something on the runner can hold port 443 already.
+          SIAGA_HTTPS_PORT: 8443
         run: |
           SIAGA_PASSWORD=$(openssl rand -hex 16)
           SIAGA_WATCH_PASSWORD=$(openssl rand -hex 16)
@@ -49,4 +51,6 @@ jobs:
           ./check.sh http://localhost dewi
       - name: logs
         if: failure()
-        run: docker compose logs --tail 200
+        run: |
+          sudo ss -lntp
+          docker compose logs --tail 200
