@@ -157,6 +157,23 @@ describe('recording source', () => {
     await expect(source.decideDraft(state().drafts[0]!.id, { decision: 'dismiss' })).rejects.toThrow('recorded run')
   })
 
+  it('measures a recorded run against the recording, which may hold only the start of its event', async () => {
+    const events = recording.events.map((e) =>
+      e.event === 'run.state' ? { ...e, data: { ...e.data, progress: e.data.progress / 20 } } : e,
+    )
+    const source = createRecordingSource({ kind: 'recorded', recording: { ...recording, events }, info })
+    const received: SseEnvelope[] = []
+    source.connect({ onEvents: (batch) => received.push(...batch), onStatus: () => undefined })
+    const run = () => applyEnvelopes(initialConsoleState(), received).run
+    vi.advanceTimersByTime(lastAt / 2)
+    await source.pause()
+    expect(run()?.progress).toBeCloseTo(0.5)
+    await source.play()
+    vi.advanceTimersByTime(lastAt)
+    expect(run()?.status).toBe('stopped')
+    expect(run()?.progress).toBeCloseTo(1)
+  })
+
   it('stops delivering after disconnect', () => {
     const { received, disconnect, statuses } = start('mock')
     disconnect()

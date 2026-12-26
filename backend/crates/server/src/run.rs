@@ -24,7 +24,8 @@ pub struct RunRow {
     pub calibration_version: String,
     pub replay_pos: i32,
     pub event_t: f64,
-    pub duration_s: f64,
+    /// Messages of the event; `replay_pos` of them are sent.
+    pub n_messages: i32,
     pub last_seq: i64,
     pub created_at: Timestamp,
     pub expires_at: Timestamp,
@@ -50,14 +51,14 @@ impl RunRow {
     }
 
     pub fn progress(&self) -> f64 {
-        if self.duration_s <= 0.0 {
+        if self.n_messages <= 0 {
             if self.status() == RunStatus::Stopped {
                 1.0
             } else {
                 0.0
             }
         } else {
-            (self.event_t / self.duration_s).clamp(0.0, 1.0)
+            (f64::from(self.replay_pos) / f64::from(self.n_messages)).clamp(0.0, 1.0)
         }
     }
 
@@ -98,10 +99,11 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
     let row = if for_update {
         sqlx::query_as!(
             RunRow,
-            "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
-                    model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,
-                    created_at, expires_at, auto_guardrail
-               FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
+            r#"SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
+                      model_version, calibration_version, replay_pos, event_t,
+                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
+                      last_seq, created_at, expires_at, auto_guardrail
+                 FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE"#,
             id
         )
         .fetch_optional(exec)
@@ -109,10 +111,11 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
     } else {
         sqlx::query_as!(
             RunRow,
-            "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
-                    model_version, calibration_version, replay_pos, event_t, duration_s, last_seq,
-                    created_at, expires_at, auto_guardrail
-               FROM runs WHERE id = $1 AND expires_at > now()",
+            r#"SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
+                      model_version, calibration_version, replay_pos, event_t,
+                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
+                      last_seq, created_at, expires_at, auto_guardrail
+                 FROM runs WHERE id = $1 AND expires_at > now()"#,
             id
         )
         .fetch_optional(exec)

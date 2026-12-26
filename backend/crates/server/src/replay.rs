@@ -183,15 +183,10 @@ async fn advance(
             .get(&run_id)
             .is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
         if due && elapsed > 0.0 {
-            let progress = if entry.duration_s > 0.0 {
-                (event_t / entry.duration_s).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
             events.push(SseEvent::RunState(siaga_contract::RunState {
                 status: RunStatus::Playing,
                 speed: run.speed,
-                progress,
+                progress: pos as f64 / total as f64,
             }));
             last_state_event.insert(run_id, Instant::now());
         }

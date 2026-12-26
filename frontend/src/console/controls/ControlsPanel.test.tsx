@@ -119,6 +119,12 @@ describe('ControlsPanel', () => {
     expect(description(button)).toMatch(/its receipt says why/)
   })
 
+  it('shows that a long replay moves in its first minute', () => {
+    const state: ConsoleState = { ...playing, run: { status: 'playing', speed: 300, progress: 0.0034 } }
+    render(wrap(<ControlsPanel state={state} source={createMockSource()} onNewRun={() => {}} onShowCard={() => {}} />))
+    expect(screen.getByRole('progressbar', { name: 'Replay progress' }).nextElementSibling?.textContent).toBe('0.3%')
+  })
+
   it('shows the guardrail step and turns the guardrail off', async () => {
     const setGuardrail = vi.fn(async (auto: boolean) => auto)
     const mock = createMockSource()
