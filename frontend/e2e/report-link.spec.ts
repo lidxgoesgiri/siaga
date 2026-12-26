@@ -27,8 +27,8 @@ async function openMessageBox(page: Page, testInfo: TestInfo) {
   await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
   await showSection(page, 'Controls')
   await page.getByRole('heading', { name: 'Try a message' }).click()
-  // The stream drops once and comes back, which moves the page.
-  await expect(page.getByRole('status').filter({ hasText: 'Reconnecting' })).toHaveCount(0, { timeout: 10_000 })
+  // The stream drops once and comes back with all the rest, which moves the page and fades this label in.
+  await expect(page.getByText('LLM down (simulated)')).toBeVisible({ timeout: 10_000 })
 }
 
 /** Reads a QR code off the screen, as a camera does. */
