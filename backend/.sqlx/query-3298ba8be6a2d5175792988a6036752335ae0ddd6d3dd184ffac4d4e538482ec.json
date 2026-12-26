@@ -1,0 +1,134 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                  model_version, calibration_version, replay_pos, event_t,\n                  (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                  last_seq, created_at, expires_at, auto_guardrail, report_key, country\n             FROM runs WHERE status <> 'stopped' AND expires_at > now()\n            ORDER BY created_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "event_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "speed",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "alpha",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "llm_mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "audit_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "audit_seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "model_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "model_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "calibration_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "replay_pos",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "event_t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 13,
+        "name": "n_messages!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_seq",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "auto_guardrail",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 18,
+        "name": "report_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 19,
+        "name": "country",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "3298ba8be6a2d5175792988a6036752335ae0ddd6d3dd184ffac4d4e538482ec"
+}

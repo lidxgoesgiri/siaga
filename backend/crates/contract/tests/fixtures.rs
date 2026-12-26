@@ -46,6 +46,7 @@ schema_types! {
     "api/run-create.schema.json" => RunCreate,
     "api/run-guardrail.schema.json" => SetGuardrail,
     "api/run-import.schema.json" => RunImport,
+    "api/run-list.schema.json" => RunList,
     "api/run-llm.schema.json" => SetLlm,
     "api/run-speed.schema.json" => SetSpeed,
     "api/run.schema.json" => Run,

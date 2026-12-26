@@ -128,6 +128,25 @@ paths:
         '500': { $ref: '#/components/responses/Internal' }
 
   /v1/runs:
+    get:
+      tags: [runs]
+      operationId: listRuns
+      summary: Open runs, on a server with a sign-in
+      description: |
+        The runs that have not stopped, the newest first, so that whoever signs in finds the one their
+        colleagues work on. A server without a sign-in in front of it, like the hosted demo, answers
+        with an empty list: the id of a run opens it.
+      security: []
+      responses:
+        '200':
+          description: The open runs.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/run-list.schema.json' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
     post:
       tags: [runs]
       operationId: createRun

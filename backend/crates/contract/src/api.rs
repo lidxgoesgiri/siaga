@@ -152,6 +152,13 @@ pub struct Run {
     pub country: Option<String>,
 }
 
+/// `GET /v1/runs` (`api/run-list`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunList {
+    pub runs: Vec<Run>,
+}
+
 /// `POST /v1/runs` (`api/run-create`). Absent fields take the schema defaults.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -108,7 +108,7 @@ The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "S
 | `SIAGA_DEDUP_KEY` | random per process | Key of the dedup hash (HMAC-SHA256 of source, text as received and send time); set it so duplicates are found across restarts |
 | `SIAGA_METRICS_TOKEN` | | Bearer token for `GET /metrics`; unset keeps the metrics public (no message text, no secret) |
 | `SIAGA_ALLOWED_ORIGIN` | | The static site's origin for CORS; unset means same-origin only |
-| `SIAGA_USER_HEADER` | | The header in which a sign-in in front of the server names the person behind a request. Their name then stands on every action, on the steps of a draft and in the audit log. Set it only where that proxy overwrites the header and nobody gets past it; unset means it is not read |
+| `SIAGA_USER_HEADER` | | The header in which a sign-in in front of the server names the person behind a request. Their name then stands on every action, on the steps of a draft and in the audit log, and `GET /v1/runs` lists the open runs. Set it only where that proxy overwrites the header and nobody gets past it; unset means it is not read |
 | `SIAGA_TRUSTED_PROXIES` | 0 | Proxies whose `X-Forwarded-For` entry is trusted (1 on Render) |
 | `RENDER_EXTERNAL_URL` | | This server's public address; Render sets it. With it the server asks its own `/healthz` every 5 minutes until January 9, 2027, 17:00 UTC, so that Render's free plan does not put it to sleep |
 | `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |

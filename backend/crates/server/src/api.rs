@@ -10,8 +10,8 @@ use sha2::{Digest, Sha256};
 use siaga_contract::{
     ActionApplied, ActionKind, ActionRequest, CheckStatus, DemoRole, Draft, DraftDecision, DraftList,
     ErrorCode, EventList, Health, HealthStatus, IncidentList, IngestAccepted, IngestRequest, LlmMode,
-    LlmState, Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate, RunImport, RunStatus, SetAlpha,
-    SetGuardrail, SetLlm, SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
+    LlmState, Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate, RunImport, RunList, RunStatus,
+    SetAlpha, SetGuardrail, SetLlm, SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
 };
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
@@ -236,6 +236,19 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
         response.headers_mut().insert(header::LOCATION, v);
     }
     Ok(response)
+}
+
+/// The open runs, for colleagues behind one sign-in. The id of a run opens it, so a server without a
+/// sign-in in front of it names none.
+pub async fn list_runs(State(state): State<SharedState>) -> AppResult<Json<RunList>> {
+    let open = match state.config.user_header {
+        Some(_) => run::open(&state.pool).await?,
+        None => Vec::new(),
+    };
+    let runs = open.iter().map(|run| run::to_api(&state, run));
+    Ok(Json(RunList {
+        runs: runs.collect::<AppResult<_>>()?,
+    }))
 }
 
 impl<T: serde::de::DeserializeOwned> JsonBody<T> {

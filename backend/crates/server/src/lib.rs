@@ -51,7 +51,7 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations"
 pub fn router(state: SharedState) -> Router {
     let v1 = Router::new()
         .route("/events", get(api::list_events))
-        .route("/runs", post(api::create_run))
+        .route("/runs", get(api::list_runs).post(api::create_run))
         .route("/runs/{run_id}", get(api::get_run))
         .route("/runs/{run_id}/pause", post(api::pause_run))
         .route("/runs/{run_id}/resume", post(api::resume_run))

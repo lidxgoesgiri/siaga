@@ -1,10 +1,10 @@
 import { Loader, Play } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { EventSummary } from '@/contract'
+import type { EventSummary, Run } from '@/contract'
 import { Button } from '@/shared/ui/button'
 import { FEATURED_EVENT, OWN_MESSAGES, SPEEDS } from '../data/source'
-import { plural } from '../format'
+import { formatDay, plural } from '../format'
 import { OwnMessagesForm, type OwnDraft } from '../own/OwnMessagesForm'
 import { MOCK_AVAILABLE, WAKE_LIMIT_MS, type OwnList, type Phase } from './use-console-session'
 
@@ -127,32 +127,56 @@ export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRe
     case 'starting': {
       // A desk's own server has no disaster to replay.
       const replays = phase.events.length > 0
-      return phase.mode === 'live' && (own || !replays) ? (
-        <Frame title="Sort your own messages">
-          <p className="text-ink-dim">
-            Texts, posts or call notes about a disaster, in English. The gate puts requests for help and other urgent
-            messages first and sets aside what nobody has to read.{' '}
-            {replays && <AskLink to="?">Replay a disaster instead</AskLink>}
-          </p>
-          <OwnMessagesForm
-            draft={draft}
-            onChange={(next) => setDraft((draft) => ({ ...draft, ...next }))}
-            demo={replays}
-            starting={phase.kind === 'starting'}
-            onStart={onStartOwn}
-          />
-        </Frame>
-      ) : (
-        <Setup
-          events={phase.events}
-          mock={phase.mode === 'mock'}
-          starting={phase.kind === 'starting'}
-          initialEvent={initialEvent}
-          onStart={onStart}
-        />
+      return (
+        <>
+          {phase.kind === 'setup' && phase.open && phase.open.length > 0 && <OpenRuns runs={phase.open} />}
+          {phase.mode === 'live' && (own || !replays) ? (
+            <Frame title="Sort your own messages">
+              <p className="text-ink-dim">
+                Texts, posts or call notes about a disaster, in English. The gate puts requests for help and other urgent
+                messages first and sets aside what nobody has to read.{' '}
+                {replays && <AskLink to="?">Replay a disaster instead</AskLink>}
+              </p>
+              <OwnMessagesForm
+                draft={draft}
+                onChange={(next) => setDraft((draft) => ({ ...draft, ...next }))}
+                demo={replays}
+                starting={phase.kind === 'starting'}
+                onStart={onStartOwn}
+              />
+            </Frame>
+          ) : (
+            <Setup
+              events={phase.events}
+              mock={phase.mode === 'mock'}
+              starting={phase.kind === 'starting'}
+              initialEvent={initialEvent}
+              onStart={onStart}
+            />
+          )}
+        </>
       )
     }
   }
+}
+
+/** What colleagues work on already, so that nobody starts a second run beside it. */
+function OpenRuns({ runs }: { runs: Run[] }) {
+  return (
+    <nav aria-label="Open runs" className="flex flex-wrap items-center gap-x-4 border-b border-border px-4 text-sm">
+      <span className="font-semibold">Open now</span>
+      {runs.map((run) => (
+        // A page load: the console opens the run of its address as it starts.
+        <a
+          key={run.id}
+          href={`/console?run=${run.id}`}
+          className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink-dim"
+        >
+          {run.event_name}, started {formatDay(run.created_at)}
+        </a>
+      ))}
+    </nav>
+  )
 }
 
 /** A link inside the start screen's text; only the address changes. */

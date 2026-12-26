@@ -462,6 +462,7 @@ INVARIANTS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
     "data/golden-scores.schema.json": inv_golden,
     "api/event-list.schema.json": inv_event_list,
     "api/run.schema.json": inv_run,
+    "api/run-list.schema.json": lambda doc: [e for r in doc["runs"] for e in inv_run(r)],
     "api/incident-list.schema.json": lambda doc: [e for i in doc["incidents"] for e in inv_incident(i)],
     "sse/queue-snapshot.schema.json": inv_queue,
     "sse/guarantee-updated.schema.json": inv_guarantee,
