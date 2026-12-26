@@ -40,8 +40,8 @@ export const isP0Class = (value: HumaidClass): boolean =>
 /** The three demo roles a message can be assigned to. */
 export const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
 
-/** Who takes a step of a draft: one of the two agents, the check in code, the rules or a person. */
-export const STEP_ACTOR: Record<DraftStepKind, 'Writer' | 'Check' | 'Reviewer' | 'Rules' | 'Person'> = {
+/** Who takes a step of a draft: one of the two agents, the check in code, the rules, a person at the desk or the team. */
+export const STEP_ACTOR: Record<DraftStepKind, 'Writer' | 'Check' | 'Reviewer' | 'Rules' | 'Person' | 'Team'> = {
   read: 'Writer',
   search: 'Writer',
   draft: 'Writer',
@@ -53,6 +53,8 @@ export const STEP_ACTOR: Record<DraftStepKind, 'Writer' | 'Check' | 'Reviewer' |
   rules: 'Rules',
   approved: 'Person',
   dismissed: 'Person',
+  taken: 'Team',
+  finished: 'Team',
 }
 
 /** "2%", "5%", "10%". */

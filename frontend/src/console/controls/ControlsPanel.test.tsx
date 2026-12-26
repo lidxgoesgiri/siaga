@@ -129,6 +129,36 @@ describe('ControlsPanel', () => {
     expect(onShowCard).toHaveBeenCalledWith('sent-1')
   })
 
+  it.each(['a replay', 'own messages'])('gives each team the link and the code of its page, also after the run has stopped (%s)', (kind) => {
+    const teamKeys = { sar: 'sar-key', medical: 'medical-key', logistics: 'logistics-key' }
+    const base = createMockSource()
+    const own = kind === 'own messages' ? { imported: 0, list: [], country: null, add: vi.fn(), below: vi.fn() } : undefined
+    const panel = (keys?: typeof teamKeys) =>
+      wrap(
+        <ControlsPanel
+          state={ended}
+          source={{ ...base, own, info: { ...base.info, teamKeys: keys } }}
+          onNewRun={() => {}}
+          onShowCard={() => {}}
+        />,
+      )
+    const { rerender } = render(panel(teamKeys))
+    const title = () => screen.queryByRole('heading', { name: 'Teams in the field' })
+    const fold = within(title()?.closest('details') as HTMLElement)
+    expect(fold.getByRole('link', { name: 'Open the SAR page' }).getAttribute('href')).toBe(`${window.location.origin}/team/sar-key`)
+    expect(fold.getByRole('img', { name: 'QR code of the SAR link' })).toBeDefined()
+
+    const medical = fold.getByRole('button', { name: 'Medical' })
+    expect(medical.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(medical)
+    expect(medical.getAttribute('aria-pressed')).toBe('true')
+    expect(fold.getByRole('link', { name: 'Open the Medical page' }).getAttribute('href')).toContain('/team/medical-key')
+    expect(fold.getByRole('button', { name: 'Copy the Medical link' })).toBeDefined()
+
+    rerender(panel())
+    expect(title()).toBeNull()
+  })
+
   describe('the report link', () => {
     const reportKey = '01a2456e-0000-7000-8000-000000000002'
     const base = createMockSource()

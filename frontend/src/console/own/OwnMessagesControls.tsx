@@ -8,6 +8,7 @@ import { Fold } from '../controls/Fold'
 import { useActionError } from '../controls/use-action-error'
 import type { OwnMessages, RunSource } from '../data/source'
 import { ReportLink } from '../report/ReportLink'
+import { TeamLinks } from '../team/TeamLinks'
 import type { ConsoleState } from '../data/store'
 import { plural } from '../format'
 import { MAX_MESSAGES, countText, resultsCsv, splitMessages } from './messages'
@@ -141,6 +142,13 @@ export function OwnMessagesControls({
             </p>
           </div>
         </Fold>
+        {source.info.teamKeys && (
+          <Fold summary={<h3 className="text-sm font-semibold">Teams in the field</h3>}>
+            <div className="mt-2 mb-3">
+              <TeamLinks teamKeys={source.info.teamKeys} />
+            </div>
+          </Fold>
+        )}
         {!stopped && (
           <>
             <Fold summary={<h3 className="text-sm font-semibold">Add messages</h3>}>

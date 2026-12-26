@@ -1,5 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import { loadConsolePage, loadReportPage } from '@/console'
+import { loadConsolePage, loadReportPage, loadTeamPage } from '@/console'
 import { LandingPage } from '@/landing'
 import { AppLayout } from './AppLayout'
 import { NotFound } from './NotFound'
@@ -23,6 +23,11 @@ export const routes: RouteObject[] = [
       {
         path: 'report/:key',
         lazy: async () => ({ Component: (await loadReportPage()).default }),
+      },
+      // What a team in the field opens on its phone.
+      {
+        path: 'team/:key',
+        lazy: async () => ({ Component: (await loadTeamPage()).default }),
       },
       { path: '*', Component: NotFound },
     ],

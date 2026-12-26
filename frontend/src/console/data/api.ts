@@ -4,6 +4,7 @@ import type {
   ActionRequest,
   Alpha,
   ApiError,
+  AssignmentUpdate,
   Card,
   Draft,
   DraftDecision,
@@ -18,6 +19,7 @@ import type {
   RunList,
   SetLlm,
   SummaryPage,
+  TeamBoard,
   TryMessageAccepted,
 } from '@/contract'
 import { apiUrl } from '@/shared/api/config'
@@ -89,6 +91,10 @@ export const api = {
     post<TryMessageAccepted>(`/v1/runs/${runId}/messages`, { text }),
   /** Adds a report to the run behind the key; the answer tells nothing about that run. */
   sendReport: (reportKey: string, text: string) => post<void>(`/v1/reports/${reportKey}`, { text }),
+  /** What the team behind the key has to do. */
+  teamBoard: (teamKey: string, signal?: AbortSignal) => request<TeamBoard>(`/v1/teams/${teamKey}`, {}, signal),
+  answerAssignment: (teamKey: string, assignmentId: string, update: AssignmentUpdate) =>
+    post<void>(`/v1/teams/${teamKey}/assignments/${assignmentId}`, update),
   message: (messageId: string) => request<MessageDetail>(`/v1/messages/${messageId}`),
   /** keepalive: an action that still waited for its undo is sent while the page unloads. */
   applyAction: (messageId: string, action: ActionRequest, idempotencyKey: string) =>

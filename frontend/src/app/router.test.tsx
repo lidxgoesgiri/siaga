@@ -62,6 +62,11 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Send a report' }, { timeout: 4000 })).toBeDefined()
   })
 
+  it("renders the page behind a team's link", async () => {
+    renderAt('/team/01a2456e-0000-7000-8000-000000000003')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team page' }, { timeout: 4000 })).toBeDefined()
+  })
+
   it('renders the not-found page for unknown paths', () => {
     renderAt('/no-such-page')
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeDefined()

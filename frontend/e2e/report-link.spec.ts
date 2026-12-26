@@ -1,10 +1,6 @@
-import { decodeQR } from 'qr/decode.js'
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { expectNoSeriousA11yIssues, fixtureJson, fixtureText, POINTERS, showSection, stubBasemap, undersized } from './helpers'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expectNoSeriousA11yIssues, fixtureText, liveRun as run, openControls, POINTERS, scan, undersized } from './helpers'
 
-type Examples<T> = { examples: T[] }
-const run = fixtureJson<Examples<{ id: string; report_key: string }>>('api/run.json').examples[0]!
-const events = fixtureJson<Examples<unknown>>('api/events.json').examples[0]
 const reportPage = `/report/${run.report_key}`
 /** A card the mock run keeps in its queue. */
 const queued = fixtureText('sse/mock-run.ndjson')
@@ -13,39 +9,10 @@ const queued = fixtureText('sse/mock-run.ndjson')
   .map((line) => JSON.parse(line) as { event: string; data: { cards: { id: string }[] } })
   .findLast(({ event }) => event === 'queue.snapshot')!.data.cards[0]!.id
 
-/** Starts a live replay, played by the fake stream, and opens the message box. */
+/** Starts a live replay and opens the message box. */
 async function openMessageBox(page: Page, testInfo: TestInfo) {
-  // A run id per test, so parallel projects do not share the fake stream's state. The link goes when its run ends.
-  const id = `endless-${testInfo.workerIndex}-${Date.now()}`
-  await stubBasemap(page)
-  await page.route('**/healthz', (route) => route.fulfill({ json: { status: 'ok', version: 'test', commit: null } }))
-  await page.route('**/v1/events', (route) => route.fulfill({ json: events }))
-  await page.route('**/v1/runs', (route) => route.fulfill({ status: 201, json: { ...run, id } }))
   await page.route('**/v1/runs/*/messages', (route) => route.fulfill({ status: 202, json: { id: queued } }))
-  await page.goto('/console')
-  await page.getByRole('button', { name: 'Start replay' }).click()
-  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
-  await showSection(page, 'Controls')
-  await page.getByRole('heading', { name: 'Try a message' }).click()
-  // The stream drops once and comes back with all the rest, which moves the page and fades this label in.
-  await expect(page.getByText('LLM down (simulated)')).toBeVisible({ timeout: 10_000 })
-}
-
-/** Reads a QR code off the screen, as a camera does. */
-async function scan(page: Page, code: Locator) {
-  const png = (await code.screenshot()).toString('base64')
-  const { width, height, data } = await page.evaluate(async (png) => {
-    const image = new Image()
-    image.src = `data:image/png;base64,${png}`
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
-    const context = canvas.getContext('2d') as CanvasRenderingContext2D
-    context.drawImage(image, 0, 0)
-    return { width: image.width, height: image.height, data: [...context.getImageData(0, 0, image.width, image.height).data] }
-  }, png)
-  return decodeQR({ width, height, data: new Uint8Array(data) })
+  await openControls(page, testInfo, 'Try a message')
 }
 
 test('the code in the console leads to the page that sends a report', async ({ page }, testInfo) => {

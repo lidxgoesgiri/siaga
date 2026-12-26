@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { decodeQR } from 'qr/decode.js'
 
 const fixtures = fileURLToPath(new URL('../../contracts/fixtures/', import.meta.url))
 
@@ -27,6 +28,46 @@ export async function showSection(page: Page, name: 'Queue' | 'Map' | 'Controls'
     await tab.click()
     await expect(tab).toHaveAttribute('aria-selected', 'true')
   }
+}
+
+type LiveRun = { id: string; report_key: string; team_keys: Record<'sar' | 'medical' | 'logistics', string> }
+/** The run that a replay started with `openControls` is. */
+export const liveRun = fixtureJson<{ examples: [LiveRun] }>('api/run.json').examples[0]
+
+/** Starts a live replay, played by the fake stream, and opens a fold of its controls. */
+export async function openControls(page: Page, testInfo: TestInfo, heading: string) {
+  // A run id per test, so parallel projects do not share the fake stream's state. The run does not end:
+  // some of its controls would go with it.
+  const id = `endless-${testInfo.workerIndex}-${Date.now()}`
+  const events = fixtureJson<{ examples: [unknown] }>('api/events.json').examples[0]
+  await stubBasemap(page)
+  await page.route('**/healthz', (route) => route.fulfill({ json: { status: 'ok', version: 'test', commit: null } }))
+  await page.route('**/v1/events', (route) => route.fulfill({ json: events }))
+  await page.route('**/v1/runs', (route) => route.fulfill({ status: 201, json: { ...liveRun, id } }))
+  await page.goto('/console')
+  await page.getByRole('button', { name: 'Start replay' }).click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  await showSection(page, 'Controls')
+  await page.getByRole('heading', { name: heading }).click()
+  // The stream drops once and comes back with all the rest, which moves the page and fades this label in.
+  await expect(page.getByText('LLM down (simulated)')).toBeVisible({ timeout: 10_000 })
+}
+
+/** Reads a QR code off the screen, as a camera does. */
+export async function scan(page: Page, code: Locator) {
+  const png = (await code.screenshot()).toString('base64')
+  const { width, height, data } = await page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d') as CanvasRenderingContext2D
+    context.drawImage(image, 0, 0)
+    return { width: image.width, height: image.height, data: [...context.getImageData(0, 0, image.width, image.height).data] }
+  }, png)
+  return decodeQR({ width, height, data: new Uint8Array(data) })
 }
 
 /** Pointers and the smallest control each may meet: DESIGN.md, "Touch Targets". */

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording, type Card, type Draft, type Receipt } from '@/contract'
+import { parseRecording, type ActionApplied, type Card, type Draft, type Receipt } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
@@ -354,6 +354,58 @@ describe('dispatcher actions', () => {
     expect(within(first).getByText('Not saved: The run has expired.')).toBeDefined()
     expect(screen.getByText(/^1 action was not saved/).getAttribute('role')).toBe('status')
   })
+
+  /** The run once the stream has brought an action on the first card. */
+  const after = (action: Partial<ActionApplied>): ConsoleState => {
+    const [first, ...others] = state.cards as [Card, ...Card[]]
+    const applied = { id: `${action.action}`, message_id: first.id, role: null, class: null, at: '2026-12-05T09:00:20.000Z', ...action }
+    return { ...state, cards: [{ ...first, action: applied as ActionApplied }, ...others] }
+  }
+
+  it('shows what follows an action of this dispatcher, from the team or from somebody else at the desk', () => {
+    const source = fakeSource()
+    const { rerender } = render(queue(source))
+    const first = firstCard(screen.getByRole('list', { name: 'Dispatcher queue' }))
+    const show = (action: Partial<ActionApplied>) => rerender(queue(source, null, after(action)))
+    fireEvent.click(within(first).getByRole('button', { name: 'Assign' }))
+    fireEvent.click(within(first).getByRole('button', { name: 'SAR' }))
+    // It will be sent after this one, so it stands.
+    show({ action: 'acknowledge' })
+    expect(within(first).getByText(/^Assigned: SAR/)).toBeDefined()
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(within(first).getByText(/^Assigned: SAR/)).toBeDefined()
+
+    show({ action: 'assign', role: 'sar' })
+    expect(within(first).getByText(/^Assigned: SAR/)).toBeDefined()
+    show({ action: 'take', role: 'sar' })
+    expect(within(first).getByText(/^Taken: SAR/)).toBeDefined()
+    show({ action: 'wrong_class', class: 'not_humanitarian' })
+    expect(within(first).getByText(/^Wrong class: Not humanitarian/)).toBeDefined()
+  })
+
+  it('gives a card that somebody has answered to a team, and one that a team has to another', () => {
+    const applyAction = vi.fn(async () => {})
+    const source = fakeSource({ applyAction })
+    const { rerender } = render(queue(source, null, after({ action: 'acknowledge' })))
+    const first = firstCard(screen.getByRole('list', { name: 'Dispatcher queue' }))
+    expect(within(first).getByRole('button', { name: 'Assign' })).toBeDefined()
+    expect(within(first).queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+
+    rerender(queue(source, null, after({ action: 'assign', role: 'sar' })))
+    fireEvent.keyDown(first, { key: 't' })
+    const teams = within(within(first).getByRole('group', { name: /Assign to/ })).getAllByRole('button')
+    expect(teams.map((button) => button.textContent)).toEqual(['Medical', 'Logistics'])
+    fireEvent.click(teams[0] as HTMLElement)
+    expect(within(first).getByText(/^Assigned: Medical/)).toBeDefined()
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(applyAction).toHaveBeenCalledExactlyOnceWith(state.cards[0]?.id, { action: 'assign', role: 'medical' })
+    expect(within(first).getByText(/^Assigned: Medical/)).toBeDefined()
+
+    rerender(queue(source, null, after({ action: 'finish', role: 'medical' })))
+    expect(within(first).getByRole('button', { name: 'Another team' })).toBeDefined()
+    rerender(queue(source, null, after({ action: 'wrong_class', class: 'not_humanitarian' })))
+    expect(within(first).queryByRole('button', { name: /team|Assign/ })).toBeNull()
+  })
 })
 
 describe('drafts of the incident agent', () => {
@@ -601,6 +653,17 @@ describe('drafts of the incident agent', () => {
     expect(within(draftOf('Beaumont')).getByText(/^Approved .+, 1 report assigned$/)).toBeDefined()
   })
 
+  it.each(['take', 'finish'] as const)('leave a report with the team that has it (%s)', (action) => {
+    const [first, second] = cited(beaumont) as [string, string]
+    const answer: ActionApplied = { id: 'team', message_id: first, action, role: 'logistics', class: null, at: beaumont.created_at }
+    const run = withDrafts(beaumont)
+    render(queue(fakeSource(), null, { ...run, cards: run.cards.map((c) => (c.id === first ? { ...c, action: answer } : c)) }))
+    press('Beaumont', 'Approve')
+    expect(within(cardOf(first)).getByText(/: Logistics/)).toBeDefined()
+    expect(within(cardOf(second)).getByText(/^Assigned: SAR/)).toBeDefined()
+    expect(within(draftOf('Beaumont')).getByText(/^Approved .+, 1 report assigned$/)).toBeDefined()
+  })
+
   it('hold still while the menu of a card is open', () => {
     const source = fakeSource()
     const { rerender } = render(queue(source, null, withDrafts(beaumont)))
@@ -611,6 +674,37 @@ describe('drafts of the incident agent', () => {
     press('Beaumont', 'Approve')
     expect(within(draftOf('Beaumont')).getByText(/^Approved/)).toBeDefined()
     expect(within(section()).getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('say what the team made of them, and lead to its page', () => {
+    const teamKeys = { sar: 'sar-key', medical: 'medical-key', logistics: 'logistics-key' }
+    const source = fakeSource({ info: { ...fakeSource().info, teamKeys } })
+    const { rerender } = render(queue(source, null, withDrafts(beaumont)))
+    const page = () => within(draftOf('Beaumont')).queryByRole('link', { name: 'Open the SAR page' })
+    expect(page()).toBeNull()
+    press('Beaumont', 'Approve')
+    // The team has nothing yet: the approval can still be taken back.
+    expect(page()).toBeNull()
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(page()?.getAttribute('href')).toBe('/team/sar-key')
+
+    const at = (time: string) => `2026-12-05T${time}.000Z`
+    const steps: Draft['steps'] = [
+      ...beaumont.steps,
+      { at: at('09:01:00'), kind: 'approved', text: 'Approved: 2 reports assigned to the SAR team.' },
+      { at: at('09:02:00'), kind: 'taken', text: 'The SAR team took it.' },
+    ]
+    const taken = { ...approved(beaumont, at('09:01:00')), steps }
+    rerender(queue(source, null, withDrafts(taken)))
+    const said = (words: string) => within(draftOf('Beaumont')).queryByText(words)
+    expect(said('Approved 09:01:00 UTC, 2 reports assigned, taken 09:02:00 UTC')).not.toBeNull()
+    const done = { ...taken, steps: [...steps, { at: at('09:31:00'), kind: 'finished' as const, text: 'The SAR team is done.' }] }
+    rerender(queue(source, null, withDrafts(done)))
+    expect(said('Approved 09:01:00 UTC, 2 reports assigned, done 09:31:00 UTC')).not.toBeNull()
+
+    // A recorded run has no teams that could answer.
+    rerender(queue(fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON }), null, withDrafts(done)))
+    expect(page()).toBeNull()
   })
 
   it('with nothing to assign take one line, with the reason inside', () => {

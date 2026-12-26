@@ -1,8 +1,8 @@
-import { ChevronDown, CircleAlert, MapPin, ShieldCheck } from 'lucide-react'
+import { ChevronDown, CircleAlert, ExternalLink, MapPin, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Card, Draft, DraftDecision, DraftReport } from '@/contract'
+import type { Card, Draft, DraftDecision, DraftReport, TeamKeys } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { decodeEntities } from '@/shared/lib/entities'
 import { ROLE_LABEL, STEP_ACTOR } from '@/shared/lib/labels'
@@ -24,6 +24,8 @@ export interface DraftsProps {
   /** The cards in the queue, by message id. */
   cards: ReadonlyMap<string, Card>
   recorded: boolean
+  /** The keys of the teams' pages; a recorded run has none. */
+  teamKeys?: TeamKeys
   /** Ids of the drafts whose decision can still be undone. */
   waiting: ReadonlySet<string>
   /** Why a decision was not saved, by draft id. */
@@ -43,7 +45,7 @@ const endedAt = (draft: Draft) => draft.decided_at ?? draft.steps.at(-1)?.at ?? 
  * dismiss. The next one to decide is open and the others are a line; the keys of the queue act on
  * its cards only.
  */
-export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onUndo, onShowCard }: DraftsProps) {
+export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onDecide, onUndo, onShowCard }: DraftsProps) {
   const { animate } = useMotionPreference()
   const id = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -92,6 +94,7 @@ export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onU
           draft={draft}
           cards={cards}
           recorded={recorded}
+          teamKey={draft.status === 'approved' && draft.team ? teamKeys?.[draft.team] : undefined}
           expanded={expanded}
           onToggle={() => toggle(!expanded)}
           onDecide={
@@ -178,9 +181,12 @@ function draftStatus(draft: Draft): string | null {
       const word = draft.status === 'approved' ? 'Approved' : 'Dismissed'
       const said = draft.decided_at ? `${word} ${formatClock(draft.decided_at)}` : word
       // The cards of its reports can be far down the queue, so an approval says how many it assigned.
-      // shortcut: read from the words of its last step, give drafts a field for it when another place needs the number
-      const assigned = draft.steps.at(-1)?.text.match(/[\d,]+ reports? assigned/)?.[0]
-      return assigned ? `${said}, ${assigned}` : said
+      // shortcut: read from the words of its step, give drafts a field for it when another place needs the number
+      const approval = draft.steps.find((step) => step.kind === 'approved')
+      const assigned = approval?.text.match(/[\d,]+ reports? assigned/)?.[0]
+      const last = draft.steps.at(-1)
+      const answer = last && STEP_ACTOR[last.kind] === 'Team' && `${last.kind === 'taken' ? 'taken' : 'done'} ${formatClock(last.at)}`
+      return [said, assigned, answer].filter(Boolean).join(', ')
     }
     case 'nothing':
       return 'Nothing to assign'
@@ -191,6 +197,7 @@ function DraftCard({
   draft,
   cards,
   recorded,
+  teamKey,
   expanded,
   onToggle,
   onDecide,
@@ -202,6 +209,8 @@ function DraftCard({
   draft: Draft
   cards: ReadonlyMap<string, Card>
   recorded: boolean
+  /** Opens the page of the team that has the job. */
+  teamKey: string | undefined
   expanded: boolean
   onToggle: () => void
   onDecide: ((decision: DraftDecision) => void) | null
@@ -256,7 +265,23 @@ function DraftCard({
             <Chevron up={expanded} />
           </button>
         </h4>
-        {onUndo && <UndoButton onUndo={onUndo} />}
+        {onUndo ? (
+          <UndoButton onUndo={onUndo} />
+        ) : (
+          teamKey &&
+          draft.team && (
+            <a
+              href={`/team/${teamKey}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open the ${ROLE_LABEL[draft.team]} page`}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 text-xs underline underline-offset-4 hover:text-ink-dim pointer-coarse:min-h-11"
+            >
+              {ROLE_LABEL[draft.team]} page
+              <ExternalLink aria-hidden="true" className="size-3.5" />
+            </a>
+          )
+        )}
       </div>
       {error && <p className="px-5 pb-2 text-xs text-ink">{error}</p>}
       {expanded && (
