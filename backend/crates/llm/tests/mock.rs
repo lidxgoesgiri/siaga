@@ -818,6 +818,22 @@ async fn a_shutdown_ends_the_wait_for_a_slot_before_any_quota_is_taken() {
 }
 
 #[tokio::test]
+async fn a_stopping_server_starts_no_new_call() {
+    let (mock, url) = serve().await;
+    let token = tokio_util::sync::CancellationToken::new();
+    let e = LlmExtractor::with_clock(config(&url), Arc::new(clock())).with_shutdown(token.clone());
+    let run = Uuid::now_v7();
+    let left = e.state(run).quota_left;
+    token.cancel();
+    // Its next steps would keep the server from stopping, and one cut off is paid for twice.
+    let out = e.extract(&queue(run, "family trapped on the roof")).await;
+    assert!(out.deferred);
+    let reply = e.agent_turn(&turn(run, &["family trapped on the roof"])).await;
+    assert!(matches!(reply, AgentReply::Deferred), "{reply:?}");
+    assert_eq!((mock.count(), e.state(run).quota_left), (0, left));
+}
+
+#[tokio::test]
 async fn a_spent_quota_is_refused_at_once_without_waiting_for_a_slot() {
     let limits = Limits {
         per_minute: 1,

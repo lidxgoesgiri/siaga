@@ -739,6 +739,9 @@ impl LlmExtractor {
     /// whose account lets a call through, or with `exact` route `from` alone (a repair goes to the
     /// model that answered). Refusals come before the wait for a minute slot.
     async fn take(&self, budget: Budget, from: usize, exact: bool) -> Result<usize, Stop> {
+        if self.shutdown.is_cancelled() {
+            return Err(Stop::Shutdown);
+        }
         // Held until the quota is taken below, so the request is counted all along.
         let _place = self.line_up(budget)?;
         self.wait_for_minute_slot().await?;
