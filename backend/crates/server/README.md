@@ -102,7 +102,7 @@ The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "S
 | `PORT` | 8080 | HTTP port |
 | `SIAGA_COMMIT` | | Commit shown by `/healthz` |
 | `SIAGA_ENV` | | `production` refuses fixture data and `SIAGA_DEV_DOUBLES` |
-| `SIAGA_DATA_DIR` | `../data` | `events.json`, `replay/`, `models/`, `calibration/`; falls back to the fixtures when it has no replayable event |
+| `SIAGA_DATA_DIR` | `../data` | `events.json`, `replay/`, `models/`, `calibration/`. What `siaga-eval desk` writes is enough, a model of a desk's own without a disaster to replay; with neither, the server falls back to the fixtures |
 | `SIAGA_FIXTURE_DIR` | `../contracts/fixtures/data` | Fixture fallback |
 | `SIAGA_INGEST_TOKEN` | | Bearer token for `POST /v1/messages`; unset means 401 for all |
 | `SIAGA_DEDUP_KEY` | random per process | Key of the dedup hash (HMAC-SHA256 of source, text as received and send time); set it so duplicates are found across restarts |

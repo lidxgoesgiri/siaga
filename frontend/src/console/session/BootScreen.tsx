@@ -95,7 +95,7 @@ export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRe
       return <Busy retryAt={phase.retryAt} onRetry={onRetry} onWatchRecorded={onWatchRecorded} />
     case 'failed':
       return (
-        <Frame title={own ? 'Your messages could not be sorted' : 'The replay could not start'}>
+        <Frame title={own ? 'Your messages could not be sorted' : 'The run could not start'}>
           <p className="text-ink-dim">{phase.message}</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={onRetry}>Try again</Button>
@@ -113,14 +113,23 @@ export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRe
         </Frame>
       )
     case 'setup':
-    case 'starting':
-      return own && phase.mode === 'live' ? (
+    case 'starting': {
+      // A desk's own server has no disaster to replay.
+      const replays = phase.events.length > 0
+      return phase.mode === 'live' && (own || !replays) ? (
         <Frame title="Sort your own messages">
           <p className="text-ink-dim">
             Texts, posts or call notes about a disaster, in English. The gate puts requests for help and other urgent
-            messages first and sets aside what nobody has to read. <AskLink to="?">Replay a disaster instead</AskLink>
+            messages first and sets aside what nobody has to read.{' '}
+            {replays && <AskLink to="?">Replay a disaster instead</AskLink>}
           </p>
-          <OwnMessagesForm draft={draft} onChange={setDraft} starting={phase.kind === 'starting'} onStart={onStartOwn} />
+          <OwnMessagesForm
+            draft={draft}
+            onChange={(next) => setDraft((draft) => ({ ...draft, ...next }))}
+            demo={replays}
+            starting={phase.kind === 'starting'}
+            onStart={onStartOwn}
+          />
         </Frame>
       ) : (
         <Setup
@@ -129,9 +138,9 @@ export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRe
           starting={phase.kind === 'starting'}
           initialEvent={initialEvent}
           onStart={onStart}
-          onWatchRecorded={onWatchRecorded}
         />
       )
+    }
   }
 }
 
@@ -184,14 +193,12 @@ function Setup({
   starting,
   initialEvent,
   onStart,
-  onWatchRecorded,
 }: {
   events: EventSummary[]
   mock: boolean
   starting: boolean
   initialEvent: string | null
   onStart: (eventId: string, speed: number) => void
-  onWatchRecorded: () => void
 }) {
   const id = useId()
   const preferred =
@@ -199,15 +206,6 @@ function Setup({
   const [eventId, setEventId] = useState(preferred?.id ?? '')
   const [speed, setSpeed] = useState<number>(300)
   const event = events.find((e) => e.id === eventId)
-
-  if (events.length === 0) {
-    return (
-      <Frame title="No event to replay">
-        <p className="text-ink-dim">The server lists no replayable event yet.</p>
-        <RecordedButton onClick={onWatchRecorded} />
-      </Frame>
-    )
-  }
 
   return (
     <Frame title="Replay a disaster">

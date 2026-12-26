@@ -9,7 +9,10 @@
   "properties": {
     "event": { "$ref": "../common.schema.json#/$defs/EventId" },
     "speed": { "type": "number", "minimum": 1, "maximum": 600, "default": 60 },
-    "alpha": { "$ref": "../common.schema.json#/$defs/Alpha", "default": 0.05 },
+    "alpha": {
+      "description": "Without it the run takes 0.05, or the next higher limit when the event's calibration does not certify 0.05.",
+      "$ref": "../common.schema.json#/$defs/Alpha"
+    },
     "start_paused": { "type": "boolean", "default": false },
     "country": {
       "description": "Where the messages of an own_messages run come from (ISO 3166-1 alpha-2): towns are looked up there. Without it no message gets a place.",

@@ -173,10 +173,6 @@ impl RunCreate {
         self.speed.unwrap_or(Self::DEFAULT_SPEED)
     }
 
-    pub fn alpha_or_default(&self) -> Alpha {
-        self.alpha.unwrap_or(Self::DEFAULT_ALPHA)
-    }
-
     pub fn start_paused_or_default(&self) -> bool {
         self.start_paused.unwrap_or(false)
     }
@@ -380,7 +376,6 @@ mod tests {
     fn run_create_defaults() {
         let create: RunCreate = serde_json::from_str(r#"{"event":"hurricane_harvey_2017"}"#).expect("parse");
         assert_eq!(create.speed_or_default(), 60.0);
-        assert_eq!(create.alpha_or_default(), Alpha::Five);
         assert!(!create.start_paused_or_default());
         assert_eq!(
             serde_json::to_string(&create).expect("serialise"),

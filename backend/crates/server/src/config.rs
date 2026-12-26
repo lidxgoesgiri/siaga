@@ -16,9 +16,11 @@ pub struct Config {
     pub database_url: Option<String>,
     /// Pool size (`SIAGA_DB_MAX_CONNECTIONS`, default 10).
     pub db_max_connections: u32,
-    /// Directory with `events.json`, `replay/`, `models/` and `calibration/` (`SIAGA_DATA_DIR`).
+    /// Directory with `models/` and `calibration/`, and with `events.json` and `replay/` when there
+    /// are disasters to replay (`SIAGA_DATA_DIR`).
     pub data_dir: PathBuf,
-    /// Fixture files used when `data_dir` has no replayable event (`SIAGA_FIXTURE_DIR`).
+    /// Fixture files used when `data_dir` has neither a replayable event nor a model for own
+    /// messages (`SIAGA_FIXTURE_DIR`).
     pub fixture_dir: PathBuf,
     /// Refuse fixture data (`SIAGA_ENV=production`).
     pub production: bool,

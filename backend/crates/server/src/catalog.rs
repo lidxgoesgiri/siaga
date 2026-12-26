@@ -18,7 +18,7 @@ pub type GateFactory = dyn Fn(ClassifierModel, Calibration) -> Result<Arc<dyn Ga
 
 /// The event that replays nothing: its runs sort the visitor's own messages.
 pub const OWN_MESSAGES: &str = "own_messages";
-/// The model behind it, trained on the 18 events outside the lockbox.
+/// The model behind it, trained on the 18 events outside the lockbox or on a desk's own labels.
 const OWN_MESSAGES_MODEL: &str = "final";
 
 /// One replayable event.
@@ -142,8 +142,9 @@ impl Catalog {
     }
 
     /// Loads `data_dir` (`events.json`, `replay/<event>.json`, `models/<model_id>.json`,
-    /// `calibration/<model_id>.json`). When it holds no replayable event, falls back to the fixture
-    /// files in `fixture_dir` unless `production` is set.
+    /// `calibration/<model_id>.json`). The `final` model alone is enough to sort own messages. When
+    /// there is neither that nor a replayable event, falls back to the fixture files in
+    /// `fixture_dir` unless `production` is set.
     pub fn load(
         data_dir: &Path,
         fixture_dir: &Path,
@@ -158,21 +159,26 @@ impl Catalog {
             return Ok(catalog);
         }
         if production {
-            return Err(format!("no replayable event in {}", data_dir.display()));
+            return Err(format!(
+                "no replayable event and no models/{OWN_MESSAGES_MODEL}.json in {}",
+                data_dir.display()
+            ));
         }
-        tracing::warn!(dir = %fixture_dir.display(), "no replayable event in the data directory; serving fixtures");
+        tracing::warn!(dir = %fixture_dir.display(), "no replayable event and no model in the data directory; serving fixtures");
         Self::load_fixtures(fixture_dir, factory)
     }
 
     fn load_data_dir(dir: &Path, factory: &GateFactory) -> Result<Self, String> {
         let events_path = dir.join("events.json");
-        if !events_path.exists() {
-            return Ok(Self::default());
-        }
-        let (catalog, _): (EventCatalog, _) = read_json(&events_path)?;
-        let mut fixture = catalog.fixture;
+        let mut fixture = false;
         let mut entries = Vec::new();
-        for event in catalog.events {
+        let mut events = Vec::new();
+        if events_path.exists() {
+            let (catalog, _): (EventCatalog, _) = read_json(&events_path)?;
+            fixture = catalog.fixture;
+            events = catalog.events;
+        }
+        for event in events {
             let replay_path = dir.join("replay").join(format!("{}.json", event.id));
             if !replay_path.exists() {
                 continue;
@@ -184,14 +190,13 @@ impl Catalog {
             fixture |= entry.corpus.is_fixture() || entry.calibration.is_fixture();
             entries.push(entry);
         }
-        if !entries.is_empty() {
-            let file = format!("{OWN_MESSAGES_MODEL}.json");
-            let (calibration, hash, gate) = read_gate(
-                OWN_MESSAGES_MODEL,
-                &dir.join("models").join(&file),
-                &dir.join("calibration").join(&file),
-                factory,
-            )?;
+        let file = format!("{OWN_MESSAGES_MODEL}.json");
+        let model_path = dir.join("models").join(&file);
+        if !entries.is_empty() || model_path.exists() {
+            let calibration_path = dir.join("calibration").join(&file);
+            let (calibration, hash, gate) =
+                read_gate(OWN_MESSAGES_MODEL, &model_path, &calibration_path, factory)?;
+            fixture |= calibration.is_fixture();
             entries.push(EventEntry::own_messages(calibration, hash, gate));
         }
         Ok(Self::from_entries(entries, fixture))

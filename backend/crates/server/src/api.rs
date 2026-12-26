@@ -113,9 +113,14 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
     let llm_mode = if own { LlmMode::SimulatedDown } else { LlmMode::On };
     let speed = create.speed_or_default();
     check_speed(speed)?;
-    let alpha = create.alpha_or_default();
-    let option = entry.gate.alpha_options().into_iter().find(|o| o.alpha == alpha);
-    match option {
+    let options = entry.gate.alpha_options();
+    // The few labels of a small desk may certify no line at the default: its runs start at the next one.
+    let alpha = create.alpha.unwrap_or_else(|| {
+        let certified = options.iter().filter(|o| o.selectable).map(|o| o.alpha);
+        let above = certified.filter(|&a| a >= RunCreate::DEFAULT_ALPHA).min();
+        above.unwrap_or(RunCreate::DEFAULT_ALPHA)
+    });
+    match options.into_iter().find(|o| o.alpha == alpha) {
         Some(o) if o.selectable => {}
         Some(o) => {
             return Err(AppError::unprocessable(
