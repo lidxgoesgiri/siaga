@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { per_event as readOrders } from '@eval/results/queue_order.json'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
 import { parseRecording, type Card, type GuaranteeState, type GuaranteeUpdated } from '@/contract'
+import { formatPercent } from '@/shared/lib/labels'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import { createMockSource } from '../data/mock'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
@@ -55,6 +57,32 @@ afterEach(() => {
 })
 
 describe('ControlsPanel', () => {
+  it('says how far a reader has to go from the top, where that was measured', () => {
+    const source = createMockSource()
+    const show = (eventId: string) =>
+      render(
+        wrap(
+          <ControlsPanel
+            state={playing}
+            source={{ ...source, info: { ...source.info, eventId } }}
+            onNewRun={() => {}}
+            onShowCard={() => {}}
+          />,
+        ),
+      )
+    const measured = readOrders.find((e) => e.event === 'kerala_floods_2018')
+    const { unmount } = show('kerala_floods_2018')
+    const text = screen.getByText(/enough to meet 90%/).textContent
+    expect(text).toContain(`the first ${formatPercent(measured!.read_for_90, 0)} of its messages`)
+    expect(text).toContain(`In order of arrival it takes ${formatPercent(measured!.arrival_for_90, 0)}`)
+    unmount()
+
+    // Its queue holds fewer than 90% of the urgent messages, so there is no such number.
+    expect(readOrders.find((e) => e.event === 'hurricane_dorian_2019')?.read_for_90).toBeNull()
+    show('hurricane_dorian_2019')
+    expect(screen.queryByText(/enough to meet 90%/)).toBeNull()
+  })
+
   it('finds a tried message by the id the API gave it, not by its text', async () => {
     const tryMessage = vi.fn(async () => 'sent-1')
     const source = { ...createMockSource(), tryMessageDisabledReason: null, tryMessage }

@@ -1,5 +1,6 @@
 import { Copy, Cpu, Pause, Play, ShieldCheck, ShieldOff, Square, Unplug } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { per_event as readOrders } from '@eval/results/queue_order.json'
 import type { Alpha, LlmState } from '@/contract'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountingNumber } from '@/shared/components/CountingNumber'
@@ -158,6 +159,7 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
   if (pendingAlpha !== null && state.alpha === pendingAlpha) setPendingAlpha(null)
 
   const shareAt = state.guarantee?.read_share ?? null
+  const order = readOrders.find((e) => e.event === source.info.eventId)
   return (
     <section aria-label="Alpha dial" className="flex flex-col gap-2">
       <AlphaDial
@@ -178,15 +180,24 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
         }}
       />
       <p className="text-xs text-ink-dim">
-        Safer means more to read: a smaller α lowers the threshold, so more messages land above the line. Read share now:{' '}
+        Above the line now:{' '}
         <CountingNumber
           value={shareAt ?? 0}
           format={(n) => (shareAt === null ? '–' : formatPercent(n))}
           durationMs={DURATION_MS.emph}
           className="text-ink"
-        />
-        .
+        />{' '}
+        of the messages. A smaller α moves the line down: fewer urgent messages are missed and more wait in the queue.
       </p>
+      {typeof order?.read_for_90 === 'number' && (
+        <p className="text-xs text-ink-dim">
+          The queue is read from the top. For this event the first{' '}
+          <span className="font-mono text-ink tabular-nums">{formatPercent(order.read_for_90, 0)}</span> of its messages were
+          enough to meet 90% of the urgent ones. In order of arrival it takes{' '}
+          <span className="font-mono text-ink tabular-nums">{formatPercent(order.arrival_for_90, 0)}</span>. Measured on the
+          whole event at α 5%.
+        </p>
+      )}
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>
   )
