@@ -1,4 +1,4 @@
-import { ChevronDown, ShieldCheck } from 'lucide-react'
+import { ChevronDown, MapPin, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -11,6 +11,7 @@ import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Button } from '@/shared/ui/button'
 import { formatClock, formatScore, plural } from '../format'
+import { placesApart } from './places-apart'
 import { UndoButton } from './QueueCard'
 import { DEMO_ROLES, statusOf } from './status'
 
@@ -307,6 +308,10 @@ function DraftBody({
   // Until there is a draft to read, its steps are what there is to see.
   const showSteps = stepsShown ?? author === null
   const checked = draft.steps.some((step) => step.kind === 'checked')
+  const apart = placesApart(
+    draft.summary ?? '',
+    draft.reports.flatMap((report) => report.quote ?? []),
+  )
   // Somebody else may decide it while its teams are open to choose from.
   const decide = draft.status === 'ready' ? onDecide : null
 
@@ -352,6 +357,14 @@ function DraftBody({
               ),
             )}
           </ul>
+          {apart.length > 0 && (
+            <p className="mt-1 flex gap-1.5 text-xs">
+              <MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ink-dim" />
+              <span className="min-w-0 break-words">
+                These reports name no place in common: {apart.join(', ')}. Check that one team can serve them.
+              </span>
+            </p>
+          )}
         </>
       )}
 

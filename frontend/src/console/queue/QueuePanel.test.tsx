@@ -442,6 +442,19 @@ describe('drafts of the incident agent', () => {
     expect(within(draftOf('Beaumont')).queryByText(/To check/)).toBeNull()
   })
 
+  it('ask whether one team can serve reports that name no place in common', () => {
+    const hint = 'These reports name no place in common: Pine Rd, Cochin University. Check that one team can serve them.'
+    const two = (quote: string): Draft => ({
+      ...beaumont,
+      summary: 'Send a boat to Pine Rd and food to Cochin University.',
+      reports: beaumont.reports.slice(0, 2).map((r, i) => ({ ...r, quote: ['A boat to Pine Rd, please', quote][i]! })),
+    })
+    const { rerender } = render(queue(fakeSource(), null, withDrafts(two('Cochin University is now a shelter'))))
+    expect(within(draftOf('Beaumont')).getByText(hint)).toBeDefined()
+    rerender(queue(fakeSource(), null, withDrafts(two('Pine Rd is close to Cochin University'))))
+    expect(within(draftOf('Beaumont')).queryByText(/no place in common/)).toBeNull()
+  })
+
   it('show the steps of a draft in the works, and nothing to decide yet', () => {
     render(queue(fakeSource(), null, withDrafts(working)))
     const article = draftOf('Beaumont')
