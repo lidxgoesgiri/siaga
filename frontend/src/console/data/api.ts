@@ -37,7 +37,11 @@ export class ApiRequestError extends Error {
 async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body !== undefined) headers.set('Content-Type', 'application/json')
-  const response = await fetch(apiUrl(path), { ...init, headers, signal })
+  const response = await fetch(apiUrl(path), { ...init, headers, signal }).catch((error: unknown) => {
+    // Each browser words a dead connection its own way, none of them for people ("Failed to fetch").
+    if (!(error instanceof TypeError)) throw error
+    throw new Error('The demo server did not answer. Check your connection and try again.')
+  })
   if (!response.ok) {
     let body: ApiError | null = null
     try {
