@@ -57,6 +57,39 @@ unactioned message without touching a receipt (receipts are immutable: a trigger
 The change is one transaction: the new alpha, an extraction job for every card that moved up, the
 new queue snapshot, the guarantee and every incident whose open urgent count changed.
 
+## The MCP server
+
+`POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, JSON-RPC 2.0, protocol `2025-06-18`). Its eight tools read the same models as the REST API, share its per-IP rate limit, and never change a run or a receipt.
+
+| Tool | What it returns |
+|---|---|
+| `siaga_list_events` | The replayable events and the α options their calibration certifies |
+| `siaga_get_run` | A run's status, progress, α, LLM state and guardrail switch |
+| `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
+| `siaga_get_queue` | The top cards of the queue, requests for help first, with the LLM's fields |
+| `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
+| `siaga_get_drafts` | The incident agent's drafts: the reports it read, the words it cites, every step, and what a person decided |
+| `siaga_inspect_receipt` | The immutable receipt of one decision |
+| `siaga_search_summary` | Messages below the line, searchable and paged |
+
+A run id comes from `POST /v1/runs` or from the console's controls.
+
+```bash
+API=https://siaga-api-p38h.onrender.com
+curl -s $API/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+curl -s $API/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"siaga_get_guarantee","arguments":{"run_id":"<run id>"}}}'
+```
+
+An MCP client that speaks Streamable HTTP connects with the URL alone, for example in an `mcp.json`:
+
+```json
+{ "mcpServers": { "siaga": { "type": "http", "url": "https://siaga-api-p38h.onrender.com/mcp" } } }
+```
+
+The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "Streamable HTTP", URL `…/mcp`.
+
 ## Configuration
 
 | Variable | Default | Meaning |
@@ -123,3 +156,35 @@ Per-client limits key IPv4 addresses whole and IPv6 addresses by their /64.
 Tests: `cargo test -p siaga-server`. The database tests create one database per test on the
 server in `DATABASE_URL` (the user needs `CREATEDB`); without `DATABASE_URL` they print
 `skipped` and pass, unless `SIAGA_REQUIRE_DB=1`.
+
+## What broke on the hosted instance
+
+Three failures appeared only on the hosted instance. Each was reproduced before it was fixed, and each fix has a test.
+
+### The LLM answered with nothing
+
+- **What happened.** The first live replay spent its 20 LLM calls and no extraction came back usable; the breaker opened four times.
+- **Cause.** The free models that support structured outputs reason by default. `max_tokens` 512 went to reasoning: HTTP 200, `finish_reason` `length`, empty content.
+- **Fix.** Requests carry `"reasoning": {"enabled": false}`; the answer is a short JSON object and needs none (`backend/crates/llm`).
+
+### The API restarted every few minutes
+
+- **What happened.** After the next deploy the API restarted every few minutes.
+- **Cause.** At 0.1 CPU the gate fell behind a dense replay and claimed full batches of 64 posts. One ONNX run over 64 long posts needed more than the instance's 512 MB, and the kernel killed the server. On restart the replay sent everything the downtime had skipped at once, so the next batch killed it again.
+- **Fix.** The embedder runs ONNX on at most 16 texts at a time, whatever the batch size (`backend/crates/core`). A replay tick plays at most 2 s of wall time, so a restarted run continues from where it stopped (`backend/crates/server`). The instance runs one gate worker with batches of 16 (`render.yaml`).
+- **Reproduced.** In a cgroup with the instance's limits: killed at 510 MB before the fix, a peak of 310 MB and no kill after it.
+
+### Extractions stalled for 51 seconds
+
+- **What happened.** With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind.
+- **Cause.** A replay may make 20 LLM calls, and the limiter then let 15 start in a minute (now 20). Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
+- **Fix.** A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. A waiting call counts against the replay's 20, so an extraction beyond them is refused at once instead of joining the line. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`).
+- **Measured.** On the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off. Measured again on Dec 6 with the fix deployed, on the same replay: while calls 16 to 19 waited for the next minute, 121 other extractions came out, where before the fix none did. The longest pause between two extractions was 12.6 seconds, in a stretch of the event that has no posts for 82 minutes.
+
+### Three weaknesses, closed the same way
+
+Found while testing the hosted demo. Each fix has a test.
+
+- **LLM answers lived only in memory.** Every wake-up of the free instance spent the daily quota on posts it had already answered. They are now kept in Postgres.
+- **A replay faster than the gate ran ahead of it.** Decisions arrived later and later. A replay now waits while more than two gate batches are queued, and plays at the gate's pace.
+- **A typed message stood in the queue behind the replay's posts.** On Hurricane Maria at 300×, three typed messages waited 4.0 to 5.1 seconds from arrival to decision. A typed message is now decided out of turn, and six more waited 0.3 to 1.1 seconds on the same replay.
