@@ -3,6 +3,7 @@ import { delta } from '@data/calibration/final.json'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { Reveal } from '../components/Reveal'
+import { LINKS } from '../links'
 
 interface Node {
   id: string
@@ -22,10 +23,11 @@ const NODES: Node[] = [
   { id: 'queue', title: 'Postgres queue', detail: 'SKIP LOCKED', x: 368, y: 70 },
   { id: 'gate', title: 'Gate worker', detail: 'ONNX embed, τ₀ τ₁', x: 546, y: 70, tone: 'gate' },
   { id: 'sse', title: 'SSE stream', detail: 'decisions, bound', x: 725, y: 70 },
-  { id: 'console', title: 'Console', detail: 'queue and summary', x: 904, y: 70 },
+  { id: 'console', title: 'Console', detail: 'a person decides', x: 904, y: 70 },
   { id: 'audit', title: 'Audit sample', detail: '3% under the line', x: 368, y: 240, tone: 'audit' },
-  { id: 'llm', title: 'LLM extraction', detail: 'Adaption, breaker', x: 725, y: 240, tone: 'side' },
-  { id: 'agent', title: 'Incident agent', detail: 'draft, code check', x: 904, y: 240, tone: 'side' },
+  { id: 'llm', title: 'LLM extraction', detail: 'Adaption, breaker', x: 546, y: 240, tone: 'side' },
+  { id: 'agents', title: 'Two agents', detail: 'draft and review', x: 725, y: 240, tone: 'side' },
+  { id: 'teams', title: 'Team pages', detail: 'on their phones', x: 904, y: 240 },
 ]
 
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<string, Node>
@@ -58,10 +60,12 @@ const WIRES: { d: string; tone?: 'audit' | 'side' }[] = [
   { d: straight(right(byId.gate), left(byId.sse)) },
   { d: straight(right(byId.sse), left(byId.console)) },
   { d: elbow(bottom(byId.gate, -30), top(byId.audit, 30)), tone: 'audit' },
-  { d: elbow(bottom(byId.gate, 30), top(byId.llm, -30)), tone: 'side' },
-  { d: straight(top(byId.llm, 20), bottom(byId.sse, 20)), tone: 'side' },
-  { d: straight(right(byId.llm), left(byId.agent)), tone: 'side' },
-  { d: straight(top(byId.agent), bottom(byId.console)), tone: 'side' },
+  { d: straight(bottom(byId.gate, 20), top(byId.llm, 20)), tone: 'side' },
+  { d: elbow(top(byId.llm, 50), bottom(byId.sse, -50)), tone: 'side' },
+  { d: straight(right(byId.llm), left(byId.agents)), tone: 'side' },
+  { d: straight(top(byId.agents, 20), bottom(byId.sse, 20)), tone: 'side' },
+  { d: straight(bottom(byId.console, -20), top(byId.teams, -20)) },
+  { d: straight(top(byId.teams, 20), bottom(byId.console, 20)) },
 ]
 
 const STEPS = [
@@ -78,11 +82,15 @@ const STEPS = [
     'pulls needs, places and head counts out of the requests for help, through Adaption. Gemini, Groq and OpenRouter stand in when it cannot answer, each behind its own circuit breaker. The LLM can promote a post, never demote one.',
   ],
   [
-    'Incident agent',
-    'opens a case when two likely urgent posts name the same place, may search the run once, and drafts one assignment. Plain code looks up every quote, number, name and place in the cited posts and sends the draft back when one is missing. Without an LLM, rules write the draft.',
+    'Two agents',
+    'take a case once two likely urgent posts name the same place. The first may search the run once and drafts one assignment. Plain code looks up every quote, number, name and place in the cited posts, then the second agent reads the draft for what code cannot see. Either can send it back. Without an LLM, rules write the draft.',
   ],
   ['SSE stream', 'pushes every decision, every step of a draft and the guarantee status to the browser.'],
   ['Console', 'shows the queue, requests for help first, the drafts that wait for a person, and the summary below the line.'],
+  [
+    'Team pages',
+    'show each team on its phone what a person has assigned to it. The team takes a job there and says when it is done, and the console shows both.',
+  ],
 ] as const
 
 /** The fewest labelled urgent messages that prove α: half of them set the line, and with none missed (1 - α)^n ≤ δ / 2. */
@@ -91,15 +99,20 @@ const labelsNeeded = (alpha: number) => 2 * Math.ceil(Math.log(delta / 2) / Math
 const NEEDS = [
   [
     'Labels of its own',
-    `Past messages and their types in a CSV file. Half of them train a model, the other half set its line: ${labelsNeeded(0.1)} urgent messages prove a limit of 10%, ${labelsNeeded(0.05)} one of 5%.`,
+    // A test holds the shares against eval/results/desk_labels.json.
+    `Past messages and their types in a CSV file. Half of them train a model, the other half set its line: ${labelsNeeded(0.1)} urgent messages prove a limit of 10%, ${labelsNeeded(0.05)} one of 5%. With 1,000 labelled messages of other disasters, reading the first 48% of a new one meets 90% of its urgent messages in the median; in order of arrival it takes 87%.`,
+  ],
+  [
+    'One API',
+    'Messages come in from a list, a page on a phone, an SMS gateway or a webhook. The queue, the drafts and a receipt for every decision go out over the same API, and a dispatch system can take a team’s jobs from it and answer.',
+  ],
+  [
+    'One machine',
+    'Docker starts the site, the API and the database on it, behind a sign-in for each person. A screen on the wall can look but not act.',
   ],
   [
     'No paid calls',
     'The gate makes none, and this demo runs on a tenth of a CPU and 512 MB. The LLM is optional.',
-  ],
-  [
-    'One API',
-    'Messages come in from a list, a page on a phone, an SMS gateway or a webhook. The queue, the drafts and a receipt for every decision go out over the same API.',
   ],
 ] as const
 
@@ -187,7 +200,7 @@ export function Architecture() {
       <SectionHeading
         id="architecture-title"
         title="One Rust binary on the live path."
-        lead="Ingest, the gate, extraction, the agent and the stream run in Rust. Training and evaluation run offline in Python, and their outputs are committed files the server loads."
+        lead="Ingest, the gate, extraction, the agents and the stream run in Rust. Training and evaluation run offline in Python, and their outputs are committed files the server loads."
       />
       <Reveal className="mt-12 hidden rounded-xl border border-border bg-canvas p-2 xl:block">
         <Diagram />
@@ -212,7 +225,7 @@ export function Architecture() {
           <h3 id={needs} className="font-display text-2xl leading-tight font-semibold text-ink">
             What a desk needs to run it
           </h3>
-          <dl className="grid gap-x-8 gap-y-5 md:grid-cols-3">
+          <dl className="grid gap-x-10 gap-y-5 md:grid-cols-2">
             {NEEDS.map(([title, text]) => (
               <div key={title} className="flex flex-col gap-1">
                 <dt className="font-semibold text-ink">{title}</dt>
@@ -224,6 +237,12 @@ export function Architecture() {
             No agency uses Siaga yet. The model here learned from posts licensed for non-commercial use. One command
             trains another on the desk's own messages and nothing else.
           </p>
+          <a
+            href={LINKS.desk}
+            className="inline-flex min-h-9 w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11"
+          >
+            Set up a server for a desk
+          </a>
         </div>
       </Reveal>
     </Section>
