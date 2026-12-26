@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use siaga_contract::{Extraction, ExtractionStatus, LlmMode, LlmState, Origin};
 use uuid::Uuid;
 
-use crate::agent::{AgentStep, Case};
+use crate::agent::{AgentStep, Case, DraftAnswer, Review};
 
 /// Why a message goes to the LLM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,11 +38,11 @@ pub struct AgentTurn {
     pub may_call: bool,
 }
 
-/// What came back for an [`AgentTurn`].
+/// What came back for an [`AgentTurn`]: a step of the writer, or a review.
 #[derive(Debug, Clone, PartialEq)]
-pub enum AgentReply {
+pub enum AgentReply<T = AgentStep> {
     Step {
-        step: AgentStep,
+        step: T,
         model: String,
         /// `live`, or `cache` when the same question was answered before.
         origin: Origin,
@@ -85,6 +85,11 @@ pub trait Extractor: Send + Sync {
 
     /// Asks for the agent's next step in a case. Without a model every case goes to the rules.
     async fn agent_turn(&self, _turn: &AgentTurn) -> AgentReply {
+        AgentReply::Unavailable(ExtractionStatus::Breaker)
+    }
+
+    /// Asks a second agent, with a question of its own, about a draft that passed the check.
+    async fn review(&self, _turn: &AgentTurn, _draft: &DraftAnswer) -> AgentReply<Review> {
         AgentReply::Unavailable(ExtractionStatus::Breaker)
     }
 

@@ -162,12 +162,12 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
   )
 }
 
-/** Who did what on the way to a draft: the agent, the check, a person. */
+/** Who did what on the way to a draft: the writer, the check, the reviewer, a person. */
 function Steps({ label, steps, className }: { label: string; steps: Draft['steps']; className?: string }) {
   return (
     <ol aria-label={label} className={cn('flex flex-col gap-2 text-sm', className)}>
       {steps.map((step, index) => (
-        <li key={index} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3">
+        <li key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3">
           <span className={cn('font-semibold', step.kind === 'checked' ? 'text-verify' : 'text-ink-dim')}>
             {STEP_ACTOR[step.kind]}
           </span>

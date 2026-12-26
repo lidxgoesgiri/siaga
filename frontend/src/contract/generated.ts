@@ -96,10 +96,20 @@ export type DraftStatus = 'working' | 'ready' | 'approved' | 'dismissed' | 'noth
  */
 export type DraftAuthor = 'agent' | 'rules'
 /**
- * The agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The dispatcher: approved, dismissed.
+ * The writing agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The reviewing agent: objected (two jobs in one, the wrong team, something nobody asks for, people left out or no longer in need), agreed. The dispatcher: approved, dismissed.
  */
 export type DraftStepKind =
-  'read' | 'search' | 'draft' | 'nothing' | 'sent_back' | 'checked' | 'rules' | 'approved' | 'dismissed'
+  | 'read'
+  | 'search'
+  | 'draft'
+  | 'nothing'
+  | 'sent_back'
+  | 'checked'
+  | 'objected'
+  | 'agreed'
+  | 'rules'
+  | 'approved'
+  | 'dismissed'
 export type RunStatus = 'playing' | 'paused' | 'stopped'
 
 export interface AcknowledgeAction {
@@ -1152,7 +1162,7 @@ export interface ActionApplied {
   at: Timestamp
 }
 /**
- * Payload of draft.updated, sent at every step of the incident agent, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.
+ * Payload of draft.updated, sent at every step of the incident agents, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. A second agent, the reviewer, reads what passes and may send it back once more. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.
  */
 export interface Draft {
   id: Uuid
@@ -1187,6 +1197,10 @@ export interface Draft {
    * People who need help, when a cited report gives the number.
    */
   people: number | null
+  /**
+   * What the reviewer has against the draft that waits here. Writer and reviewer did not agree, so the person decides between them. Missing when it agreed, when no reviewer answered and when rules wrote the draft.
+   */
+  objection?: string
   /**
    * Every report the agent read. The steps number them by their place in this list, from 1. Empty until it has read them.
    */

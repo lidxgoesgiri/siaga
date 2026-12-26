@@ -68,7 +68,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
 | `siaga_get_queue` | The top cards of the queue, requests for help first, with the LLM's fields |
 | `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
-| `siaga_get_drafts` | The incident agent's drafts: the reports it read, the words it cites, every step, and what a person decided |
+| `siaga_get_drafts` | The incident agents' drafts: the reports read, the words cited, every step, what the reviewer objects to and what a person decided |
 | `siaga_inspect_receipt` | The immutable receipt of one decision |
 | `siaga_search_summary` | Messages below the line, searchable and paged |
 

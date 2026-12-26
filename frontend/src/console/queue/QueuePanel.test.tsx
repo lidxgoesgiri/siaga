@@ -432,19 +432,37 @@ describe('drafts of the incident agent', () => {
     expect(document.activeElement).toBe(draftOf('Street 1'))
   })
 
-  it('say who took each step: the agent, the check in code or a person', () => {
+  it('say who took each step: the writer, the check in code, the reviewer or a person', () => {
     render(queue(fakeSource(), null, withDrafts(beaumont)))
     expect(within(draftOf('Beaumont')).queryByRole('list', { name: 'Steps' })).toBeNull()
-    press('Beaumont', /6 steps, sent back once/)
+    press('Beaumont', /^Checked in code, reviewed ?7 steps, sent back once$/)
     const trace = within(draftOf('Beaumont')).getByRole('list', { name: 'Steps' })
     expect(within(trace).getAllByRole('listitem').map((step) => step.textContent)).toEqual([
-      'AgentRead 2 reports from Beaumont, Texas.',
-      'AgentSearched for “Pine Rd”: 1 more report. Others may have reported from the same street.',
-      'AgentDrafted an assignment for the SAR team from reports 1 and 2.',
+      'WriterRead 2 reports from Beaumont, Texas.',
+      'WriterSearched for “Pine Rd”: 1 more report. Others may have reported from the same street.',
+      'WriterDrafted an assignment for the SAR team from reports 1 and 2.',
       'CheckSent back: The number 2 is in no cited report.',
-      'AgentDrafted an assignment for the SAR team from reports 1 and 2.',
+      'WriterDrafted an assignment for the SAR team from reports 1 and 2.',
       'CheckChecked: every quote, number, name and place is in the cited reports.',
+      'ReviewerAgrees: One team can do this on one trip.',
     ])
+  })
+
+  it('name what the reviewer still has against them, for the person to decide', () => {
+    const objection = 'Report 2 asks for food at a camp: leave it to another team.'
+    const steps = (['read', 'draft', 'checked', 'objected', 'draft', 'checked', 'objected'] as const).map((kind) => ({
+      at: beaumont.created_at,
+      kind,
+      text: kind,
+    }))
+    const { rerender } = render(queue(fakeSource(), null, withDrafts({ ...beaumont, objection, steps })))
+    const article = draftOf('Beaumont')
+    expect(within(article).getByText(objection).textContent).toBe(`The reviewer objects: ${objection}`)
+    // The second objection sent nothing back: writer and reviewer did not agree.
+    expect(within(article).getByRole('button', { name: /^Checked in code ?7 steps, sent back once$/ })).toBeDefined()
+    expect(within(article).getByRole('button', { name: 'Approve' })).toBeDefined()
+    rerender(queue(fakeSource(), null, withDrafts(beaumont)))
+    expect(within(draftOf('Beaumont')).queryByText(/The reviewer objects/)).toBeNull()
   })
 
   it('say which cited report the queue had not marked as urgent', () => {

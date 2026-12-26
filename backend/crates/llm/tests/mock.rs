@@ -12,8 +12,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use metrics_exporter_prometheus::PrometheusBuilder;
 use serde_json::{Value, json};
-use siaga_contract::{Breaker, BreakerReason, ExtractionStatus, LlmMode, Need, Origin};
-use siaga_core::agent::{AgentStep, Case, Found, Report};
+use siaga_contract::{Breaker, BreakerReason, DemoRole, ExtractionStatus, LlmMode, Need, Origin};
+use siaga_core::agent::{AgentStep, Case, Citation, DraftAnswer, Found, Objection, Report, Review};
 use siaga_core::{AgentReply, AgentTurn, ExtractPurpose, ExtractRequest, Extractor};
 use siaga_llm::clock::{Clock, ManualClock};
 use siaga_llm::{Limits, LlmConfig, LlmExtractor, Provider, Route};
@@ -1262,6 +1262,76 @@ async fn the_agents_answers_are_cached_by_question() {
     let more = turn(Uuid::now_v7(), &[texts[0], "and a second family"]);
     assert_eq!(origin(second.agent_turn(&more).await), (Origin::Live, false));
     assert_eq!(mock.count(), 2);
+}
+
+#[tokio::test]
+async fn a_review_is_a_question_of_its_own_and_is_asked_once() {
+    let (mock, url) = serve().await;
+    let store = Arc::new(MemoryStore::default());
+    let e = with_store(&url, store.clone());
+    let case = turn(
+        Uuid::now_v7(),
+        &["family trapped on the roof", "no food in the camp"],
+    );
+    let draft = |summary: &str| DraftAnswer {
+        team: DemoRole::Sar,
+        summary: summary.into(),
+        needs: vec![Need::Rescue],
+        people: None,
+        place: "Aluva".into(),
+        evidence: vec![Citation {
+            report: 1,
+            quote: "family trapped on the roof".into(),
+        }],
+    };
+    mock.push([
+        ok_content(r#"{"about":"Leave the camp to another team.","objection":"two_jobs"}"#),
+        ok_content(r#"{"about":"One boat, one roof.","objection":"none"}"#),
+    ]);
+    let review = |objection, why: &str, origin| {
+        let review = Review {
+            objection,
+            why: why.into(),
+        };
+        (review, origin)
+    };
+    let said = |reply| match reply {
+        AgentReply::Step { step, origin, .. } => (step, origin),
+        other => panic!("{other:?}"),
+    };
+    let both = draft("Boat for a family and food for the camp.");
+    let objected = Some(Objection::TwoJobs);
+    assert_eq!(
+        said(e.review(&case, &both).await),
+        review(objected, "Leave the camp to another team.", Origin::Live)
+    );
+    let body = mock.body(0);
+    assert_eq!(body["response_format"]["json_schema"]["name"], "draft_review");
+    let asked = body["messages"].to_string();
+    assert!(
+        asked.contains("no food in the camp") && asked.contains("food for the camp"),
+        "{asked}"
+    );
+
+    // The same draft again, here and after a restart; a corrected one is another question.
+    let after = with_store(&url, store);
+    for again in [&e, &after] {
+        assert_eq!(
+            said(again.review(&case, &both).await),
+            review(objected, "Leave the camp to another team.", Origin::Cache)
+        );
+    }
+    assert_eq!(
+        said(after.review(&case, &draft("Boat for a family.")).await),
+        review(None, "One boat, one roof.", Origin::Live)
+    );
+    assert_eq!(mock.count(), 2);
+    let mut stopped = turn(case.run_id, &["another family"]);
+    stopped.may_call = false;
+    assert_eq!(
+        after.review(&stopped, &both).await,
+        AgentReply::Unavailable(ExtractionStatus::Quota)
+    );
 }
 
 #[tokio::test]

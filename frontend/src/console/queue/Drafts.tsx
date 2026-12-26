@@ -1,4 +1,4 @@
-import { ChevronDown, MapPin, ShieldCheck } from 'lucide-react'
+import { ChevronDown, CircleAlert, MapPin, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -39,7 +39,7 @@ const isOpen = (draft: Draft) => draft.status === 'working' || draft.status === 
 const endedAt = (draft: Draft) => draft.decided_at ?? draft.steps.at(-1)?.at ?? draft.created_at
 
 /**
- * What the incident agent drafted, above the queue: one assignment each, for a person to approve or
+ * What the incident agents drafted, above the queue: one assignment each, for a person to approve or
  * dismiss. The next one to decide is open and the others are a line; the keys of the queue act on
  * its cards only.
  */
@@ -129,8 +129,8 @@ export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onU
           Drafts to decide ({drafts.filter((d) => d.status === 'ready').length.toLocaleString('en-US')})
         </h3>
         <p className="text-xs text-ink-dim">
-          An AI agent writes them, or fixed rules when no model answers. Code checks every quote, number, name and place
-          against the reports. Nothing is assigned until a person approves.
+          An AI agent writes them, code checks them against the reports and a second agent reviews them. Fixed rules
+          write when no model answers. Nothing is assigned until a person approves.
         </p>
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>
@@ -280,11 +280,14 @@ function DraftCard({
   )
 }
 
-/** "6 steps, sent back once". */
-function stepsText(draft: Draft): string {
-  const back = draft.steps.filter((step) => step.kind === 'sent_back').length
+/** "7 steps, sent back once". An objection that the writer has not answered sent nothing back. */
+function stepsText({ steps }: Draft): string {
+  const lastWritten = steps.findLastIndex((step) => STEP_ACTOR[step.kind] === 'Writer')
+  const back = steps.filter(
+    ({ kind }, index) => kind === 'sent_back' || (kind === 'objected' && index < lastWritten),
+  ).length
   const times = back === 1 ? 'once' : back === 2 ? 'twice' : `${back} times`
-  return plural(draft.steps.length, 'step') + (back > 0 ? `, sent back ${times}` : '')
+  return plural(steps.length, 'step') + (back > 0 ? `, sent back ${times}` : '')
 }
 
 function DraftBody({
@@ -308,6 +311,7 @@ function DraftBody({
   // Until there is a draft to read, its steps are what there is to see.
   const showSteps = stepsShown ?? author === null
   const checked = draft.steps.some((step) => step.kind === 'checked')
+  const reviewed = draft.steps.some((step) => step.kind === 'agreed')
   const apart = placesApart(
     draft.summary ?? '',
     draft.reports.flatMap((report) => report.quote ?? []),
@@ -357,6 +361,14 @@ function DraftBody({
               ),
             )}
           </ul>
+          {draft.objection && (
+            <p className="mt-1 flex gap-1.5 text-xs">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">
+                <span className="font-semibold">The reviewer objects:</span> {decodeEntities(draft.objection)}
+              </span>
+            </p>
+          )}
           {apart.length > 0 && (
             <p className="mt-1 flex gap-1.5 text-xs">
               <MapPin aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ink-dim" />
@@ -380,7 +392,7 @@ function DraftBody({
           {checked && (
             <span className="flex items-center gap-1 font-semibold text-verify">
               <ShieldCheck aria-hidden="true" className="size-3.5" />
-              Checked in code
+              Checked in code{reviewed && ', reviewed'}
             </span>
           )}
           <span className="min-w-0 flex-1 text-ink-dim">{stepsText(draft)}</span>
@@ -391,7 +403,7 @@ function DraftBody({
         <ol aria-label="Steps" className="flex flex-col gap-1 text-xs">
           {draft.steps.map((step, index) => (
             <li key={index} className="flex gap-2">
-              <span className="w-10 shrink-0 font-semibold text-ink-dim">{STEP_ACTOR[step.kind]}</span>
+              <span className="w-14 shrink-0 font-semibold text-ink-dim">{STEP_ACTOR[step.kind]}</span>
               <span className="min-w-0 break-words">{decodeEntities(step.text)}</span>
             </li>
           ))}

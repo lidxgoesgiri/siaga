@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/sse/draft-updated.schema.json",
   "title": "Draft",
-  "description": "Payload of draft.updated, sent at every step of the incident agent, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.",
+  "description": "Payload of draft.updated, sent at every step of the incident agents, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. A second agent, the reviewer, reads what passes and may send it back once more. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "incident_id", "place", "status", "author", "model", "origin", "team", "summary", "needs", "people", "reports", "steps", "created_at", "decided_at"],
@@ -22,6 +22,7 @@
       "items": { "$ref": "../shared/extraction.schema.json#/$defs/Need" }
     },
     "people": { "description": "People who need help, when a cited report gives the number.", "type": ["integer", "null"], "minimum": 0 },
+    "objection": { "description": "What the reviewer has against the draft that waits here. Writer and reviewer did not agree, so the person decides between them. Missing when it agreed, when no reviewer answered and when rules wrote the draft.", "type": "string", "minLength": 1 },
     "reports": {
       "description": "Every report the agent read. The steps number them by their place in this list, from 1. Empty until it has read them.",
       "type": "array",
@@ -72,9 +73,9 @@
     },
     "DraftStepKind": {
       "title": "DraftStepKind",
-      "description": "The agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The dispatcher: approved, dismissed.",
+      "description": "The writing agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The reviewing agent: objected (two jobs in one, the wrong team, something nobody asks for, people left out or no longer in need), agreed. The dispatcher: approved, dismissed.",
       "type": "string",
-      "enum": ["read", "search", "draft", "nothing", "sent_back", "checked", "rules", "approved", "dismissed"]
+      "enum": ["read", "search", "draft", "nothing", "sent_back", "checked", "objected", "agreed", "rules", "approved", "dismissed"]
     }
   }
 }

@@ -263,6 +263,10 @@ pub struct Draft {
     pub summary: Option<String>,
     pub needs: Vec<Need>,
     pub people: Option<u64>,
+    /// What the reviewer has against the draft that waits here: the person decides. Missing when it
+    /// agreed, when no reviewer answered and when rules wrote the draft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objection: Option<String>,
     /// Every report the agent read; the steps number them by their place in this list, from 1.
     pub reports: Vec<DraftReport>,
     pub steps: Vec<DraftStep>,
@@ -323,7 +327,7 @@ pub struct DraftStep {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DraftStepKind {
-    /// The agent.
+    /// The writing agent.
     Read,
     Search,
     Draft,
@@ -331,6 +335,9 @@ pub enum DraftStepKind {
     /// Plain code: something in the draft does not hold, or there is nothing to send back.
     SentBack,
     Checked,
+    /// The reviewing agent, about a draft that passed the check.
+    Objected,
+    Agreed,
     /// Drafted without the model.
     Rules,
     /// The dispatcher.

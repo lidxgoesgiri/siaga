@@ -34,7 +34,7 @@ use sha2::{Digest, Sha256};
 use siaga_contract::{
     Breaker as BreakerStatus, BreakerReason, Extraction, ExtractionStatus, LlmMode, LlmState, Origin,
 };
-use siaga_core::agent::numbers_from;
+use siaga_core::agent::{DraftAnswer, Review, numbers_from};
 use siaga_core::{
     AgentReply, AgentTurn, ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage,
 };
@@ -812,7 +812,7 @@ impl LlmExtractor {
         &self,
         budget: Budget,
         question: &Question,
-        parse: fn(&str) -> Result<A, String>,
+        parse: impl Fn(&str) -> Result<A, String>,
     ) -> Result<(CachedAnswer<A>, LlmUsage), Stop> {
         let routes = &self.config.routes;
         // Where the search for the next route starts; failures move it on.
@@ -1001,7 +1001,7 @@ impl LlmExtractor {
         budget: Budget,
         may_call: bool,
         question: &Question,
-        parse: fn(&str) -> Result<A, String>,
+        parse: impl Fn(&str) -> Result<A, String>,
     ) -> Result<Answered<A>, Stop> {
         if self.run(&self.shared(), budget.run_id).mode == LlmMode::SimulatedDown || !self.config.configured()
         {
@@ -1033,7 +1033,7 @@ impl LlmExtractor {
         budget: Budget,
         may_call: bool,
         question: &Question,
-        parse: fn(&str) -> Result<A, String>,
+        parse: impl Fn(&str) -> Result<A, String>,
     ) -> Result<Answered<A>, Stop> {
         if let Some(cached) = self.recall(key) {
             return Ok((cached, Origin::Cache, None));
@@ -1052,6 +1052,36 @@ impl LlmExtractor {
         self.keep(key, &kept).await;
         self.shared().remember(key.to_owned(), kept);
         Ok((cached, Origin::Live, Some(usage)))
+    }
+
+    /// Asks one question of an agent and reads its answer with `read`.
+    async fn ask_agent<T>(
+        &self,
+        turn: &AgentTurn,
+        question: Question,
+        read: fn(&str) -> Result<T, String>,
+    ) -> AgentReply<T> {
+        let budget = Budget {
+            run_id: turn.run_id,
+            per_run: u64::from(self.config.limits.per_run),
+        };
+        // The prompt is part of the key: a reworded one asks everything again.
+        let key = cache_key(&format!("{}\n{}", question.system, question.user));
+        // The cache keeps the model's own words, which are read the same way every time.
+        let parse = |content: &str| read(content).map(|_| content.to_owned());
+        match self.answer(&key, budget, turn.may_call, &question, parse).await {
+            Ok((cached, origin, usage)) => match read(&cached.answer) {
+                Ok(step) => AgentReply::Step {
+                    step,
+                    model: cached.model,
+                    origin,
+                    usage,
+                },
+                Err(_) => AgentReply::Unavailable(ExtractionStatus::Failed),
+            },
+            Err(Stop::Shutdown) => AgentReply::Deferred,
+            Err(stop) => AgentReply::Unavailable(stop.status()),
+        }
     }
 }
 
@@ -1160,28 +1190,13 @@ impl Extractor for LlmExtractor {
     }
 
     async fn agent_turn(&self, turn: &AgentTurn) -> AgentReply {
-        let budget = Budget {
-            run_id: turn.run_id,
-            per_run: u64::from(self.config.limits.per_run),
-        };
-        let question = agent::question(&turn.case);
-        // The prompt is part of the key: a reworded one asks everything again.
-        let key = cache_key(&format!("{}\n{}", question.system, question.user));
-        // The cache keeps the model's own words, which are read the same way every time.
-        let parse = |content: &str| agent::parse_step(content).map(|_| content.to_owned());
-        match self.answer(&key, budget, turn.may_call, &question, parse).await {
-            Ok((cached, origin, usage)) => match agent::parse_step(&cached.answer) {
-                Ok(step) => AgentReply::Step {
-                    step,
-                    model: cached.model,
-                    origin,
-                    usage,
-                },
-                Err(_) => AgentReply::Unavailable(ExtractionStatus::Failed),
-            },
-            Err(Stop::Shutdown) => AgentReply::Deferred,
-            Err(stop) => AgentReply::Unavailable(stop.status()),
-        }
+        self.ask_agent(turn, agent::question(&turn.case), agent::parse_step)
+            .await
+    }
+
+    async fn review(&self, turn: &AgentTurn, draft: &DraftAnswer) -> AgentReply<Review> {
+        let question = agent::review_question(&turn.case, draft);
+        self.ask_agent(turn, question, agent::parse_review).await
     }
 
     fn state(&self, run_id: Uuid) -> LlmState {

@@ -2,8 +2,9 @@
 //!
 //! Two likely urgent reports in one incident that nobody has acted on open a draft. A worker reads
 //! the incident's reports and asks the language model for one step at a time. Plain code checks
-//! every draft (`siaga_core::agent`), and rules draft instead when there is no model or it never
-//! gets it right. Every step is stored with its event, so the console shows the trace as it grows.
+//! every draft (`siaga_core::agent`), then a second agent reviews it, and rules draft instead when
+//! there is no model or it never gets it right. Every step is stored with its event, so the console
+//! shows the trace as it grows.
 //!
 //! Nothing here changes a decision or takes a card out of the queue. Only an approval assigns
 //! reports, the way a dispatcher's own action does.
@@ -18,8 +19,8 @@ use siaga_contract::{
     ActionRequest, Draft, DraftAuthor, DraftDecision, DraftFound, DraftReport, DraftStatus, DraftStep,
     DraftStepKind, ExtractionStatus, Origin, SseEvent, Timestamp,
 };
-use siaga_core::agent::{self, AgentStep, Case, DraftAnswer, Found, Report, team_name};
-use siaga_core::{AgentReply, AgentTurn, LIKELY_URGENT};
+use siaga_core::agent::{self, AgentStep, Case, DraftAnswer, Found, Objection, Report, Review, team_name};
+use siaga_core::{AgentReply, AgentTurn, LIKELY_URGENT, LlmUsage};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
@@ -43,6 +44,9 @@ const SEARCH_BACK_S: f64 = 12.0 * 3600.0;
 /// What one draft may cost.
 const MAX_ANSWERS: usize = 4;
 const MAX_SEARCHES: u32 = 1;
+
+/// Objections after which a person decides between writer and reviewer.
+const MAX_OBJECTIONS: u32 = 2;
 
 /// How long a case waits for reports that are still on their way to the map.
 const SETTLE: Duration = Duration::from_secs(60);
@@ -99,6 +103,7 @@ fn blank(id: Uuid, incident_id: Uuid, place: String, created_at: Timestamp) -> D
         summary: None,
         needs: Vec::new(),
         people: None,
+        objection: None,
         reports: Vec::new(),
         steps: Vec::new(),
         created_at,
@@ -201,6 +206,9 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
     }
 
     let mut why_rules = "The last draft failed the check too";
+    let mut objections = 0;
+    // The last draft that passed the check, with what the reviewer has against it.
+    let mut contested = None;
     for _ in 0..MAX_ANSWERS {
         let stopped = sqlx::query_scalar!(
             r#"SELECT status = 'stopped' AS "stopped!" FROM runs WHERE id = $1"#,
@@ -218,12 +226,7 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
         let step = match state.extractor.agent_turn(&turn).await {
             AgentReply::Deferred => return Ok(jobs::release(&state.pool, &[job.id]).await?),
             AgentReply::Unavailable(status) => {
-                why_rules = match status {
-                    _ if stopped => "The run has stopped",
-                    ExtractionStatus::Breaker => "The language model is off",
-                    ExtractionStatus::Quota => "The language model's calls are used up",
-                    _ => NO_USABLE_ANSWER,
-                };
+                why_rules = no_answer(status, stopped);
                 break;
             }
             AgentReply::Step {
@@ -232,23 +235,13 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
                 origin,
                 usage,
             } => {
-                if let Some(usage) = usage {
-                    count_usage(&usage);
-                }
-                draft.model = Some(model);
-                if draft.origin != Some(Origin::Live) {
-                    draft.origin = Some(origin);
-                }
+                answered(&mut draft, model, origin, usage);
                 step
             }
         };
         match step {
             AgentStep::Nothing { why } => {
-                let text = if why.is_empty() {
-                    "Nothing to assign.".to_owned()
-                } else {
-                    format!("Nothing to assign: {why}")
-                };
+                let text = with_reason("Nothing to assign", &why);
                 note(&mut draft, DraftStepKind::Nothing, text);
                 draft.status = DraftStatus::Nothing;
             }
@@ -277,23 +270,50 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
                     DraftStepKind::Draft,
                     format!("Drafted an assignment for the {team} team from {from}."),
                 );
-                match agent::check(&case, &answer) {
-                    Ok(()) => {
-                        note(
-                            &mut draft,
-                            DraftStepKind::Checked,
-                            "Checked: every quote, number, name and place is in the cited reports.",
-                        );
-                        write(&mut draft, answer, DraftAuthor::Agent);
+                if let Err(reasons) = agent::check(&case, &answer) {
+                    let text = format!("Sent back: {}", reasons.join(" "));
+                    note(&mut draft, DraftStepKind::SentBack, text);
+                    case.sent_back = Some((answer, reasons));
+                } else {
+                    note(
+                        &mut draft,
+                        DraftStepKind::Checked,
+                        "Checked: every quote, number, name and place is in the cited reports.",
+                    );
+                    // The console shows it while the reviewer reads.
+                    if !save(state, job, &draft, None).await? {
+                        return Ok(());
                     }
-                    Err(reasons) => {
-                        let reasons_text = reasons.join(" ");
-                        note(
-                            &mut draft,
-                            DraftStepKind::SentBack,
-                            format!("Sent back: {reasons_text}"),
-                        );
-                        case.sent_back = Some((answer, reasons));
+                    match state.extractor.review(&turn, &answer).await {
+                        AgentReply::Deferred => return Ok(jobs::release(&state.pool, &[job.id]).await?),
+                        AgentReply::Unavailable(status) => {
+                            let why = no_answer(status, stopped);
+                            let text = format!("{why}, so no second agent has reviewed it.");
+                            note(&mut draft, DraftStepKind::Checked, text);
+                            write(&mut draft, answer, DraftAuthor::Agent);
+                        }
+                        AgentReply::Step {
+                            step: Review { objection, why },
+                            model,
+                            origin,
+                            usage,
+                        } => {
+                            answered(&mut draft, model, origin, usage);
+                            let verdict = objection.map_or("none", Objection::name);
+                            metrics::counter!("siaga_reviews_total", "objection" => verdict).increment(1);
+                            if objection.is_none() {
+                                note(&mut draft, DraftStepKind::Agreed, with_reason("Agrees", &why));
+                                write(&mut draft, answer, DraftAuthor::Agent);
+                            } else {
+                                note(&mut draft, DraftStepKind::Objected, with_reason("Objects", &why));
+                                contested = Some((answer.clone(), why.clone()));
+                                objections += 1;
+                                if objections == MAX_OBJECTIONS {
+                                    break;
+                                }
+                                case.sent_back = Some((answer, vec![why]));
+                            }
+                        }
                     }
                 }
             }
@@ -303,23 +323,52 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
         }
     }
 
-    match agent::rules_draft(&case) {
-        Some(answer) => {
-            let text = format!("{why_rules}, so rules drafted this from the urgent reports.");
-            note(&mut draft, DraftStepKind::Rules, text);
-            write(&mut draft, answer, DraftAuthor::Rules);
-        }
-        None => {
-            let text = format!("{why_rules}, and the rules find no urgent report that asks for a team.");
-            note(&mut draft, DraftStepKind::Rules, text);
-            draft.status = DraftStatus::Nothing;
-        }
+    if let Some((answer, why)) = contested {
+        write(&mut draft, answer, DraftAuthor::Agent);
+        draft.objection = Some(why);
+    } else if let Some(answer) = agent::rules_draft(&case) {
+        let text = format!("{why_rules}, so rules drafted this from the urgent reports.");
+        note(&mut draft, DraftStepKind::Rules, text);
+        write(&mut draft, answer, DraftAuthor::Rules);
+    } else {
+        let text = format!("{why_rules}, and the rules find no urgent report that asks for a team.");
+        note(&mut draft, DraftStepKind::Rules, text);
+        draft.status = DraftStatus::Nothing;
     }
     save(state, job, &draft, None).await?;
     Ok(())
 }
 
 const NO_USABLE_ANSWER: &str = "The language model gave no usable answer";
+
+/// Why no model answered, as the start of a sentence.
+fn no_answer(status: ExtractionStatus, stopped: bool) -> &'static str {
+    match status {
+        _ if stopped => "The run has stopped",
+        ExtractionStatus::Breaker => "The language model is off",
+        ExtractionStatus::Quota => "The language model's calls are used up",
+        _ => NO_USABLE_ANSWER,
+    }
+}
+
+/// Counts an answer of a model and names the model on the draft, which is `live` once any answer was.
+fn answered(draft: &mut Draft, model: String, origin: Origin, usage: Option<LlmUsage>) {
+    if let Some(usage) = usage {
+        count_usage(&usage);
+    }
+    draft.model = Some(model);
+    if draft.origin != Some(Origin::Live) {
+        draft.origin = Some(origin);
+    }
+}
+
+fn with_reason(what: &str, why: &str) -> String {
+    if why.is_empty() {
+        format!("{what}.")
+    } else {
+        format!("{what}: {why}")
+    }
+}
 
 /// Waits until no report sent up to `t` is still on its way to the map, so a case does not depend on
 /// which extraction came back first. `false` when the server is stopping.

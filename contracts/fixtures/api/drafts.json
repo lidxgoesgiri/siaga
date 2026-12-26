@@ -115,6 +115,11 @@
               "at": "2026-12-05T09:00:41.473Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:42.673Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             }
           ],
           "created_at": "2026-12-05T09:00:35.873Z",
@@ -174,6 +179,11 @@
               "at": "2026-12-05T09:00:37.146Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:38.346Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             }
           ],
           "created_at": "2026-12-05T09:00:31.546Z",
@@ -233,6 +243,11 @@
               "at": "2026-12-05T09:00:35.704Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:36.904Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             }
           ],
           "created_at": "2026-12-05T09:00:30.104Z",
@@ -287,6 +302,11 @@
               "at": "2026-12-05T09:00:24.928Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:26.128Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             }
           ],
           "created_at": "2026-12-05T09:00:19.328Z",
@@ -351,6 +371,11 @@
               "at": "2026-12-05T09:00:21.985Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:23.185Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             }
           ],
           "created_at": "2026-12-05T09:00:14.985Z",
@@ -376,6 +401,76 @@
           "steps": [],
           "created_at": "2026-12-05T09:00:14.985Z",
           "decided_at": null
+        },
+        {
+          "id": "01a2456e-bd09-7000-8000-000000001388",
+          "incident_id": "01a2456e-bb1f-7000-8000-000000000097",
+          "place": "Pine Rd, Beaumont",
+          "status": "ready",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "An elderly couple is trapped at Pine Rd, Beaumont and needs a boat. A man last seen near Market St, Beaumont is missing.",
+          "needs": ["rescue", "missing_person"],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-bb0b-7000-8000-000000000096",
+              "found": "incident",
+              "quote": "Please send a boat to Pine Rd, Beaumont. Elderly couple trapped, call [phone]"
+            },
+            {
+              "message_id": "01a2456e-bceb-7000-8000-000000000099",
+              "found": "incident",
+              "quote": "Looking for my brother, last seen near Market St in Beaumont. Please share"
+            },
+            {
+              "message_id": "01a2456e-8c7a-7000-8000-00000000006f",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:17.985Z",
+              "kind": "read",
+              "text": "Read 2 reports from Beaumont, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:19.185Z",
+              "kind": "search",
+              "text": "Searched for “Pine Rd”: 1 more report. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "sent_back",
+              "text": "Sent back: The number 2 is in no cited report."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:23.185Z",
+              "kind": "objected",
+              "text": "Objects: The reports name two streets far apart: send a team to each of them."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:14.985Z",
+          "decided_at": null,
+          "objection": "The reports name two streets far apart: send a team to each of them."
         },
         {
           "id": "01a2456e-bd09-7000-8000-000000001388",
@@ -436,6 +531,11 @@
               "at": "2026-12-05T09:00:21.985Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:23.185Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             },
             {
               "at": "2026-12-05T09:00:40.000Z",
@@ -505,6 +605,11 @@
               "at": "2026-12-05T09:00:21.985Z",
               "kind": "checked",
               "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:23.185Z",
+              "kind": "agreed",
+              "text": "Agrees: One team can do this on one trip."
             },
             {
               "at": "2026-12-05T09:00:40.000Z",

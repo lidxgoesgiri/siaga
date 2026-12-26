@@ -436,6 +436,8 @@ def inv_draft(doc: dict[str, Any]) -> list[str]:
             errs.append("a finished draft has an author, a team, a summary and a cited report")
     elif written != [None] * 3 or cited:
         errs.append("a draft in the works, or one with nothing to assign, claims nothing yet")
+    if "objection" in doc and doc["author"] != "agent":
+        errs.append("a reviewer objects to an agent's draft only")
     if (doc["decided_at"] is None) != (doc["status"] not in ("approved", "dismissed")):
         errs.append("decided_at is set exactly when a person decided")
     if (doc["model"] is None) != (doc["origin"] is None) or (doc["author"] == "agent" and doc["model"] is None):
