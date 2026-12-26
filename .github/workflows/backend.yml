@@ -68,6 +68,7 @@ jobs:
             ~/.cache/ort.pyke.io
           key: models-${{ runner.os }}-${{ hashFiles('backend/Cargo.lock') }}
           restore-keys: models-${{ runner.os }}-
+      - run: ../scripts/ci/check_readme_tests.sh
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
