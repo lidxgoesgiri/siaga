@@ -140,9 +140,9 @@ function Busy({ retryAt, onRetry, onWatchRecorded }: { retryAt: number; onRetry:
   const now = useNow(1000)
   const left = Math.max(0, Math.ceil((retryAt - now) / 1000))
   return (
-    <Frame title="All five replay slots are in use">
+    <Frame title="No replay slot is free">
       <p id={`${id}-wait`} role="timer" aria-live="off" className="text-ink-dim">
-        Other visitors are running replays. A slot frees up in about{' '}
+        Other visitors, or other tabs of yours, are running replays. A slot frees up in about{' '}
         <span className="font-mono text-ink tabular-nums">{left}</span> s.
       </p>
       <div className="flex flex-wrap gap-2">

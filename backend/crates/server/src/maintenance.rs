@@ -146,7 +146,11 @@ async fn guarantee_for(
     Ok(())
 }
 
-/// Deletes expired runs, stops runs paused for too long, and samples the job queue.
+/// How long a run plays on once its last viewer is gone. A closed tab stops its run itself; one that
+/// a phone killed says nothing, and would hold a slot until the longest play time is over.
+const LEFT_AFTER: Duration = Duration::from_secs(5 * 60);
+
+/// Deletes expired runs, stops runs that were left or paused for too long, and samples the job queue.
 pub async fn housekeeping(state: SharedState) {
     let mut interval = tokio::time::interval(Duration::from_secs(1));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -163,13 +167,13 @@ pub async fn housekeeping(state: SharedState) {
             tracing::warn!(%error, "cannot sample the job queue");
         }
         if n.is_multiple_of(60) {
-            if let Err(error) = expire(&state).await {
+            let left = state.hub.prune(LEFT_AFTER);
+            if let Err(error) = expire(&state, &left).await {
                 tracing::warn!(%error, "run expiry failed");
             }
             if let Err(error) = drop_idle_clusterers(&state).await {
                 tracing::warn!(%error, "cannot drop the clusterers of stopped runs");
             }
-            state.hub.prune();
         }
         n += 1;
     }
@@ -221,8 +225,8 @@ async fn sample_depth(state: &SharedState) -> sqlx::Result<()> {
 }
 
 /// Deletes runs past their expiry (cascading to all their rows) and old LLM answers, and stops
-/// idle paused runs.
-pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
+/// idle paused runs and those in `left`, whose viewers are gone.
+pub async fn expire(state: &SharedState, left: &[Uuid]) -> sqlx::Result<()> {
     let idle_s = state.config.run_idle.as_secs_f64();
     let max_play_s = state.config.run_max_play.as_secs_f64();
     // Paused too long, or playing too long (a 1x replay would otherwise hold a slot for a day).
@@ -230,9 +234,11 @@ pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
         "UPDATE runs SET status = 'stopped', stopped_at = now(), ticked_at = NULL
           WHERE (status = 'paused' AND paused_at < now() - make_interval(secs => $1))
              OR (status = 'playing' AND created_at < now() - make_interval(secs => $2))
+             OR (status <> 'stopped' AND id = ANY($3))
           RETURNING id",
         idle_s,
-        max_play_s
+        max_play_s,
+        left
     )
     .fetch_all(&state.pool)
     .await?;
