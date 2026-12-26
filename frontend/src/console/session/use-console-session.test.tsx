@@ -221,7 +221,10 @@ describe('the form for own messages', () => {
     const open = (name: string, content: string) =>
       fireEvent.change(screen.getByTestId('own-file'), { target: { files: [new File([content], name)] } })
     open('reports.csv', 'id,text\n1,Trapped on the roof\n2,The road is open')
+    // A country chosen before the file has been read stays.
+    fireEvent.change(screen.getByLabelText(/^Country/), { target: { value: 'IN' } })
     await waitFor(() => expect(field().value).toBe('Trapped on the roof\nThe road is open'))
+    expect(screen.getByLabelText<HTMLSelectElement>(/^Country/).value).toBe('IN')
     open('empty.csv', 'id,text\n')
     expect(await screen.findByText('No message found in empty.csv.')).toBeDefined()
     // The list from before is still there.
@@ -259,6 +262,17 @@ describe('the form for own messages', () => {
     rerender(boot())
     expect(field().value).toBe('Trapped on the roof')
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /language model/ }).checked).toBe(true)
+  })
+
+  it('comes first on a server that has nothing to replay', () => {
+    const { rerender } = render(boot({ initialEvent: null, phase: { kind: 'setup', mode: 'live', events: [] } }))
+    expect(screen.getByRole('heading', { name: 'Sort your own messages' })).toBeDefined()
+    expect(screen.queryByRole('link', { name: 'Replay a disaster instead' })).toBeNull()
+    // It is a desk's own.
+    expect(screen.queryByText(/public demo/)).toBeNull()
+    expect(screen.getByText(/^Phone numbers are masked/)).toBeDefined()
+    rerender(boot({ initialEvent: null, phase: { kind: 'failed', message: 'no answer', events: [] } }))
+    expect(screen.getByRole('heading', { name: 'The run could not start' })).toBeDefined()
   })
 
   it('is one step away from the replays, except in a mock run', () => {

@@ -17,6 +17,7 @@ use siaga_contract::{
 };
 use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
 use siaga_llm::{LlmConfig, LlmExtractor, Provider, Route};
+use siaga_server::catalog::Catalog;
 use siaga_server::dev::{HashEmbedder, OffExtractor};
 use siaga_server::{Workers, gate_worker, maintenance, spawn_workers};
 use tower::ServiceExt;
@@ -994,6 +995,54 @@ async fn import(app: &common::TestApp, run: Uuid, messages: &[&str]) -> common::
         json_request("POST", &format!("/v1/runs/{run}/import"), &body),
     )
     .await
+}
+
+/// The folder of a desk that trained on few labels of its own: one model, nothing to replay, and a
+/// line at 10% alone.
+#[tokio::test]
+async fn a_desk_with_a_model_of_its_own_needs_no_replay() {
+    let dir = std::env::temp_dir().join(format!("siaga-desk-{}", Uuid::now_v7()));
+    for (folder, fixture) in [("models", "model.json"), ("calibration", "calibration.json")] {
+        let raw = std::fs::read(common::fixture_dir().join(fixture)).unwrap();
+        let mut file: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+        file["model_id"] = "final".into();
+        file["fixture"] = false.into();
+        let entries = file.get_mut("entries").and_then(|e| e.as_array_mut());
+        for e in entries.into_iter().flatten() {
+            if e["alpha"] != 0.1 {
+                e["certifiable"] = false.into();
+                e["reason"] = "too few calibration positives".into();
+                for field in ["tau", "k", "ucb", "read_share"] {
+                    e[field] = serde_json::Value::Null;
+                }
+            }
+        }
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+        std::fs::write(dir.join(folder).join("final.json"), file.to_string()).unwrap();
+    }
+    let factory = |model, calibration| {
+        Ok(Arc::new(siaga_core::ClassifierGate::new(model, calibration)?) as Arc<dyn siaga_core::Gate>)
+    };
+    let load = |dir: &std::path::Path| Catalog::load(dir, &common::fixture_dir(), true, &factory);
+    let catalog = load(&dir).unwrap();
+    assert!(
+        load(&dir.join("models")).is_err(),
+        "a folder without a model serves nothing"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let app = app!(Options {
+        catalog,
+        ..Options::default()
+    });
+    let events = send(app.router(), get("/v1/events")).await;
+    assert_eq!(events.body["events"], serde_json::json!([]));
+    let run = own_run(&app, None).await;
+    let started = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+    assert_eq!(
+        started.body["alpha"], 0.1,
+        "the strictest limit its labels certify"
+    );
 }
 
 #[tokio::test]

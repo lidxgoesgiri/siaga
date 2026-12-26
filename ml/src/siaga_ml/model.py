@@ -75,13 +75,14 @@ def train(x: np.ndarray, labels: list[str]) -> LinearModel:
         random_state=HYPERPARAMETERS["seed"],
     )
     clf.fit(scaler.transform(x.astype(np.float64)), y)
+    # A class without examples keeps this intercept, which gives it no probability.
     coef = np.zeros((len(CLASSES), x.shape[1]))
     intercept = np.full(len(CLASSES), -1e9)
-    for row, cls in enumerate(clf.classes_):
-        coef[cls] = clf.coef_[row]
-        intercept[cls] = clf.intercept_[row]
-    if len(clf.classes_) != len(CLASSES):
-        raise ValueError("training data must contain all 10 classes")
+    # Of two classes scikit-learn gives the weights of the second one alone; those of the first are 0.
+    given = clf.classes_[-len(clf.coef_) :]
+    intercept[clf.classes_] = 0
+    coef[given] = clf.coef_
+    intercept[given] = clf.intercept_
     return LinearModel(coef=coef, intercept=intercept, mean=scaler.mean_.copy(), scale=scaler.scale_.copy())
 
 

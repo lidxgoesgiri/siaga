@@ -110,6 +110,9 @@ describe('the results as a table', () => {
         distress_word: 'trapped',
         action: { id: 'x', message_id: 'b', action: 'assign', role: 'medical', class: null, at: '2026-12-26T12:00:00Z' },
       }),
+      card('d', {
+        action: { id: 'y', message_id: 'd', action: 'wrong_class', role: null, class: 'not_humanitarian', at: '2026-12-26T12:00:00Z' },
+      }),
     ]
     const below = [card('c', { class: 'sympathy_and_support', text: 'Praying &amp; hoping', passed: false })]
     expect(resultsCsv(queue, below, [incident])).toBe(
@@ -119,6 +122,8 @@ describe('the results as a table', () => {
           '1,Urgent,0.970,Request for help,,Naga,"Trapped, ""help"""',
           // Else a spreadsheet would run it as a formula.
           `2,Assigned: Medical 12:00:00 UTC,0.123,Request for help,trapped,,"'=HYPERLINK(""x"")"`,
+          // A person's word on the type, for training on the file later.
+          '3,Wrong class: Not humanitarian,0.123,Not humanitarian,,,d',
           ',Below the line,0.123,Sympathy and support,,,Praying & hoping',
           '',
         ].join('\r\n'),

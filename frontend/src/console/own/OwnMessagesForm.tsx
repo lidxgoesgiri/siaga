@@ -21,11 +21,14 @@ export interface OwnDraft {
 export function OwnMessagesForm({
   draft,
   onChange,
+  demo,
   starting,
   onStart,
 }: {
   draft: OwnDraft
-  onChange: (draft: OwnDraft) => void
+  onChange: (next: Partial<OwnDraft>) => void
+  /** The public demo, not the server of a desk. */
+  demo: boolean
   starting: boolean
   onStart: (list: OwnList) => void
 }) {
@@ -38,7 +41,7 @@ export function OwnMessagesForm({
 
   const change = (next: Partial<OwnDraft>) => {
     setFileError(null)
-    onChange({ ...draft, ...next })
+    onChange(next)
   }
 
   const open = async (chosen: File) => {
@@ -112,7 +115,7 @@ export function OwnMessagesForm({
         name="country"
         autoComplete="off"
         value={draft.country}
-        onChange={(event) => onChange({ ...draft, country: event.target.value })}
+        onChange={(event) => onChange({ country: event.target.value })}
         className="-mt-2 h-9 rounded-md border border-input bg-canvas px-2 text-base text-ink sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
       >
         <option value="">None: no map and no drafts</option>
@@ -129,7 +132,7 @@ export function OwnMessagesForm({
             name="language-model"
             checked={draft.llm}
             aria-describedby={`${id}-llm`}
-            onChange={(event) => onChange({ ...draft, llm: event.target.checked })}
+            onChange={(event) => onChange({ llm: event.target.checked })}
             className="size-4 shrink-0 accent-ink"
           />
           Let a language model read them too
@@ -141,8 +144,9 @@ export function OwnMessagesForm({
         </p>
       </div>
       <p id={`${id}-privacy`} className="text-xs text-ink">
-        This is a public demo: leave out personal data. Phone numbers are masked before anything is stored, and the run is
-        deleted after 24 hours.
+        {demo && 'This is a public demo: leave out personal data. '}
+        Phone numbers are masked before anything is stored, and the run is deleted after 24 hours
+        {!demo && ', or after the time set on this server'}.
       </p>
       <Button
         type="submit"

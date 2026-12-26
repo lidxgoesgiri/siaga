@@ -289,6 +289,9 @@ export interface SetAlpha {
 export interface RunCreate {
   event: EventId
   speed?: number
+  /**
+   * Without it the run takes 0.05, or the next higher limit when the event's calibration does not certify 0.05.
+   */
   alpha?: Alpha
   start_paused?: boolean
   /**

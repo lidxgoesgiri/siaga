@@ -20,16 +20,11 @@ def test_committed_tables_match_the_result_files() -> None:
 
 def test_the_readme_says_how_many_labels_a_desk_needs() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
-    need = {alpha: calibrate.min_n_zero_misses(alpha, calibrate.DELTA / 2) for alpha in calibrate.ALPHAS}
+    # One half of them trains the model, the other half sets the line.
+    need = {alpha: 2 * calibrate.min_n_zero_misses(alpha, calibrate.DELTA / 2) for alpha in calibrate.ALPHAS}
     assert (
-        f"{need[0.05]} of its own requests for help certify both guarantees at \N{GREEK SMALL LETTER ALPHA} = 5%, "
-        f"{need[0.02]} at 2% and {need[0.1]} at 10%" in text
-    )
-    final = json.loads((paths.CALIBRATION_DIR / "final.json").read_text(encoding="utf-8"))
-    at = {e["score"]: e for e in final["entries"] if e["alpha"] == 0.05}
-    assert (
-        f"{at['s0']['n']:,} urgent messages, {at['s1']['n']} of them requests for help, and leaves "
-        f"{at['s0']['k']} and {at['s1']['k']} under the line" in text
+        f"{need[0.1]} urgent messages in the file certify a line at \N{GREEK SMALL LETTER ALPHA} = 10%, "
+        f"{need[0.05]} at 5% and {need[0.02]} at 2%" in text
     )
 
 
@@ -83,7 +78,7 @@ def test_the_check_on_the_agent_is_shown_with_what_gets_past_it() -> None:
 def test_readme_has_every_block() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
     names = {m.group(2) for m in tables.BLOCK.finditer(text)}
-    assert names == {"headline", "eval", "load"}
+    assert names == {"headline", "desk", "eval", "load"}
 
 
 @pytest.fixture

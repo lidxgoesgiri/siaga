@@ -33,3 +33,13 @@ def test_exported_weights_reproduce_sklearn(validator) -> None:
     assert np.max(np.abs(probs - want)) < 1e-9
     assert np.all(s1 <= s0) and np.allclose(probs.sum(axis=1), 1.0)
     validator("data/models/final.json", doc)
+
+
+def test_a_class_without_examples_gets_no_probability() -> None:
+    x, labels = toy()
+    for kinds in (2, 4):
+        keep = np.array([CLASSES.index(c) < kinds for c in labels])
+        probs, _, _ = train(x[keep], [c for c, k in zip(labels, keep, strict=True) if k]).scores(x[keep])
+        assert probs[:, kinds:].max() == 0
+        assert np.allclose(probs.sum(axis=1), 1.0)
+        assert (probs.argmax(axis=1) == [CLASSES.index(c) for c, k in zip(labels, keep, strict=True) if k]).mean() > 0.9

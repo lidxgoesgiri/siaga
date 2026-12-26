@@ -4,8 +4,8 @@ Writes eval/results/README_TABLES.md and fills the marked blocks of README.md:
 
     <!-- tables:begin NAME -->  ...  <!-- tables:end NAME -->
 
-with NAME one of `headline`, `eval` (one table; README_TABLES.md has them all) and `load`. Every
-number is read from eval/results/*.json or loadtest/results/*.json, and the commit of each source
+with NAME one of `headline`, `desk`, `eval` (one table; README_TABLES.md has them all) and `load`.
+Every number is read from eval/results/*.json or loadtest/results/*.json, and the commit of each source
 file is printed under its table.
 `check()` (`siaga-eval tables --check`) fails when either file differs from what the result
 files produce.
@@ -263,6 +263,70 @@ def agent_check_table(doc: dict[str, Any]) -> list[str]:
     ]
 
 
+def desk_labels_table(doc: dict[str, Any]) -> list[str]:
+    """What a model trained on a desk's own labels is worth, by their number."""
+    lines = [
+        "### A model of a desk's own, by how many messages it has labelled",
+        "",
+        "| Labelled messages (disasters) | Read to meet 90% of the urgent ones | With the published model "
+        f"| In order of arrival | Line at {A} = 10% certified | People read | Missed urgent | Over 10% |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in doc["rows"]:
+        n, reads, line = f"{r['labels']:,}", r["read_for_90"], r["own_lines"]["0.1"]
+        labelled = {
+            "first_messages": f"The first {n} messages of the disaster itself",
+            "other_disasters": f"{n} messages of other disasters",
+        }[r["labelled"]]
+        lines.append(
+            f"| {labelled} ({r['n_events']}) | {pct(reads['own'])} | {pct(reads['published'])} "
+            f"| {pct(reads['arrival'])} | {pct(line['n_certified'] / r['n_trials'], 0)} | {pct(line['read_share'])} "
+            f"| {pct(line['missed'])} | {line['n_over']} of {line['n_certified']} |"
+        )
+    others = next(r for r in doc["rows"] if r["labelled"] == "other_disasters")
+    published = others["published_lines"]["0.1"]
+    return [
+        *lines,
+        "",
+        f"Each number is the median over the trials, one per held-out disaster and each of {doc['splits']} random "
+        "splits of its labels into a half to train on and a half to set the line; the last three columns count only "
+        "trials whose labels certify the line. The published model has not seen the disaster; its line at 10% goes "
+        f"over in {published['n_over']} of the {published['n_certified']}. With labels of the disaster itself the "
+        "model sorts the messages that came after them, and these differ from the first ones, so the line goes over "
+        "more often than the promise allows. Exploratory: added after the pre-registered runs and not "
+        "pre-registered.",
+        "",
+        source(doc, "desk_labels.json"),
+    ]
+
+
+def desk_labels_text(doc: dict[str, Any], labels: int = 1000) -> str:
+    """The README's paragraph on a model that a desk trains itself."""
+    first, others = (
+        next(r for r in doc["rows"] if r["labelled"] == source_of and r["labels"] == labels)
+        for source_of in ("first_messages", "other_disasters")
+    )
+
+    def held(row: dict[str, Any]) -> str:
+        line = row["own_lines"]["0.1"]
+        return f"{line['n_certified'] - line['n_over']} of {line['n_certified']}"
+
+    reads = others["read_for_90"]
+    return "\n".join(
+        [
+            f"**What {labels:,} labels buy.** A model trained and calibrated on {labels:,} labelled messages of "
+            "other disasters, and on nothing else, meets 90% of the urgent messages of a new one after reading "
+            f"{pct(reads['own'])} of all messages, against {pct(reads['published'])} with the published model and "
+            f"{pct(reads['arrival'])} in order of arrival; its line at {A} = 10% held in {held(others)} trials. With "
+            f"the first {labels:,} messages of the disaster itself it takes {pct(first['read_for_90']['own'])}, but "
+            f"the line held only in {held(first)}, because later messages differ from the first ones. Exploratory, "
+            "not pre-registered.",
+            "",
+            source(doc, "desk_labels.json"),
+        ]
+    )
+
+
 INTRO = (
     "Missed = share of positives the gate sends to the low-priority summary (false negative rate), "
     "with 95% Clopper-Pearson intervals. Read by people = share of all messages sent to the queue. "
@@ -350,6 +414,9 @@ def eval_parts() -> list[list[str]]:
     agent = load("agent_check.json")
     if agent:
         parts.append(agent_check_table(agent))
+    own = load("desk_labels.json")
+    if own:
+        parts.append(desk_labels_table(own))
     b2, promotion = load("llm_only.json"), load("siaga_llm.json")
     if b2 or promotion:
         parts.append(llm_sample_table(b2, promotion))
@@ -471,7 +538,9 @@ def blocks() -> dict[str, str | None]:
     if ind and loeo:
         sources = f"{source(ind, 'in_distribution.json')} {source(loeo, 'loeo.json')}"
         summary = "\n".join([*summary_table(ind, loeo), "", sources])
-    return {"headline": headline(), "eval": summary, "load": load_table()}
+    own = load("desk_labels.json")
+    desk = desk_labels_text(own) if own else None
+    return {"headline": headline(), "desk": desk, "eval": summary, "load": load_table()}
 
 
 BLOCK = re.compile(r"(<!-- tables:begin (\w+) -->\n)(.*?)(<!-- tables:end \2 -->)", re.S)

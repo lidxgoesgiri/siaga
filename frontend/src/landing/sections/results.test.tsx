@@ -174,9 +174,9 @@ describe('Architecture', () => {
   it('says what a desk brings to run it, and that none does yet', () => {
     renderSection(<Architecture />)
     const needs = screen.getByRole('group', { name: 'What a desk needs to run it' })
-    // The fewest labels with which no miss at all still proves the limit: 0.95^72 and 0.98^183 are under δ / 2.
-    expect(needs.textContent).toContain('72 requests for help')
-    expect(needs.textContent).toContain('183 at 2%')
+    // Half the labels set the line, and with no miss at all 36 of them prove 10% and 72 prove 5%: 0.9^36 and
+    // 0.95^72 are under δ / 2.
+    expect(needs.textContent).toContain('72 urgent messages prove a limit of 10%, 144 one of 5%')
     expect(needs.textContent).toContain('No agency uses Siaga')
   })
 })

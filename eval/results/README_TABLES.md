@@ -100,6 +100,21 @@ The check sent back 0 of the drafts as the model wrote them. The 6 wrong teams i
 
 _Source: `eval/results/agent_check.json`, commit `e4fa612bf34c`, generated 2026-12-26T13:45:38.505Z._
 
+### A model of a desk's own, by how many messages it has labelled
+
+| Labelled messages (disasters) | Read to meet 90% of the urgent ones | With the published model | In order of arrival | Line at α = 10% certified | People read | Missed urgent | Over 10% |
+|---|---|---|---|---|---|---|---|
+| The first 500 messages of the disaster itself (16) | 50.6% | 27.0% | 88.2% | 50% | 68.5% | 2.9% | 6 of 40 |
+| The first 1,000 messages of the disaster itself (15) | 46.2% | 33.0% | 88.1% | 73% | 55.4% | 7.6% | 18 of 55 |
+| The first 2,000 messages of the disaster itself (8) | 45.2% | 32.2% | 87.2% | 88% | 55.1% | 6.3% | 7 of 35 |
+| 500 messages of other disasters (18) | 52.5% | 31.6% | 86.9% | 53% | 83.3% | 2.4% | 7 of 48 |
+| 1,000 messages of other disasters (18) | 48.2% | 31.6% | 86.9% | 100% | 74.8% | 3.3% | 9 of 90 |
+| 2,000 messages of other disasters (18) | 46.6% | 31.6% | 86.9% | 100% | 69.4% | 3.9% | 15 of 90 |
+
+Each number is the median over the trials, one per held-out disaster and each of 5 random splits of its labels into a half to train on and a half to set the line; the last three columns count only trials whose labels certify the line. The published model has not seen the disaster; its line at 10% goes over in 2 of the 18. With labels of the disaster itself the model sorts the messages that came after them, and these differ from the first ones, so the line goes over more often than the promise allows. Exploratory: added after the pre-registered runs and not pre-registered.
+
+_Source: `eval/results/desk_labels.json`, commit `710a4330557a`, generated 2026-12-26T18:13:32Z._
+
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 
 | Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | Messages sent to the LLM per 1,000 | Tokens per 1,000 | Cost per 1,000 |
