@@ -397,10 +397,12 @@ pub async fn refresh_open_urgent(
                       (count(*) FILTER (
                            WHERE ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
                                   OR coalesce(e.promoted, false) OR d.distress_word IS NOT NULL)
-                             AND (d.s0 >= $6 OR coalesce(e.promoted OR e.urgency = 'high', false))
+                             AND (d.s0 >= $6 OR coalesce(e.promoted OR e.urgency = 'high', false)
+                                  OR (m.origin <> 'replay' AND d.distress_word IS NOT NULL))
                              AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = im.message_id)
                        ))::int AS open
                  FROM incident_messages im
+                 JOIN messages m ON m.id = im.message_id
                  JOIN decisions d ON d.message_id = im.message_id
                  LEFT JOIN extractions e ON e.message_id = im.message_id
                 WHERE im.run_id = $1 AND ($5::uuid IS NULL OR im.incident_id = $5)

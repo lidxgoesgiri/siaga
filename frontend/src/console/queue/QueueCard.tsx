@@ -5,7 +5,7 @@ import { OriginLabel } from '@/shared/components/OriginLabel'
 import { CLASS_LABEL, HUMAID_CLASSES, ROLE_LABEL, formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
-import { inQueue } from '../data/store'
+import { inQueue, isLikelyUrgent } from '../data/store'
 import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
 import { DEMO_ROLES, canAssign, statusOf } from './status'
@@ -63,6 +63,10 @@ export function QueueCard({
   const missing = extraction && extraction.status !== 'ok' ? noDetails(extraction.status) : null
   // These hold for nearly every card at once, so they stand in the receipt and not on each face.
   const sharedReason = extraction?.status === 'quota' || extraction?.status === 'breaker'
+  // Without its word of distress the card would be below the line, or not urgent.
+  const wordDecides =
+    card.distress_word !== undefined &&
+    ((!card.passed && !card.promoted) || isLikelyUrgent(card) !== isLikelyUrgent({ ...card, distress_word: undefined }))
 
   return (
     <article
@@ -120,8 +124,7 @@ export function QueueCard({
             LLM urgency: {extraction.urgency}
           </span>
         )}
-        {/* Without the word it would be below the line. */}
-        {card.distress_word && !card.passed && !card.promoted && (
+        {wordDecides && (
           <span className="rounded-sm border border-input bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
             Word of distress: {card.distress_word}
           </span>

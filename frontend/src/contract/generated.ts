@@ -1122,7 +1122,7 @@ export interface Card {
    */
   action: ActionApplied | null
   /**
-   * The first word or phrase of distress in the text, in lower case. It puts the message in the queue whatever the gate decided, and changes neither g nor the order. Absent when there is none.
+   * The first word or phrase of distress in the text, in lower case. It puts the message in the queue whatever the gate decided. In a message that is not a replayed post it also makes the card likely urgent (a priority of at least 0.5). It never changes s0, s1 or g. Absent when there is none.
    */
   distress_word?: string
 }
@@ -1435,7 +1435,7 @@ export interface Incident {
    */
   priority: 'urgent' | 'normal'
   /**
-   * Queue cards of this incident that are likely urgent (s0 of at least 0.5, promoted by the LLM, or called highly urgent by it) and not yet actioned.
+   * Queue cards of this incident that are likely urgent (s0 of at least 0.5, promoted by the LLM or called highly urgent by it, or holding a word of distress and not a replayed post) and not yet actioned.
    */
   open_urgent: number
   /**
@@ -1500,7 +1500,7 @@ export interface MessageDecided {
 export interface QueueSnapshot {
   alpha: Alpha
   /**
-   * The queue: passed, promoted, holding a word of distress, or acted on. Likely requests for help (s1 of at least 0.5) first; then most urgent first, by the larger of s0 and, for a card the LLM promoted or called highly urgent, 0.5; then received_at ascending.
+   * The queue: passed, promoted, holding a word of distress, or acted on. Likely requests for help (s1 of at least 0.5) first; then most urgent first, by the larger of s0 and, for a card that the LLM promoted or called highly urgent or that holds a word of distress and is not a replayed post, 0.5; then received_at ascending.
    */
   cards: Card[]
   /**

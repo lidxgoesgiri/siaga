@@ -22,14 +22,17 @@ use crate::run::{self, RunRow};
 use crate::state::AppState;
 use siaga_core::stats::MissMonitor;
 
-/// How urgent a card is: the model's probability (s0), and for a card the LLM promoted or called
-/// highly urgent at least [`LIKELY_URGENT`]. The LLM can only move a card up.
+/// How urgent a card is: the model's probability (s0), and at least [`LIKELY_URGENT`] for a card that
+/// the LLM promoted or called highly urgent, and for a message with a word of distress that somebody
+/// sent to the desk. In a replayed post such a word is mostly news or a prayer. Nothing moves a card
+/// down.
 ///
 /// Not g: g takes the larger of two ratios, and the requests threshold lies so low that a post the
 /// model finds 10% urgent can stand above one it finds 90% urgent.
 fn priority(card: &Card) -> f64 {
     let urgency = card.extraction.as_ref().and_then(|e| e.urgency);
-    if card.promoted || urgency == Some(Urgency::High) {
+    let cry = card.origin != Origin::Replay && card.distress_word.is_some();
+    if card.promoted || urgency == Some(Urgency::High) || cry {
         card.s0.max(LIKELY_URGENT)
     } else {
         card.s0
@@ -305,7 +308,9 @@ pub async fn guarantee(
                     OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue,
                    -- The queue's order (`compare_cards`).
                    d.s1 >= $5 AS asks,
-                   CASE WHEN e.promoted OR e.urgency = 'high' THEN greatest(d.s0, $5) ELSE d.s0 END AS priority,
+                   CASE WHEN e.promoted OR e.urgency = 'high'
+                          OR (m.origin <> 'replay' AND d.distress_word IS NOT NULL)
+                        THEN greatest(d.s0, $5) ELSE d.s0 END AS priority,
                    m.received_at, m.t, m.id
               FROM decisions d
               JOIN messages m ON m.id = d.message_id
@@ -698,6 +703,24 @@ mod tests {
         let order: Vec<i64> = cards.iter().map(|c| c.received_at.timestamp()).collect();
         // The promoted card and the one called highly urgent stand at 0.5: the oldest goes first.
         assert_eq!(order, vec![2, 0, 3, 4, 1]);
+    }
+
+    #[test]
+    fn a_word_of_distress_raises_what_people_send_and_no_replayed_post() {
+        let cry = |origin, second| Card {
+            origin,
+            distress_word: Some("trapped".to_owned()),
+            ..card(0.1, second, None)
+        };
+        let mut cards = [
+            card(0.4, 0, None),
+            cry(Origin::Replay, 1),
+            cry(Origin::Live, 2),
+            card(0.6, 3, None),
+        ];
+        cards.sort_by(compare_cards);
+        let order: Vec<i64> = cards.iter().map(|c| c.received_at.timestamp()).collect();
+        assert_eq!(order, vec![3, 2, 0, 1]);
     }
 
     #[test]

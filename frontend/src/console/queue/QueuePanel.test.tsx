@@ -813,6 +813,18 @@ describe('QueueCard', () => {
     expect(screen.queryByText(/Word of distress/)).toBeNull()
   })
 
+  it('says which word of distress made a message that a person sent urgent', () => {
+    const sent = { origin: 'live', passed: true, distress_word: 'trapped' } as const
+    const { unmount } = renderCard(bare({ ...sent, s0: 0.2 }), null)
+    expect(screen.getByText('Urgent')).toBeDefined()
+    expect(screen.getByText('Word of distress: trapped')).toBeDefined()
+    unmount()
+    // Its score says so already.
+    renderCard(bare({ ...sent, s0: 0.6 }), null)
+    expect(screen.getByText('Urgent')).toBeDefined()
+    expect(screen.queryByText(/Word of distress/)).toBeNull()
+  })
+
   // A used-up quota and an offline AI leave nearly every card without details: one line on each would drown the posts.
   it.each([
     ['failed', 'no usable answer', 'on its face'],

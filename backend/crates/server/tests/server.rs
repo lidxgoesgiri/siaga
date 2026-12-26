@@ -13,8 +13,8 @@ use axum::body::Body;
 use axum::http::{HeaderValue, Request, StatusCode};
 use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
 use siaga_contract::{
-    ActionApplied, Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, RunList,
-    SummaryPage,
+    ActionApplied, Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, Origin, QueueSnapshot, Run,
+    RunList, SummaryPage,
 };
 use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
 use siaga_llm::{LlmConfig, LlmExtractor, Provider, Route};
@@ -2580,6 +2580,19 @@ async fn dispatcher_corrections_replace_dataset_labels_and_alone_measure_nothing
 async fn the_guarantee_says_how_far_to_read_to_meet_nine_in_ten_urgent_messages() {
     let app = app!();
     let run = labelled_run_at(&app, 0.1, 60, siaga_contract::HumaidClass::SympathyAndSupport).await;
+    let cries: Vec<String> = (0..8)
+        .map(|i| format!("family {i} trapped near the bridge"))
+        .collect();
+    let cries: Vec<&str> = cries.iter().map(String::as_str).collect();
+    let sent = send(app.router(), ingest_request(&ingest_body(run, &cries))).await;
+    assert_eq!(sent.status, StatusCode::ACCEPTED);
+    decide_all(&app).await;
+    sqlx::query("UPDATE messages SET origin = 'replay' WHERE run_id = $1 AND text_masked = ANY($2)")
+        .bind(run)
+        .bind(&cries[..4])
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
     assert_eq!(
         guarantee_of(&app, run).await.reading,
         None,
@@ -2595,12 +2608,18 @@ async fn the_guarantee_says_how_far_to_read_to_meet_nine_in_ten_urgent_messages(
         .await
         .unwrap();
     };
-    let arrived: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1 ORDER BY t")
-        .bind(run)
-        .fetch_all(&app.state.pool)
-        .await
-        .unwrap();
-    let queue: Vec<Uuid> = queue_of(&app, run).await.cards.iter().map(|c| c.id).collect();
+    let arrived: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1 ORDER BY received_at, t, id")
+            .bind(run)
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    let cards = queue_of(&app, run).await.cards;
+    assert!(
+        cards[..20].iter().any(|c| c.s0 < 0.5 && c.origin == Origin::Live),
+        "a word of distress moves up what people send"
+    );
+    let queue: Vec<Uuid> = cards.iter().map(|c| c.id).collect();
     // Every second one of the first twenty cards: nine in ten of the ten are met at the 18th card.
     let urgent: Vec<Uuid> = queue[..20].iter().skip(1).step_by(2).copied().collect();
     call_urgent(&urgent).await;
@@ -3188,8 +3207,9 @@ async fn every_queue_card_is_headed_for_the_map() {
     assert_eq!(extractions, 0);
 }
 
-/// An incident is urgent while a likely urgent card in it waits for someone. A card that is in the
-/// queue only because the line is drawn low does not make it so.
+/// An incident is urgent while a likely urgent card in it waits for someone, by its score or, in what
+/// people send, by a word of distress. A card that is in the queue only because the line is drawn low
+/// does not make it so.
 #[tokio::test]
 async fn an_incident_counts_the_likely_urgent_cards_nobody_has_acted_on() {
     let app = app!(Options {
@@ -3198,6 +3218,11 @@ async fn an_incident_counts_the_likely_urgent_cards_nobody_has_acted_on() {
         ..Options::default()
     });
     let run = live_run_of(&app, 0.05, &mixed_texts(40)).await;
+    sqlx::query("UPDATE messages SET origin = 'replay' WHERE run_id = $1 AND text_masked LIKE 'family 1%'")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
     answer_extractions(&app).await;
     let mut only_map = only_gate(0);
     only_map.cluster = true;
@@ -3208,8 +3233,13 @@ async fn an_incident_counts_the_likely_urgent_cards_nobody_has_acted_on() {
     while workers.join_next().await.is_some() {}
 
     let queue = queue_of(&app, run).await;
-    let urgent: Vec<Uuid> = queue.cards.iter().filter(|c| c.s0 >= 0.5).map(|c| c.id).collect();
-    assert!(!urgent.is_empty() && urgent.len() < queue.cards.len());
+    let by_word = |origin: Origin| -> Vec<Uuid> {
+        let cries = |c: &&Card| c.s0 < 0.5 && c.distress_word.is_some() && c.origin == origin;
+        queue.cards.iter().filter(cries).map(|c| c.id).collect()
+    };
+    let mut urgent: Vec<Uuid> = queue.cards.iter().filter(|c| c.s0 >= 0.5).map(|c| c.id).collect();
+    assert!(!urgent.is_empty() && !by_word(Origin::Live).is_empty() && !by_word(Origin::Replay).is_empty());
+    urgent.extend(by_word(Origin::Live));
     let incident = || async {
         let mut all = siaga_server::view::incidents(&app.state.pool, run).await.unwrap();
         assert_eq!(all.len(), 1, "one town, one incident");

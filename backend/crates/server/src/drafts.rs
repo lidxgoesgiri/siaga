@@ -65,7 +65,8 @@ struct Due {
 /// only in the news does not use up the model's calls.
 ///
 /// A replayed report counts by its score alone. The language model's own view of it depends on the
-/// calls a run has left, and the same replay should ask the same questions.
+/// calls a run has left, and the same replay should ask the same questions. A report that somebody
+/// sent also counts by a word of distress, as in `view::priority`.
 async fn due(conn: &mut PgConnection, incident_id: Uuid) -> sqlx::Result<Option<Due>> {
     sqlx::query_as!(
         Due,
@@ -80,7 +81,8 @@ async fn due(conn: &mut PgConnection, incident_id: Uuid) -> sqlx::Result<Option<
              JOIN messages m ON m.id = im.message_id AND m.t > seen.t
              JOIN decisions d ON d.message_id = m.id
              LEFT JOIN extractions e ON e.message_id = m.id
-            WHERE (d.s0 >= $2 OR (m.origin <> 'replay' AND coalesce(e.promoted OR e.urgency = 'high', false)))
+            WHERE (d.s0 >= $2 OR (m.origin <> 'replay'
+                                  AND (d.distress_word IS NOT NULL OR coalesce(e.promoted OR e.urgency = 'high', false))))
               AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = m.id)
             ORDER BY m.t, m.text_masked
            OFFSET (SELECT (2 << least(nothings, 10)::int) - 1 FROM seen) LIMIT 1"#,
@@ -402,7 +404,8 @@ async fn read(conn: &mut PgConnection, incident_id: Uuid, until_t: f64) -> sqlx:
         r#"SELECT x.id AS "id!", x.text AS "text!", x.urgent AS "urgent!"
              FROM (SELECT m.id, m.t, m.text_masked AS text,
                           d.s0 >= $3 OR (m.origin <> 'replay'
-                                         AND coalesce(e.promoted OR e.urgency = 'high', false)) AS urgent
+                                         AND (d.distress_word IS NOT NULL
+                                              OR coalesce(e.promoted OR e.urgency = 'high', false))) AS urgent
                      FROM incident_messages im
                      JOIN messages m ON m.id = im.message_id
                      JOIN decisions d ON d.message_id = m.id
@@ -445,7 +448,8 @@ async fn search(
     let rows = sqlx::query!(
         r#"SELECT m.id, m.text_masked,
                   d.s0 >= $6 OR (m.origin <> 'replay'
-                                 AND coalesce(e.promoted OR e.urgency = 'high', false)) AS "urgent!"
+                                 AND (d.distress_word IS NOT NULL
+                                      OR coalesce(e.promoted OR e.urgency = 'high', false))) AS "urgent!"
              FROM messages m
              JOIN decisions d ON d.message_id = m.id
              LEFT JOIN extractions e ON e.message_id = m.id

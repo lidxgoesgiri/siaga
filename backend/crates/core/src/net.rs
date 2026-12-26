@@ -2,7 +2,9 @@
 //!
 //! The classifier is certified on a miss rate, so a few cries for help may still score below the
 //! line. A message that says "trapped" or "send rescue" is read whatever its score. The net only
-//! adds messages to the queue: it changes no score, no threshold and no miss count.
+//! adds messages to the queue: it changes no score, no threshold and no miss count. When a person
+//! sent the message, the server also calls it urgent for such a word; in replayed posts most of
+//! these words are news or prayers.
 
 use std::sync::LazyLock;
 
