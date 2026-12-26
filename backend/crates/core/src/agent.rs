@@ -371,11 +371,20 @@ static NEEDS: LazyLock<Vec<(Need, Regex)>> = LazyLock::new(|| {
     .collect()
 });
 
+/// Whether the words before a need deny it, as in "not a rescue call".
+fn denied(before: &str) -> bool {
+    let before = before.trim_end().to_lowercase();
+    before.ends_with(" not") || before.ends_with(" not a")
+}
+
 /// The needs `text` names and where. A plain cry for help, with none of these words, is for rescue.
 fn needs_in(text: &str) -> Vec<(Need, usize)> {
     let mut found: Vec<(Need, usize)> = NEEDS
         .iter()
-        .filter_map(|(need, words)| Some((*need, words.find(text)?.start())))
+        .filter_map(|(need, words)| {
+            let mut at = words.find_iter(text).map(|m| m.start());
+            Some((*need, at.find(|at| !denied(&text[..*at]))?))
+        })
         .collect();
     if found.is_empty() {
         found.extend(net::find(text).map(|m| (Need::Rescue, m.start())));
@@ -604,6 +613,15 @@ mod tests {
         assert_eq!(
             team(&["Old man bleeding, needs a doctor"]),
             Some((DemoRole::Medical, 1))
+        );
+        // It says itself what it does not ask for.
+        assert_eq!(
+            team(&["Guys this not a rescue call, need help with supplies (food & water)"]),
+            Some((DemoRole::Logistics, 1))
+        );
+        assert_eq!(
+            team(&["No food here, please help"]),
+            Some((DemoRole::Logistics, 1))
         );
         // News of deaths asks for no team.
         assert_eq!(
