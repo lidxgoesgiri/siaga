@@ -210,6 +210,19 @@ pub struct GuaranteeUpdated {
     /// dataset label in the running miss rates. Absent in recordings made before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub corrections: Option<u64>,
+    /// Absent while no label calls a message urgent, and in recordings made before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<Reading>,
+}
+
+/// How many messages a person reads to meet nine in ten of those the labels call urgent so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reading {
+    /// Reading the queue from the top. Null when it holds fewer than nine in ten of them.
+    pub from_top: Option<u64>,
+    /// Reading every message in the order they came.
+    pub in_order: u64,
 }
 
 /// `guardrail.tightened`: the running miss rate of an active guarantee rose above alpha with

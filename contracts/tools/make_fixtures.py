@@ -1414,6 +1414,11 @@ class CardState:
         return max(self.msg.s0, LIKELY_URGENT if self.promoted or called_high else 0.0)
 
     @property
+    def queue_order(self) -> tuple[bool, float, int]:
+        """Requests for help first, then the most urgent, then the oldest, as the server and the console order them."""
+        return (self.msg.s1 < LIKELY_URGENT, -self.priority, self.received_ms)
+
+    @property
     def open_urgent(self) -> bool:
         return self.in_queue and self.priority >= LIKELY_URGENT and not self.actions
 
@@ -1510,11 +1515,26 @@ class MockRun:
             "audited": sum(1 for c in self.cards if c.audit and not c.in_queue),
             "read_share": r6(queued / decided) if decided else None,
             "corrections": 0,
+            **self.reading(),
         }
+
+    def reading(self) -> dict[str, Any]:
+        """How many messages hold nine in ten of the urgent ones, from the top of the queue and in order of arrival."""
+        urgent = [c for c in self.cards if c.msg.is_p0]
+        if not urgent:
+            return {}
+        need = math.ceil(0.9 * len(urgent))
+        queue = sorted((c for c in self.cards if c.in_queue), key=lambda c: c.queue_order)
+
+        def read_to(order: list[Any]) -> int | None:
+            places = [place for place, c in enumerate(order, 1) if c.msg.is_p0]
+            return places[need - 1] if len(places) >= need else None
+
+        return {"reading": {"from_top": read_to(queue), "in_order": read_to(self.cards)}}
 
     def snapshot(self) -> dict[str, Any]:
         queue = [c for c in self.cards if c.in_queue]
-        queue.sort(key=lambda c: (c.msg.s1 < LIKELY_URGENT, -c.priority, c.received_ms))
+        queue.sort(key=lambda c: c.queue_order)
         audit = sorted((c for c in self.cards if c.audit and c not in queue), key=lambda c: -c.received_ms)
         below = [c for c in self.cards if c not in queue]
         by_class = {k: 0 for k in CLASSES}

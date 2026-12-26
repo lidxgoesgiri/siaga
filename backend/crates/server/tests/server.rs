@@ -2122,6 +2122,55 @@ async fn dispatcher_corrections_replace_dataset_labels_and_alone_measure_nothing
 }
 
 #[tokio::test]
+async fn the_guarantee_says_how_far_to_read_to_meet_nine_in_ten_urgent_messages() {
+    let app = app!();
+    let run = labelled_run_at(&app, 0.1, 60, siaga_contract::HumaidClass::SympathyAndSupport).await;
+    assert_eq!(
+        guarantee_of(&app, run).await.reading,
+        None,
+        "no label calls a message urgent yet"
+    );
+
+    let call_urgent = async |ids: &[Uuid]| {
+        sqlx::query(
+            "UPDATE messages SET label = 'requests_or_urgent_needs', is_p0 = true WHERE id = ANY($1)",
+        )
+        .bind(ids)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    };
+    let arrived: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1 ORDER BY t")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    let queue: Vec<Uuid> = queue_of(&app, run).await.cards.iter().map(|c| c.id).collect();
+    // Every second one of the first twenty cards: nine in ten of the ten are met at the 18th card.
+    let urgent: Vec<Uuid> = queue[..20].iter().skip(1).step_by(2).copied().collect();
+    call_urgent(&urgent).await;
+    let mut places: Vec<usize> = urgent
+        .iter()
+        .map(|id| arrived.iter().position(|a| a == id).unwrap() + 1)
+        .collect();
+    places.sort_unstable();
+    let reading = guarantee_of(&app, run).await.reading.unwrap();
+    assert_eq!(reading.from_top, Some(18));
+    assert_eq!(reading.in_order, places[8] as u64);
+
+    // Two more below the line: the queue holds ten of twelve, fewer than nine in ten.
+    let below: Vec<Uuid> = arrived
+        .iter()
+        .filter(|id| !queue.contains(id))
+        .take(2)
+        .copied()
+        .collect();
+    assert_eq!(below.len(), 2);
+    call_urgent(&below).await;
+    assert_eq!(guarantee_of(&app, run).await.reading.unwrap().from_top, None);
+}
+
+#[tokio::test]
 async fn the_guardrail_lowers_alpha_on_an_alarm_and_only_then() {
     let app = app!();
     let run = labelled_run_at(&app, 0.1, 60, siaga_contract::HumaidClass::SympathyAndSupport).await;

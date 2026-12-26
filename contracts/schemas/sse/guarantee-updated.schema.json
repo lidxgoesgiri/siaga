@@ -21,6 +21,16 @@
     "promoted": { "type": "integer", "minimum": 0 },
     "audited": { "type": "integer", "minimum": 0 },
     "read_share": { "description": "queued / decided; null while nothing is decided.", "type": ["number", "null"], "minimum": 0, "maximum": 1 },
-    "corrections": { "description": "Messages with a dispatcher's correction (action wrong_class). On a message with a dataset label it replaces that label in the running miss rates; on one without, it is only counted. Absent in recordings made before it existed.", "type": "integer", "minimum": 0 }
+    "corrections": { "description": "Messages with a dispatcher's correction (action wrong_class). On a message with a dataset label it replaces that label in the running miss rates; on one without, it is only counted. Absent in recordings made before it existed.", "type": "integer", "minimum": 0 },
+    "reading": {
+      "description": "How many messages a person reads to meet nine in ten of those the labels call urgent so far. Absent while no label does, and in recordings made before it existed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from_top", "in_order"],
+      "properties": {
+        "from_top": { "description": "Reading the queue from the top. Null when the queue holds fewer than nine in ten of them.", "type": ["integer", "null"], "minimum": 1 },
+        "in_order": { "description": "Reading every message in the order they came.", "type": "integer", "minimum": 1 }
+      }
+    }
   }
 }
