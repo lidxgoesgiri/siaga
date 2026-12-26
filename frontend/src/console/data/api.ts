@@ -68,15 +68,16 @@ export const api = {
   health: (signal?: AbortSignal) => request<{ status: 'ok' }>('/healthz', {}, signal),
   events: () => request<EventList>('/v1/events'),
   createRun: (body: RunCreate) => post<Run>('/v1/runs', body),
+  run: (runId: string) => request<Run>(`/v1/runs/${runId}`),
   pause: (runId: string) => post<Run>(`/v1/runs/${runId}/pause`),
   resume: (runId: string) => post<Run>(`/v1/runs/${runId}/resume`),
   stop: (runId: string) => post<Run>(`/v1/runs/${runId}/stop`),
   /**
-   * Stops a run while the page unloads: keepalive lets the request outlive the page. Fire and
-   * forget, since nothing is left to read the answer.
+   * Says that this page no longer watches the run. keepalive lets the request outlive the page. Fire
+   * and forget, since nothing is left to read the answer.
    */
-  stopOnLeave: (runId: string) => {
-    void fetch(apiUrl(`/v1/runs/${runId}/stop`), { method: 'POST', keepalive: true }).catch(() => undefined)
+  leave: (runId: string) => {
+    void fetch(apiUrl(`/v1/runs/${runId}/leave`), { method: 'POST', keepalive: true }).catch(() => undefined)
   },
   setSpeed: (runId: string, speed: number) => put<Run>(`/v1/runs/${runId}/speed`, { speed }),
   setAlpha: (runId: string, alpha: Alpha) => put<Run>(`/v1/runs/${runId}/alpha`, { alpha }),

@@ -360,6 +360,10 @@ export interface Run {
    * Key of the run's report link: POST /v1/reports/{report_key} adds a report to the run. It opens nothing, while the id of the run opens the whole console. Absent in recordings made before it existed.
    */
   report_key?: Uuid
+  /**
+   * Where the towns of an own_messages run are looked up (ISO 3166-1 alpha-2). Absent when it was started without one, and in every other run.
+   */
+  country?: string
 }
 /**
  * GET /v1/runs/{id}/summary: one page of below-line messages matching the search, newest first.
@@ -1167,6 +1171,10 @@ export interface ActionApplied {
   role: DemoRole | null
   class: HumaidClass | null
   at: Timestamp
+  /**
+   * The person who acted. Only from a server that has a sign-in in front of it.
+   */
+  by?: string
 }
 /**
  * Payload of draft.updated, sent at every step of the incident agents, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. A second agent, the reviewer, reads what passes and may send it back once more. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.

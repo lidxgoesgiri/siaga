@@ -60,7 +60,7 @@ beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource)
   vi.spyOn(api, 'incidents').mockResolvedValue({ incidents: [] })
   vi.spyOn(api, 'drafts').mockResolvedValue({ drafts: [] })
-  vi.spyOn(api, 'stopOnLeave').mockImplementation(() => {})
+  vi.spyOn(api, 'leave').mockImplementation(() => {})
 })
 afterEach(() => {
   for (const disconnect of disconnects.splice(0)) disconnect()
@@ -133,7 +133,7 @@ describe('live source', () => {
   it('adds to an own list, and fetches everything below the line page by page', async () => {
     expect(createLiveSource(run).own).toBeUndefined()
 
-    const { own } = createLiveSource(run, { imported: 2, country: 'PH', list: [] })
+    const { own } = createLiveSource({ ...run, event: 'own_messages' }, { imported: 2, list: [] })
     vi.spyOn(api, 'importMessages').mockResolvedValue({ accepted: 1, duplicates: 1, ids: ['a', 'b'] })
     await expect(own?.add(['new', 'known'])).resolves.toBe(1)
     expect(api.importMessages).toHaveBeenCalledWith(run.id, ['new', 'known'])
@@ -151,11 +151,58 @@ describe('live source', () => {
     expect(asked).toEqual(['limit=100', 'limit=100&cursor=next'])
   })
 
-  it('stops the run when the page goes away, not when it goes into the back/forward cache', () => {
+  it('opens a run of own messages by its id alone, without the list it began with', () => {
+    const own = { ...run, event: 'own_messages', country: 'PH' }
+    expect(createLiveSource(own).own).toMatchObject({ imported: 0, country: 'PH', list: [] })
+    const { country: _none, ...nowhere } = own
+    expect(createLiveSource(nowhere).own?.country).toBeNull()
+  })
+
+  it('lets go of a run that has stopped: no reconnecting, no new connection', () => {
+    vi.useFakeTimers()
+    const listener = connect()
+    latest().open()
+    latest().send('run.state', 9, { status: 'stopped', speed: 300, progress: 1 })
+    listener.onStatus.mockClear()
+
+    // A minute later the server ends the stream. The browser comes back for more...
+    const only = latest()
+    only.readyState = FakeEventSource.CONNECTING
+    only.onerror?.()
+    expect(listener.onStatus).not.toHaveBeenCalled()
+    // ...and is told that there is none (204), which closes it for good.
+    only.close()
+    only.onerror?.()
+    vi.advanceTimersByTime(60_000)
+    expect(FakeEventSource.all).toHaveLength(1)
+    expect(listener.onStatus.mock.calls).toEqual([['closed']])
+  })
+
+  it('knows from the start that a run it opens has stopped', () => {
+    vi.useFakeTimers()
+    const listener = { onEvents: vi.fn(), onStatus: vi.fn() }
+    disconnects.push(createLiveSource({ ...run, status: 'stopped' }).connect(listener))
+    latest().close()
+    latest().onerror?.()
+    vi.advanceTimersByTime(60_000)
+    expect(FakeEventSource.all).toHaveLength(1)
+    expect(listener.onStatus).toHaveBeenLastCalledWith('closed')
+  })
+
+  it('tells the server when it turns to something else, so the run need not go on for nobody', () => {
+    connect()
+    latest().open()
+    expect(api.leave).not.toHaveBeenCalled()
+    for (const disconnect of disconnects.splice(0)) disconnect()
+    expect(api.leave).toHaveBeenCalledExactlyOnceWith(run.id)
+    expect(latest().readyState).toBe(FakeEventSource.CLOSED)
+  })
+
+  it('tells the server when the page goes away, not when it goes into the back/forward cache', () => {
     const listener = connect()
     latest().open()
     window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
-    expect(api.stopOnLeave).not.toHaveBeenCalled()
+    expect(api.leave).not.toHaveBeenCalled()
 
     // Back from the cache with its stream closed by the browser: a new stream starts over.
     const closed = latest()
@@ -165,6 +212,6 @@ describe('live source', () => {
     expect(listener.onResync).toHaveBeenCalledTimes(1)
 
     window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
-    expect(api.stopOnLeave).toHaveBeenCalledWith(run.id)
+    expect(api.leave).toHaveBeenCalledExactlyOnceWith(run.id)
   })
 })

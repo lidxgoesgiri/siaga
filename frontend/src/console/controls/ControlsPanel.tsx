@@ -17,7 +17,7 @@ import { LabelCheck } from '../own/LabelCheck'
 import { OwnMessagesControls } from '../own/OwnMessagesControls'
 import { SpotCheck } from '../own/SpotCheck'
 import { ReportLink } from '../report/ReportLink'
-import { CopyButton } from './CopyButton'
+import { CopyButton, CopyRunLink } from './CopyButton'
 import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
 import { useActionError } from './use-action-error'
@@ -63,11 +63,6 @@ function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'o
   const progress = state.run?.progress ?? 0
   const speeds: number[] = SPEEDS.includes(speed as (typeof SPEEDS)[number]) ? [...SPEEDS] : [...SPEEDS, speed].sort((a, b) => a - b)
   const statusText = { playing: 'Playing', paused: 'Paused', stopped: 'Stopped' }[status]
-  const leave = () => {
-    // A live run left playing would hold one of the five shared slots. Leaving does not wait for it.
-    if (source.kind === 'live') source.stop().catch(() => undefined)
-    onNewRun()
-  }
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
@@ -76,7 +71,7 @@ function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'o
           Replay
         </h2>
         {status !== 'stopped' && (
-          <Button size="sm" onClick={leave}>
+          <Button size="sm" onClick={onNewRun}>
             {source.kind === 'recorded' ? 'Try the live server' : 'Switch event'}
           </Button>
         )}
@@ -206,12 +201,13 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
   )
 }
 
-/** The run's id, for the read-only MCP tools (POST /mcp) and the REST API. */
+/** The run's id, for the read-only MCP tools (POST /mcp) and the REST API, and the way to it from another screen. */
 function RunIdLine({ runId }: { runId: string }) {
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
       Run <code className="font-mono text-ink">{runId}</code>
       <CopyButton text={runId} label="Copy the run id" />
+      <CopyRunLink runId={runId} />
     </p>
   )
 }

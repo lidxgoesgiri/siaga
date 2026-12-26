@@ -204,14 +204,22 @@ async fn advance(
     Ok(())
 }
 
-/// Appends to the audit log.
+/// Appends to the audit log, under the name of whoever sent the request (`operator` without a sign-in).
 pub async fn audit(
     conn: &mut sqlx::PgConnection,
     run_id: Uuid,
     kind: &str,
     payload: serde_json::Value,
 ) -> sqlx::Result<()> {
-    audit_as(conn, run_id, "operator", kind, payload).await
+    let person = crate::person::current();
+    audit_as(
+        conn,
+        run_id,
+        person.as_deref().unwrap_or("operator"),
+        kind,
+        payload,
+    )
+    .await
 }
 
 /// [`audit`] with another actor (`guardrail` for the server's own decisions).

@@ -147,6 +147,9 @@ pub struct Run {
     /// and opens nothing. Absent in recordings made before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report_key: Option<Uuid>,
+    /// Where the towns of an `own_messages` run are looked up; absent without a country.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
 }
 
 /// `POST /v1/runs` (`api/run-create`). Absent fields take the schema defaults.

@@ -124,6 +124,7 @@ pub struct CardRow {
     pub a_role: Option<String>,
     pub a_class: Option<String>,
     pub a_at: Option<Timestamp>,
+    pub a_person: Option<String>,
 }
 
 impl CardRow {
@@ -154,6 +155,7 @@ impl CardRow {
             role: self.a_role.as_deref().and_then(parse_role),
             class: self.a_class.as_deref().and_then(parse_class),
             at: self.a_at?,
+            by: self.a_person.clone(),
         })
     }
 
@@ -206,13 +208,13 @@ pub async fn card_rows<'e>(
                coalesce(e.promoted, false) AS "promoted!",
                im.incident_id AS "incident_id?",
                a.id AS "a_id?", a.action AS "a_action?", a.role AS "a_role?", a.class AS "a_class?",
-               a.at AS "a_at?"
+               a.at AS "a_at?", a.person AS "a_person?"
           FROM decisions d
           JOIN messages m ON m.id = d.message_id
           LEFT JOIN extractions e ON e.message_id = d.message_id
           LEFT JOIN incident_messages im ON im.message_id = d.message_id
           LEFT JOIN LATERAL (
-               SELECT x.id, x.action, x.role, x.class, x.at FROM actions x
+               SELECT x.id, x.action, x.role, x.class, x.at, x.person FROM actions x
                 WHERE x.message_id = d.message_id
                 ORDER BY x.at DESC, x.id DESC LIMIT 1) a ON true
          WHERE d.run_id = $1 AND ($2::uuid[] IS NULL OR d.message_id = ANY($2))
@@ -568,7 +570,7 @@ pub async fn incident(pool: &PgPool, run_id: Uuid, id: Uuid) -> sqlx::Result<Opt
 /// Every action on a message, oldest first.
 pub async fn actions(pool: &PgPool, message_id: Uuid) -> sqlx::Result<Vec<ActionApplied>> {
     let rows = sqlx::query!(
-        "SELECT id, message_id, action, role, class, at FROM actions WHERE message_id = $1 ORDER BY at, id",
+        "SELECT id, message_id, action, role, class, at, person FROM actions WHERE message_id = $1 ORDER BY at, id",
         message_id
     )
     .fetch_all(pool)
@@ -582,6 +584,7 @@ pub async fn actions(pool: &PgPool, message_id: Uuid) -> sqlx::Result<Vec<Action
             role: r.role.as_deref().and_then(parse_role),
             class: r.class.as_deref().and_then(parse_class),
             at: r.at,
+            by: r.person,
         })
         .collect())
 }

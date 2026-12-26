@@ -108,6 +108,7 @@ The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "S
 | `SIAGA_DEDUP_KEY` | random per process | Key of the dedup hash (HMAC-SHA256 of source, text as received and send time); set it so duplicates are found across restarts |
 | `SIAGA_METRICS_TOKEN` | | Bearer token for `GET /metrics`; unset keeps the metrics public (no message text, no secret) |
 | `SIAGA_ALLOWED_ORIGIN` | | The static site's origin for CORS; unset means same-origin only |
+| `SIAGA_USER_HEADER` | | The header in which a sign-in in front of the server names the person behind a request. Their name then stands on every action, on the steps of a draft and in the audit log. Set it only where that proxy overwrites the header and nobody gets past it; unset means it is not read |
 | `SIAGA_TRUSTED_PROXIES` | 0 | Proxies whose `X-Forwarded-For` entry is trusted (1 on Render) |
 | `RENDER_EXTERNAL_URL` | | This server's public address; Render sets it. With it the server asks its own `/healthz` every 5 minutes until January 9, 2027, 17:00 UTC, so that Render's free plan does not put it to sleep |
 | `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |
@@ -123,6 +124,7 @@ The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "S
 | `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` / `SIAGA_CONTROLS_PER_RUN` | 10 / 240 / 30 | Per-run limits per minute (typed messages and reports share the first, and are also limited to twice `SIAGA_TRY_PER_RUN` per client) |
 | `SIAGA_MAX_RUNS_PER_IP` / `SIAGA_RUNS_PER_IP_HOUR` | 2 / 10 | Active runs and run creations per client |
 | `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
+| `SIAGA_RUN_LEFT_S` | 300 | A run is stopped this long after its last viewer is gone, or 20 seconds after when that viewer's page said it closes; 0 lets it go on without one, for a desk that takes messages in while nobody looks |
 | `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |
 | `SIAGA_DB_MAX_CONNECTIONS` | 10 | Pool size |
 | `ADAPTION_API_KEY`, `SIAGA_ADAPTION_MODEL` | `nemotron-SEA-LION-v4.8-120b-a12b` | An open model hosted by Adaption, asked first; skipped without the key |

@@ -103,6 +103,17 @@ export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRe
           </div>
         </Frame>
       )
+    case 'gone':
+      return (
+        <Frame title="This run is over">
+          <p className="text-ink-dim">
+            The server no longer has it: on the public demo a run is deleted 24 hours after it began.
+          </p>
+          <Button variant="primary" onClick={onRetry} className="self-start">
+            Start a new run
+          </Button>
+        </Frame>
+      )
     case 'no-recording':
       return (
         <Frame title="No recorded run">

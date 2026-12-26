@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET seen_at = now() WHERE id = $1\n           RETURNING (status = 'stopped' AND stopped_at < now() - interval '1 minute') AS \"over!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "over!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ab9b3fb2947bf8870940d7dfdd626bc0ef89c8a928c9cc3404e8118b30e77806"
+}

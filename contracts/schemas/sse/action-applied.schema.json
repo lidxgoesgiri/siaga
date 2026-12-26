@@ -12,7 +12,8 @@
     "action": { "$ref": "#/$defs/ActionKind" },
     "role": { "oneOf": [{ "$ref": "#/$defs/DemoRole" }, { "type": "null" }] },
     "class": { "oneOf": [{ "$ref": "../common.schema.json#/$defs/HumaidClass" }, { "type": "null" }] },
-    "at": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+    "at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+    "by": { "description": "The person who acted. Only from a server that has a sign-in in front of it.", "type": "string", "minLength": 1, "maxLength": 64 }
   },
   "$defs": {
     "ActionKind": {

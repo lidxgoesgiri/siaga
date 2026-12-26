@@ -183,3 +183,24 @@ test('shows "Reconnecting" when the stream drops and resumes with Last-Event-ID'
   await expect.poll(() => actionHeaders.length, { timeout: 10_000 }).toBe(1)
   expect(actionHeaders[0]).toMatch(/^[0-9a-f-]{36}$/)
 })
+
+test('lets go of the stream of a run that is over', async ({ page, request }, testInfo) => {
+  await serverUp(page)
+  const runId = `over-${testInfo.workerIndex}-${Date.now()}`
+  await page.route('**/v1/runs', (route) => route.fulfill({ status: 201, json: { ...run, id: runId } }))
+  await page.goto('/console')
+  await page.getByRole('button', { name: 'Start replay' }).click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  await showSection(page, 'Controls')
+  await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 10_000 })
+  const connections = async () => {
+    const seen = await request.get(`http://127.0.0.1:${FAKE_STREAM_PORT}/__resumed/${runId}`)
+    return ((await seen.json()) as { connections: number }).connections
+  }
+  // The first part, the rest of it, and the answer that there is no more.
+  await expect.poll(connections, { timeout: 10_000 }).toBe(3)
+  // Longer than the browser or the console wait before they try again.
+  await page.waitForTimeout(4_000)
+  expect(await connections()).toBe(3)
+  await expect(page.getByRole('status').filter({ hasText: 'Reconnecting' })).toHaveCount(0)
+})

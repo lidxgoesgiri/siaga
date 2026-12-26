@@ -10,10 +10,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderValue, Request, StatusCode};
 use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
 use siaga_contract::{
-    Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage,
+    ActionApplied, Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage,
 };
 use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
 use siaga_llm::{LlmConfig, LlmExtractor, Provider, Route};
@@ -673,6 +673,121 @@ async fn actions_are_idempotent_per_key() {
     assert_eq!(detail.actions.len(), 2);
 }
 
+/// Reads the name of whoever acts from this header, as behind the sign-in of a desk.
+fn with_sign_in() -> siaga_server::Config {
+    let header = |key: &str| (key == "SIAGA_USER_HEADER").then(|| "X-Siaga-User".to_owned());
+    siaga_server::Config {
+        user_header: siaga_server::Config::from_lookup(header).unwrap().user_header,
+        ..common::test_config()
+    }
+}
+
+/// The same request, from a person whom the proxy in front of the server signed in.
+fn signed_in(mut request: Request<Body>, name: &str) -> Request<Body> {
+    request
+        .headers_mut()
+        .insert("x-siaga-user", HeaderValue::from_bytes(name.as_bytes()).unwrap());
+    request
+}
+
+fn acknowledge(id: Uuid) -> Request<Body> {
+    let mut request = json_request(
+        "POST",
+        &format!("/v1/messages/{id}/actions"),
+        &serde_json::json!({ "action": "acknowledge" }),
+    );
+    let key = HeaderValue::from_str(&Uuid::now_v7().to_string()).unwrap();
+    request.headers_mut().insert("idempotency-key", key);
+    request
+}
+
+#[tokio::test]
+async fn an_action_carries_the_name_of_the_person_who_signed_in() {
+    let app = app!(Options {
+        config: with_sign_in(),
+        ..Options::default()
+    });
+    let run = decided_run(&app, 10).await;
+    let ids: Vec<Uuid> = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1 LIMIT 3")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    let act = async |request: Request<Body>| {
+        let reply = send(app.router(), request).await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+        serde_json::from_value::<ActionApplied>(reply.body).unwrap().by
+    };
+    let name = Some("Dewi Lestari é".to_owned());
+    assert_eq!(
+        act(signed_in(acknowledge(ids[0]), " Dewi Lestari é ")).await,
+        name
+    );
+    let long = "a".repeat(80);
+    assert_eq!(
+        act(signed_in(acknowledge(ids[1]), &long)).await,
+        Some("a".repeat(64))
+    );
+    assert_eq!(act(signed_in(acknowledge(ids[2]), " ")).await, None);
+
+    // Whoever opens the message or the queue later sees who it was.
+    let detail = send(app.router(), get(&format!("/v1/messages/{}", ids[0])))
+        .await
+        .body;
+    let detail: MessageDetail = serde_json::from_value(detail).unwrap();
+    assert_eq!(detail.actions[0].by, name);
+    let queue = send(app.router(), get(&format!("/v1/runs/{run}/queue")))
+        .await
+        .body;
+    let queue: QueueSnapshot = serde_json::from_value(queue).unwrap();
+    let card = queue.cards.iter().find(|c| c.id == ids[0]).unwrap();
+    assert_eq!(card.action.as_ref().unwrap().by, name);
+
+    // The audit log names them for every change of the run.
+    let alpha = json_request(
+        "PUT",
+        &format!("/v1/runs/{run}/alpha"),
+        &serde_json::json!({ "alpha": 0.1 }),
+    );
+    assert_eq!(
+        send(app.router(), signed_in(alpha, "Budi")).await.status,
+        StatusCode::OK
+    );
+    let log: Vec<(String, String)> =
+        sqlx::query_as("SELECT kind, actor FROM audit_log WHERE run_id = $1 ORDER BY id")
+            .bind(run)
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    let log: Vec<(&str, &str)> = log.iter().map(|(k, a)| (k.as_str(), a.as_str())).collect();
+    assert_eq!(
+        log,
+        [
+            ("run_created", "operator"),
+            ("action", "Dewi Lestari é"),
+            ("action", &long[..64]),
+            ("action", "operator"),
+            ("alpha", "Budi"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn without_a_sign_in_nobody_can_put_a_name_on_an_action() {
+    let app = app!();
+    let run = decided_run(&app, 3).await;
+    let id: Uuid = sqlx::query_scalar("SELECT message_id FROM decisions WHERE run_id = $1 LIMIT 1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let reply = send(app.router(), signed_in(acknowledge(id), "Dewi")).await;
+    assert_eq!(reply.status, StatusCode::CREATED);
+    assert_eq!(reply.body.get("by"), None);
+    let named = "SELECT count(*) FROM audit_log WHERE run_id = $1 AND actor <> 'operator'";
+    assert_eq!(count(&app.state, named, run).await, 0);
+}
+
 #[tokio::test]
 async fn the_summary_is_searchable_and_paged() {
     let app = app!();
@@ -1185,6 +1300,12 @@ async fn towns_of_an_own_list_are_looked_up_in_its_country() {
 
     let there = own_run(&app, Some("PH")).await;
     let nowhere = own_run(&app, None).await;
+    // Another screen that opens the run learns it too.
+    for (run, country) in [(there, Some("PH")), (nowhere, None)] {
+        let reply = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+        let run: Run = serde_json::from_value(reply.body).unwrap();
+        assert_eq!(run.country.as_deref(), country);
+    }
     for run in [there, nowhere] {
         let reply = import(&app, run, &["we are trapped on the roof, please send a boat"]).await;
         assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
@@ -1235,7 +1356,7 @@ async fn expired_runs_are_deleted_with_everything_in_them() {
         send(app.router(), get(&format!("/v1/runs/{run}"))).await.status,
         StatusCode::NOT_FOUND
     );
-    maintenance::expire(&app.state, &[]).await.unwrap();
+    maintenance::expire(&app.state).await.unwrap();
     assert_eq!(
         count(&app.state, "SELECT count(*) FROM runs WHERE id = $1", run).await,
         0
@@ -1345,6 +1466,30 @@ async fn a_client_too_far_behind_gets_a_fresh_snapshot() {
     assert_eq!(frames[2].event, "queue.snapshot");
     let snapshot: QueueSnapshot = serde_json::from_value(frames[2].data.clone()).unwrap();
     assert_eq!(snapshot.decided, 1100);
+}
+
+#[tokio::test]
+async fn a_browser_that_has_everything_of_a_run_that_is_over_is_turned_away() {
+    let app = app!();
+    let run = decided_run(&app, 3).await;
+    let stop = json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({}));
+    assert_eq!(send(app.router(), stop).await.status, StatusCode::OK);
+    let head = count(&app.state, "SELECT last_seq FROM runs WHERE id = $1", run).await;
+    // A browser comes back by itself when a stream ends, and says what it has.
+    let back = async |last: i64| {
+        let mut request = get(&format!("/v1/runs/{run}/stream"));
+        request.headers_mut().insert("last-event-id", last.into());
+        app.router().oneshot(request).await.unwrap().status()
+    };
+    assert_eq!(back(head).await, StatusCode::OK, "its last events may still land");
+    sqlx::query("UPDATE runs SET stopped_at = stopped_at - interval '61 seconds' WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(back(head).await, StatusCode::NO_CONTENT);
+    assert_eq!(back(head - 1).await, StatusCode::OK, "it missed one");
+    drop(watch(app.router(), run).await);
 }
 
 #[tokio::test]
@@ -1507,13 +1652,43 @@ async fn a_run_playing_too_long_is_stopped() {
         .execute(&app.state.pool)
         .await
         .unwrap();
-    maintenance::expire(&app.state, &[]).await.unwrap();
-    let status: String = sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, run).await, "stopped");
+}
+
+/// Opens a run's stream; the viewer is there until the reply is dropped.
+async fn watch(router: axum::Router, run: Uuid) -> axum::response::Response {
+    let reply = router
+        .oneshot(get(&format!("/v1/runs/{run}/stream")))
+        .await
+        .unwrap();
+    assert_eq!(reply.status(), StatusCode::OK);
+    reply
+}
+
+/// What a page sends when it closes.
+async fn leave(app: &common::TestApp, run: Uuid) -> StatusCode {
+    let uri = format!("/v1/runs/{run}/leave");
+    send(app.router(), json_request("POST", &uri, &serde_json::json!({})))
+        .await
+        .status
+}
+
+/// Moves the last time that every run was watched back, as if that much time had gone by.
+async fn unseen_for(app: &common::TestApp, seconds: f64) {
+    sqlx::query("UPDATE runs SET seen_at = seen_at - make_interval(secs => $1)")
+        .bind(seconds)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+}
+
+async fn status_of(app: &common::TestApp, run: Uuid) -> String {
+    sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
         .bind(run)
         .fetch_one(&app.state.pool)
         .await
-        .unwrap();
-    assert_eq!(status, "stopped");
+        .unwrap()
 }
 
 #[tokio::test]
@@ -1524,36 +1699,77 @@ async fn a_run_that_its_viewers_left_is_stopped() {
         new_run(&app, false).await,
         new_run(&app, false).await,
     );
-    let open = async |run: Uuid| {
-        let reply = app
-            .router()
-            .oneshot(get(&format!("/v1/runs/{run}/stream")))
-            .await
-            .unwrap();
-        assert_eq!(reply.status(), StatusCode::OK);
-        reply
-    };
-    let _viewer = open(watched).await;
-    drop(open(left).await);
+    drop(watch(app.router(), left).await);
+    // The viewer of this one is on another process of the same server.
+    let elsewhere = app.sibling(Arc::new(HashEmbedder::new(384)));
+    let _viewer = watch(siaga_server::router(elsewhere.clone()), watched).await;
 
-    // A stream that comes back soon finds its run as it was.
-    assert!(app.state.hub.prune(Duration::from_secs(60)).is_empty());
-    drop(open(left).await);
+    // A viewer who comes back soon finds the run as it was.
+    unseen_for(&app, 60.0).await;
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, left).await, "playing");
 
-    let gone = app.state.hub.prune(Duration::ZERO);
-    assert_eq!(gone, [left]);
-    maintenance::expire(&app.state, &gone).await.unwrap();
-    let status = async |run: Uuid| -> String {
-        sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
-            .bind(run)
-            .fetch_one(&app.state.pool)
-            .await
-            .unwrap()
-    };
-    assert_eq!(status(left).await, "stopped");
-    assert_eq!(status(watched).await, "playing");
+    unseen_for(&app, 300.0).await;
+    maintenance::stop_idle(&elsewhere).await.unwrap();
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, left).await, "stopped");
+    assert_eq!(status_of(&app, watched).await, "playing");
     // An agent may follow a run over the API alone.
-    assert_eq!(status(never_watched).await, "playing");
+    assert_eq!(status_of(&app, never_watched).await, "playing");
+}
+
+#[tokio::test]
+async fn closing_the_last_page_on_a_run_stops_it() {
+    let mut config = common::test_config();
+    config.max_runs = 1;
+    config.max_runs_per_ip = 1;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let run = new_run(&app, false).await;
+    let (one, other) = (watch(app.router(), run).await, watch(app.router(), run).await);
+    drop(one);
+    assert_eq!(leave(&app, run).await, StatusCode::NO_CONTENT);
+    unseen_for(&app, 30.0).await;
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, run).await, "playing", "another screen shows it");
+
+    // A page that reloads leaves and comes back.
+    drop(other);
+    leave(&app, run).await;
+    let reloaded = watch(app.router(), run).await;
+    unseen_for(&app, 30.0).await;
+    drop(reloaded);
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, run).await, "playing", "the page came back");
+
+    leave(&app, run).await;
+    // The next run does not wait for the end of this one.
+    new_run(&app, false).await;
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, run).await, "playing", "it may still be a reload");
+    unseen_for(&app, 30.0).await;
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, run).await, "stopped");
+    assert_eq!(leave(&app, Uuid::now_v7()).await, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_server_can_keep_the_runs_that_nobody_watches() {
+    let zero = |key: &str| (key == "SIAGA_RUN_LEFT_S").then(|| "0".to_owned());
+    let mut config = common::test_config();
+    config.run_left = siaga_server::Config::from_lookup(zero).unwrap().run_left;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let run = new_run(&app, false).await;
+    drop(watch(app.router(), run).await);
+    leave(&app, run).await;
+    unseen_for(&app, 12.0 * 3600.0).await;
+    maintenance::stop_idle(&app.state).await.unwrap();
+    assert_eq!(status_of(&app, run).await, "playing");
 }
 
 #[tokio::test]
@@ -1839,7 +2055,7 @@ async fn llm_answers_are_kept_in_postgres_and_expire() {
         .execute(&app.state.pool)
         .await
         .unwrap();
-    maintenance::expire(&app.state, &[]).await.unwrap();
+    maintenance::expire(&app.state).await.unwrap();
     assert_eq!(store.get(&key).await.unwrap(), None);
 }
 

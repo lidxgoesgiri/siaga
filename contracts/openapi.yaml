@@ -21,7 +21,9 @@ info:
     - CORS allows the static-site origin only (configured on the server); same-origin use needs none.
     - Runs isolate visitors: each replay gets its own dial, queue and actions. At most 5 runs exist at
       once and a run is deleted 24 hours after it was created. A run whose viewers have all closed its
-      stream is stopped a few minutes later; one that nobody has streamed plays on, for an hour at most.
+      stream is stopped a few minutes later, or within the minute when the last one says so
+      (/v1/runs/{run_id}/leave); one that nobody has streamed plays on, for an hour at most. A server of
+      your own can set each of these.
 servers:
   - url: http://localhost:8080
     description: Local development (make api)
@@ -218,6 +220,27 @@ paths:
       security: []
       responses:
         '200': { $ref: '#/components/responses/Run' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/runs/{run_id}/leave:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: leaveRun
+      summary: Say that a viewer is gone
+      description: |
+        A page sends this as it closes. The run is stopped within the minute unless somebody still
+        streams it or opens its stream again: another screen, or the same page after a reload. A run
+        that is left holds none of the 5 slots.
+      security: []
+      responses:
+        '204':
+          description: Noted.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
@@ -497,7 +520,7 @@ paths:
         A new connection first gets run.state, llm.state, queue.snapshot and guarantee.updated. With
         Last-Event-ID the server replays the missed events from the run log, or sends a fresh
         queue.snapshot when more than 1,000 were missed. The server sends a comment line every 15 s
-        as a keep-alive.
+        as a keep-alive. A run that has stopped ends its streams a minute later.
       security: []
       parameters:
         - name: Last-Event-ID
@@ -514,6 +537,12 @@ paths:
               schema:
                 type: string
                 description: Events whose JSON form is schemas/sse/envelope.schema.json.
+        '204':
+          description: |
+            The run stopped more than a minute ago and Last-Event-ID is its last event. A browser's
+            EventSource, which comes back by itself whenever a stream ends, stops asking on this answer.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }

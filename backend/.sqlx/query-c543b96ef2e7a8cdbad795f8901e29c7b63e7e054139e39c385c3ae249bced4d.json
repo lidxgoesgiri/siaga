@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET seen_at = now() - make_interval(secs => $2) WHERE id = $1 AND expires_at > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c543b96ef2e7a8cdbad795f8901e29c7b63e7e054139e39c385c3ae249bced4d"
+}

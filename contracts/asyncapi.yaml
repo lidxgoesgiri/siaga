@@ -13,7 +13,8 @@ info:
     llm.state, queue.snapshot and guarantee.updated; these four describe the state at the run's
     latest id, carry that id and are not added to the log, so ids never decrease but repeat for
     them. Every stream starts with a `retry:` line (3000 ms). The server sends an SSE comment every
-    15 s as a keep-alive.
+    15 s as a keep-alive. It ends the streams of a run one minute after the run stopped, and answers
+    a client that comes back with everything received by 204.
 
     The JSON form of one event, used by recordings (frontend/public/data/recorded-run.ndjson) and
     the mock stream in contracts/fixtures/sse/, is contracts/schemas/sse/envelope.schema.json.

@@ -6,18 +6,25 @@
 */
 import { SSE_EVENT_NAMES, type Run, type SseEnvelope } from '@/contract'
 import { api } from './api'
-import { newIdempotencyKey, type OwnMessages, type RunSource, type RunSourceListener } from './source'
+import { OWN_MESSAGES, newIdempotencyKey, type OwnMessages, type RunSource, type RunSourceListener } from './source'
 
-/** `list` is set for a run of the visitor's own messages. */
-export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' | 'list' | 'country'>): RunSource {
+/** `list` is what this page sent to a run of own messages; one opened by its id alone has none. */
+export function createLiveSource(
+  run: Run,
+  list: Pick<OwnMessages, 'imported' | 'list'> = { imported: 0, list: [] },
+): RunSource {
   const runId = run.id
   return {
     kind: 'live',
-    own: list && {
-      ...list,
-      add: async (messages) => (await api.importMessages(runId, messages)).accepted,
-      below: () => api.below(runId),
-    },
+    own:
+      run.event === OWN_MESSAGES
+        ? {
+            ...list,
+            country: run.country ?? null,
+            add: async (messages) => (await api.importMessages(runId, messages)).accepted,
+            below: () => api.below(runId),
+          }
+        : undefined,
     info: {
       runId,
       eventId: run.event,
@@ -33,6 +40,7 @@ export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' |
       let closed = false
       let source: EventSource | null = null
       let retryTimer: ReturnType<typeof setTimeout> | undefined
+      let stopped = run.status === 'stopped'
       /** Incidents and drafts the stream sent since it opened: its copy is newer than a list's. */
       let streamed = new Set<string>()
 
@@ -65,13 +73,13 @@ export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' |
         }
         source.onerror = () => {
           if (closed || source === null) return
-          if (source.readyState === EventSource.CLOSED) {
-            // The browser gave up (for example a 5xx). Try again with a new connection.
-            listener.onStatus('reconnecting')
-            retryTimer = setTimeout(open, 3_000)
-          } else {
-            listener.onStatus('reconnecting')
-          }
+          const refused = source.readyState === EventSource.CLOSED
+          // The server ends the stream of a run that has stopped, and turns the browser away when it
+          // comes back for more. Nothing is missing then.
+          if (stopped) return void (refused && listener.onStatus('closed'))
+          listener.onStatus('reconnecting')
+          // The browser gave up (for example a 5xx). Try again with a new connection.
+          if (refused) retryTimer = setTimeout(open, 3_000)
         }
         for (const name of SSE_EVENT_NAMES) {
           source.addEventListener(name, (message: MessageEvent<string>) => {
@@ -80,31 +88,32 @@ export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' |
             if (envelope.event === 'incident.upserted' || envelope.event === 'draft.updated') {
               streamed.add(envelope.data.id)
             }
+            if (envelope.event === 'run.state') stopped = envelope.data.status === 'stopped'
             listener.onEvents([envelope])
           })
         }
       }
       open()
-      // A reload or a closed tab would otherwise leave the run holding one of the client's two run
-      // slots and one of the five shared ones until the server stops it, some minutes later. A page
-      // kept in the back/forward cache (a quick app switch on a phone) may come back, so its run
-      // plays on until then.
-      const stopOnLeave = (event: PageTransitionEvent) => {
-        if (!event.persisted) api.stopOnLeave(runId)
+      // Told that a page is gone, the server stops a run that nobody else watches some seconds later:
+      // time enough for a reload. Else it would hold one of the shared slots for minutes. A page kept
+      // in the back/forward cache (a quick app switch on a phone) may come back, so it says nothing.
+      const leave = (event?: PageTransitionEvent) => {
+        if (!event?.persisted && !stopped) api.leave(runId)
       }
       // A page restored from that cache can find its stream closed by the browser: open a new one.
       const reopenOnShow = (event: PageTransitionEvent) => {
         if (event.persisted && source?.readyState === EventSource.CLOSED) open()
       }
-      window.addEventListener('pagehide', stopOnLeave)
+      window.addEventListener('pagehide', leave)
       window.addEventListener('pageshow', reopenOnShow)
 
       return () => {
         closed = true
-        window.removeEventListener('pagehide', stopOnLeave)
+        window.removeEventListener('pagehide', leave)
         window.removeEventListener('pageshow', reopenOnShow)
         clearTimeout(retryTimer)
         source?.close()
+        leave()
         listener.onStatus('closed')
       }
     },

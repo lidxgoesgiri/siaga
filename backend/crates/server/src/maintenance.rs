@@ -146,9 +146,9 @@ async fn guarantee_for(
     Ok(())
 }
 
-/// How long a run plays on once its last viewer is gone. A closed tab stops its run itself; one that
-/// a phone killed says nothing, and would hold a slot until the longest play time is over.
-const LEFT_AFTER: Duration = Duration::from_secs(5 * 60);
+/// How long a run waits for a page that said it closes: a reload closes the page too, and opens the
+/// run again.
+pub const RELOAD: Duration = Duration::from_secs(20);
 
 /// Deletes expired runs, stops runs that were left or paused for too long, and samples the job queue.
 pub async fn housekeeping(state: SharedState) {
@@ -166,9 +166,16 @@ pub async fn housekeeping(state: SharedState) {
         {
             tracing::warn!(%error, "cannot sample the job queue");
         }
+        if n.is_multiple_of(if state.live.load(Ordering::Relaxed) {
+            10
+        } else {
+            60
+        }) && let Err(error) = stop_idle(&state).await
+        {
+            tracing::warn!(%error, "cannot stop idle runs");
+        }
         if n.is_multiple_of(60) {
-            let left = state.hub.prune(LEFT_AFTER);
-            if let Err(error) = expire(&state, &left).await {
+            if let Err(error) = expire(&state).await {
                 tracing::warn!(%error, "run expiry failed");
             }
             if let Err(error) = drop_idle_clusterers(&state).await {
@@ -224,21 +231,25 @@ async fn sample_depth(state: &SharedState) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// Deletes runs past their expiry (cascading to all their rows) and old LLM answers, and stops
-/// idle paused runs and those in `left`, whose viewers are gone.
-pub async fn expire(state: &SharedState, left: &[Uuid]) -> sqlx::Result<()> {
-    let idle_s = state.config.run_idle.as_secs_f64();
-    let max_play_s = state.config.run_max_play.as_secs_f64();
-    // Paused too long, or playing too long (a 1x replay would otherwise hold a slot for a day).
+/// Stops the runs that hold a slot for nobody: paused for too long, playing for too long (a 1x replay
+/// would hold one for a day), or left by their viewers. A run that nobody ever streamed is not left:
+/// a program may follow it over the API alone.
+pub async fn stop_idle(state: &SharedState) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE runs SET seen_at = now() WHERE id = ANY($1)",
+        &state.hub.watched()
+    )
+    .execute(&state.pool)
+    .await?;
     let stopped = sqlx::query_scalar!(
         "UPDATE runs SET status = 'stopped', stopped_at = now(), ticked_at = NULL
           WHERE (status = 'paused' AND paused_at < now() - make_interval(secs => $1))
              OR (status = 'playing' AND created_at < now() - make_interval(secs => $2))
-             OR (status <> 'stopped' AND id = ANY($3))
+             OR (status <> 'stopped' AND seen_at < now() - make_interval(secs => $3))
           RETURNING id",
-        idle_s,
-        max_play_s,
-        left
+        state.config.run_idle.as_secs_f64(),
+        state.config.run_max_play.as_secs_f64(),
+        state.config.run_left.map(|after| after.as_secs_f64()) as Option<f64>
     )
     .fetch_all(&state.pool)
     .await?;
@@ -251,6 +262,11 @@ pub async fn expire(state: &SharedState, left: &[Uuid]) -> sqlx::Result<()> {
         tx.commit().await?;
         state.hub.notify(run_id);
     }
+    Ok(())
+}
+
+/// Deletes runs past their expiry (cascading to all their rows) and old LLM answers.
+pub async fn expire(state: &SharedState) -> sqlx::Result<()> {
     // LLM answers are kept for 30 days: through a demo's judging, not for ever.
     sqlx::query("DELETE FROM llm_answers WHERE created_at < now() - interval '30 days'")
         .execute(&state.pool)

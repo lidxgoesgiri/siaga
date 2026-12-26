@@ -23,6 +23,8 @@ use crate::error::{AppError, AppResult};
 use crate::extract_worker::{refresh_open_urgent, stored_incident};
 use crate::hub;
 use crate::ingest::{self, MAX_BATCH, MAX_IMPORT, MAX_TEXT_BYTES, NewMessage, Stored};
+use crate::maintenance;
+use crate::person;
 use crate::ratelimit::request_ip;
 use crate::replay::audit;
 use crate::run::{self, RunRow, llm_mode_str, status_str};
@@ -155,11 +157,16 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
     sqlx::query!("SELECT pg_advisory_xact_lock(7051)")
         .execute(&mut *tx)
         .await?;
+    // The run of a page that was just closed may still wait for a reload. It is not one more.
     let active = sqlx::query!(
-        r#"SELECT count(*) AS "n!",
+        r#"SELECT count(*) AS "n!", count(*) FILTER (WHERE ip_hash = $1) AS "mine!",
                   min(CASE WHEN status = 'playing' AND speed > 0 AND duration_s > 0
                            THEN greatest(duration_s - event_t, 0) / speed END) AS "soonest_s?"
-             FROM runs WHERE status <> 'stopped' AND expires_at > now()"#
+             FROM runs
+            WHERE status <> 'stopped' AND expires_at > now()
+              AND (seen_at < now() - make_interval(secs => $2)) IS NOT TRUE"#,
+        ip_hash,
+        state.config.run_left.map(waiting_s)
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -172,14 +179,7 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
             retry,
         ));
     }
-    let mine = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM runs
-            WHERE ip_hash = $1 AND status <> 'stopped' AND expires_at > now()"#,
-        ip_hash
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    if mine >= state.config.max_runs_per_ip {
+    if active.mine >= state.config.max_runs_per_ip {
         return Err(AppError::retry(
             ErrorCode::TooManyRuns,
             "stop one of your runs before starting another",
@@ -314,6 +314,28 @@ pub async fn resume_run(State(state): State<SharedState>, Path(id): Path<Uuid>) 
 
 pub async fn stop_run(State(state): State<SharedState>, Path(id): Path<Uuid>) -> AppResult<Json<Run>> {
     control(&state, id, RunStatus::Stopped).await
+}
+
+/// How long nobody has watched a run whose page said it closes, as `seen_at` has it: only the time for
+/// a reload is left until `left`, when the run is stopped.
+fn waiting_s(left: std::time::Duration) -> f64 {
+    left.saturating_sub(maintenance::RELOAD).as_secs_f64()
+}
+
+/// The page of one viewer closes (`POST /v1/runs/{id}/leave`). The run ends soon, unless somebody still
+/// watches it: another screen, or this one after a reload.
+pub async fn leave_run(State(state): State<SharedState>, Path(id): Path<Uuid>) -> AppResult<StatusCode> {
+    let known = sqlx::query!(
+        "UPDATE runs SET seen_at = now() - make_interval(secs => $2) WHERE id = $1 AND expires_at > now()",
+        id,
+        state.config.run_left.map_or(0.0, waiting_s)
+    )
+    .execute(&state.pool)
+    .await?;
+    if known.rows_affected() == 0 {
+        return Err(AppError::not_found("run"));
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn set_speed(
@@ -891,6 +913,7 @@ fn stored_action(r: &StoredActionRow) -> ActionApplied {
         role: r.role.as_deref().and_then(view::parse_role),
         class: r.class.as_deref().and_then(parse_class),
         at: r.at,
+        by: r.person.clone(),
     }
 }
 
@@ -902,6 +925,7 @@ struct StoredActionRow {
     role: Option<String>,
     class: Option<String>,
     at: chrono::DateTime<Utc>,
+    person: Option<String>,
 }
 
 async fn find_action(
@@ -911,7 +935,7 @@ async fn find_action(
 ) -> sqlx::Result<Option<StoredActionRow>> {
     sqlx::query_as!(
         StoredActionRow,
-        "SELECT id, message_id, request_hash, action, role, class, at FROM actions
+        "SELECT id, message_id, request_hash, action, role, class, at, person FROM actions
           WHERE run_id = $1 AND idempotency_key = $2",
         run_id,
         key
@@ -943,10 +967,11 @@ pub async fn insert_action(
     };
     let row = sqlx::query_as!(
         StoredActionRow,
-        "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action, role, class)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action, role, class,
+                              person)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (run_id, idempotency_key) DO NOTHING
-         RETURNING id, message_id, request_hash, action, role, class, at",
+         RETURNING id, message_id, request_hash, action, role, class, at, person",
         Uuid::now_v7(),
         run_id,
         message_id,
@@ -958,7 +983,8 @@ pub async fn insert_action(
             DemoRole::Medical => "medical",
             DemoRole::Logistics => "logistics",
         }),
-        class.map(|c| c.as_str())
+        class.map(|c| c.as_str()),
+        person::current()
     )
     .fetch_optional(conn)
     .await?;

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action, role, class)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n         ON CONFLICT (run_id, idempotency_key) DO NOTHING\n         RETURNING id, message_id, request_hash, action, role, class, at",
+  "query": "SELECT id, message_id, request_hash, action, role, class, at, person FROM actions\n          WHERE run_id = $1 AND idempotency_key = $2",
   "describe": {
     "columns": [
       {
@@ -37,17 +37,16 @@
         "ordinal": 6,
         "name": "at",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "person",
+        "type_info": "Text"
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Uuid",
-        "Text",
-        "Bytea",
-        "Text",
-        "Text",
         "Text"
       ]
     },
@@ -58,8 +57,9 @@
       false,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "00d13caaba9afae3abbbcf197ac4a10667c3450ab033d2626527393ccf4d3a8d"
+  "hash": "6418f2360685073f1ebb7afefcd042b7857377d6524ee49612093b1500b3173e"
 }

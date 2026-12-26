@@ -81,7 +81,7 @@ export function QueueCard({
         <span
           id={`${id}-status`}
           className={cn(
-            'flex min-w-0 gap-1 font-semibold [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0',
+            'flex min-w-0 gap-1 font-semibold wrap-anywhere [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0',
             status.tone === 'urgent' && 'text-emergency',
             status.tone === 'audit' && 'text-verify',
             status.tone === 'done' && 'text-ink-dim',

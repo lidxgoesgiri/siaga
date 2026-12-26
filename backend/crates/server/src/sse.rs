@@ -3,15 +3,16 @@
 //! A new connection gets the current run.state, llm.state, queue.snapshot and guarantee.updated,
 //! all carrying the run's latest sequence id, then every later event from the log. With
 //! `Last-Event-ID` the missed events are replayed from the log; more than 1,000 behind gets the
-//! fresh snapshot instead.
+//! fresh snapshot instead. A run that is over ends its streams: a browser comes back on its own, and
+//! `204 No Content` is what tells it to stop asking.
 
 use std::convert::Infallible;
 use std::time::Duration;
 
 use axum::extract::{Path, State};
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
-use futures_util::Stream;
+use axum::response::{IntoResponse, Response};
 use siaga_contract::SseEvent;
 use uuid::Uuid;
 
@@ -62,7 +63,7 @@ pub async fn stream(
     Path(run_id): Path<Uuid>,
     client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
     headers: HeaderMap,
-) -> AppResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
+) -> AppResult<Response> {
     let ip = client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0);
     let slot = state.limits.open_stream(ip)?;
     let run = run::load(&state.pool, run_id, false).await?;
@@ -72,6 +73,16 @@ pub async fn stream(
         .and_then(|v| v.trim().parse::<i64>().ok())
         .filter(|v| *v >= 0);
     let mut wake = state.hub.subscribe(run_id);
+    let over = sqlx::query_scalar!(
+        r#"UPDATE runs SET seen_at = now() WHERE id = $1
+           RETURNING (status = 'stopped' AND stopped_at < now() - interval '1 minute') AS "over!""#,
+        run_id
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    if over && last_event_id == Some(run.last_seq) {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
     let (mut cursor, initial) = match last_event_id {
         Some(last) if last <= run.last_seq && run.last_seq - last <= MAX_REPLAY => (last, Vec::new()),
         _ => snapshot_frames(&state, run_id).await?,
@@ -82,7 +93,7 @@ pub async fn stream(
     let stream = async_stream::stream! {
         let _slot = slot;
         // How long the browser waits before reconnecting after a drop.
-        yield Ok(Event::default().retry(RECONNECT_AFTER));
+        yield Ok::<_, Infallible>(Event::default().retry(RECONNECT_AFTER));
         for f in initial {
             yield Ok(f);
         }
@@ -120,9 +131,8 @@ pub async fn stream(
             }
         }
     };
-    Ok(Sse::new(stream).keep_alive(
-        KeepAlive::new()
-            .interval(Duration::from_secs(15))
-            .text("keep-alive"),
-    ))
+    let keep_alive = KeepAlive::new()
+        .interval(Duration::from_secs(15))
+        .text("keep-alive");
+    Ok(Sse::new(stream).keep_alive(keep_alive).into_response())
 }

@@ -166,5 +166,6 @@ pub fn to_api(state: &AppState, run: &RunRow) -> AppResult<Run> {
         expires_at: run.expires_at,
         auto_guardrail: Some(run.auto_guardrail),
         report_key: Some(run.report_key),
+        country: run.country.clone(),
     })
 }

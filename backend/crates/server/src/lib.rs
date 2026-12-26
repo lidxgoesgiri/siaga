@@ -23,6 +23,7 @@ pub mod llm_answers;
 pub mod llm_quota;
 pub mod maintenance;
 pub mod mcp;
+pub mod person;
 pub mod ratelimit;
 pub mod replay;
 pub mod run;
@@ -55,6 +56,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/runs/{run_id}/pause", post(api::pause_run))
         .route("/runs/{run_id}/resume", post(api::resume_run))
         .route("/runs/{run_id}/stop", post(api::stop_run))
+        .route("/runs/{run_id}/leave", post(api::leave_run))
         .route("/runs/{run_id}/speed", put(api::set_speed))
         .route("/runs/{run_id}/alpha", put(api::set_alpha))
         .route("/runs/{run_id}/guardrail", put(api::set_guardrail))
@@ -72,6 +74,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/messages/{message_id}", get(api::get_message))
         .route("/messages/{message_id}/actions", post(api::apply_action))
         .route("/drafts/{draft_id}/decision", post(api::decide_draft))
+        .layer(middleware::from_fn_with_state(state.clone(), person::named))
         .layer(middleware::from_fn_with_state(state.clone(), ratelimit::per_ip));
     // The MCP server reads the same models as /v1 and shares its per-IP limit.
     let mcp = Router::new()

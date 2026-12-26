@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use siaga_contract::SseEvent;
 use sqlx::PgConnection;
@@ -96,56 +96,36 @@ pub async fn read_after(
 /// Per-run wake-ups for the SSE streams of this process.
 #[derive(Debug, Default)]
 pub struct EventHub {
-    runs: Mutex<HashMap<Uuid, Channel>>,
-}
-
-#[derive(Debug)]
-struct Channel {
-    wake: watch::Sender<u64>,
-    /// When `prune` first found nobody listening; `None` while somebody does.
-    left_at: Option<Instant>,
+    runs: Mutex<HashMap<Uuid, watch::Sender<u64>>>,
 }
 
 impl EventHub {
     /// A receiver that changes whenever the run has new events.
     pub fn subscribe(&self, run_id: Uuid) -> watch::Receiver<u64> {
         let mut runs = self.runs.lock().unwrap_or_else(|p| p.into_inner());
-        let channel = runs.entry(run_id).or_insert_with(|| Channel {
-            wake: watch::channel(0).0,
-            left_at: None,
-        });
-        channel.left_at = None;
-        channel.wake.subscribe()
+        runs.entry(run_id)
+            .or_insert_with(|| watch::channel(0).0)
+            .subscribe()
     }
 
     /// Wakes the streams of `run_id`.
     pub fn notify(&self, run_id: Uuid) {
         let runs = self.runs.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(channel) = runs.get(&run_id) {
-            channel.wake.send_modify(|n| *n = n.wrapping_add(1));
+        if let Some(wake) = runs.get(&run_id) {
+            wake.send_modify(|n| *n = n.wrapping_add(1));
         }
     }
 
-    /// Drops the channels nobody has listened to for `after`, and returns their runs.
-    pub fn prune(&self, after: Duration) -> Vec<Uuid> {
+    /// The runs with a viewer in this process. Drops the channels of the others.
+    pub fn watched(&self) -> Vec<Uuid> {
         let mut runs = self.runs.lock().unwrap_or_else(|p| p.into_inner());
-        let mut left = Vec::new();
-        runs.retain(|id, channel| {
-            if channel.wake.receiver_count() > 0 {
-                return true;
-            }
-            let gone = channel.left_at.get_or_insert_with(Instant::now).elapsed() >= after;
-            if gone {
-                left.push(*id);
-            }
-            !gone
-        });
-        left
+        runs.retain(|_, wake| wake.receiver_count() > 0);
+        runs.keys().copied().collect()
     }
 
     pub fn streams(&self) -> usize {
         let runs = self.runs.lock().unwrap_or_else(|p| p.into_inner());
-        runs.values().map(|c| c.wake.receiver_count()).sum()
+        runs.values().map(|wake| wake.receiver_count()).sum()
     }
 }
 

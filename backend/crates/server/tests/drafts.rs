@@ -608,6 +608,40 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
 }
 
 #[tokio::test]
+async fn a_decision_says_who_made_it() {
+    let app = app!(Options {
+        config: siaga_server::Config {
+            user_header: Some(axum::http::HeaderName::from_static("x-siaga-user")),
+            ..common::test_config()
+        },
+        geo: Some(Arc::new(NamedTown)),
+        ..Options::default()
+    });
+    let _workers = map_and_agent(&app);
+    let run = common::new_run(&app, true).await;
+    let answer = async |n: usize, decision: serde_json::Value| -> Draft {
+        let ready = draft(&app, run, n, DraftStatus::Ready).await;
+        let uri = format!("/v1/drafts/{}/decision", ready.id);
+        let mut request = common::json_request("POST", &uri, &decision);
+        request
+            .headers_mut()
+            .insert("x-siaga-user", "Dewi".parse().unwrap());
+        let reply = send(app.router(), request).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        serde_json::from_value(reply.body).unwrap()
+    };
+    report(&app, run, 0, &[(ROOF, 0.9), (CAMP, 0.9), (HOSPITAL, 0.7)]).await;
+    let approved = answer(1, approve("sar")).await;
+    let text = "Approved by Dewi: 1 report assigned to the SAR team.";
+    assert_eq!(trace(&approved).last(), Some(&(DraftStepKind::Approved, text)));
+    let named = "SELECT count(*) FROM actions WHERE run_id = $1 AND person = 'Dewi'";
+    assert_eq!(count(&app.state, named, run).await, 1);
+    let dismissed = answer(2, dismiss()).await;
+    let step = (DraftStepKind::Dismissed, "Dismissed by Dewi.");
+    assert_eq!(trace(&dismissed).last(), Some(&step));
+}
+
+#[tokio::test]
 async fn what_an_approval_leaves_out_comes_back_and_what_a_dismissal_saw_does_not() {
     let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
         return;
