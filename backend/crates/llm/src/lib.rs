@@ -34,6 +34,7 @@ use sha2::{Digest, Sha256};
 use siaga_contract::{
     Breaker as BreakerStatus, BreakerReason, Extraction, ExtractionStatus, LlmMode, LlmState, Origin,
 };
+use siaga_core::agent::numbers_from;
 use siaga_core::{
     AgentReply, AgentTurn, ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage,
 };
@@ -1092,6 +1093,7 @@ fn empty_extraction(status: ExtractionStatus) -> Extraction {
 }
 
 fn outcome_from(
+    text: &str,
     cached: &CachedAnswer,
     origin: Origin,
     purpose: ExtractPurpose,
@@ -1106,8 +1108,9 @@ fn outcome_from(
             people: a.people,
             urgency: Some(a.urgency),
             contact: Some(a.contact),
-            // `minLength: 1` in the extraction schema: an empty summary is no summary.
-            summary: Some(a.summary.clone()).filter(|s| !s.is_empty()),
+            // `minLength: 1` in the extraction schema: an empty summary is no summary. One with a
+            // number that the message does not give, 50 for "50 k", is worse than none.
+            summary: Some(a.summary.clone()).filter(|s| !s.is_empty() && numbers_from(text, s)),
             origin,
             model: Some(cached.model.clone()),
         },
@@ -1149,7 +1152,9 @@ impl Extractor for LlmExtractor {
             .answer(&key, budget, request.may_call, &question, parse_answer)
             .await
         {
-            Ok((cached, origin, usage)) => outcome_from(&cached, origin, request.purpose, usage),
+            Ok((cached, origin, usage)) => {
+                outcome_from(&request.text, &cached, origin, request.purpose, usage)
+            }
             Err(stop) => stopped(stop),
         }
     }
@@ -1248,11 +1253,19 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_summary_is_left_out() {
-        let empty = outcome_from(&answer(""), Origin::Cache, ExtractPurpose::Queue, None);
-        assert_eq!(empty.extraction.summary, None);
-        let some = outcome_from(&answer("Roof."), Origin::Cache, ExtractPurpose::Queue, None);
-        assert_eq!(some.extraction.summary.as_deref(), Some("Roof."));
+    fn a_summary_that_is_empty_or_brings_its_own_number_is_left_out() {
+        let summary = |text, summary| {
+            outcome_from(text, &answer(summary), Origin::Cache, ExtractPurpose::Queue, None)
+                .extraction
+                .summary
+        };
+        assert_eq!(summary("On the roof", ""), None);
+        assert_eq!(summary("On the roof", "Roof.").as_deref(), Some("Roof."));
+        assert_eq!(summary("50 k food packets", "50 food packets."), None);
+        assert_eq!(
+            summary("50 k food packets", "50,000 food packets.").as_deref(),
+            Some("50,000 food packets.")
+        );
     }
 
     #[test]
