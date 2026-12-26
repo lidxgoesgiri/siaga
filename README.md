@@ -365,7 +365,7 @@ Open the live URL in a private window. The landing explains the method with the 
 
 ## 🤖 For agents: the MCP server
 
-`POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, JSON-RPC 2.0, protocol `2025-06-18`). Its seven tools read the same models as the REST API, share its per-IP rate limit, and never change a run or a receipt.
+`POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, JSON-RPC 2.0, protocol `2025-06-18`). Its eight tools read the same models as the REST API, share its per-IP rate limit, and never change a run or a receipt.
 
 | Tool | What it returns |
 |---|---|
@@ -374,6 +374,7 @@ Open the live URL in a private window. The landing explains the method with the 
 | `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
 | `siaga_get_queue` | The top cards of the queue, most likely urgent first, with the LLM's fields |
 | `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
+| `siaga_get_drafts` | The incident agent's drafts: the reports it read, the words it cites, every step, and what a person decided |
 | `siaga_inspect_receipt` | The immutable receipt of one decision |
 | `siaga_search_summary` | Messages below the line, searchable and paged |
 

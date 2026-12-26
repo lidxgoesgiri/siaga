@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM incidents\n          WHERE id = $1 OR id IN (SELECT incident_id FROM incident_messages WHERE message_id = ANY ($2))\n          ORDER BY id FOR NO KEY UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f7bf5958d9dadd60023129b7efa752a88178097ab5d0a98c105032a183734cbc"
+}

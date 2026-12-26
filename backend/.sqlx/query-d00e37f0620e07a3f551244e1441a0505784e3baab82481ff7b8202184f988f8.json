@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH seen AS (\n               SELECT coalesce(max(until_t) FILTER (WHERE status IN ('nothing', 'dismissed')), -1) AS t,\n                      count(*) FILTER (WHERE status = 'nothing') AS nothings\n                 FROM drafts WHERE incident_id = $1)\n           SELECT m.id AS message_id, m.t, i.place AS \"place!\"\n             FROM seen\n             JOIN incidents i ON i.id = $1 AND i.place <> ''\n             JOIN incident_messages im ON im.incident_id = i.id\n             JOIN messages m ON m.id = im.message_id AND m.t > seen.t\n             JOIN decisions d ON d.message_id = m.id\n             LEFT JOIN extractions e ON e.message_id = m.id\n            WHERE (d.s0 >= $2 OR (m.origin <> 'replay' AND coalesce(e.promoted OR e.urgency = 'high', false)))\n              AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = m.id)\n            ORDER BY m.t, m.text_masked\n           OFFSET (SELECT (2 << least(nothings, 10)::int) - 1 FROM seen) LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "place!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "d00e37f0620e07a3f551244e1441a0505784e3baab82481ff7b8202184f988f8"
+}

@@ -8,15 +8,17 @@ use chrono::Utc;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use siaga_contract::{
-    ActionApplied, ActionRequest, CheckStatus, ErrorCode, EventList, Health, HealthStatus, IncidentList,
-    IngestAccepted, IngestRequest, LlmState, Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate,
-    RunStatus, SetAlpha, SetGuardrail, SetLlm, SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
+    ActionApplied, ActionKind, ActionRequest, CheckStatus, DemoRole, Draft, DraftDecision, DraftList,
+    ErrorCode, EventList, Health, HealthStatus, IncidentList, IngestAccepted, IngestRequest, LlmState,
+    Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate, RunStatus, SetAlpha, SetGuardrail, SetLlm,
+    SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
 };
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
 use crate::alpha;
 use crate::body::{self, JsonBody};
+use crate::drafts;
 use crate::error::{AppError, AppResult};
 use crate::extract_worker::{refresh_open_urgent, stored_incident};
 use crate::hub;
@@ -480,6 +482,24 @@ pub async fn get_incidents(
     }))
 }
 
+pub async fn get_drafts(
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<DraftList>> {
+    let run = run::load(&state.pool, id, false).await?;
+    Ok(Json(DraftList {
+        drafts: view::drafts(&state.pool, run.id).await?,
+    }))
+}
+
+pub async fn decide_draft(
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    JsonBody(decision): JsonBody<DraftDecision>,
+) -> AppResult<Json<Draft>> {
+    Ok(Json(drafts::decide(&state, id, decision).await?))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SummaryQuery {
     q: Option<String>,
@@ -747,6 +767,51 @@ async fn find_action(
     .await
 }
 
+fn action_str(kind: ActionKind) -> &'static str {
+    match kind {
+        ActionKind::Acknowledge => "acknowledge",
+        ActionKind::Assign => "assign",
+        ActionKind::WrongClass => "wrong_class",
+    }
+}
+
+/// Records an action under its key; `None` when the run has used the key before.
+pub async fn insert_action(
+    conn: &mut sqlx::PgConnection,
+    run_id: Uuid,
+    message_id: Uuid,
+    key: &str,
+    request: &ActionRequest,
+) -> AppResult<Option<ActionApplied>> {
+    let (role, class) = match request {
+        ActionRequest::Acknowledge {} => (None, None),
+        ActionRequest::Assign { role } => (Some(*role), None),
+        ActionRequest::WrongClass { class } => (None, Some(*class)),
+    };
+    let row = sqlx::query_as!(
+        StoredActionRow,
+        "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action, role, class)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (run_id, idempotency_key) DO NOTHING
+         RETURNING id, message_id, request_hash, action, role, class, at",
+        Uuid::now_v7(),
+        run_id,
+        message_id,
+        key,
+        action_hash(message_id, request)?,
+        action_str(request.kind()),
+        role.map(|r| match r {
+            DemoRole::Sar => "sar",
+            DemoRole::Medical => "medical",
+            DemoRole::Logistics => "logistics",
+        }),
+        class.map(|c| c.as_str())
+    )
+    .fetch_optional(conn)
+    .await?;
+    Ok(row.as_ref().map(stored_action))
+}
+
 pub async fn apply_action(
     State(state): State<SharedState>,
     Path(message_id): Path<Uuid>,
@@ -787,40 +852,7 @@ pub async fn apply_action(
         return Err(AppError::unprocessable("the message has not been decided yet"));
     }
     state.limits.check_action(run_id)?;
-    let (role, class) = match &request {
-        ActionRequest::Acknowledge {} => (None, None),
-        ActionRequest::Assign { role } => (Some(*role), None),
-        ActionRequest::WrongClass { class } => (None, Some(*class)),
-    };
-    let role_str = role.map(|r| match r {
-        siaga_contract::DemoRole::Sar => "sar",
-        siaga_contract::DemoRole::Medical => "medical",
-        siaga_contract::DemoRole::Logistics => "logistics",
-    });
-    let action_str = match request.kind() {
-        siaga_contract::ActionKind::Acknowledge => "acknowledge",
-        siaga_contract::ActionKind::Assign => "assign",
-        siaga_contract::ActionKind::WrongClass => "wrong_class",
-    };
-    let id = Uuid::now_v7();
-    let inserted = sqlx::query_as!(
-        StoredActionRow,
-        "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action, role, class)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (run_id, idempotency_key) DO NOTHING
-         RETURNING id, message_id, request_hash, action, role, class, at",
-        id,
-        run_id,
-        message_id,
-        key,
-        hash,
-        action_str,
-        role_str,
-        class.map(|c| c.as_str())
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-    let Some(row) = inserted else {
+    let Some(applied) = insert_action(&mut tx, run_id, message_id, &key, &request).await? else {
         // A concurrent request with the same key won the race.
         tx.rollback().await?;
         let mut conn = state.pool.acquire().await?;
@@ -829,8 +861,7 @@ pub async fn apply_action(
             .ok_or_else(|| AppError::internal("idempotency key vanished"))?;
         return replayed(existing, &hash);
     };
-    let applied = stored_action(&row);
-    if let Some(class) = class {
+    if let Some(class) = applied.class {
         sqlx::query!(
             "INSERT INTO audit_labels (run_id, message_id, source, class, is_p0) VALUES ($1, $2, 'dispatcher', $3, $4)",
             run_id,
@@ -845,7 +876,9 @@ pub async fn apply_action(
         &mut tx,
         run_id,
         "action",
-        serde_json::json!({ "message_id": message_id, "action": action_str, "role": role_str, "class": class.map(|c| c.as_str()) }),
+        serde_json::json!({
+            "message_id": message_id, "action": applied.action, "role": applied.role, "class": applied.class
+        }),
     )
     .await?;
     let mut events = vec![SseEvent::ActionApplied(applied.clone())];
@@ -866,7 +899,7 @@ pub async fn apply_action(
     hub::append(&mut tx, run_id, &events).await?;
     tx.commit().await?;
     state.hub.notify(run_id);
-    metrics::counter!("siaga_actions_total", "action" => action_str).increment(1);
+    metrics::counter!("siaga_actions_total", "action" => action_str(applied.action)).increment(1);
     Ok((StatusCode::CREATED, Json(applied)).into_response())
 }
 

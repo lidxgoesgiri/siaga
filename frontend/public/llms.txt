@@ -4,8 +4,8 @@
 
 ## For agents
 
-- [MCP server](https://siaga-api-p38h.onrender.com/mcp): read-only Model Context Protocol tools over Streamable HTTP (JSON-RPC 2.0): siaga_list_events, siaga_get_run, siaga_get_guarantee, siaga_get_queue, siaga_get_incidents, siaga_inspect_receipt, siaga_search_summary.
-- [OpenAPI description](https://github.com/lidxgoesgiri/siaga/blob/main/contracts/openapi.yaml): the REST API for runs, the queue, guarantees, the summary, incidents, messages and dispatcher actions.
+- [MCP server](https://siaga-api-p38h.onrender.com/mcp): read-only Model Context Protocol tools over Streamable HTTP (JSON-RPC 2.0): siaga_list_events, siaga_get_run, siaga_get_guarantee, siaga_get_queue, siaga_get_incidents, siaga_get_drafts, siaga_inspect_receipt, siaga_search_summary.
+- [OpenAPI description](https://github.com/lidxgoesgiri/siaga/blob/main/contracts/openapi.yaml): the REST API for runs, the queue, guarantees, the summary, incidents, drafts, messages and dispatcher actions.
 - [AsyncAPI description](https://github.com/lidxgoesgiri/siaga/blob/main/contracts/asyncapi.yaml): the server-sent event stream of a run.
 
 ## Documentation

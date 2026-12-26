@@ -2,7 +2,7 @@
   "name": "siaga",
   "title": "Siaga",
   "version": "0.1.0",
-  "description": "Read-only tools over Siaga, a gate for disaster messages with a statistical guarantee on missed urgent messages: events, runs, guarantees with anytime-valid running bounds, the dispatcher queue, incidents, decision receipts and the summary below the line.",
+  "description": "Read-only tools over Siaga, a gate for disaster messages with a statistical guarantee on missed urgent messages: events, runs, guarantees with anytime-valid running bounds, the dispatcher queue, incidents, drafted assignments, decision receipts and the summary below the line.",
   "remotes": [{ "type": "streamable-http", "url": "https://siaga-api-p38h.onrender.com/mcp" }],
   "protocolVersion": "2025-06-18",
   "tools": [
@@ -11,6 +11,7 @@
     "siaga_get_guarantee",
     "siaga_get_queue",
     "siaga_get_incidents",
+    "siaga_get_drafts",
     "siaga_inspect_receipt",
     "siaga_search_summary"
   ]

@@ -233,7 +233,9 @@ pub struct DraftList {
 #[serde(tag = "decision", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DraftDecision {
     /// Assigns every cited report to `role`, which may be another team than the drafted one.
-    Approve { role: DemoRole },
+    Approve {
+        role: DemoRole,
+    },
     Dismiss {},
 }
 

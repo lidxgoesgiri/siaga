@@ -173,13 +173,13 @@ pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
 /// A draft without a model: the urgent reports whose words ask for the same team, quoted around
 /// those words. `None` when no urgent report asks for one, such as news of a death toll.
 pub fn rules_draft(case: &Case) -> Option<DraftAnswer> {
-    let asked: Vec<(usize, &str, Vec<(Need, usize)>)> = case
+    let asked = case
         .reports
         .iter()
         .enumerate()
         .filter(|(_, r)| r.urgent)
         .map(|(i, r)| (i + 1, r.text.as_str(), needs_in(&r.text)))
-        .collect();
+        .collect::<Vec<_>>();
     let of_team = |team: DemoRole| {
         asked
             .iter()

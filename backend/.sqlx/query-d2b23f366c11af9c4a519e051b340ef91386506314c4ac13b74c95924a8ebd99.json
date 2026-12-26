@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS \"id!\" FROM UNNEST($1::uuid[]) WITH ORDINALITY AS u(id, n)\n                    WHERE NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = u.id\n                                         AND a.action IN ('assign', 'wrong_class'))\n                    ORDER BY u.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d2b23f366c11af9c4a519e051b340ef91386506314c4ac13b74c95924a8ebd99"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM jobs j JOIN messages m ON m.id = j.message_id\n                    WHERE j.run_id = $1 AND j.kind <> 'draft' AND j.status <> 'failed' AND m.t <= $2) AS \"any!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "any!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1cc4d771e0231d2c39aa8644f0aaf3925ff4f8b98f4cd70ccad97dd9619c2dbb"
+}
