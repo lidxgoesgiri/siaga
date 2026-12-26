@@ -21,13 +21,11 @@
 
 	redir / /console
 
-	# Open, because each brings a secret of its own and is answered with nothing about the run: a
-	# report from the field (the key in its link), messages of another program (SIAGA_INGEST_TOKEN).
-	@incoming {
-		method POST
-		path /v1/reports/* /v1/messages
-	}
-	handle @incoming {
+	# Open, because each brings a secret of its own: a report from the field and the page of a team (the
+	# key in its link), messages of another program (SIAGA_INGEST_TOKEN). No answer leads to the run, and
+	# a team sees only what the desk assigns to it.
+	@keyed `path('/v1/teams/*') || method('POST') && path('/v1/reports/*', '/v1/messages')`
+	handle @keyed {
 		reverse_proxy api:8080 {
 			header_up -X-Siaga-User
 		}
@@ -44,7 +42,8 @@
 				import users
 			}
 
-			# A name that starts with "watch-" can look and not act.
+			# A name that starts with "watch-" can look and not act. The API keeps the keys of the
+			# teams' pages from it (server/src/person.rs).
 			@watcher {
 				path /v1/*
 				not method GET
@@ -71,7 +70,8 @@
 		}
 	}
 
-	# The rest is the site's own files, which hold no data, and the page behind a report link.
+	# The rest is the site's own files, which hold no data, and the pages behind the links of reports
+	# and teams.
 	handle {
 		import site
 	}

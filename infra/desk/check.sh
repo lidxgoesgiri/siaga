@@ -35,6 +35,8 @@ expect 401 "reading the API asks for one" /v1/events
 expect 401 "acting on the API asks for one" /v1/runs "${json[@]}" -d '{"event":"own_messages"}'
 expect 401 "the MCP server asks for one" /mcp "${json[@]}" -d '{}'
 expect 200 "the page of a report link is open" /report/00000000-0000-4000-8000-000000000000
+expect 200 "the page of a team is open" /team/00000000-0000-4000-8000-000000000000
+expect 404 "a team's page needs the key of its link" /v1/teams/00000000-0000-4000-8000-000000000000
 expect 200 "the health check is open" /healthz
 expect 401 "messages of a program need the token" /v1/messages -H 'Authorization: Bearer wrong' "${json[@]}" -d '{}'
 
@@ -44,6 +46,7 @@ expect 403 "another website cannot use the sign-in" /v1/events "${me[@]}" -H 'Se
 expect 201 "a run starts" /v1/runs "${me[@]}" "${json[@]}" -d '{"event":"own_messages"}'
 run=$(field id)
 key=$(field report_key)
+team=$(field sar)
 expect 204 "a report from the field needs no sign-in" "/v1/reports/$key" "${json[@]}" \
   -d '{"text":"Two people trapped on the roof, the water is rising, please send help"}'
 for _ in {1..30}; do
@@ -61,12 +64,25 @@ else
   failed=1
 fi
 
+expect 201 "a card can be given to a team" "/v1/messages/$card/actions" "${me[@]}" "${json[@]}" \
+  -H "Idempotency-Key: team-$run" -d '{"action":"assign","role":"sar"}'
+expect 200 "the team reads it without a sign-in" "/v1/teams/$team"
+expect 204 "the team takes it without a sign-in" "/v1/teams/$team/assignments/$(field id)" "${json[@]}" \
+  -d '{"state":"taken"}'
+
 if [[ -n ${SIAGA_WATCH_PASSWORD:-} ]]; then
   watcher=(-u "watch-wall:$SIAGA_WATCH_PASSWORD")
   echo "As watch-wall"
   expect 200 "the queue can be read" "/v1/runs/$run/queue" "${watcher[@]}"
   expect 403 "a card cannot be acted on" "/v1/messages/$card/actions" "${watcher[@]}" "${json[@]}" \
     -H "Idempotency-Key: watch-$run" -d '{"action":"acknowledge"}'
+  expect 200 "the run can be read" "/v1/runs/$run" "${watcher[@]}"
+  if [[ -z $(field sar) ]]; then
+    echo "ok    the run comes without the keys of the teams, whose pages can answer"
+  else
+    echo "FAIL  the run comes with the keys of the teams, whose pages can answer"
+    failed=1
+  fi
 fi
 
 expect 200 "the run ends" "/v1/runs/$run/stop" "${me[@]}" -X POST

@@ -1,7 +1,7 @@
 name: desk
 
-# A desk's own server (infra/desk): sets it up as its README says, with the published API image, and
-# checks it from outside.
+# A desk's own server (infra/desk): sets it up as its README says and checks it from outside. The API
+# is the one of this commit, under the name of the published image.
 on:
   push:
     branches: [main]
@@ -25,6 +25,16 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: shellcheck
         run: uvx --from shellcheck-py==0.11.0.1 shellcheck setup.sh check.sh
+      - uses: docker/setup-buildx-action@v3
+      - name: build the API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          build-args: SIAGA_COMMIT=${{ github.sha }}
+          tags: ghcr.io/lidxgoesgiri/siaga-server:latest
+          load: true
+          cache-from: type=gha,scope=siaga-server
       - name: set up, start and check
         env:
           SIAGA_SITE: http://localhost
