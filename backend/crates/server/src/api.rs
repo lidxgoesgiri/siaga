@@ -588,9 +588,13 @@ fn backpressure(state: &SharedState, adding: usize) -> AppResult<()> {
 }
 
 /// Live runs among `ids` with their event time; 404 when one is unknown, 409 when one is stopped.
+/// The clock of a paused run creeps on, a second in 1,000, so a message is still later than the one
+/// before it: the incident agent tells by that which reports are new.
 async fn live_runs(state: &SharedState, ids: &[Uuid]) -> AppResult<std::collections::HashMap<Uuid, f64>> {
     let rows = sqlx::query!(
-        "SELECT id, status, event_t FROM runs WHERE id = ANY($1) AND expires_at > now()",
+        r#"SELECT id, status,
+                  event_t + coalesce(extract(epoch FROM now() - paused_at)::float8 / 1000, 0) AS "t!"
+             FROM runs WHERE id = ANY($1) AND expires_at > now()"#,
         ids
     )
     .fetch_all(&state.pool)
@@ -600,7 +604,7 @@ async fn live_runs(state: &SharedState, ids: &[Uuid]) -> AppResult<std::collecti
         if r.status == "stopped" {
             return Err(AppError::conflict(format!("run {} is stopped", r.id)));
         }
-        out.insert(r.id, r.event_t);
+        out.insert(r.id, r.t);
     }
     if ids.iter().any(|id| !out.contains_key(id)) {
         return Err(AppError::not_found("run"));

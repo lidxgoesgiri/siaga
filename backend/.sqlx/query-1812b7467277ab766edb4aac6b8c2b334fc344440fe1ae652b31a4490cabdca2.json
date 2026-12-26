@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.body, m.t\n           FROM messages m\n           JOIN incident_messages im ON im.message_id = m.id\n           JOIN drafts d ON d.incident_id = im.incident_id AND d.status = 'working'\n          WHERE m.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "body",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "t",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1812b7467277ab766edb4aac6b8c2b334fc344440fe1ae652b31a4490cabdca2"
+}

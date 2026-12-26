@@ -51,6 +51,8 @@ struct Scripted {
     off: OffExtractor,
     answers: Mutex<VecDeque<AgentReply>>,
     asked: Mutex<Vec<AgentTurn>>,
+    /// A test that holds this keeps the agent waiting for its answer.
+    answering: tokio::sync::Mutex<()>,
 }
 
 impl Scripted {
@@ -74,6 +76,7 @@ impl Extractor for Scripted {
 
     async fn agent_turn(&self, turn: &AgentTurn) -> AgentReply {
         self.asked.lock().unwrap().push(turn.clone());
+        let _answering = self.answering.lock().await;
         let next = self.answers.lock().unwrap().pop_front();
         next.unwrap_or(AgentReply::Unavailable(ExtractionStatus::Quota))
     }
@@ -202,6 +205,31 @@ async fn report(app: &TestApp, run: Uuid, first: usize, reports: &[(&str, f64)])
     decided(app, run, first, reports).await;
     let texts: Vec<&str> = reports.iter().map(|(text, _)| *text).collect();
     queue(app, run, JobKind::Cluster, &texts).await;
+}
+
+/// Runs the extraction that a test has left in the queue.
+async fn finish_extraction(app: &TestApp) {
+    let lease = Duration::from_secs(30);
+    let late = jobs::claim(&app.state.pool, JobKind::Extract, 1, lease, "test")
+        .await
+        .unwrap();
+    siaga_server::extract_worker::extract_job(&app.state, &late[0])
+        .await
+        .unwrap();
+}
+
+/// A dispatcher assigns this report without a draft.
+async fn assign(app: &TestApp, run: Uuid, text: &str, role: &str) {
+    let id = message(app, run, text).await;
+    let mut by_hand = common::json_request(
+        "POST",
+        &format!("/v1/messages/{id}/actions"),
+        &serde_json::json!({ "action": "assign", "role": role }),
+    );
+    by_hand
+        .headers_mut()
+        .insert("idempotency-key", format!("by-hand:{id}").parse().unwrap());
+    assert_eq!(send(app.router(), by_hand).await.status, StatusCode::CREATED);
 }
 
 async fn drafts(app: &TestApp, run: Uuid) -> Vec<Draft> {
@@ -706,20 +734,30 @@ async fn an_agent_that_keeps_searching_gives_way_to_the_rules() {
 
 #[tokio::test]
 async fn a_stopped_run_asks_for_cached_answers_only() {
-    let agent = Scripted::new([]);
-    let app = app!(Options {
-        extractor: agent.clone(),
-        geo: Some(Arc::new(NamedTown)),
-        ..Options::default()
-    });
+    let agent = Scripted::new([says(AgentStep::Search {
+        why: String::new(),
+        words: vec!["nowhere".into()],
+    })]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
     let run = common::new_run(&app, true).await;
+    let answering = agent.answering.lock().await;
     report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    assert!(eventually(10, || async { !agent.asked().is_empty() }).await);
     let stop = common::json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({}));
     assert_eq!(send(app.router(), stop).await.status, StatusCode::OK);
-    let _workers = map_and_agent(&app);
-    draft(&app, run, 1, DraftStatus::Ready).await;
-    let asked = agent.asked();
-    assert_eq!((asked.len(), asked[0].may_call), (1, false));
+    drop(answering);
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let may_call: Vec<bool> = agent.asked().iter().map(|t| t.may_call).collect();
+    assert_eq!(may_call, [true, false]);
+    assert_eq!(
+        trace(&ready).last(),
+        Some(&(
+            DraftStepKind::Rules,
+            "The run has stopped, so rules drafted this from the urgent reports."
+        ))
+    );
 }
 
 #[tokio::test]
@@ -784,18 +822,7 @@ async fn a_case_waits_for_the_reports_still_on_their_way() {
         StatusCode::NOT_FOUND
     );
 
-    let late = jobs::claim(
-        &app.state.pool,
-        JobKind::Extract,
-        1,
-        Duration::from_secs(30),
-        "test",
-    )
-    .await
-    .unwrap();
-    siaga_server::extract_worker::extract_job(&app.state, &late[0])
-        .await
-        .unwrap();
+    finish_extraction(&app).await;
     let ready = draft(&app, run, 1, DraftStatus::Ready).await;
     let read: Vec<Uuid> = ready.reports.iter().map(|r| r.message_id).collect();
     assert_eq!(
@@ -803,6 +830,150 @@ async fn a_case_waits_for_the_reports_still_on_their_way() {
         [message(&app, run, ROOF).await, message(&app, run, SCHOOL).await],
         "the case is the same as if nobody had waited: up to the second urgent report"
     );
+}
+
+#[tokio::test]
+async fn a_case_somebody_has_dealt_with_meanwhile_asks_nobody() {
+    let agent = Scripted::new([]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    decided(&app, run, 0, &[(THANKS, 0.05), (ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    // The case waits for the first report, and a dispatcher is faster.
+    queue(&app, run, JobKind::Extract, &[THANKS]).await;
+    queue(&app, run, JobKind::Cluster, &[ROOF, SCHOOL]).await;
+    draft(&app, run, 1, DraftStatus::Working).await;
+    for text in [ROOF, SCHOOL] {
+        assign(&app, run, text, "sar").await;
+    }
+    finish_extraction(&app).await;
+    let closed = draft(&app, run, 1, DraftStatus::Nothing).await;
+    assert_eq!(
+        trace(&closed),
+        [(
+            DraftStepKind::Nothing,
+            "Nothing left to assign: its urgent reports have been dealt with."
+        )]
+    );
+    assert_eq!(agent.asked().len(), 0);
+
+    // It has read nothing, so two more urgent reports are enough for the next draft.
+    report(&app, run, 3, &[(CAMP, 0.9), (HOSPITAL, 0.7)]).await;
+    draft(&app, run, 2, DraftStatus::Ready).await;
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn what_the_model_calls_urgent_is_read_before_likelier_reports() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let news: Vec<String> = (1..=12).map(|n| format!("Aluva in the news, part {n}")).collect();
+    let mut reports: Vec<(&str, f64)> = news.iter().map(|text| (text.as_str(), 0.4)).collect();
+    reports.extend([(ROOF, 0.1), (SCHOOL, 0.1)]);
+    decided(&app, run, 0, &reports).await;
+    sqlx::query(
+        "INSERT INTO extractions (message_id, run_id, status, urgency, origin)
+         SELECT id, run_id, 'ok', 'high', 'live' FROM messages WHERE run_id = $1 AND text_masked = ANY ($2)",
+    )
+    .bind(run)
+    .bind([ROOF, SCHOOL])
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    let texts: Vec<&str> = reports.iter().map(|(text, _)| *text).collect();
+    queue(&app, run, JobKind::Cluster, &texts).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        cited(&ready),
+        [message(&app, run, ROOF).await, message(&app, run, SCHOOL).await]
+    );
+}
+
+#[tokio::test]
+async fn reports_that_join_while_a_draft_comes_to_nothing_open_the_next_one() {
+    let agent = Scripted::new([says(AgentStep::Nothing { why: String::new() })]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let answering = agent.answering.lock().await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    assert!(eventually(10, || async { !agent.asked().is_empty() }).await);
+
+    // The map puts four more reports here, and is not done when the agent finds nothing.
+    let more = [
+        CAMP,
+        HOSPITAL,
+        "Aluva market: two kids stuck on a wall",
+        "Aluva needs boats",
+    ];
+    decided(&app, run, 2, &more.map(|text| (text, 0.9))).await;
+    let mut joining = app.state.pool.begin().await.unwrap();
+    let incident: Uuid =
+        sqlx::query_scalar("UPDATE incidents SET count = count + 4 WHERE run_id = $1 RETURNING id")
+            .bind(run)
+            .fetch_one(&mut *joining)
+            .await
+            .unwrap();
+    sqlx::query(
+        "INSERT INTO incident_messages (incident_id, message_id, run_id)
+         SELECT $1, id, run_id FROM messages WHERE run_id = $2 AND text_masked = ANY ($3)",
+    )
+    .bind(incident)
+    .bind(run)
+    .bind(more)
+    .execute(&mut *joining)
+    .await
+    .unwrap();
+    let opened = siaga_server::drafts::open_if_due(&mut joining, run, incident)
+        .await
+        .unwrap();
+    assert_eq!(opened, None, "the first draft is still open");
+    drop(answering);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    joining.commit().await.unwrap();
+    draft(&app, run, 2, DraftStatus::Ready).await;
+}
+
+/// Which posts of a replay the model has read depends on the calls the run had left. The map goes by
+/// their text alone, so the same replay makes the same cases and the cache knows their answers.
+#[tokio::test]
+async fn the_models_location_is_used_for_new_messages_only() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let replayed = "Alwaye: 9 people on a bus roof";
+    decided(&app, run, 0, &[(ALWAYE, 0.9), (replayed, 0.9)]).await;
+    for (sql, value) in [
+        (
+            "UPDATE messages SET origin = 'replay' WHERE run_id = $1 AND text_masked = $2",
+            replayed,
+        ),
+        (
+            "INSERT INTO extractions (message_id, run_id, status, location, origin)
+             SELECT id, run_id, 'ok', $2, 'live' FROM messages WHERE run_id = $1",
+            "Aluva",
+        ),
+    ] {
+        sqlx::query(sql)
+            .bind(run)
+            .bind(value)
+            .execute(&app.state.pool)
+            .await
+            .unwrap();
+    }
+    queue(&app, run, JobKind::Cluster, &[ALWAYE, replayed]).await;
+    assert!(eventually(10, || async { count(&app.state, CLUSTER_JOBS, run).await == 0 }).await);
+    let on_the_map: Vec<Uuid> = sqlx::query_scalar("SELECT message_id FROM places WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(on_the_map, [message(&app, run, ALWAYE).await]);
 }
 
 #[tokio::test]
@@ -814,10 +985,15 @@ async fn a_draft_that_cannot_be_stored_does_not_stay_in_the_works() {
         geo: Some(Arc::new(NamedTown)),
         ..Options::default()
     });
+    // Neither the finished draft nor the first try to close it can be stored.
     for sql in [
+        "CREATE SEQUENCE closings",
         "CREATE FUNCTION refuse_ready() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN
              IF NEW.status = 'ready' THEN RAISE EXCEPTION 'disk full'; END IF;
+             IF NEW.status = 'nothing' THEN
+                 IF nextval('closings') = 1 THEN RAISE EXCEPTION 'disk full'; END IF;
+             END IF;
              RETURN NULL;
          END $$",
         "CREATE TRIGGER refuse_ready AFTER UPDATE ON drafts FOR EACH ROW EXECUTE FUNCTION refuse_ready()",
@@ -879,16 +1055,7 @@ async fn an_approval_leaves_reports_alone_that_somebody_has_assigned() {
     let run = common::new_run(&app, true).await;
     report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
     let ready = draft(&app, run, 1, DraftStatus::Ready).await;
-    let roof = message(&app, run, ROOF).await;
-    let mut by_hand = common::json_request(
-        "POST",
-        &format!("/v1/messages/{roof}/actions"),
-        &serde_json::json!({ "action": "assign", "role": "medical" }),
-    );
-    by_hand
-        .headers_mut()
-        .insert("idempotency-key", "by-hand".parse().unwrap());
-    assert_eq!(send(app.router(), by_hand).await.status, StatusCode::CREATED);
+    assign(&app, run, ROOF, "medical").await;
     let approved: Draft = serde_json::from_value(decide(&app, ready.id, approve("sar")).await.body).unwrap();
     assert_eq!(
         trace(&approved).last(),
@@ -898,7 +1065,7 @@ async fn an_approval_leaves_reports_alone_that_somebody_has_assigned() {
         ))
     );
     let roles: Vec<String> = sqlx::query_scalar("SELECT role FROM actions WHERE message_id = $1")
-        .bind(roof)
+        .bind(message(&app, run, ROOF).await)
         .fetch_all(&app.state.pool)
         .await
         .unwrap();

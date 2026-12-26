@@ -96,14 +96,12 @@ async fn handle(state: &SharedState, worker: &str, kind: JobKind, job: &Job) {
     };
     if let Err(error) = result {
         tracing::warn!(%worker, %error, message_id = %job.message_id, "job failed");
-        if let Err(error) = jobs::fail(
-            &state.pool,
-            &[job.id],
-            &error.to_string(),
-            state.config.job_max_attempts,
-        )
-        .await
-        {
+        // A draft job is never parked: closing its draft ends it, and it comes back until that works.
+        let park_after = match kind {
+            JobKind::Draft => i32::MAX,
+            _ => state.config.job_max_attempts,
+        };
+        if let Err(error) = jobs::fail(&state.pool, &[job.id], &error.to_string(), park_after).await {
             tracing::error!(%error, "cannot record job failure; the lease will expire");
         }
         if kind == JobKind::Draft
@@ -258,7 +256,8 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
         return Ok(jobs::complete(&mut conn, &[job.id]).await?);
     };
     let m = sqlx::query!(
-        r#"SELECT m.text_masked, m.sent_at, e.location AS "location?",
+        r#"SELECT m.text_masked, m.sent_at,
+                  CASE WHEN m.origin <> 'replay' THEN e.location END AS "location?",
                   EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = m.id) AS "done!"
              FROM messages m LEFT JOIN extractions e ON e.message_id = m.id
             WHERE m.id = $1"#,
@@ -284,7 +283,9 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let bbox = entry.event.bbox;
     let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
     // The LLM's location first; when that names a building or a street the gazetteer does not
-    // know, the whole text may still name a town.
+    // know, the whole text may still name a town. A replayed post goes by its text alone: which ones
+    // the LLM has read depends on the calls a run has left, and the same replay should make the same
+    // incidents, so that the agent asks the same questions.
     let place = m
         .location
         .as_deref()

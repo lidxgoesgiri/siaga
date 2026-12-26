@@ -768,6 +768,14 @@ async fn try_message_is_gated_and_limited_per_run() {
         json_request("POST", &uri, &serde_json::json!({ "text": "second" })),
     )
     .await;
+    // The run is paused, and still each message is later than the one before: the incident agent
+    // tells by it which reports are new.
+    let times: Vec<f64> = sqlx::query_scalar("SELECT t FROM messages WHERE run_id = $1 ORDER BY received_at")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert!(times[0] < times[1] && times[1] < 1.0, "{times:?}");
     let third = send(
         app.router(),
         json_request("POST", &uri, &serde_json::json!({ "text": "third" })),

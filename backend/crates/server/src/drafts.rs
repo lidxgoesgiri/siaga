@@ -56,8 +56,8 @@ struct Due {
 }
 
 /// The second likely urgent report that nobody has acted on, among those no dismissed or empty draft
-/// has read. Every draft that came to nothing doubles how many it takes: a place that is only in the
-/// news does not use up the model's calls.
+/// has read. Every draft that read its reports for nothing doubles how many it takes: a place that is
+/// only in the news does not use up the model's calls.
 ///
 /// A replayed report counts by its score alone. The language model's own view of it depends on the
 /// calls a run has left, and the same replay should ask the same questions.
@@ -66,7 +66,7 @@ async fn due(conn: &mut PgConnection, incident_id: Uuid) -> sqlx::Result<Option<
         Due,
         r#"WITH seen AS (
                SELECT coalesce(max(until_t) FILTER (WHERE status IN ('nothing', 'dismissed')), -1) AS t,
-                      count(*) FILTER (WHERE status = 'nothing') AS nothings
+                      count(*) FILTER (WHERE status = 'nothing' AND until_t IS NOT NULL) AS nothings
                  FROM drafts WHERE incident_id = $1)
            SELECT m.id AS message_id, m.t, i.place AS "place!"
              FROM seen
@@ -146,12 +146,11 @@ pub async fn open_if_due(
 /// After a restart it starts over: every question it has asked before is in the answer cache.
 pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
     let row = sqlx::query!(
-        r#"SELECT d.body, m.t, r.status = 'stopped' AS "stopped!"
-             FROM messages m
-             JOIN incident_messages im ON im.message_id = m.id
-             JOIN drafts d ON d.incident_id = im.incident_id AND d.status = 'working'
-             JOIN runs r ON r.id = m.run_id
-            WHERE m.id = $1"#,
+        "SELECT d.body, m.t
+           FROM messages m
+           JOIN incident_messages im ON im.message_id = m.id
+           JOIN drafts d ON d.incident_id = im.incident_id AND d.status = 'working'
+          WHERE m.id = $1",
         job.message_id
     )
     .fetch_optional(&state.pool)
@@ -179,6 +178,17 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
     };
     drop(conn);
     let mut draft = blank(opened.id, opened.incident_id, place, opened.created_at);
+    if !case.reports.iter().any(|r| r.urgent) {
+        // Without `until_t`: nobody has read this case, so it does not hold up the next one.
+        note(
+            &mut draft,
+            DraftStepKind::Nothing,
+            "Nothing left to assign: its urgent reports have been dealt with.",
+        );
+        draft.status = DraftStatus::Nothing;
+        save(state, job, &draft, None).await?;
+        return Ok(());
+    }
     list_reports(&mut draft, &case);
     let n = counted(case.reports.len());
     note(
@@ -192,16 +202,24 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
 
     let mut why_rules = "The last draft failed the check too";
     for _ in 0..MAX_ANSWERS {
+        let stopped = sqlx::query_scalar!(
+            r#"SELECT status = 'stopped' AS "stopped!" FROM runs WHERE id = $1"#,
+            job.run_id
+        )
+        .fetch_optional(&state.pool)
+        .await?
+        .unwrap_or(true);
         let turn = AgentTurn {
             run_id: job.run_id,
             case: case.clone(),
             // As for extractions: a stopped run gets answers the cache holds, but no new call.
-            may_call: !row.stopped,
+            may_call: !stopped,
         };
         let step = match state.extractor.agent_turn(&turn).await {
             AgentReply::Deferred => return Ok(jobs::release(&state.pool, &[job.id]).await?),
             AgentReply::Unavailable(status) => {
                 why_rules = match status {
+                    _ if stopped => "The run has stopped",
                     ExtractionStatus::Breaker => "The language model is off",
                     ExtractionStatus::Quota => "The language model's calls are used up",
                     _ => NO_USABLE_ANSWER,
@@ -343,7 +361,7 @@ async fn read(conn: &mut PgConnection, incident_id: Uuid, until_t: f64) -> sqlx:
                       AND m.t > (SELECT coalesce(max(until_t), -1) FROM drafts
                                   WHERE incident_id = $1 AND status IN ('nothing', 'dismissed'))
                       AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.message_id = m.id)
-                    ORDER BY d.s0 DESC, m.text_masked
+                    ORDER BY urgent DESC, d.s0 DESC, m.text_masked
                     LIMIT $4) x
             ORDER BY x.t, x.text"#,
         incident_id,
@@ -467,6 +485,19 @@ fn numbered(answer: &DraftAnswer) -> String {
 /// worker took it over and finished it.
 async fn save(state: &SharedState, job: &Job, draft: &Draft, until_t: Option<f64>) -> AppResult<bool> {
     let mut tx = state.pool.begin().await?;
+    if draft.status == DraftStatus::Nothing {
+        // A report the map is adding right now finds this draft still open and opens none. Waiting
+        // for it here lets it count below.
+        sqlx::query!("SELECT id FROM runs WHERE id = $1 FOR KEY SHARE", job.run_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+        sqlx::query!(
+            "SELECT id FROM incidents WHERE id = $1 FOR NO KEY UPDATE",
+            draft.incident_id
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+    }
     let stored = sqlx::query!(
         "UPDATE drafts SET body = $2, until_t = coalesce($3, until_t) WHERE id = $1 AND status = 'working'",
         draft.id,
@@ -518,25 +549,29 @@ fn count_draft(status: DraftStatus) {
     metrics::counter!("siaga_drafts_total", "status" => status).increment(1);
 }
 
-/// Closes the draft of a job that failed for the last time, so it does not stay in the works for
-/// ever and hold up the incident's next one.
+/// Closes the draft of a job that keeps failing, and ends the job with it, so the draft does not stay
+/// in the works for ever and hold up the incident's next one. Its reports count as read: they would
+/// open the same failing draft again.
 pub async fn give_up(state: &SharedState, job: &Job) -> AppResult<()> {
-    let body = sqlx::query_scalar!(
-        "SELECT d.body FROM drafts d JOIN incident_messages im ON im.incident_id = d.incident_id
-          WHERE im.message_id = $1 AND d.status = 'working'",
+    let row = sqlx::query!(
+        "SELECT d.body, m.t
+           FROM messages m
+           JOIN incident_messages im ON im.message_id = m.id
+           JOIN drafts d ON d.incident_id = im.incident_id AND d.status = 'working'
+          WHERE m.id = $1",
         job.message_id
     )
     .fetch_optional(&state.pool)
     .await?;
-    let Some(body) = body else { return Ok(()) };
-    let mut draft = from_json(body)?;
+    let Some(row) = row else { return Ok(()) };
+    let mut draft = from_json(row.body)?;
     note(
         &mut draft,
         DraftStepKind::Nothing,
         "This draft could not be finished. Its reports are in the queue.",
     );
     draft.status = DraftStatus::Nothing;
-    save(state, job, &draft, None).await?;
+    save(state, job, &draft, Some(row.t)).await?;
     Ok(())
 }
 
