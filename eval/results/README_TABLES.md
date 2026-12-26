@@ -77,11 +77,11 @@ _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-0
 
 The lowest event is `canada_wildfires_2016`, which has 20 urgent messages in all.
 
-A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
+A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. In order of arrival it takes 86.9% in the median event, 77.6% at least. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
 
 Added after the pre-registered runs, as an amendment to the pre-registration says.
 
-_Source: `eval/results/queue_order.json`, commit `23042bea7d95`, generated 2026-12-25T23:13:14Z._
+_Source: `eval/results/queue_order.json`, commit `916d067509b3`, generated 2026-12-26T03:19:07Z._
 
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 

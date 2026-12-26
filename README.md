@@ -94,7 +94,7 @@ To set a threshold, Siaga scans upward from the lowest one and stops at the firs
 - **The limit.** With α = 5%, at most 5% of urgent messages skip the dispatcher's queue, with 95% confidence, as long as new messages resemble the calibration data. On the held-out test split Siaga missed 1.8% [1.3%, 2.5%] of urgent messages and 3.5% [2.1%, 5.5%] of requests for help.
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
 - **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed within 5% on 16 of 18 events (pooled miss rate 1.8% [1.5%, 2.1%]), with people reading 65.3% of messages.
-- **What a dispatcher meets first.** On the same held-out events 94.7% of the first 20 cards are urgent, against 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
+- **What a dispatcher meets first.** On the same held-out events 94.7% of the first 20 cards are urgent, against 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages, against 86.9% in order of arrival (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
 - **The data.** 76,484 labelled tweets from 19 disasters (HumAID): 74,604 in the 18 leave-one-event-out events and 1,880 in the lockbox event.
 
 _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/results/queue_order.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
@@ -249,11 +249,11 @@ _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-0
 
 The lowest event is `canada_wildfires_2016`, which has 20 urgent messages in all.
 
-A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
+A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. In order of arrival it takes 86.9% in the median event, 77.6% at least. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
 
 Added after the pre-registered runs, as an amendment to the pre-registration says.
 
-_Source: `eval/results/queue_order.json`, commit `23042bea7d95`, generated 2026-12-25T23:13:14Z._
+_Source: `eval/results/queue_order.json`, commit `916d067509b3`, generated 2026-12-26T03:19:07Z._
 
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 
