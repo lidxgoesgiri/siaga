@@ -69,6 +69,8 @@ describe('LandingPage', () => {
     // The footer links the console too, so ask for the one in the hero.
     const link = within(screen.getByRole('main')).getByRole('link', { name: 'Open live console' })
     expect(link.getAttribute('href')).toBe('/console')
+    const own = screen.getByRole('link', { name: 'sort messages of your own' })
+    expect(own.getAttribute('href')).toBe('/console?event=own_messages')
   })
 
   it('shows the footer as a page landmark outside main from the first render', () => {
