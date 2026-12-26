@@ -157,7 +157,7 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 
 ## 🧪 Evaluation
 
-The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATION.md), committed before any model was trained. It fixes the classes, the α grid, δ, the splits, the baselines and the lockbox event, which was drawn with a committed seed and opened once at the end.
+The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATION.md), committed before any model was trained. It fixes the classes, the α grid, δ, the splits, the baselines and the lockbox event, which was drawn with a committed seed and opened once at the end. The evaluation refuses to run without that commit. The first run started seven seconds after it (`generated_at` in a result file is the start of its run), and its results were committed 54 minutes later.
 
 | Setting | In plain words |
 |---|---|
