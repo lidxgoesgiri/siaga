@@ -80,6 +80,7 @@ def main() -> int:
     args = parser.parse_args()
 
     run = post(args.api, "/v1/runs", {"event": args.event, "speed": args.speed, "alpha": args.alpha})
+    print(f"recording run {run['id']}", file=sys.stderr)
     header = {
         "kind": "recording",
         "commit": served_commit(args.api) or commit(),

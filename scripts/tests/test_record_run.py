@@ -82,3 +82,16 @@ def test_names_the_commit_that_the_server_runs(tmp_path, monkeypatch) -> None:
     assert record(tmp_path, monkeypatch, SERVED, "--seconds", "0.1")[0]["commit"] == SERVED
     # A server built without a commit was built from this checkout.
     assert record(tmp_path, monkeypatch, None, "--seconds", "0.1")[0]["commit"] == record_run.commit()
+
+
+def test_names_the_run_while_it_records(tmp_path, monkeypatch, capsys) -> None:
+    said: list[str] = []
+    events = record_run.events
+
+    def listen(*args: object):
+        said.append(capsys.readouterr().err)
+        yield from events(*args)
+
+    monkeypatch.setattr(record_run, "events", listen)
+    record(tmp_path, monkeypatch, SERVED, "--seconds", "0.1")
+    assert said == ["recording run r1\n"]
