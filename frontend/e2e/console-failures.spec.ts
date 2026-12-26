@@ -190,6 +190,7 @@ test('lets go of the stream of a run that is over', async ({ page, request }, te
   await page.route('**/v1/runs', (route) => route.fulfill({ status: 201, json: { ...run, id: runId } }))
   await page.goto('/console')
   await page.getByRole('button', { name: 'Start replay' }).click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
   await showSection(page, 'Controls')
   await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 10_000 })
   const connections = async () => {
