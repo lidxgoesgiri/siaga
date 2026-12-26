@@ -6,6 +6,8 @@ export const LINKS = {
   readme: `${REPO_URL}#readme`,
   preregistration: `${REPO_URL}/blob/main/eval/PREREGISTRATION.md`,
   credits: `${REPO_URL}/blob/main/CREDITS.md`,
+  /** How a desk sets up a server of its own. */
+  desk: `${REPO_URL}/tree/main/infra/desk#readme`,
   humaid: 'https://huggingface.co/datasets/QCRI/HumAID-events',
   humaidLicense: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
   /** The demo video on YouTube, as README links it; null hides its links. */

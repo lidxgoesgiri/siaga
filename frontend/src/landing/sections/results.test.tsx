@@ -3,6 +3,7 @@ import { domMax, LazyMotion } from 'motion/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import deskLabels from '@eval/results/desk_labels.json'
 import llmOnly from '@eval/results/llm_only.json'
 import loeo from '@eval/results/loeo.json'
 import queueOrder from '@eval/results/queue_order.json'
@@ -163,11 +164,11 @@ describe('Evidence', () => {
 })
 
 describe('Architecture', () => {
-  it('describes every box of the diagram in the list, the agent among them', () => {
+  it('describes every box of the diagram in the list, the agents and the teams among them', () => {
     renderSection(<Architecture />)
     const boxes = [...document.querySelectorAll('svg text:nth-of-type(1)')].map((title) => title.textContent)
     const described = screen.getAllByRole('listitem').map((item) => item.querySelector('.font-semibold')?.textContent)
-    expect(boxes).toContain('Incident agent')
+    expect(boxes).toEqual(expect.arrayContaining(['Two agents', 'Team pages']))
     expect([...described].sort()).toEqual([...boxes].sort())
   })
 
@@ -178,6 +179,16 @@ describe('Architecture', () => {
     // 0.95^72 are under δ / 2.
     expect(needs.textContent).toContain('72 urgent messages prove a limit of 10%, 144 one of 5%')
     expect(needs.textContent).toContain('No agency uses Siaga')
+    expect(within(needs).getByRole('link', { name: 'Set up a server for a desk' }).getAttribute('href')).toBe(LINKS.desk)
+  })
+
+  it('says of a model with few labels what was measured', () => {
+    renderSection(<Architecture />)
+    const row = deskLabels.rows.find((r) => r.labelled === 'other_disasters' && r.labels === 1000)!
+    const needs = screen.getByRole('group', { name: 'What a desk needs to run it' }).textContent
+    expect(needs).toContain('With 1,000 labelled messages of other disasters')
+    expect(needs).toContain(`the first ${(row.read_for_90.own * 100).toFixed(0)}% of a new one`)
+    expect(needs).toContain(`in order of arrival it takes ${(row.read_for_90.arrival * 100).toFixed(0)}%`)
   })
 })
 

@@ -38,7 +38,8 @@ export function Agent() {
           <p>
             When two likely urgent posts name the same place, a language model reads what came in from there and drafts
             one assignment for one team. Plain code then looks up every quote, number, name and place in the posts it
-            cites. Nothing is assigned until a person approves.
+            cites, and a second agent reads the draft for what code cannot see: two jobs in one, the wrong team,
+            something nobody asked for. Nothing is assigned until a person approves.
           </p>
         }
       />
@@ -56,6 +57,7 @@ export function Agent() {
 function Example({ source, check }: { source: Sourced<DraftSample>; check: AgentCheck | null }) {
   const { draft, event_name, reports, returned, run } = source.data
   const posts = new Map(reports.map((report) => [report.id, report]))
+  const reviewed = draft.steps.some((step) => STEP_ACTOR[step.kind] === 'Reviewer')
   const cases = [
     `${count(run.by_model)} drafted by the model`,
     // A test holds these reasons against the recording.
@@ -112,7 +114,9 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
           </dl>
           <Steps label="What happened" steps={draft.steps} className="mt-5 border-t border-border pt-5" />
           <p className="mt-5 border-t border-border pt-4 text-sm text-ink-dim">
-            Now it waits for a person, who approves it, sends another team or dismisses it.
+            {reviewed ? null : 'This run was recorded before there was a second agent. '}
+            Now the draft waits for a person, who approves it, sends another team or dismisses it. The team gets the job on
+            its phone, takes it there and says when it is done.
           </p>
           <Link to={CONSOLE_HREF} viewTransition className={LINK}>
             Decide on one in the live console
@@ -227,7 +231,7 @@ function Planted({ source }: { source: AgentCheck }) {
     <Stat
       label="Planted errors the check sent back"
       value={`${total('sent_back')} of ${total('planted')}`}
-      note={`one at a time in the model’s ${count(drafts)} drafts. An item nobody asked for gets past it, so a person decides`}
+      note={`one at a time in the model’s ${count(drafts)} drafts. An item nobody asked for gets past it; the second agent, not measured yet, looks for those`}
       title={sourceTitle(source)}
     />
   )
