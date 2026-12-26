@@ -1409,7 +1409,8 @@ class CardState:
 
     @property
     def priority(self) -> float:
-        """How urgent the card is: s0, raised to 0.5 by the LLM's word."""
+        """How urgent the card is: s0, raised to 0.5 by the LLM's word. A word of distress would raise
+        what a person sent; every card here is a replayed post."""
         called_high = self.extraction is not None and self.extraction["urgency"] == "high"
         return max(self.msg.s0, LIKELY_URGENT if self.promoted or called_high else 0.0)
 

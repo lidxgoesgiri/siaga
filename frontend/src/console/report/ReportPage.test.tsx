@@ -48,14 +48,14 @@ describe('ReportPage', () => {
     expect(about.join(' ')).toMatch(/deleted after 24 hours/)
   })
 
-  it("does not call a desk's own server a demonstration, nor promise an answer", async () => {
+  it("does not call a desk's own server a demonstration, nor promise that someone reads or answers", async () => {
     vi.stubEnv('VITE_OWN_SERVER', '1')
     vi.resetModules()
     const { default: Page } = await import('./ReportPage')
     show(<Page />)
     const notice = screen.getByText(/nobody answers here/).closest('p') as HTMLElement
     expect(notice.textContent).toMatch(/call your local emergency number/)
-    expect(screen.getByRole('main').textContent).not.toMatch(/demonstration|24 hours/)
+    expect(screen.getByRole('main').textContent).not.toMatch(/demonstration|24 hours|reads your report/)
   })
 
   it('sends a report to the link it was opened with, and says so each time', async () => {

@@ -30,7 +30,7 @@
       "oneOf": [{ "$ref": "../sse/action-applied.schema.json" }, { "type": "null" }]
     },
     "distress_word": {
-      "description": "The first word or phrase of distress in the text, in lower case. It puts the message in the queue whatever the gate decided, and changes neither g nor the order. Absent when there is none.",
+      "description": "The first word or phrase of distress in the text, in lower case. It puts the message in the queue whatever the gate decided. In a message that is not a replayed post it also makes the card likely urgent (a priority of at least 0.5). It never changes s0, s1 or g. Absent when there is none.",
       "type": "string",
       "minLength": 1
     }

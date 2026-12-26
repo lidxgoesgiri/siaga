@@ -10,6 +10,7 @@ import {
   compareCards,
   inQueue,
   initialConsoleState,
+  priority,
   searchBelowLine,
   type ConsoleState,
 } from './store'
@@ -77,6 +78,14 @@ describe('console store', () => {
       'raised by the LLM',
       'far past the line',
     ])
+  })
+
+  it('raises what a person sent by a word of distress, and no replayed post', () => {
+    const raised = (more: Partial<Card>) => priority(card('any', { s0: 0.1, distress_word: 'trapped', ...more }))
+    expect(raised({ origin: 'live' })).toBe(0.5)
+    expect(raised({ origin: 'live', s0: 0.9 })).toBe(0.9)
+    expect(raised({ origin: 'live', distress_word: undefined })).toBe(0.1)
+    expect(raised({ origin: 'replay' })).toBe(0.1)
   })
 
   it('queues a message below the line that holds a word of distress', () => {

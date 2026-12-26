@@ -197,17 +197,29 @@ fn map_and_agent(app: &TestApp) -> JoinSet<()> {
 /// Stores these reports as decided, each at its own score, one minute of the event apart from minute
 /// `first` on, and with no job.
 async fn decided(app: &TestApp, run: Uuid, first: usize, reports: &[(&str, f64)]) {
+    decided_as(app, run, first, reports, "live", None).await;
+}
+
+/// As [`decided`], from this origin and with this word of distress.
+async fn decided_as(
+    app: &TestApp,
+    run: Uuid,
+    first: usize,
+    reports: &[(&str, f64)],
+    origin: &str,
+    word: Option<&str>,
+) {
     for (i, (text, s0)) in reports.iter().enumerate() {
         sqlx::query(
             "WITH m AS (
                  INSERT INTO messages (id, run_id, source, text_masked, content_hash, sent_at, t, origin)
-                 VALUES ($1, $2, 'test', $3, convert_to($3, 'UTF8'), now(), $4, 'live')
+                 VALUES ($1, $2, 'test', $3, convert_to($3, 'UTF8'), now(), $4, $6)
                  RETURNING id)
              INSERT INTO decisions (message_id, run_id, s0, s1, probs, class, g, passed, alpha, model_id,
                                     model_version, calibration_version, audit, audit_rate, audit_seed,
-                                    latency_ms)
+                                    latency_ms, distress_word)
              SELECT m.id, r.id, $5, 0, '{}', 'requests_or_urgent_needs', 1, true, r.alpha, r.model_id,
-                    r.model_version, r.calibration_version, false, 0, 0, 0
+                    r.model_version, r.calibration_version, false, 0, 0, 0, $7
                FROM m, runs r WHERE r.id = $2",
         )
         .bind(Uuid::now_v7())
@@ -215,6 +227,8 @@ async fn decided(app: &TestApp, run: Uuid, first: usize, reports: &[(&str, f64)]
         .bind(text)
         .bind(60.0 * (first + i) as f64)
         .bind(s0)
+        .bind(origin)
+        .bind(word)
         .execute(&app.state.pool)
         .await
         .unwrap();
@@ -495,15 +509,10 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
         return;
     };
     let run = common::new_run(&app, true).await;
-    // Below 0.5 and on no map: only a search finds it. It does not find what came in after the
-    // case, and a percent sign is only a percent sign.
-    decided(
-        &app,
-        run,
-        1,
-        &[(ALWAYE, 0.1), ("100 volunteers on their way", 0.1)],
-    )
-    .await;
+    // On no map: only a search finds it. It does not find what came in after the case, and a percent
+    // sign is only a percent sign.
+    decided_as(&app, run, 1, &[(ALWAYE, 0.1)], "live", Some("water rising")).await;
+    decided(&app, run, 2, &[("100 volunteers on their way", 0.1)]).await;
     decided(&app, run, 9, &[("Alwaye bridge is closed", 0.1)]).await;
     report(&app, run, 0, &[(ROOF, 0.9)]).await;
     report(&app, run, 3, &[(THANKS, 0.05), (SCHOOL, 0.8)]).await;
@@ -570,7 +579,7 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
             (ROOF, true, Found::Incident),
             (THANKS, false, Found::Incident),
             (SCHOOL, true, Found::Incident),
-            (ALWAYE, false, Found::Search),
+            (ALWAYE, true, Found::Search),
         ]
     );
     let (draft_back, reasons) = asked[2].case.sent_back.clone().unwrap();
@@ -1175,6 +1184,35 @@ async fn what_the_model_calls_urgent_is_read_before_likelier_reports() {
         cited(&ready),
         [message(&app, run, ROOF).await, message(&app, run, SCHOOL).await]
     );
+}
+
+/// In what people send to the desk a plain word of distress counts as urgent; in a replayed post it
+/// is mostly news or a prayer.
+#[tokio::test]
+async fn words_of_distress_open_a_case_in_what_people_send_and_not_in_replayed_posts() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let news: Vec<String> = (1..=12).map(|n| format!("Aluva in the news, part {n}")).collect();
+    let news: Vec<(&str, f64)> = news.iter().map(|text| (text.as_str(), 0.4)).collect();
+    let cries = [(ROOF, 0.1), (SCHOOL, 0.1)];
+    let texts: Vec<&str> = news.iter().chain(&cries).map(|(text, _)| *text).collect();
+    for origin in ["replay", "live"] {
+        let run = common::new_run(&app, true).await;
+        decided_as(&app, run, 0, &news, origin, None).await;
+        decided_as(&app, run, news.len(), &cries, origin, Some("trapped")).await;
+        queue(&app, run, JobKind::Cluster, &texts).await;
+        assert!(eventually(10, || async { count(&app.state, CLUSTER_JOBS, run).await == 0 }).await);
+        if origin == "replay" {
+            assert_eq!(drafts(&app, run).await, vec![]);
+            continue;
+        }
+        let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+        assert_eq!(
+            cited(&ready),
+            [message(&app, run, ROOF).await, message(&app, run, SCHOOL).await]
+        );
+    }
 }
 
 #[tokio::test]

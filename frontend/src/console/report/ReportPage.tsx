@@ -59,7 +59,7 @@ export default function ReportPage() {
         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
           <strong className="font-semibold">
-            {OWN_SERVER ? 'The desk reads your report, but nobody answers here.' : 'This is a demonstration: nobody will be sent.'}
+            {OWN_SERVER ? 'The desk gets your report, but nobody answers here.' : 'This is a demonstration: nobody will be sent.'}
           </strong>{' '}
           In an emergency, call your local emergency number.
         </span>
