@@ -13,7 +13,8 @@ use axum::body::Body;
 use axum::http::{HeaderValue, Request, StatusCode};
 use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
 use siaga_contract::{
-    ActionApplied, Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage,
+    ActionApplied, Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, RunList,
+    SummaryPage,
 };
 use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
 use siaga_llm::{LlmConfig, LlmExtractor, Provider, Route};
@@ -770,6 +771,46 @@ async fn an_action_carries_the_name_of_the_person_who_signed_in() {
             ("alpha", "Budi"),
         ]
     );
+}
+
+#[tokio::test]
+async fn whoever_signs_in_finds_the_open_runs() {
+    let app = app!(Options {
+        config: with_sign_in(),
+        ..Options::default()
+    });
+    let open = async || {
+        let reply = send(app.router(), signed_in(get("/v1/runs"), "Budi")).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        let list: RunList = serde_json::from_value(reply.body).unwrap();
+        list.runs.iter().map(|run| run.id).collect::<Vec<_>>()
+    };
+    assert!(open().await.is_empty());
+    let first = decided_run(&app, 3).await;
+    let second = decided_run(&app, 3).await;
+    assert_eq!(open().await, [second, first], "the newest first");
+
+    let stop = json_request("POST", &format!("/v1/runs/{second}/stop"), &serde_json::json!({}));
+    assert_eq!(send(app.router(), stop).await.status, StatusCode::OK);
+    sqlx::query("UPDATE runs SET expires_at = now() WHERE id = $1")
+        .bind(first)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    assert!(
+        open().await.is_empty(),
+        "neither a stopped run nor an expired one"
+    );
+}
+
+#[tokio::test]
+async fn without_a_sign_in_the_open_runs_stay_unknown() {
+    // The id of a run opens it: a list of them would open the runs of every visitor to every other.
+    let app = app!();
+    decided_run(&app, 3).await;
+    let reply = send(app.router(), signed_in(get("/v1/runs"), "Budi")).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, serde_json::json!({ "runs": [] }));
 }
 
 #[tokio::test]

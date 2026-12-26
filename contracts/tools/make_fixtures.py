@@ -2015,6 +2015,7 @@ def api_files(
             "POST /v1/runs (201), GET /v1/runs/{run_id}, and the pause, resume, stop, speed and alpha responses.",
             [run_obj, run_later],
         ),
+        "runs": collection("api/run-list.schema.json", "GET /v1/runs.", [{"runs": [run_later]}, {"runs": []}]),
         "run-create": collection(
             "api/run-create.schema.json",
             "POST /v1/runs bodies.",

@@ -16,8 +16,11 @@ const queued = mockRun.findLast(({ event }) => event === 'queue.snapshot')!.data
 /** The ids a list gets: its first message ends in the queue of the mock run, the others below the line. */
 const listIds = [queued[0], ...decided.filter((id) => !queued.includes(id))]
 
-/** A server that takes any list; the fake stream then plays the mock run as if it were that list. */
-async function serverUp(page: Page, testInfo: TestInfo) {
+/**
+ * A server that takes any list; the fake stream then plays the mock run as if it were that list.
+ * With `signIn` it is a desk's own server, which tells who signed in about the open runs.
+ */
+async function serverUp(page: Page, testInfo: TestInfo, { signIn = false } = {}) {
   const sent: { runs: unknown[]; lists: unknown[] } = { runs: [], lists: [] }
   // A run id per test, so parallel projects do not share the fake stream's state.
   const id = `01a2456e-824e-7000-9000-${String(testInfo.workerIndex).padStart(4, '0')}${Date.now().toString(16).slice(-8)}`
@@ -25,6 +28,7 @@ async function serverUp(page: Page, testInfo: TestInfo) {
   await page.route('**/v1/events', (route) => route.fulfill({ json: eventList }))
   const own = { ...run, id, event: 'own_messages', event_name: 'Your messages' }
   await page.route('**/v1/runs', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { runs: signIn ? [own] : [] } })
     sent.runs.push(route.request().postDataJSON())
     return route.fulfill({ status: 201, json: own })
   })
@@ -158,6 +162,17 @@ test('opens the same run again after a reload, or on another screen', async ({ p
   await page.getByRole('button', { name: 'Start over' }).click()
   await expect(page.getByRole('heading', { name: 'Sort your own messages' })).toBeVisible()
   await expect(page).toHaveURL(/\?event=own_messages$/)
+})
+
+test('leads to the run that colleagues have open', async ({ page }, testInfo) => {
+  const sent = await serverUp(page, testInfo, { signIn: true })
+  await page.goto('/console?event=own_messages')
+  const link = page.getByRole('navigation', { name: 'Open runs' }).getByRole('link', { name: /^Your messages, started / })
+  await expect(link).toBeVisible()
+  await expectNoSeriousA11yIssues(page, 'the start screen with an open run')
+  await link.click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  expect(sent.runs).toEqual([])
 })
 
 test('says when the run of a link is over', async ({ page }, testInfo) => {

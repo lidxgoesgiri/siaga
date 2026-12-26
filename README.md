@@ -123,7 +123,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 📋 **Your own messages** | Puts a pasted list or a file through the same gate, map and drafts, compares the queue with the marks the file brings, and lets a person check what was set aside. No text goes to a language model unless the box for it is ticked; without one, rules write the drafts. |
 | **Receipts** | Keep the scores, thresholds, model and calibration versions of every decision. A receipt never changes; what a dispatcher does is stored next to it. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
-| **Shared run** | The address of a run opens the same queue on another screen, and again after a reload. Behind a proxy with a sign-in, each action says who took it. |
+| **Shared run** | The address of a run opens the same queue on another screen, and again after a reload. On [a desk's own server](infra/desk/README.md) people sign in, find the open run on the start screen, and each action says who took it. |
 | 🗺️ **Incident map** | Clusters queued messages that name a place. Places resolve offline against GeoNames `cities15000`; red marks a likely urgent card that nobody has acted on. |
 | **Searchable summary** | Holds the messages below the line, with counts per class and a search box. |
 | **Webhook** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
@@ -140,10 +140,11 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 | **What they gain** | On held-out disasters, 90% of the urgent messages after 31.4% of the reading instead of 86.9% (median event). At ten seconds a message, which is an assumption, that is 6.6 hours instead of 17.7 for the 7,278 messages of Hurricane Maria. Then a draft of who to send where, with the words it relies on. |
 | **What they bring** | Past messages with a type each, in a CSV file. The limit holds for messages like the ones it was calibrated on, so each desk sets a line of its own: [one command](ml/README.md#a-model-of-a-desks-own) trains a model on half of the messages and sets the line with the other half. Nothing of HumAID, whose licence is non-commercial, is in the result, and the code is MIT. 72 urgent messages in the file certify a line at α = 10%, 144 at 5% and 366 at 2%, and more of them let the line rise. |
 | **How they check it on their own messages** | Before a disaster, with past messages: a CSV with a column named `urgent`, and the console says which of the marked ones the line would have missed. During one, without labels: someone reads a random part of what was set aside. The console says how many urgent messages there can be among all of it, and an urgent one they find goes to a team from there. |
-| **How messages get in** | A list in the console, a page that people in the field open on their phones, an SMS gateway, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk feeds as many as it wants and sets the hours itself (`SIAGA_RUN_MAX_PLAY_S`, `SIAGA_RUN_TTL_S`). |
+| **How messages get in** | A list in the console, a page that people in the field open on their phones, an SMS gateway, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk's programs send as many as they want, and a run stays open until somebody ends it, at most 30 days. |
+| **How they run it** | On one machine with Docker: [`infra/desk`](infra/desk/README.md) starts the site, the API and the database behind a sign-in per person. A name for the screen on the wall can look but not act. A script then checks from outside what is open and what is not; CI runs it on every change there. |
 | **What it costs to run** | The gate makes no paid call. The hosted demo runs on free plans, its server on a tenth of a CPU and 512 MB; half a CPU with the same memory costs [$7 a month at Render](https://render.com/pricing) (December 2026). The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent that writes and two for the one that reviews. |
 | **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
-| **What is still missing** | Sign-in, roles, and a link to a dispatch system. |
+| **What is still missing** | Finer roles than looking and acting, and a link to a dispatch system. |
 
 <!-- tables:begin desk -->
 **What 1,000 labels buy.** A model trained and calibrated on 1,000 labelled messages of other disasters, and on nothing else, meets 90% of the urgent messages of a new one after reading 48.2% of all messages, against 31.6% with the published model and 86.9% in order of arrival; its line at α = 10% held in 81 of 90 trials. With the first 1,000 messages of the disaster itself it takes 46.2%, but the line held only in 37 of 55, because later messages differ from the first ones. Exploratory, not pre-registered.
@@ -318,6 +319,7 @@ make web                                  # the frontend dev server, proxying AP
 | [`contracts/`](contracts/README.md) | JSON Schemas, OpenAPI and AsyncAPI; CI validates every committed data file against them |
 | [`loadtest/`](loadtest/README.md) | The load test scenarios, their runner and results |
 | `data/` | Committed models, calibration, replays, parity scores and event statistics |
+| [`infra/desk/`](infra/desk/README.md) | A desk's own server: the site, the API and the database behind a sign-in |
 | `infra/`, `scripts/`, `.github/` | Local Postgres, repository scripts, workflows and [the deployment](.github/DEPLOY.md) |
 | [DEVELOPMENT.md](DEVELOPMENT.md), [DESIGN.md](DESIGN.md) | Commands and CI; design tokens and rules for both screens |
 

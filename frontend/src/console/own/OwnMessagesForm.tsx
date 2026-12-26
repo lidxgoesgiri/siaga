@@ -39,6 +39,9 @@ export function OwnMessagesForm({
   const messages = found.slice(0, MAX_MESSAGES)
   const marked = messages.filter((message) => draft.urgent.has(message)).length
 
+  const start = () =>
+    onStart({ messages, urgent: draft.urgent, country: draft.country || null, llm: draft.llm })
+
   const change = (next: Partial<OwnDraft>) => {
     setFileError(null)
     onChange(next)
@@ -56,8 +59,7 @@ export function OwnMessagesForm({
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        if (messages.length === 0 || starting) return
-        onStart({ messages, urgent: draft.urgent, country: draft.country || null, llm: draft.llm })
+        if (messages.length > 0 && !starting) start()
       }}
     >
       <label htmlFor={`${id}-text`} className="text-xs font-semibold text-ink-dim">
@@ -148,16 +150,19 @@ export function OwnMessagesForm({
         Phone numbers are masked before anything is stored, and the run is deleted after 24 hours
         {!demo && ', or after the time set on this server'}.
       </p>
-      <Button
-        type="submit"
-        variant="primary"
-        softDisabled={starting || messages.length === 0}
-        aria-describedby={messages.length === 0 ? `${id}-count` : undefined}
-        className="self-start"
-      >
-        <ListOrdered aria-hidden="true" />
-        {starting ? 'Starting…' : messages.length === 0 ? 'Sort my messages' : `Sort ${plural(messages.length, 'message')}`}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          variant="primary"
+          softDisabled={starting || messages.length === 0}
+          aria-describedby={messages.length === 0 ? `${id}-count` : undefined}
+        >
+          <ListOrdered aria-hidden="true" />
+          {starting ? 'Starting…' : messages.length === 0 ? 'Sort my messages' : `Sort ${plural(messages.length, 'message')}`}
+        </Button>
+        {/* Reports from phones or a program fill it. */}
+        {messages.length === 0 && !starting && <Button onClick={start}>Start empty and collect reports</Button>}
+      </div>
     </form>
   )
 }

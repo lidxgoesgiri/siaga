@@ -22,6 +22,28 @@ function save(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+/** Ends the run for everyone who has it open. It asks once more, because no run starts again. */
+function EndRun({ onEnd }: { onEnd: () => void }) {
+  const [asked, setAsked] = useState(false)
+  if (!asked) {
+    return (
+      <Button size="sm" onClick={() => setAsked(true)}>
+        End this run
+      </Button>
+    )
+  }
+  return (
+    <>
+      <Button size="sm" onClick={onEnd}>
+        End it for everyone
+      </Button>
+      <Button size="sm" variant="ghost" autoFocus onClick={() => setAsked(false)}>
+        Keep it open
+      </Button>
+    </>
+  )
+}
+
 /** The visitor's own list: how much of it is sorted, the result as a file, and ways to add to it. */
 export function OwnMessagesControls({
   state,
@@ -115,6 +137,7 @@ export function OwnMessagesControls({
             </p>
             <p className="flex flex-wrap items-center gap-2">
               <CopyRunLink runId={source.info.runId} />
+              {!stopped && <EndRun onEnd={() => void run(source.stop)} />}
             </p>
           </div>
         </Fold>

@@ -16,6 +16,20 @@ export function formatClock(iso: string): string {
   return `${clock.format(date)} UTC`
 }
 
+const day = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+})
+
+/** An RFC 3339 time as "Dec 27, 09:00 UTC". */
+export function formatDay(iso: string): string {
+  return `${day.format(new Date(iso))} UTC`
+}
+
 /** A score or gate value with three decimals. */
 export function formatScore(value: number | null | undefined, digits = 3): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '–'

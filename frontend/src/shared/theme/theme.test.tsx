@@ -160,12 +160,12 @@ describe('the theme script in index.html', () => {
     expect(at).toBeLessThan(html.indexOf('</head>'))
   })
 
-  it('is let through by the content security policy, which names its hash', () => {
-    const { headers } = JSON.parse(file('../vercel.json')) as {
-      headers: { headers: { key: string; value: string }[] }[]
-    }
-    const policy = headers.flatMap((rule) => rule.headers).find(({ key }) => key === 'Content-Security-Policy')?.value
-    const hash = createHash('sha256').update(script).digest('base64')
-    expect(policy).toContain(`script-src 'self' 'sha256-${hash}';`)
-  })
+  it.each(['vercel.json', 'infra/desk/Caddyfile'])(
+    'is let through by the content security policy in %s, which names its hash',
+    (name) => {
+      const hash = createHash('sha256').update(script).digest('base64')
+      expect(file(`../${name}`)).toMatch(/Content-Security-Policy.+default-src 'self'/s)
+      expect(file(`../${name}`)).toContain(`script-src 'self' 'sha256-${hash}';`)
+    },
+  )
 })

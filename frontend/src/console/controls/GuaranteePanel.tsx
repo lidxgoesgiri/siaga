@@ -51,8 +51,10 @@ export function GuaranteePanel({ guarantee: live, alphaOptions, own = false }: G
           ))}
           <p className="text-xs text-ink-dim">
             Each bound holds with {formatPercent(1 - guarantee.delta, 0)} confidence while new posts resemble the
-            calibration data{own && ', posts from 18 past disasters. The less yours are like them, the less it says'}. The
-            LLM is not part of it.
+            calibration data
+            {own &&
+              ': posts from 18 past disasters, unless this desk trained a model of its own. The less yours are like them, the less it says'}
+            . The LLM is not part of it.
             {!own && ' The running bounds hold at every moment of the run, however often they are read.'}
           </p>
           {(guarantee.corrections ?? 0) > 0 &&

@@ -318,6 +318,12 @@ export interface RunImport {
   messages: string[]
 }
 /**
+ * GET /v1/runs: the runs that have not stopped, the newest first. Always empty on a server without a sign-in in front of it, because the id of a run opens it.
+ */
+export interface RunList {
+  runs: Run[]
+}
+/**
  * PUT /v1/runs/{id}/llm body: turn the LLM on, or simulate it being down for this run.
  */
 export interface SetLlm {

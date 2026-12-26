@@ -6,7 +6,7 @@
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import type { EventSummary } from '@/contract'
+import type { EventSummary, Run } from '@/contract'
 import { ApiRequestError, api } from '../data/api'
 import { createLiveSource } from '../data/live-source'
 import { loadRecordedSource } from '../data/recorded'
@@ -26,7 +26,8 @@ export type Phase =
   | { kind: 'waking'; startedAt: number }
   /** No live replay: the API answered 503 (unavailable), or never answered (status null). */
   | { kind: 'unreachable'; status: 503 | null }
-  | { kind: 'setup'; mode: SessionMode; events: EventSummary[] }
+  /** `open`: the runs of colleagues, on a server with a sign-in. */
+  | { kind: 'setup'; mode: SessionMode; events: EventSummary[]; open?: Run[] }
   | { kind: 'starting'; mode: SessionMode; events: EventSummary[] }
   | { kind: 'busy'; retryAt: number; events: EventSummary[] }
   | { kind: 'failed'; message: string; events: EventSummary[] }
@@ -121,8 +122,9 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
         const run = await api.run(wanted.current)
         return void safeSet(gen, { kind: 'running', source: createLiveSource(run) })
       }
-      const { events } = await api.events()
-      safeSet(gen, { kind: 'setup', mode: 'live', events })
+      const none = { runs: [] }
+      const [{ events }, { runs }] = await Promise.all([api.events(), api.runs().catch(() => none)])
+      safeSet(gen, { kind: 'setup', mode: 'live', events, open: runs })
     } catch (error) {
       if (unavailable(error)) return void safeSet(gen, { kind: 'unreachable', status: 503 })
       // 400: what stands in the address is no id at all.
@@ -209,6 +211,7 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
         try {
           // The server starts such a run with the model off.
           if (llm) await api.setLlm(run.id, 'on')
+          if (messages.length === 0) return createLiveSource(run)
           const { accepted, ids } = await api.importMessages(run.id, messages)
           // The answer names a text that stands in the list twice by one id.
           const list = new Map<string, OwnMessages['list'][number]>()

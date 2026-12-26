@@ -15,6 +15,7 @@ import type {
   MessageDetail,
   Run,
   RunCreate,
+  RunList,
   SetLlm,
   SummaryPage,
   TryMessageAccepted,
@@ -67,6 +68,7 @@ const put = <T>(path: string, body: unknown) =>
 export const api = {
   health: (signal?: AbortSignal) => request<{ status: 'ok' }>('/healthz', {}, signal),
   events: () => request<EventList>('/v1/events'),
+  runs: () => request<RunList>('/v1/runs'),
   createRun: (body: RunCreate) => post<Run>('/v1/runs', body),
   run: (runId: string) => request<Run>(`/v1/runs/${runId}`),
   pause: (runId: string) => post<Run>(`/v1/runs/${runId}/pause`),

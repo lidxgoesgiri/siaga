@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/run-list.schema.json",
+  "title": "RunList",
+  "description": "GET /v1/runs: the runs that have not stopped, the newest first. Always empty on a server without a sign-in in front of it, because the id of a run opens it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runs"],
+  "properties": {
+    "runs": {
+      "type": "array",
+      "items": { "$ref": "run.schema.json" }
+    }
+  }
+}

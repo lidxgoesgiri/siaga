@@ -128,6 +128,21 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
     row.ok_or_else(|| AppError::not_found("run"))
 }
 
+/// The runs that have not stopped, the newest first.
+pub async fn open<'e>(exec: impl PgExecutor<'e>) -> AppResult<Vec<RunRow>> {
+    Ok(sqlx::query_as!(
+        RunRow,
+        r#"SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
+                  model_version, calibration_version, replay_pos, event_t,
+                  (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
+                  last_seq, created_at, expires_at, auto_guardrail, report_key, country
+             FROM runs WHERE status <> 'stopped' AND expires_at > now()
+            ORDER BY created_at DESC"#
+    )
+    .fetch_all(exec)
+    .await?)
+}
+
 /// The run's event and gate.
 pub fn entry<'a>(state: &'a AppState, run: &RunRow) -> AppResult<&'a EventEntry> {
     state

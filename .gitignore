@@ -26,6 +26,11 @@ __pycache__/
 # Raw downloads (HumAID, GeoNames) stay on each machine
 data/raw/
 
+# A desk's own server: who may sign in, and its model
+infra/desk/users
+infra/desk/users.new
+infra/desk/data/
+
 # OS and editors
 .DS_Store
 Thumbs.db

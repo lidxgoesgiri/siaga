@@ -418,7 +418,7 @@ describe('ControlsPanel', () => {
       render(panel())
       expect(screen.queryByText('Guarantee holds')).toBeNull()
       expect(screen.getAllByText('Not measured on these messages')).toHaveLength(2)
-      expect(screen.getByText(/posts from 18 past disasters/)).toBeDefined()
+      expect(screen.getByText(/posts from 18 past disasters, unless this desk trained a model of its own/)).toBeDefined()
       expect(screen.queryByText('Running miss rate vs α')).toBeNull()
     })
 
@@ -460,6 +460,21 @@ describe('ControlsPanel', () => {
       // Its queue stays open to the others until the run is deleted.
       rerender(panel({ run: { status: 'stopped', speed: 1, progress: 0 } }))
       expect(screen.getByRole('heading', { name: 'Work on this with others' })).toBeDefined()
+      expect(screen.queryByRole('button', { name: 'End this run' })).toBeNull()
+    })
+
+    it('ends the run for everyone, once asked twice', async () => {
+      const stop = vi.fn(async () => {})
+      render(wrap(<ControlsPanel state={state} source={{ ...source, stop }} onNewRun={() => {}} onShowCard={() => {}} />))
+      const press = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })))
+      await press('End this run')
+      // The one that changes nothing is at hand.
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep it open' }))
+      await press('Keep it open')
+      await press('End this run')
+      expect(stop).not.toHaveBeenCalled()
+      await press('End it for everyone')
+      expect(stop).toHaveBeenCalledTimes(1)
     })
   })
 })

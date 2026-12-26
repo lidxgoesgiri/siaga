@@ -1,0 +1,72 @@
+# A desk's own server: the database, the API and the site behind one sign-in. Steps: README.md.
+name: siaga-desk
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: siaga
+      POSTGRES_PASSWORD: ${SIAGA_DB_PASSWORD:?run ./setup.sh first}
+      POSTGRES_DB: siaga
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siaga"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/lidxgoesgiri/siaga-server:latest
+    # Every setting of backend/crates/server/README.md can stand in .env, an LLM's key too.
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://siaga:${SIAGA_DB_PASSWORD}@db:5432/siaga
+      SIAGA_ENV: production
+      # The model of the image learned from HumAID, whose licence is non-commercial. A desk's own
+      # stands in ./data, which is /desk in here.
+      SIAGA_DATA_DIR: ${SIAGA_DATA_DIR:-/app/data}
+      # Only the sign-in of Caddyfile reaches this server, and it overwrites this header.
+      SIAGA_USER_HEADER: X-Siaga-User
+      SIAGA_TRUSTED_PROXIES: 1
+      # A run goes on without anybody watching, for 30 days, or until somebody ends it.
+      SIAGA_RUN_LEFT_S: 0
+      SIAGA_RUN_IDLE_S: 2592000
+      SIAGA_RUN_MAX_PLAY_S: 2592000
+      SIAGA_RUN_TTL_S: 2592000
+      # The demo's limits per visitor would stop a desk, where many people share one address.
+      SIAGA_MAX_RUNS: 20
+      SIAGA_MAX_RUNS_PER_IP: 20
+      SIAGA_RUNS_PER_IP_HOUR: 100
+      SIAGA_MAX_STREAMS_PER_IP: 200
+      SIAGA_RATE_PER_IP: 6000
+      SIAGA_TRY_PER_RUN: 120
+      SIAGA_ACTIONS_PER_RUN: 1200
+    volumes:
+      - ./data:/desk:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/desk/Dockerfile
+    environment:
+      SIAGA_SITE: ${SIAGA_SITE:-localhost}
+    ports:
+      - "${SIAGA_HTTP_PORT:-80}:80"
+      - "${SIAGA_HTTPS_PORT:-443}:443"
+      - "${SIAGA_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./users:/etc/caddy/users:ro
+      - certificates:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  db:
+  certificates:

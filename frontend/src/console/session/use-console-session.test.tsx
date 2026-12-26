@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation, useSearchParams } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import runFixture from '@fixtures/api/run.json'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
+import type { Run } from '@/contract'
 import { BootScreen, type BootScreenProps } from './BootScreen'
 import { useConsoleSession, type Phase } from './use-console-session'
 
@@ -183,6 +184,45 @@ describe('a run in the address', () => {
   })
 })
 
+describe('the runs that colleagues have open', () => {
+  const run = { ...runFixture.examples[0]!, event_name: 'Your messages', created_at: '2026-12-27T19:10:42Z' } as unknown as Run
+  /** The start screen's phase once the server gave `answer` to GET /v1/runs. */
+  const setup = async (answer: () => Response) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url.endsWith('/v1/runs') ? answer() : Response.json({ status: 'ok', events: [] }))),
+    )
+    const { result } = renderHook(() => useConsoleSession({ requested: 'live' }), { wrapper: at('/console') })
+    await waitFor(() => expect(result.current.phase.kind).toBe('setup'))
+    return result.current.phase
+  }
+
+  it('come with the start screen, and are none on a server that does not list them', async () => {
+    expect(await setup(() => Response.json({ runs: [run] }))).toMatchObject({ open: [{ id: run.id }] })
+    expect(await setup(() => new Response('', { status: 405 }))).toMatchObject({ open: [] })
+  })
+
+  it('are one click away', () => {
+    const boot = (open: Run[]) => (
+      <MemoryRouter>
+        <BootScreen
+          phase={{ kind: 'setup', mode: 'live', events: [], open }}
+          initialEvent={null}
+          onStart={() => {}}
+          onStartOwn={() => {}}
+          onWatchRecorded={() => {}}
+          onRetry={() => {}}
+        />
+      </MemoryRouter>
+    )
+    const { rerender } = render(boot([run]))
+    const link = screen.getByRole('link', { name: 'Your messages, started Dec 27, 19:10 UTC' })
+    expect(link.getAttribute('href')).toBe(`/console?run=${run.id}`)
+    rerender(boot([]))
+    expect(screen.queryByRole('navigation', { name: 'Open runs' })).toBeNull()
+  })
+})
+
 describe("a run of the visitor's own messages", () => {
   const run = { ...runFixture.examples[0], event: 'own_messages' }
   /** Answers like the server and keeps what was asked; `imported` is the answer to the list. */
@@ -235,6 +275,15 @@ describe("a run of the visitor's own messages", () => {
     expect(phase.kind === 'running' && phase.source.own?.list).toEqual([{ id: 'a', text: 'Send a boat', urgent: true }])
   })
 
+  it('can start empty', async () => {
+    const asked = server(() => new Response('', { status: 400 }))
+    const result = await ready()
+    await act(() => result.current.startOwn({ messages: [], urgent: new Set(), country: null, llm: false }))
+    expect(asked).toEqual(['POST /runs {"event":"own_messages"}'])
+    const { phase } = result.current
+    expect(phase.kind === 'running' && phase.source.own).toMatchObject({ imported: 0, list: [] })
+  })
+
   it('turns the language model on before the list goes in, when asked to', async () => {
     const asked = server(() => Response.json({ accepted: 2, duplicates: 0, ids: ['a', 'b'] }, { status: 202 }))
     const result = await ready()
@@ -285,6 +334,16 @@ describe('the form for own messages', () => {
       country: 'PH',
       llm: false,
     })
+  })
+
+  it('offers to start empty as long as no message stands in it', () => {
+    const onStartOwn = vi.fn()
+    render(boot({ onStartOwn }))
+    fireEvent.change(screen.getByLabelText(/^Country/), { target: { value: 'PH' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start empty and collect reports' }))
+    expect(onStartOwn).toHaveBeenCalledWith({ messages: [], urgent: new Set(), country: 'PH', llm: false })
+    fireEvent.change(field(), { target: { value: 'Trapped on the roof' } })
+    expect(screen.queryByRole('button', { name: 'Start empty and collect reports' })).toBeNull()
   })
 
   it('takes the first 300 of a longer list and says so', () => {
