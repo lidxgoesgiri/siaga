@@ -92,10 +92,11 @@ pub(crate) fn question(case: &Case) -> Question {
 
 /// The user turn for one step of a case.
 pub fn case_prompt(case: &Case) -> String {
-    let mut out = format!(
-        "Place on the map: {}\nSearches left: {}\n",
-        case.place, case.searches_left
-    );
+    let mut out = format!("Place on the map: {}\nSearches left: ", case.place);
+    match case.searches_left {
+        0 => out.push_str("0, so draft or answer nothing\n"),
+        n => out.push_str(&format!("{n}\n")),
+    }
     for (found, title) in [
         (Found::Incident, "Reports the map put here:"),
         (Found::Search, "Reports your searches found:"),
@@ -266,6 +267,13 @@ mod tests {
              Reports your searches found:\n\
              <report id=\"2\" urgent=\"no\">Alwaye: 9 stuck</report>\n"
         );
+    }
+
+    #[test]
+    fn without_a_search_left_the_question_says_what_is_left_to_answer() {
+        let mut c = case();
+        c.searches_left = 0;
+        assert!(case_prompt(&c).contains("\nSearches left: 0, so draft or answer nothing\n"));
     }
 
     #[test]

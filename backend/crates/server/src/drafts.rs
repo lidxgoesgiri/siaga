@@ -42,7 +42,7 @@ const SEARCH_BACK_S: f64 = 12.0 * 3600.0;
 
 /// What one draft may cost.
 const MAX_ANSWERS: usize = 4;
-const MAX_SEARCHES: u32 = 2;
+const MAX_SEARCHES: u32 = 1;
 
 /// How long a case waits for reports that are still on their way to the map.
 const SETTLE: Duration = Duration::from_secs(60);

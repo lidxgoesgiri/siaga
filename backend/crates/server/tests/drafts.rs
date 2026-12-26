@@ -450,7 +450,7 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
             )
         })
         .collect();
-    assert_eq!(sizes, [(3, 2, false), (4, 1, false), (4, 1, true)]);
+    assert_eq!(sizes, [(3, 1, false), (4, 0, false), (4, 0, true)]);
     assert!(asked.iter().all(|t| t.may_call && t.case.place == "Aluva"));
     let known: Vec<_> = asked[1]
         .case
@@ -686,7 +686,7 @@ async fn an_agent_that_keeps_searching_gives_way_to_the_rules() {
     let run = common::new_run(&app, true).await;
     report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
     let ready = draft(&app, run, 1, DraftStatus::Ready).await;
-    assert_eq!(agent.asked().len(), 3, "two searches, and one it did not have");
+    assert_eq!(agent.asked().len(), 2, "one search, and one it did not have");
     let steps = trace(&ready);
     assert_eq!(
         steps[1],
@@ -696,7 +696,7 @@ async fn an_agent_that_keeps_searching_gives_way_to_the_rules() {
         )
     );
     assert_eq!(
-        steps[3],
+        steps[2],
         (
             DraftStepKind::Rules,
             "The language model gave no usable answer, so rules drafted this from the urgent reports."

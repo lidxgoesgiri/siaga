@@ -161,11 +161,23 @@ pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
     if !cited.iter().any(|r| r.urgent) {
         wrong.push("No cited report is one the classifier marks urgent.".to_owned());
     }
-    let place = words(&draft.place);
-    if place.trim().is_empty()
-        || (place != words(&case.place) && !cited.iter().any(|r| words(&r.text).contains(&place)))
-    {
-        wrong.push(format!("The place “{}” is in no cited report.", draft.place));
+    // A place may join several names, "Old Desom Road, Aluva": each has to be in a cited report.
+    let mut parts: Vec<&str> = draft
+        .place
+        .split(',')
+        .map(str::trim)
+        .filter(|p| !words(p).trim().is_empty())
+        .collect();
+    if parts.is_empty() {
+        parts.push(&draft.place);
+    }
+    for part in parts {
+        let place = words(part);
+        if place.trim().is_empty()
+            || (place != words(&case.place) && !cited.iter().any(|r| words(&r.text).contains(&place)))
+        {
+            wrong.push(format!("The place “{part}” is in no cited report."));
+        }
     }
     if wrong.is_empty() { Ok(()) } else { Err(wrong) }
 }
@@ -569,6 +581,23 @@ mod tests {
         d.place = "ernakulam".into();
         d.summary = "9 people are stuck near Ernakulam.".into();
         assert_eq!(check(&c, &d), Ok(()));
+    }
+
+    #[test]
+    fn a_place_may_join_what_the_cited_reports_name() {
+        let mut d = draft();
+        d.place = "Old Desom Road, Kadungalloor, Aluva".into();
+        assert_eq!(check(&case(), &d), Ok(()));
+        d.place = "Old Desom Road, Munnar".into();
+        assert_eq!(
+            check(&case(), &d),
+            Err(vec!["The place “Munnar” is in no cited report.".to_owned()])
+        );
+        d.place = " , ".into();
+        assert_eq!(
+            check(&case(), &d),
+            Err(vec!["The place “ , ” is in no cited report.".to_owned()])
+        );
     }
 
     #[test]
