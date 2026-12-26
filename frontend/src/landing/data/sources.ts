@@ -46,6 +46,9 @@ export interface DraftSample extends Provenance {
     /** Posts the model cited, and how many of them the dataset labels urgent. */
     cited: number
     cited_urgent: number
+    /** The same two, for the posts the classifier had scored under 0.5, so it did not call them urgent. */
+    cited_low: number
+    cited_low_urgent: number
   }
   draft: Draft
   /** The posts the draft read, in its own order. */

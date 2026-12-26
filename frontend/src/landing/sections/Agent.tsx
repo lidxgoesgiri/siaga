@@ -124,14 +124,28 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
 
       <Reveal>
         <dl title={sourceTitle(source)} className="grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Posts in this run" value={count(run.messages)} note={event_name} />
-          <Stat label="Cases finished" value={count(run.finished)} note={cases.join(', ')} />
-          <Stat label="Sent back by the check" value={count(run.sent_back)} note="with the reason, before anyone saw them" />
+          <Stat
+            label="Cases in this run"
+            value={count(run.finished)}
+            note={`from ${count(run.messages)} posts: ${cases.join(', ')}`}
+          />
+          <Stat
+            label="Sent back by the check"
+            value={count(run.sent_back)}
+            note={run.sent_back > 0 ? 'with the reason, before anyone saw them' : 'every draft passed at the first try'}
+          />
           <Stat
             label="Posts the model cited that are urgent"
             value={`${count(run.cited_urgent)} of ${count(run.cited)}`}
             note="by the labels people gave them in the dataset"
           />
+          {run.cited_low > 0 ? (
+            <Stat
+              label="Of those the classifier scored under 0.5"
+              value={`${count(run.cited_low_urgent)} of ${count(run.cited_low)}`}
+              note="it had not called them urgent, the model read them all the same"
+            />
+          ) : null}
         </dl>
         <Link to={`${CONSOLE_HREF}?source=recorded`} viewTransition className={cn(LINK, 'mt-5')}>
           Watch this run in the console

@@ -56,6 +56,8 @@ const sample: Sourced<DraftSample> = {
       sent_back: 3,
       cited: 14,
       cited_urgent: 12,
+      cited_low: 5,
+      cited_low_urgent: 4,
     },
     draft,
     reports: [
@@ -127,14 +129,23 @@ describe('Agent', () => {
 
   it('counts the whole run, not only the draft on show, and leads to it', async () => {
     await renderAgent(sample)
-    const run = (await screen.findByText('Cases finished')).closest('dl')!
+    const run = (await screen.findByText('Cases in this run')).closest('dl')!
     expect(run.textContent).toContain('6 drafted by the model, 2 by rules, 1 with nothing to assign')
     expect(run.textContent).toContain('1,018')
     expect(run.textContent).toContain('12 of 14')
+    // What the model adds: urgent posts that the classifier had scored low.
+    expect(run.textContent).toContain('4 of 5')
     expect(run.getAttribute('title')).toBe('From data/agent/draft-sample.json, commit aaaaaaa')
     expect(screen.getByRole('link', { name: 'Watch this run in the console' }).getAttribute('href')).toBe(
       '/console?source=recorded',
     )
+  })
+
+  it('reads well when nothing went back and the model cited no post that the classifier scored low', async () => {
+    const run = { ...sample.data.run, sent_back: 0, cited_low: 0, cited_low_urgent: 0 }
+    await renderAgent({ ...sample, data: { ...sample.data, run } })
+    expect(await screen.findByText('every draft passed at the first try')).toBeDefined()
+    expect(screen.queryByText('0 of 0')).toBeNull()
   })
 
   it('says that the draft is missing instead of inventing one', async () => {

@@ -29,8 +29,8 @@ CORPUS = json.loads((ROOT / "data/replay/kerala_floods_2018.json").read_text(enc
 OTHER, URGENT = (next(m["t"] for m in CORPUS if m["is_p0"] is urgent) for urgent in (False, True))
 
 
-def message(id: str, t: float) -> dict:
-    return {"event": "message.decided", "data": {"id": id, "text": f"text of {id}", "t": t, "s0": 0.9, "g": 2.0}}
+def message(id: str, t: float, s0: float) -> dict:
+    return {"event": "message.decided", "data": {"id": id, "text": f"text of {id}", "t": t, "s0": s0, "g": 2.0}}
 
 
 def draft(id: str, place: str, status: str, author: str | None, *kinds: str, cites: str = "") -> dict:
@@ -44,8 +44,8 @@ def draft(id: str, place: str, status: str, author: str | None, *kinds: str, cit
 
 RECORDING = [
     HEADER,
-    message("m1", OTHER),
-    message("m2", URGENT),
+    message("m1", OTHER, s0=0.5),
+    message("m2", URGENT, s0=0.49),
     draft("d1", "Kochi", "working", None, "read"),
     draft("d1", "Kochi", "ready", "agent", "read", "draft", "sent_back", "draft", "checked", cites="m1 m2"),
     draft("d2", "Aluva", "ready", "rules", "read", "rules", cites="m2"),
@@ -76,6 +76,9 @@ def test_counts_every_draft_of_the_run() -> None:
         # By the model only, and each post once: two posts, one of them labelled urgent in the dataset.
         "cited": 2,
         "cited_urgent": 1,
+        # The classifier had called only the other one urgent.
+        "cited_low": 1,
+        "cited_low_urgent": 1,
     }
 
 

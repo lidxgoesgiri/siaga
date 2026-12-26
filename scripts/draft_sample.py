@@ -5,8 +5,9 @@ Usage, from the repo root, after scripts/record_run.py:
     python3 scripts/draft_sample.py --place Kochi
 
 Writes the draft as it ended, the reports it read and counts over every draft of that run to
-data/agent/draft-sample.json: among them how many posts the model cited in all and how many of those
-the dataset labels urgent. A test compares the file with the recording. Standard library only.
+data/agent/draft-sample.json: among them how many posts the model cited in all, how many of those the
+dataset labels urgent, and the same two for the posts that the classifier had scored low. A test
+compares the file with the recording. Standard library only.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RECORDING = "frontend/public/data/recorded-run.ndjson"
 OUT = "data/agent/draft-sample.json"
+# The same number as LIKELY_URGENT in backend/crates/core/src/gate.rs.
+LIKELY_URGENT = 0.5
 
 
 def read(path: Path) -> list[dict]:
@@ -41,6 +44,7 @@ def sample(lines: list[dict], place: str) -> dict:
     corpus = json.loads((ROOT / f"data/replay/{header['event']}.json").read_text(encoding="utf-8"))["messages"]
     urgent_at = {m["t"]: m["is_p0"] for m in corpus}
     cited = {r["message_id"] for d in by_model for r in d["reports"] if r["quote"]}
+    low = {id for id in cited if messages[id]["s0"] < LIKELY_URGENT}
     return {
         "commit": header["commit"],
         "generated_at": header["generated_at"],
@@ -57,6 +61,8 @@ def sample(lines: list[dict], place: str) -> dict:
             "sent_back": sum(any(s["kind"] == "sent_back" for s in d["steps"]) for d in finished),
             "cited": len(cited),
             "cited_urgent": sum(urgent_at[messages[id]["t"]] for id in cited),
+            "cited_low": len(low),
+            "cited_low_urgent": sum(urgent_at[messages[id]["t"]] for id in low),
         },
         "draft": draft,
         "reports": [
