@@ -75,7 +75,7 @@ describe('RunView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Controls' }))
     fireEvent.click(screen.getByRole('radio', { name: '10%' }))
     await act(() => vi.advanceTimersByTimeAsync(1_000))
-    expect(screen.getByRole('separator', { hidden: true }).textContent).toContain('α 10%')
+    expect(screen.getByRole('separator', { hidden: true }).textContent).toContain('limit 10%')
     expect(screen.getByText(/to act on/).textContent).toBe('0 urgent to act on · 1 in the queue, requests for help first')
   })
 })
