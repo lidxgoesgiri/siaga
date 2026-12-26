@@ -79,6 +79,9 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onD
     .filter(Boolean)
     .join(', ')
 
+  // A recorded run can be older than the second agent.
+  const reviewed = !recorded || drafts.some((d) => d.steps.some((step) => STEP_ACTOR[step.kind] === 'Reviewer'))
+
   const renderDraft = (draft: Draft) => {
     const expanded = toggled[draft.id] ?? draft.id === open[0]?.id
     const toggle = (next?: boolean) => setToggled((all) => ({ ...all, [draft.id]: next }))
@@ -132,8 +135,10 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onD
           Drafts to decide ({drafts.filter((d) => d.status === 'ready').length.toLocaleString('en-US')})
         </h3>
         <p className="text-xs text-ink-dim">
-          An AI agent writes them, code checks them against the reports and a second agent reviews them. Fixed rules
-          write when no model answers. Nothing is assigned until a person approves.
+          {reviewed
+            ? 'An AI agent writes them, code checks them against the reports and a second agent reviews them.'
+            : 'An AI agent writes them and code checks them against the reports. On the live server a second agent reviews them too.'}{' '}
+          Fixed rules write when no model answers. Nothing is assigned until a person approves.
         </p>
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>

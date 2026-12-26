@@ -58,15 +58,21 @@ A keyword list or a classifier with a fixed threshold cuts the reading, but neit
 ## 🛟 How Siaga works
 
 ```mermaid
-flowchart LR
-  M[Message] --> C[Classifier<br/>urgent? asks for help?]
-  C -->|"either score above its line"| Q[Dispatcher queue<br/>requests for help first]
-  M -->|"trapped, send rescue, …"| Q
+---
+config:
+  flowchart:
+    wrappingWidth: 180
+    rankSpacing: 25
+    nodeSpacing: 30
+---
+flowchart TB
+  M[Message] -->|"trapped, send rescue, …"| Q[Dispatcher queue<br/>requests for help first]
+  M --> C[Classifier<br/>urgent? asks for help?]
+  C -->|"either score above its line"| Q
   C -->|otherwise| S[Low-priority summary<br/>searchable]
-  Q -.->|requests for help| L[LLM]
-  S -.->|borderline only| L
-  L -.->|fields; promotion up only| Q
   Q -.->|two urgent reports at one place| A[Incident agent<br/>drafts one assignment]
+  Q <-.->|requests for help| L[LLM<br/>fills in fields,<br/>promotes upward only]
+  S -.->|borderline only| L
   A -.-> K[Check in plain code<br/>every quote, number,<br/>name and place]
   K -.->|a claim is in no report| A
   K -.-> V[Second agent<br/>two jobs? wrong team?<br/>an item nobody asked for?]
@@ -217,7 +223,14 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 ## 🏗️ Architecture
 
 ```mermaid
-flowchart LR
+---
+config:
+  flowchart:
+    wrappingWidth: 180
+    rankSpacing: 25
+    nodeSpacing: 30
+---
+flowchart TB
   subgraph Sources
     R[Replay of a HumAID event]
     W[Webhook<br/>POST /v1/messages]
@@ -227,21 +240,20 @@ flowchart LR
   R & W & T & P --> I[Ingest<br/>dedup, size and rate limits]
   I -->|message + gate job,<br/>one transaction| PG[(Postgres<br/>messages, job queue,<br/>receipts, run log)]
   PG -->|SKIP LOCKED| G[Gate workers<br/>MiniLM embedding,<br/>classifier, thresholds]
-  G -->|above the line,<br/>or a word of distress| Q[Dispatcher queue<br/>requests for help first]
-  G -->|below the line| S[Low-priority summary]
-  G -->|random 3% below the line| A[Audit lane]
-  Q -.->|requests for help| L[LLM worker<br/>Adaption, Gemini,<br/>Groq, OpenRouter,<br/>breakers, quotas]
-  S -.->|borderline only| L
-  L -.->|fields; promotion up only| Q
-  Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
-  C -.->|two likely urgent reports| D[Two agents<br/>search and draft,<br/>check in plain code,<br/>review]
-  D -.->|a person approves| Q
-  Q <-->|assigned; taken, done| F[A page per team<br/>on its phone]
-  PG -->|LISTEN/NOTIFY| E[SSE stream] --> UI[Console<br/>queue, map, α dial,<br/>guarantee panel]
   PG --> M[Guarantee monitor<br/>anytime-valid bounds]
   M -->|alarm| GR[Shift guardrail<br/>lower α one step, audit log]
   GR -->|tighter line| G
+  PG -->|LISTEN/NOTIFY| E[SSE stream] --> UI[Console<br/>queue, map, α dial,<br/>guarantee panel]
   PG --> MCP[MCP server<br/>POST /mcp, read-only tools] --> AG[Agents]
+  G -->|above the line,<br/>or a word of distress| Q[Dispatcher queue<br/>requests for help first]
+  G -->|below the line| S[Low-priority summary]
+  G -->|random 3% below the line| A[Audit lane]
+  Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
+  Q <-->|assigned; taken, done| F[A page per team<br/>on its phone]
+  Q <-.->|requests for help| L[LLM worker<br/>fills in fields,<br/>promotes upward only;<br/>breakers, quotas]
+  S -.->|borderline only| L
+  C -.->|two likely urgent reports| D[Two agents<br/>search and draft,<br/>check in plain code,<br/>review]
+  D -.->|a person approves| Q
 ```
 
 Dashed lines are the LLM. It sits outside the decision path: the gate decides queue or summary without it.
