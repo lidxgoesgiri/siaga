@@ -133,7 +133,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'map',
           'flex-1 md:col-start-2 md:row-start-2 md:border-t md:border-border lg:row-start-1 lg:border-t-0',
-          <MapPanel state={state} onShowCard={showCard} />,
+          <MapPanel state={state} noCountry={source.own?.country === null} onShowCard={showCard} />,
         )}
         {panel(
           'controls',

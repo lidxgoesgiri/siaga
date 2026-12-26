@@ -88,6 +88,14 @@ describe('QueuePanel', () => {
     expect(screen.getByRole('button', { name: /Summary below the line/ })).toBeDefined()
   })
 
+  it("shows no event time for the visitor's own messages, which have none", () => {
+    const own = { imported: 1, country: null, add: vi.fn(), below: vi.fn() }
+    render(queue(fakeSource({ own })))
+    const list = screen.getByRole('list', { name: 'Dispatcher queue' })
+    expect(firstCard(list).textContent).toMatch(/score \d\.\d\d/)
+    expect(within(list).queryAllByText(/T\+/)).toEqual([])
+  })
+
   it('runs shortcuts only while the queue has focus', async () => {
     const list = renderQueue(fakeSource())
     const acknowledged = () => within(list).queryAllByText(/^Acknowledged/).length
@@ -606,6 +614,7 @@ describe('QueueCard', () => {
         onUndo={null}
         error={null}
         actionsOff={false}
+        showTime
         onLoadReceipt={null}
       />,
     )

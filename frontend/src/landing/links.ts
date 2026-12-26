@@ -14,3 +14,6 @@ export const LINKS = {
 
 /** The console. Without an event in the address it offers the featured replay first. */
 export const CONSOLE_HREF = '/console'
+
+/** The console's form for a list of the visitor's own messages. */
+export const OWN_MESSAGES_HREF = `${CONSOLE_HREF}?event=own_messages`

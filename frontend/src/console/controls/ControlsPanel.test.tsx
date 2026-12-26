@@ -296,4 +296,96 @@ describe('ControlsPanel', () => {
     act(() => vi.advanceTimersByTime(2_000))
     expect(screen.queryByText('Copied')).toBeNull()
   })
+
+  describe("in a run of the visitor's own messages", () => {
+    const guarantee: GuaranteeUpdated = {
+      ...(ended.guarantee as GuaranteeUpdated),
+      guarantees: (ended.guarantee as GuaranteeUpdated).guarantees.map((g) => ({
+        ...g,
+        active: true,
+        alarm: false,
+        fnr_running: null,
+        fnr_lcb: null,
+        fnr_ucb: null,
+        running_n: 0,
+        running_missed: 0,
+        label_source: 'audit' as const,
+      })) as GuaranteeUpdated['guarantees'],
+    }
+    const llm = { mode: 'simulated_down', breaker: 'open', reason: 'simulated', quota_left: 20, resets_at: null } as const
+    const state: ConsoleState = { ...initialConsoleState(), run: { status: 'playing', speed: 60, progress: 0 }, decided: 1, llm, guarantee }
+    const own = { imported: 2, country: 'PH', add: vi.fn(async () => 1), below: vi.fn(async () => [card('b', 'The road is open', false)]) }
+    const source = { ...createMockSource(), kind: 'live' as const, own }
+    const panel = (over: Partial<ConsoleState> = {}, onNewRun = () => {}) =>
+      wrap(<ControlsPanel state={{ ...state, ...over }} source={source} onNewRun={onNewRun} onShowCard={() => {}} />)
+
+    it('shows how much of the list is sorted, and has nothing to replay, alarm or try', () => {
+      const { rerender } = render(panel())
+      expect(screen.getByRole('heading', { name: 'Your messages' })).toBeDefined()
+      expect(screen.getByText('1 of 2 sorted')).toBeDefined()
+      expect(screen.getByRole('progressbar', { name: 'Messages sorted' }).getAttribute('aria-valuenow')).toBe('50')
+      for (const name of ['Pause', 'Stop', 'Lower α on alarm']) expect(screen.queryByRole('button', { name })).toBeNull()
+      for (const name of ['Replay', 'Shift guardrail', 'Try a message']) expect(screen.queryByRole('heading', { name })).toBeNull()
+      rerender(panel({ decided: 2 }))
+      expect(screen.getByText('2 of 2 sorted')).toBeDefined()
+    })
+
+    it('adds messages to the list', async () => {
+      render(panel())
+      fireEvent.change(screen.getByLabelText('More messages, one a line'), { target: { value: 'Water is rising\nThe road is open' } })
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add 2 messages' })))
+      expect(own.add).toHaveBeenCalledWith(['Water is rising', 'The road is open'])
+      // One of the two was in the list already.
+      expect(screen.getByText('1 of 3 sorted')).toBeDefined()
+      expect(screen.getByLabelText<HTMLTextAreaElement>('More messages, one a line').value).toBe('')
+    })
+
+    it('saves the result as a file, with what stayed below the line from the server', async () => {
+      const saved: Blob[] = []
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (saved.push(blob), 'blob:x'), revokeObjectURL: () => {} }))
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      render(panel({ cards: [card('a', 'Trapped on the roof', true)] }))
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Download the result (CSV)' })))
+      expect(click).toHaveBeenCalledTimes(1)
+      const lines = (await saved[0]!.text()).trim().split('\r\n')
+      expect(lines.slice(1)).toEqual([
+        '1,Urgent,0.900,Request for help,,,Trapped on the roof',
+        ',Below the line,0.010,Request for help,,,The road is open',
+      ])
+    })
+
+    it('claims no guarantee for messages that nobody has labelled', () => {
+      render(panel())
+      expect(screen.queryByText('Guarantee holds')).toBeNull()
+      expect(screen.getAllByText('Not measured on these messages')).toHaveLength(2)
+      expect(screen.getByText(/posts from 18 past disasters/)).toBeDefined()
+      expect(screen.queryByText('Running miss rate vs α')).toBeNull()
+    })
+
+    it('says that no text goes to an AI provider until the model is switched on', async () => {
+      const setLlm = vi.fn(async () => {})
+      const live = { ...source, setLlm }
+      const { rerender } = render(wrap(<ControlsPanel state={state} source={live} onNewRun={() => {}} onShowCard={() => {}} />))
+      const button = screen.getByRole('button', { name: 'Use the language model' })
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      expect(description(button)).toMatch(/no text of yours goes to an AI provider/)
+      expect(screen.getByText('LLM off')).toBeDefined()
+      await act(async () => fireEvent.click(button))
+      expect(setLlm).toHaveBeenCalledWith('on')
+      const on = { ...llm, mode: 'on', breaker: 'closed', reason: null } as const
+      rerender(wrap(<ControlsPanel state={{ ...state, llm: on }} source={live} onNewRun={() => {}} onShowCard={() => {}} />))
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(description(button)).toMatch(/messages you add while it is on/)
+    })
+
+    it('shows how to send messages from a program, and stops the run before starting over', async () => {
+      const stop = vi.fn(async () => {})
+      const onNewRun = vi.fn()
+      render(wrap(<ControlsPanel state={state} source={{ ...source, stop }} onNewRun={onNewRun} onShowCard={() => {}} />))
+      expect(screen.getByText(/^curl/).textContent).toContain(`/v1/runs/${source.info.runId}/import`)
+      fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+      expect(stop).toHaveBeenCalledTimes(1)
+      expect(onNewRun).toHaveBeenCalledTimes(1)
+    })
+  })
 })

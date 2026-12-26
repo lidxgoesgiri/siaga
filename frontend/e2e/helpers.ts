@@ -38,14 +38,14 @@ export const POINTERS = [
 /** Controls on screen that are smaller than `min` px, and fields whose text is small enough for iOS to zoom in on. */
 export async function undersized(page: Page, { min }: { min: number }) {
   return page
-    .locator('main :is(a, button, select, textarea, input, summary, label:has([type="radio"], [role="switch"]))')
+    .locator('main :is(a, button, select, textarea, input, summary, label:has([type="radio"], [type="checkbox"], [role="switch"]))')
     .evaluateAll(
       (nodes, min) =>
         nodes
           // Links and terms inside a sentence follow its line height.
           .filter((node) => node.checkVisibility() && getComputedStyle(node).display !== 'inline' && !node.closest('p'))
-          // A radio button or a switch is pressed through its label.
-          .filter((node) => !(node.matches('[type="radio"], [role="switch"]') && node.closest('label')))
+          // A radio button, a checkbox or a switch is pressed through its label.
+          .filter((node) => !(node.matches('[type="radio"], [type="checkbox"], [role="switch"]') && node.closest('label')))
           .map((node) => {
             const { width, height } = node.getBoundingClientRect()
             const zooms = min === 44 && node.matches('select, textarea, input') && parseFloat(getComputedStyle(node).fontSize) < 16

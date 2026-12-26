@@ -66,8 +66,10 @@ pub async fn tick(
     state: &SharedState,
     last_state_event: &mut HashMap<Uuid, Instant>,
 ) -> Result<(), AppError> {
+    // A run of own messages has no posts, so nothing to play and no end.
     let playing: Vec<Uuid> = sqlx::query_scalar!(
-        "SELECT id FROM runs WHERE status = 'playing' AND expires_at > now() ORDER BY created_at"
+        "SELECT id FROM runs WHERE status = 'playing' AND duration_s > 0 AND expires_at > now()
+          ORDER BY created_at"
     )
     .fetch_all(&state.pool)
     .await?;

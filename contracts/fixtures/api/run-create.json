@@ -13,6 +13,10 @@
       "speed": 120,
       "alpha": 0.1,
       "start_paused": true
+    },
+    {
+      "event": "own_messages",
+      "country": "PH"
     }
   ]
 }

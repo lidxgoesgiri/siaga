@@ -8,7 +8,7 @@ import { SourceNote } from '../components/SourceNote'
 import { TermHint } from '../components/TermHint'
 import { sourceTitle } from '../data/provenance'
 import { TERMS } from '../data/terms'
-import { CONSOLE_HREF, LINKS } from '../links'
+import { CONSOLE_HREF, LINKS, OWN_MESSAGES_HREF } from '../links'
 import { HealthPill } from './HealthPill'
 import { HeroFlow } from './HeroFlow'
 import { buildDots, countsAt, finalCounts, INITIAL_ELAPSED_MS, type FlowCounts } from './flow'
@@ -48,6 +48,13 @@ export function Hero({ state }: { state: HeroState }) {
                 Watch the demo video
               </a>
             ) : null}
+            <p className="w-full text-ink-dim">
+              Or{' '}
+              <Link to={OWN_MESSAGES_HREF} viewTransition className="text-ink underline underline-offset-4 hover:text-ink-dim">
+                sort messages of your own
+              </Link>
+              , up to 300 at a time.
+            </p>
           </div>
           <HealthPill />
         </div>

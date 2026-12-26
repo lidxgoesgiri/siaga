@@ -1,4 +1,4 @@
-import { Copy, Cpu, Pause, Play, ShieldCheck, ShieldOff, Square, Unplug } from 'lucide-react'
+import { Cpu, Pause, Play, ShieldCheck, ShieldOff, Square, Unplug } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { per_event as readOrders } from '@eval/results/queue_order.json'
 import type { Alpha, LlmState } from '@/contract'
@@ -13,8 +13,11 @@ import { DURATION_MS } from '@/shared/motion/tokens'
 import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import { inQueue, type ConsoleState } from '../data/store'
+import { OwnMessagesControls } from '../own/OwnMessagesControls'
+import { CopyButton } from './CopyButton'
 import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
+import { useActionError } from './use-action-error'
 
 export interface ControlsPanelProps {
   state: ConsoleState
@@ -24,32 +27,27 @@ export interface ControlsPanelProps {
   onShowCard: (id: string) => void
 }
 
-/** Right column: guarantees, the α dial, replay controls, metrics, the LLM switch and "Try a message". */
+/**
+ * Right column: guarantees, the α dial, replay controls, metrics, the LLM switch and "Try a message".
+ * The visitor's own messages have no replay to control and no labels to raise an alarm.
+ */
 export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsPanelProps) {
+  const { own } = source
   return (
     <div className="divide-y divide-border px-4 *:py-4">
-      <ReplayControls state={state} source={source} onNewRun={onNewRun} />
+      {own ? (
+        <OwnMessagesControls state={state} source={source} own={own} onNewRun={onNewRun} />
+      ) : (
+        <ReplayControls state={state} source={source} onNewRun={onNewRun} />
+      )}
       <DialControl state={state} source={source} />
-      <GuardrailControl state={state} source={source} />
-      <GuaranteePanel guarantee={state.guarantee} alphaOptions={source.info.alphaOptions} />
+      {!own && <GuardrailControl state={state} source={source} />}
+      <GuaranteePanel guarantee={state.guarantee} alphaOptions={source.info.alphaOptions} own={own !== undefined} />
       <Metrics state={state} />
       <LlmControls llm={state.llm} source={source} />
-      <TryMessageBox state={state} source={source} onShowCard={onShowCard} />
+      {!own && <TryMessageBox state={state} source={source} onShowCard={onShowCard} />}
     </div>
   )
-}
-
-function useActionError() {
-  const [error, setError] = useState<string | null>(null)
-  const run = async (task: () => Promise<void>) => {
-    setError(null)
-    try {
-      await task()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'The request failed.')
-    }
-  }
-  return { error, run }
 }
 
 function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'onShowCard'>) {
@@ -205,30 +203,10 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
 
 /** The run's id, for the read-only MCP tools (POST /mcp) and the REST API. */
 function RunIdLine({ runId }: { runId: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 2_000)
-    return () => clearTimeout(timer)
-  }, [copied])
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
       Run <code className="font-mono text-ink">{runId}</code>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Copy the run id"
-        onClick={() => {
-          void navigator.clipboard?.writeText(runId).then(
-            () => setCopied(true),
-            () => setCopied(false),
-          )
-        }}
-      >
-        <Copy aria-hidden="true" />
-        Copy
-      </Button>
-      <span role="status">{copied ? 'Copied' : ''}</span>
+      <CopyButton text={runId} label="Copy the run id" />
     </p>
   )
 }
@@ -351,12 +329,22 @@ const BREAKER_REASON: Record<string, string> = {
   auth: 'no API key set, or the provider rejected it',
 }
 
+function llmNote({ own, simulated, open }: { own: boolean; simulated: boolean; open: boolean }): string {
+  if (own && simulated) return 'Off: no text of yours goes to an AI provider, and fixed rules draft the assignments.'
+  if (own) return 'On: it reads the messages you add while it is on. An external AI provider gets up to 20 calls with them and may log the text.'
+  if (open) return 'Extraction has stopped. The gate still filters every message and both guarantees still apply; new cards show no extracted fields.'
+  return 'The LLM fills in needs, place and people for requests for help. It also reads the messages just below the line and can move one up, never down. A run keeps most of its calls for the incident agent and the messages you type: a card that got none shows no extracted fields, and its receipt says why.'
+}
+
 function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource }) {
   const id = useId()
   const { error, run } = useActionError()
   const open = llm?.breaker === 'open'
   const simulated = llm?.mode === 'simulated_down'
-  const downText = `LLM down${llm?.reason ? ` (${BREAKER_REASON[llm.reason] ?? llm.reason})` : ''}`
+  // Such a run starts with the model off, as a choice and not as a drill.
+  const own = source.own !== undefined
+  const downText =
+    own && simulated ? 'LLM off' : `LLM down${llm?.reason ? ` (${BREAKER_REASON[llm.reason] ?? llm.reason})` : ''}`
   const offReason = source.kind === 'recorded' ? 'The LLM switch is off while a recorded run plays.' : null
 
   return (
@@ -387,19 +375,17 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
         )}
       </div>
       <Button
-        aria-pressed={simulated}
+        aria-pressed={own ? !simulated : simulated}
         softDisabled={offReason !== null}
         aria-describedby={`${id}-note`}
         onClick={() => void run(() => source.setLlm(simulated ? 'on' : 'simulated_down'))}
         className="self-start"
       >
-        Simulate LLM down
+        {own ? 'Use the language model' : 'Simulate LLM down'}
       </Button>
       <p id={`${id}-note`} className="text-xs text-ink-dim">
         {offReason && `${offReason} `}
-        {open
-          ? 'Extraction has stopped. The gate still filters every message and both guarantees still apply; new cards show no extracted fields.'
-          : 'The LLM fills in needs, place and people for requests for help. It also reads the messages just below the line and can move one up, never down. A run keeps most of its calls for the incident agent and the messages you type: a card that got none shows no extracted fields, and its receipt says why.'}
+        {llmNote({ own, simulated, open })}
       </p>
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>

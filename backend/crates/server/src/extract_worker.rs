@@ -279,8 +279,11 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
         Err(e) => return Err(e),
     };
     let entry = run::entry(state, &run)?;
-    let bbox = entry.event.bbox;
     let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
+    let find = |text: &str| match &run.country {
+        Some(country) => geo.geocoder.geocode_in_country(text, country),
+        None => geo.geocoder.geocode(text, &entry.event.bbox),
+    };
     // The LLM's location first; when that names a building or a street the gazetteer does not
     // know, the whole text may still name a town. A replayed post goes by its text alone: which ones
     // the LLM has read depends on the calls a run has left, and the same replay should make the same
@@ -288,8 +291,8 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let place = m
         .location
         .as_deref()
-        .and_then(|location| geo.geocoder.geocode(location, &bbox))
-        .or_else(|| geo.geocoder.geocode(&m.text_masked, &bbox));
+        .and_then(find)
+        .or_else(|| find(&m.text_masked));
     let Some(place) = place else {
         // "Location uncertain": no incident for this message.
         let mut conn = state.pool.acquire().await?;

@@ -9,9 +9,9 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use siaga_contract::{
     ActionApplied, ActionKind, ActionRequest, CheckStatus, DemoRole, Draft, DraftDecision, DraftList,
-    ErrorCode, EventList, Health, HealthStatus, IncidentList, IngestAccepted, IngestRequest, LlmState,
-    Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate, RunStatus, SetAlpha, SetGuardrail, SetLlm,
-    SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
+    ErrorCode, EventList, Health, HealthStatus, IncidentList, IngestAccepted, IngestRequest, LlmMode,
+    LlmState, Origin, Ready, ReadyChecks, ReadyStatus, Run, RunCreate, RunImport, RunStatus, SetAlpha,
+    SetGuardrail, SetLlm, SetSpeed, SseEvent, TryMessage, TryMessageAccepted,
 };
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
@@ -22,7 +22,7 @@ use crate::drafts;
 use crate::error::{AppError, AppResult};
 use crate::extract_worker::{refresh_open_urgent, stored_incident};
 use crate::hub;
-use crate::ingest::{self, MAX_BATCH, MAX_TEXT_BYTES, NewMessage};
+use crate::ingest::{self, MAX_BATCH, MAX_IMPORT, MAX_TEXT_BYTES, NewMessage, Stored};
 use crate::ratelimit::request_ip;
 use crate::replay::audit;
 use crate::run::{self, RunRow, llm_mode_str, status_str};
@@ -81,7 +81,7 @@ pub async fn metrics(State(state): State<SharedState>, headers: HeaderMap) -> Re
 
 pub async fn list_events(State(state): State<SharedState>) -> Json<EventList> {
     Json(EventList {
-        events: state.catalog.events.values().map(|e| e.summary()).collect(),
+        events: state.catalog.summaries(),
     })
 }
 
@@ -101,6 +101,16 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
         .catalog
         .get(&create.event)
         .ok_or_else(|| AppError::not_found("event"))?;
+    let own = entry.is_own_messages();
+    if let Some(country) = &create.country
+        && !(own && country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase()))
+    {
+        return Err(AppError::bad_request(
+            "country is a two-letter code such as PH, for a run of own messages",
+        ));
+    }
+    // A visitor's own messages go to no language model until the visitor turns it on.
+    let llm_mode = if own { LlmMode::SimulatedDown } else { LlmMode::On };
     let speed = create.speed_or_default();
     check_speed(speed)?;
     let alpha = create.alpha_or_default();
@@ -142,7 +152,7 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
         .await?;
     let active = sqlx::query!(
         r#"SELECT count(*) AS "n!",
-                  min(CASE WHEN status = 'playing' AND speed > 0
+                  min(CASE WHEN status = 'playing' AND speed > 0 AND duration_s > 0
                            THEN greatest(duration_s - event_t, 0) / speed END) AS "soonest_s?"
              FROM runs WHERE status <> 'stopped' AND expires_at > now()"#
     )
@@ -173,10 +183,11 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
     }
     sqlx::query!(
         "INSERT INTO runs (id, event_id, status, speed, alpha, audit_rate, audit_seed, ip_hash, model_id,
-                           model_version, calibration_version, duration_s, ticked_at, paused_at, expires_at)
+                           model_version, calibration_version, duration_s, ticked_at, paused_at, expires_at,
+                           llm_mode, country)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
                  CASE WHEN $3 = 'playing' THEN now() END, CASE WHEN $3 = 'paused' THEN now() END,
-                 now() + make_interval(secs => $13))",
+                 now() + make_interval(secs => $13), $14, $15)",
         id,
         entry.event.id,
         status_str(status),
@@ -189,12 +200,14 @@ pub async fn create_run(State(state): State<SharedState>, request: Request) -> A
         entry.gate.model_version(),
         entry.gate.calibration_version(),
         entry.duration_s,
-        ttl_s
+        ttl_s,
+        llm_mode_str(llm_mode),
+        create.country
     )
     .execute(&mut *tx)
     .await?;
     let row = run::load(&mut *tx, id, false).await?;
-    let llm = state.extractor.set_mode(id, siaga_contract::LlmMode::On);
+    let llm = state.extractor.set_mode(id, llm_mode);
     hub::append(
         &mut tx,
         id,
@@ -593,7 +606,9 @@ fn backpressure(state: &SharedState, adding: usize) -> AppResult<()> {
 async fn live_runs(state: &SharedState, ids: &[Uuid]) -> AppResult<std::collections::HashMap<Uuid, f64>> {
     let rows = sqlx::query!(
         r#"SELECT id, status,
-                  event_t + coalesce(extract(epoch FROM now() - paused_at)::float8 / 1000, 0) AS "t!"
+                  CASE WHEN duration_s = 0 THEN extract(epoch FROM now() - created_at)::float8
+                       ELSE event_t + coalesce(extract(epoch FROM now() - paused_at)::float8 / 1000, 0)
+                  END AS "t!"
              FROM runs WHERE id = ANY($1) AND expires_at > now()"#,
         ids
     )
@@ -672,15 +687,83 @@ pub async fn ingest_messages(
     let stored = ingest::store(&mut tx, &state.dedup_key, &new).await?;
     tx.commit().await?;
     state.jobs_ready.notify_waiters();
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(IngestAccepted {
-            accepted: stored.accepted,
-            duplicates: stored.duplicates,
-            ids: stored.ids,
-        }),
+    Ok(accepted(stored))
+}
+
+fn accepted(stored: Stored) -> Response {
+    let body = IngestAccepted {
+        accepted: stored.accepted,
+        duplicates: stored.duplicates,
+        ids: stored.ids,
+    };
+    (StatusCode::ACCEPTED, Json(body)).into_response()
+}
+
+/// A visitor's own list, added to a run.
+pub async fn import_messages(
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
+    JsonBody(raw): JsonBody<serde_json::Value>,
+) -> AppResult<Response> {
+    // Size limits before the schema, so an oversized text is a 413 rather than a 400.
+    let texts = raw.get("messages").and_then(|m| m.as_array());
+    if texts.is_some_and(|list| {
+        let mut texts = list.iter().filter_map(|t| t.as_str());
+        texts.any(|t| t.len() > MAX_TEXT_BYTES)
+    }) {
+        return Err(AppError::too_large("a message text is larger than 4 KB"));
+    }
+    let RunImport { messages } = serde_json::from_value(raw)
+        .map_err(|e| AppError::bad_request(format!("body does not match its schema: {e}")))?;
+    if messages.is_empty() || messages.len() > MAX_IMPORT {
+        return Err(AppError::bad_request(format!(
+            "a list holds 1 to {MAX_IMPORT} messages"
+        )));
+    }
+    for text in &messages {
+        check_text(text)?;
+    }
+    state
+        .limits
+        .check_try(id, client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0))?;
+    backpressure(&state, messages.len())?;
+    let runs = live_runs(&state, &[id]).await?;
+    // One time for the whole list: a text that stands in it twice is one message.
+    let sent_at = Utc::now();
+    let new: Vec<NewMessage> = messages
+        .into_iter()
+        .map(|text| NewMessage {
+            id: Uuid::now_v7(),
+            run_id: id,
+            source: ingest::IMPORT.to_owned(),
+            external_id: None,
+            text,
+            sent_at,
+            t: runs.get(&id).copied().unwrap_or(0.0),
+            origin: Origin::Live,
+            label: None,
+        })
+        .collect();
+    let mut tx = state.pool.begin().await?;
+    // Locks the run, so that two lists at once cannot pass the limit together.
+    run::load(&mut *tx, id, true).await?;
+    let held = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM messages WHERE run_id = $1 AND source = $2"#,
+        id,
+        ingest::IMPORT
     )
-        .into_response())
+    .fetch_one(&mut *tx)
+    .await?;
+    if held + new.len() as i64 > MAX_IMPORT as i64 {
+        return Err(AppError::conflict(format!(
+            "a run takes {MAX_IMPORT} messages of your own, and this one holds {held}"
+        )));
+    }
+    let stored = ingest::store(&mut tx, &state.dedup_key, &new).await?;
+    tx.commit().await?;
+    state.jobs_ready.notify_waiters();
+    Ok(accepted(stored))
 }
 
 pub async fn try_message(

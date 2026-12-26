@@ -2,8 +2,9 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation, useSearchParams } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import runFixture from '@fixtures/api/run.json'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { BootScreen } from './BootScreen'
+import { BootScreen, type BootScreenProps } from './BootScreen'
 import { useConsoleSession } from './use-console-session'
 
 const at = (url: string) =>
@@ -45,6 +46,7 @@ describe('console session', () => {
         phase={{ kind: 'busy', retryAt: Date.now() + 30_000, events: [] }}
         initialEvent={null}
         onStart={() => {}}
+        onStartOwn={() => {}}
         onWatchRecorded={() => {}}
         onRetry={() => {}}
       />,
@@ -89,6 +91,7 @@ describe('console session', () => {
         phase={{ kind: 'unreachable', status: 503 }}
         initialEvent={null}
         onStart={() => {}}
+        onStartOwn={() => {}}
         onWatchRecorded={onWatchRecorded}
         onRetry={() => {}}
       />,
@@ -97,5 +100,137 @@ describe('console session', () => {
     expect(screen.getByText(/answers 503/)).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Watch a recorded run' }))
     expect(onWatchRecorded).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("a run of the visitor's own messages", () => {
+  const run = { ...runFixture.examples[0], event: 'own_messages' }
+  /** Answers like the server and keeps what was asked; `imported` is the answer to the list. */
+  function server(imported: () => Response) {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        const path = url.replace(/^.*\/v1/, '')
+        if (init.method) asked.push(`${init.method} ${path} ${String(init.body ?? '')}`.trim())
+        if (path.endsWith('/import')) return imported()
+        return Response.json(path === '/runs' ? run : { status: 'ok', events: [] })
+      }),
+    )
+    return asked
+  }
+  const ready = async () => {
+    const { result } = renderHook(() => useConsoleSession({ requested: 'live' }), { wrapper: at('/console') })
+    await waitFor(() => expect(result.current.phase.kind).toBe('setup'))
+    return result
+  }
+  const messages = ['Trapped on the roof', 'The road is open']
+
+  it('creates the run, sends the list and shows how much of it is new', async () => {
+    const asked = server(() => Response.json({ accepted: 2, duplicates: 0, ids: ['a', 'b'] }, { status: 202 }))
+    const result = await ready()
+    await act(() => result.current.startOwn({ messages, country: 'PH', llm: false }))
+    // The model stays off, as the server starts such a run.
+    expect(asked).toEqual([
+      'POST /runs {"event":"own_messages","country":"PH"}',
+      `POST /runs/${run.id}/import {"messages":["Trapped on the roof","The road is open"]}`,
+    ])
+    const { phase } = result.current
+    expect(phase.kind === 'running' && phase.source.own).toMatchObject({ imported: 2, country: 'PH' })
+  })
+
+  it('turns the language model on before the list goes in, when asked to', async () => {
+    const asked = server(() => Response.json({ accepted: 2, duplicates: 0, ids: ['a', 'b'] }, { status: 202 }))
+    const result = await ready()
+    await act(() => result.current.startOwn({ messages, country: null, llm: true }))
+    expect(asked.map((line) => line.split(' {')[0])).toEqual(['POST /runs', `PUT /runs/${run.id}/llm`, `POST /runs/${run.id}/import`])
+    expect(asked[0]).toBe('POST /runs {"event":"own_messages"}')
+  })
+
+  it("stops the run and says why in the server's words when the list is refused", async () => {
+    const asked = server(() => Response.json({ code: 'too_large', message: 'a message text is larger than 4 KB' }, { status: 413 }))
+    const result = await ready()
+    await act(() => result.current.startOwn({ messages, country: null, llm: false }))
+    expect(result.current.phase).toMatchObject({ kind: 'failed', message: 'a message text is larger than 4 KB' })
+    // Else it would hold one of the shared slots.
+    expect(asked.at(-1)).toBe(`POST /runs/${run.id}/stop`)
+  })
+})
+
+describe('the form for own messages', () => {
+  const props: BootScreenProps = {
+    phase: { kind: 'setup', mode: 'live', events: [] },
+    initialEvent: 'own_messages',
+    onStart: () => {},
+    onStartOwn: () => {},
+    onWatchRecorded: () => {},
+    onRetry: () => {},
+  }
+  const boot = (over: Partial<BootScreenProps> = {}) => (
+    <MemoryRouter>
+      <BootScreen {...props} {...over} />
+    </MemoryRouter>
+  )
+  const field = () => screen.getByLabelText<HTMLTextAreaElement>('Messages, one a line')
+
+  it('counts the messages, and sends them with the country and the model off', () => {
+    const onStartOwn = vi.fn()
+    render(boot({ onStartOwn }))
+    const send = screen.getByRole('button', { name: 'Sort my messages' })
+    expect(send.getAttribute('aria-disabled')).toBe('true')
+
+    fireEvent.change(field(), { target: { value: 'Trapped on the roof\n\nThe road is open\n' } })
+    expect(screen.getByText('2 of 300 messages')).toBeDefined()
+    fireEvent.change(screen.getByLabelText(/^Country/), { target: { value: 'PH' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort 2 messages' }))
+    expect(onStartOwn).toHaveBeenCalledWith({ messages: ['Trapped on the roof', 'The road is open'], country: 'PH', llm: false })
+  })
+
+  it('takes the first 300 of a longer list and says so', () => {
+    const onStartOwn = vi.fn()
+    render(boot({ onStartOwn }))
+    fireEvent.change(field(), { target: { value: Array.from({ length: 301 }, (_, i) => `Message ${i}`).join('\n') } })
+    expect(screen.getByText('301 messages: only the first 300 are sorted')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Sort 300 messages' }))
+    expect(onStartOwn.mock.calls[0]?.[0].messages).toHaveLength(300)
+  })
+
+  it('fills in the messages of a file, and says when it holds none', async () => {
+    render(boot())
+    const open = (name: string, content: string) =>
+      fireEvent.change(screen.getByTestId('own-file'), { target: { files: [new File([content], name)] } })
+    open('reports.csv', 'id,text\n1,Trapped on the roof\n2,The road is open')
+    await waitFor(() => expect(field().value).toBe('Trapped on the roof\nThe road is open'))
+    open('empty.csv', 'id,text\n')
+    expect(await screen.findByText('No message found in empty.csv.')).toBeDefined()
+    // The list from before is still there.
+    expect(field().value).toBe('Trapped on the roof\nThe road is open')
+  })
+
+  it('offers a practice list with its country, and says that it is made up', () => {
+    render(boot())
+    fireEvent.click(screen.getByRole('button', { name: 'Use a practice list' }))
+    expect(field().value.split('\n').length).toBeGreaterThan(30)
+    expect(screen.getByLabelText<HTMLSelectElement>(/^Country/).value).toBe('PH')
+    expect(screen.getByText(/made-up/)).toBeDefined()
+  })
+
+  it('keeps what was typed through a start that failed', () => {
+    const { rerender } = render(boot())
+    fireEvent.change(field(), { target: { value: 'Trapped on the roof' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /language model/ }))
+    rerender(boot({ phase: { kind: 'failed', message: 'a message text is larger than 4 KB', events: [] } }))
+    expect(screen.getByRole('heading', { name: 'Your messages could not be sorted' })).toBeDefined()
+    rerender(boot())
+    expect(field().value).toBe('Trapped on the roof')
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /language model/ }).checked).toBe(true)
+  })
+
+  it('is one step away from the replays, except in a mock run', () => {
+    const events = [{ id: 'e1', name: 'E1', year: 2018, kind: 'flood', countries: ['IN'], n_messages: 5, duration_s: 60, bbox: { min_lat: 0, min_lon: 0, max_lat: 1, max_lon: 1 } }] as never
+    const { rerender } = render(boot({ initialEvent: null, phase: { kind: 'setup', mode: 'live', events } }))
+    expect(screen.getByRole('link', { name: 'Sort your own messages' }).getAttribute('href')).toBe('/?event=own_messages')
+    rerender(boot({ initialEvent: null, phase: { kind: 'setup', mode: 'mock', events } }))
+    expect(screen.queryByRole('link', { name: 'Sort your own messages' })).toBeNull()
   })
 })

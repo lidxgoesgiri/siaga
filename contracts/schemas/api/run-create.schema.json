@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/api/run-create.schema.json",
   "title": "RunCreate",
-  "description": "POST /v1/runs body. The run starts playing unless start_paused is true (load tests use that and send their own messages).",
+  "description": "POST /v1/runs body. The run starts playing unless start_paused is true (load tests use that and send their own messages). The event own_messages is not in GET /v1/events: it replays nothing and takes the messages of POST /v1/runs/{id}/import, with the language model off until PUT /v1/runs/{id}/llm turns it on.",
   "type": "object",
   "additionalProperties": false,
   "required": ["event"],
@@ -10,6 +10,11 @@
     "event": { "$ref": "../common.schema.json#/$defs/EventId" },
     "speed": { "type": "number", "minimum": 1, "maximum": 600, "default": 60 },
     "alpha": { "$ref": "../common.schema.json#/$defs/Alpha", "default": 0.05 },
-    "start_paused": { "type": "boolean", "default": false }
+    "start_paused": { "type": "boolean", "default": false },
+    "country": {
+      "description": "Where the messages of an own_messages run come from (ISO 3166-1 alpha-2): towns are looked up there. Without it no message gets a place.",
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    }
   }
 }

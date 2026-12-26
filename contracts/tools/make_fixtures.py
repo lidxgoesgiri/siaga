@@ -1992,7 +1992,11 @@ def api_files(
         "run-create": collection(
             "api/run-create.schema.json",
             "POST /v1/runs bodies.",
-            [{"event": HERO_EVENT}, {"event": HERO_EVENT, "speed": 120, "alpha": 0.1, "start_paused": True}],
+            [
+                {"event": HERO_EVENT},
+                {"event": HERO_EVENT, "speed": 120, "alpha": 0.1, "start_paused": True},
+                {"event": "own_messages", "country": "PH"},
+            ],
         ),
         "run-speed": collection(
             "api/run-speed.schema.json", "PUT /v1/runs/{run_id}/speed bodies.", [{"speed": 60}, {"speed": 600}]
@@ -2093,6 +2097,11 @@ def api_files(
             "api/try-message.schema.json",
             "POST /v1/runs/{run_id}/messages bodies.",
             [{"text": "Trapped on the second floor at Bayou Dr, Dickinson, 2 kids with me"}],
+        ),
+        "run-import": collection(
+            "api/run-import.schema.json",
+            "POST /v1/runs/{run_id}/import bodies.",
+            [{"messages": ["Trapped on the roof with my mother near the bridge", "The road to the airport is open"]}],
         ),
         "try-message-accepted": collection(
             "api/try-message-accepted.schema.json",

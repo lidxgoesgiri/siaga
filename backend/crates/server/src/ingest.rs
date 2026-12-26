@@ -18,6 +18,11 @@ pub const MAX_TEXT_BYTES: usize = 4096;
 pub const MAX_BATCH: usize = 500;
 /// Source of a message typed into the console.
 pub const CONSOLE: &str = "console";
+/// Source of a message from a visitor's own list.
+pub const IMPORT: &str = "import";
+/// Most messages of a visitor's own lists in one run. The hosted gate decides about six a second,
+/// and every replay waits for it meanwhile.
+pub const MAX_IMPORT: usize = 300;
 
 /// A message about to be stored.
 #[derive(Debug, Clone)]

@@ -42,6 +42,10 @@ impl siaga_core::Geocoder for NamedTown {
             .then(|| common::OneTown.geocode(text, bbox))
             .flatten()
     }
+
+    fn geocode_in_country(&self, _text: &str, _country: &str) -> Option<siaga_core::Place> {
+        None
+    }
 }
 
 /// Answers the agent from a script and keeps every question. Without an answer left, its calls are

@@ -14,12 +14,14 @@ const IncidentMap = lazy(() => import('./IncidentMap'))
 
 export interface MapPanelProps {
   state: ConsoleState
+  /** The visitor's own messages came without a country, so no town in them is looked up. */
+  noCountry?: boolean
   /** Asks the queue to focus a card (and the phone layout to switch to the queue tab). */
   onShowCard: (id: string) => void
 }
 
 /** Center column: the incident map, the selected incident and a plain list of incidents. */
-export function MapPanel({ state, onShowCard }: MapPanelProps) {
+export function MapPanel({ state, noCountry = false, onShowCard }: MapPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mapFailed, setMapFailed] = useState(false)
   const [tiles, setTiles] = useState<'loading' | 'ready' | 'failed'>('loading')
@@ -99,7 +101,11 @@ export function MapPanel({ state, onShowCard }: MapPanelProps) {
       )}
       <div className={cn('min-h-24 overflow-y-auto border-t border-border', mapFailed ? 'flex-1' : 'max-h-[40%] flex-[2]')}>
         {sorted.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-ink-dim">No incident yet. Reports in the queue that share a place and time form one.</p>
+          <p className="px-4 py-3 text-sm text-ink-dim">
+            {noCountry
+              ? 'No country was chosen, so the towns in these messages are not looked up. Start over to choose one.'
+              : 'No incident yet. Reports in the queue that share a place and time form one.'}
+          </p>
         ) : (
           <ul aria-label="Incident list" className="divide-y divide-border">
             {sorted.map((incident) => (
@@ -164,8 +170,13 @@ function IncidentDetails({
             ) : (
               'no urgent card open'
             )}{' '}
-            · <span className="font-mono tabular-nums">{formatClock(incident.first_at)}</span> to{' '}
-            <span className="font-mono tabular-nums">{formatClock(incident.last_at)}</span>
+            · <span className="font-mono tabular-nums">{formatClock(incident.first_at)}</span>
+            {incident.last_at !== incident.first_at && (
+              <>
+                {' '}
+                to <span className="font-mono tabular-nums">{formatClock(incident.last_at)}</span>
+              </>
+            )}
           </p>
         </div>
         <Button variant="ghost" size="icon" aria-label="Close incident" onClick={onClose}>
