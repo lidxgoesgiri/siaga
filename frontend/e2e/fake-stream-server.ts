@@ -3,7 +3,8 @@
   Browsers only send Last-Event-ID to a real connection (a fulfilled Playwright route never gets
   it), so the reconnect test needs a real server. For each run id: the first connection gets the
   first 40 events of the mock recording and is then dropped; a later connection records its
-  Last-Event-ID, waits 1.5 s before answering and streams the rest, staying open.
+  Last-Event-ID, waits 1.5 s before answering and streams the rest, staying open. A run whose id
+  starts with "endless-" never gets the event that stops it.
 */
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
@@ -18,6 +19,8 @@ const envelopes = recording
   .filter((line) => line.trim() !== '')
   .slice(1)
   .map((line) => JSON.parse(line) as { id: number; event: string; data: unknown })
+
+const stops = (e: (typeof envelopes)[number]) => (e.data as { status?: string }).status === 'stopped'
 
 const frame = (e: (typeof envelopes)[number]) => `id: ${e.id}\nevent: ${e.event}\ndata: ${JSON.stringify(e.data)}\n\n`
 
@@ -57,7 +60,8 @@ export default async function globalSetup() {
     // once headers arrive, so this keeps "Reconnecting" up long enough to assert on a busy machine.
     setTimeout(() => {
       open()
-      res.write(envelopes.filter((e) => e.id > start).map(frame).join(''))
+      const rest = envelopes.filter((e) => e.id > start && !(runId.startsWith('endless-') && stops(e)))
+      res.write(rest.map(frame).join(''))
       // Stays open, as a live stream does, until the browser goes away.
     }, 1500)
   })

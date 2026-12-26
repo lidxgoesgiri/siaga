@@ -1,5 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import { loadConsolePage } from '@/console'
+import { loadConsolePage, loadReportPage } from '@/console'
 import { LandingPage } from '@/landing'
 import { AppLayout } from './AppLayout'
 import { NotFound } from './NotFound'
@@ -18,6 +18,11 @@ export const routes: RouteObject[] = [
       {
         path: 'console',
         lazy: async () => ({ Component: (await loadConsolePage()).default }),
+      },
+      // What a run's report link opens on a phone, without the console's code.
+      {
+        path: 'report/:key',
+        lazy: async () => ({ Component: (await loadReportPage()).default }),
       },
       { path: '*', Component: NotFound },
     ],

@@ -42,7 +42,7 @@ Open the [live console](https://siaga-three.vercel.app/console). It offers a rep
 2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read, what it searched for and what was sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
 3. **Move the limit.** From 10% to 2% the line drops: the queue grows, and people read more.
 4. **Simulate LLM down.** The badge changes and the guarantee panel still holds, because the gate never needed the LLM.
-5. **Try a message.** Type "Bridge collapsed with cars on it, send rescue". Its scores leave it under the line at 5%, and the words "send rescue" bring it to the queue.
+5. **Try a message.** Type "Bridge collapsed with cars on it, send rescue". Its scores leave it under the line at 5%, and the words "send rescue" bring it to the queue. Under the box stands a QR code: scan it with a phone, send a report, and the console says where it ended up.
 6. **Sort your own messages.** [Paste up to 300, open a CSV file or take the practice list](https://siaga-three.vercel.app/console?event=own_messages). The queue, the map and the drafts come from that list, and the result comes back as a CSV. With a column named `urgent` in the file the console also says which of the marked messages the line missed; the practice list brings such marks, so turn α to 10% and it names one. **Draw a message** lets you read what was set aside, in random order, and says after each one how many urgent messages can be among them.
 7. **See the guarantee fail, and the answer to it.** Replay Hurricane Dorian (2019) at 10%. Its urgent posts slip below the line, the alarm fires, and the guardrail lowers the limit by itself, step by step, with the evidence in the panel.
 
@@ -126,6 +126,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 🗺️ **Incident map** | Clusters queued messages that name a place. Places resolve offline against GeoNames `cities15000`; red marks a likely urgent card that nobody has acted on. |
 | **Searchable summary** | Holds the messages below the line, with counts per class and a search box. |
 | **Webhook** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
+| **Report link** | A QR code for people in the field. It opens a page on their phone that sends reports to the run and shows them nothing of it. An SMS gateway can report with the same key, in the form Twilio posts for an incoming SMS or WhatsApp message. |
 | 🤖 **MCP server** | Lets an agent read a run with eight read-only tools ([below](#-for-agents-the-mcp-server)). |
 
 ## 💼 Putting it to work
@@ -138,7 +139,7 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 | **What they gain** | On held-out disasters, 90% of the urgent messages after 31.4% of the reading instead of 86.9% (median event). At ten seconds a message, which is an assumption, that is 6.6 hours instead of 17.7 for the 7,278 messages of Hurricane Maria. Then a draft of who to send where, with the words it relies on. |
 | **What they bring** | Past messages they have labelled. The limit holds for messages like the ones it was calibrated on, so each desk calibrates on its own. 72 of its own requests for help certify both guarantees at α = 5%, 183 at 2% and 36 at 10%, with the line under the lowest of them. More labels let the line rise: the calibration here has 1,041 urgent messages, 259 of them requests for help, and leaves 38 and 6 under the line at 5%. |
 | **How they check it on their own messages** | Before a disaster, with past messages: a CSV with a column named `urgent`, and the console says which of the marked ones the line would have missed. During one, without labels: someone reads a random part of what was set aside. The console says how many urgent messages there can be among all of it, and an urgent one they find goes to a team from there. |
-| **How messages get in** | A list in the console, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk feeds as many as it wants and sets the hours itself (`SIAGA_RUN_MAX_PLAY_S`, `SIAGA_RUN_TTL_S`). |
+| **How messages get in** | A list in the console, a page that people in the field open on their phones, an SMS gateway, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk feeds as many as it wants and sets the hours itself (`SIAGA_RUN_MAX_PLAY_S`, `SIAGA_RUN_TTL_S`). |
 | **What it costs to run** | The gate makes no paid call. The hosted demo runs on free plans, its server on a tenth of a CPU and 512 MB; half a CPU with the same memory costs [$7 a month at Render](https://render.com/pricing) (December 2026). The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent that writes and two for the one that reviews. |
 | **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
 | **What is still missing** | A model a paying desk may use: HumAID's licence is non-commercial, so that desk trains on its own labels (the code is MIT). Sign-in, roles, and a link to a dispatch system. |
@@ -211,8 +212,9 @@ flowchart LR
     R[Replay of a HumAID event]
     W[Webhook<br/>POST /v1/messages]
     T[Console:<br/>try a message]
+    P[Report link:<br/>phone or SMS gateway]
   end
-  R & W & T --> I[Ingest<br/>dedup, size and rate limits]
+  R & W & T & P --> I[Ingest<br/>dedup, size and rate limits]
   I -->|message + gate job,<br/>one transaction| PG[(Postgres<br/>messages, job queue,<br/>receipts, run log)]
   PG -->|SKIP LOCKED| G[Gate workers<br/>MiniLM embedding,<br/>classifier, thresholds]
   G -->|above the line,<br/>or a word of distress| Q[Dispatcher queue<br/>requests for help first]
@@ -279,7 +281,7 @@ Three failures appeared only there. Each was reproduced before it was fixed, and
 - **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
 - **The drafts are checked, not graded.** The check proves that every quote, number, name and place of a draft stands in the reports it cites. It does not prove that a report is true, that the claims of a draft belong together (a number may come from another cited report) or that the team is the right one, and nobody has measured how often a dispatcher would approve. When the reports of a draft name no place in common, the console asks the person to check that one team can serve them; the draft still passes. A draft that rules wrote says so.
 - **The second agent is not measured yet.** It is a language model too, so it can agree with a bad draft or object to a good one, and nobody has counted how often it does. The drafts for that count, 23 with a known flaw and 10 without, are in [`review_cases.json`](backend/crates/cli/review_cases.json), and `siaga-cli review-drafts` asks about each of them once.
-- **No live channel.** Messages come from a replay, a list in the console or the webhook, which accepts any source. Nothing connects X, WhatsApp or SMS to it yet.
+- **No number and no feed of its own.** Messages come from a replay, a list in the console, the report page on a phone or a program that posts them. The address for an SMS gateway is tested with the form Twilio documents, not with a real number, and nothing reads X or another network.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
 - **Free hosting.** The hosted API runs on a free instance with 0.1 CPU that sleeps when idle (until January 10 it asks for its own health page every five minutes, which keeps it awake); the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
 

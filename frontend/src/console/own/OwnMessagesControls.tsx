@@ -7,6 +7,7 @@ import { CopyButton } from '../controls/CopyButton'
 import { Fold } from '../controls/Fold'
 import { useActionError } from '../controls/use-action-error'
 import type { OwnMessages, RunSource } from '../data/source'
+import { ReportLink } from '../report/ReportLink'
 import type { ConsoleState } from '../data/store'
 import { plural } from '../format'
 import { MAX_MESSAGES, countText, resultsCsv, splitMessages } from './messages'
@@ -46,6 +47,7 @@ export function OwnMessagesControls({
   const found = splitMessages(text)
   const more = found.slice(0, room)
   const importUrl = new URL(apiUrl(`/v1/runs/${source.info.runId}/import`), window.location.href).href
+  const { reportKey } = source.info
   const curl = `curl ${importUrl} -H "Content-Type: application/json" -d '{"messages": ["Trapped on the roof in Naga"]}'`
 
   const add = async (event: FormEvent) => {
@@ -140,6 +142,24 @@ export function OwnMessagesControls({
               </Button>
             </form>
           </Fold>
+          {reportKey && (
+            <Fold summary={<h3 className="text-sm font-semibold">Take reports from phones</h3>}>
+              <div className="mt-2 mb-3 flex flex-col gap-2 text-xs text-ink-dim">
+                <ReportLink reportKey={reportKey} />
+                <p>
+                  An SMS or WhatsApp number can send here too. Enter this address as its webhook for incoming messages, in
+                  the format Twilio posts:
+                </p>
+                <pre
+                  tabIndex={0}
+                  aria-label="Address for an SMS number"
+                  className="rounded-md border border-border bg-surface p-3 font-mono leading-normal break-all whitespace-pre-wrap text-ink"
+                >
+                  {new URL(apiUrl(`/v1/reports/${reportKey}`), window.location.href).href}
+                </pre>
+              </div>
+            </Fold>
+          )}
           <Fold summary={<h3 className="text-sm font-semibold">Send them from a program</h3>}>
             <div className="mt-2 flex flex-col gap-2 text-xs text-ink-dim">
               <p>

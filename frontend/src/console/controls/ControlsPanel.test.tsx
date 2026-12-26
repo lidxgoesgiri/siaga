@@ -7,6 +7,7 @@ import { parseRecording, type Card, type GuaranteeState, type GuaranteeUpdated }
 import { formatPercent } from '@/shared/lib/labels'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import { createMockSource } from '../data/mock'
+import type { RunSource } from '../data/source'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
 import { ControlsPanel } from './ControlsPanel'
 
@@ -126,6 +127,51 @@ describe('ControlsPanel', () => {
     expect(await screen.findByText(/In the queue by a word of distress \(“under the rubble”\)/)).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Show in queue' }))
     expect(onShowCard).toHaveBeenCalledWith('sent-1')
+  })
+
+  describe('the report link', () => {
+    const reportKey = '01a2456e-0000-7000-8000-000000000002'
+    const base = createMockSource()
+    const live = { ...base, tryMessageDisabledReason: null, tryMessage: async () => 'typed', info: { ...base.info, reportKey } }
+    const panel = (state: ConsoleState, source: RunSource = live, onShowCard = vi.fn()) =>
+      wrap(<ControlsPanel state={state} source={source} onNewRun={() => {}} onShowCard={onShowCard} />)
+    const link = () => screen.queryByRole('link', { name: 'Open the report page' })
+
+    it('stands with its QR code by the message box, while the run takes messages', () => {
+      const { rerender } = render(panel(playing))
+      expect(link()?.getAttribute('href')).toBe(`${window.location.origin}/report/${reportKey}`)
+      expect(link()?.closest('details')).toBe(screen.getByLabelText('Message').closest('details'))
+      expect(screen.getByRole('img', { name: 'QR code of the report link' }).getAttribute('src')).toMatch(/^data:image\/svg/)
+      expect(screen.getByRole('button', { name: 'Copy the report link' })).toBeDefined()
+      rerender(panel(ended))
+      expect(link()).toBeNull()
+      rerender(panel(playing, { ...live, tryMessageDisabledReason: 'A recorded run.' }))
+      expect(link()).toBeNull()
+      rerender(panel(playing, { ...live, info: { ...base.info, reportKey: undefined } }))
+      expect(link()).toBeNull()
+    })
+
+    it('shows the newest report that came in through it, and leads to its card', async () => {
+      const onShowCard = vi.fn()
+      const older = { ...card('older', 'The road is open', false), received_at: '2026-12-05T09:01:00Z' }
+      const newer = { ...card('newer', 'Six people on a roof in Naga', true), received_at: '2026-12-05T09:02:00Z' }
+      const typed = { ...card('typed', 'We are trapped', true), received_at: '2026-12-05T09:03:00Z' }
+      const replayed = { ...typed, id: 'replayed', origin: 'replay' as const }
+      const state = { ...playing, cards: [newer], audit: [], below: [older] }
+      const { rerender } = render(panel({ ...state, cards: [replayed], below: [] }, live, onShowCard))
+      expect(screen.getByText('No report has come in through it yet.')).toBeDefined()
+
+      // What was typed here has a line of its own.
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: typed.text } })
+      fireEvent.submit(screen.getByLabelText('Message').closest('form') as HTMLFormElement)
+      await screen.findByText('Sent. Waiting for the decision on the stream.')
+      rerender(panel({ ...state, cards: [replayed, typed, newer] }, live, onShowCard))
+      const latest = screen.getByText(/Six people on a roof in Naga/).closest('[aria-live]') as HTMLElement
+      expect(latest.textContent).toContain('Passed the gate')
+      expect(screen.queryByText(/The road is open/)).toBeNull()
+      fireEvent.click(within(latest).getByRole('button', { name: 'Show in queue' }))
+      expect(onShowCard).toHaveBeenCalledWith('newer')
+    })
   })
 
   it('says in the words of the card why a tried message has no AI details', async () => {
@@ -328,6 +374,20 @@ describe('ControlsPanel', () => {
       for (const name of ['Replay', 'Shift guardrail', 'Try a message']) expect(screen.queryByRole('heading', { name })).toBeNull()
       rerender(panel({ decided: 2 }))
       expect(screen.getByText('2 of 2 sorted')).toBeDefined()
+    })
+
+    it('takes reports from phones, and tells where an SMS number sends its messages', () => {
+      const reportKey = '01a2456e-0000-7000-8000-000000000002'
+      const live = { ...source, info: { ...source.info, reportKey } }
+      const show = (over: Partial<ConsoleState> = {}) =>
+        wrap(<ControlsPanel state={{ ...state, ...over }} source={live} onNewRun={() => {}} onShowCard={() => {}} />)
+      const { rerender } = render(show())
+      const fold = screen.getByRole('heading', { name: 'Take reports from phones' }).closest('details') as HTMLElement
+      expect(within(fold).getByRole('link', { name: 'Open the report page' }).getAttribute('href')).toContain(reportKey)
+      expect(within(fold).getByRole('img', { name: 'QR code of the report link' })).toBeDefined()
+      expect(within(fold).getByLabelText('Address for an SMS number').textContent).toBe(`${window.location.origin}/v1/reports/${reportKey}`)
+      rerender(show({ run: { status: 'stopped', speed: 60, progress: 0 } }))
+      expect(screen.queryByRole('heading', { name: 'Take reports from phones' })).toBeNull()
     })
 
     it('adds messages to the list', async () => {

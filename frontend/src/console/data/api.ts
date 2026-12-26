@@ -55,7 +55,8 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
     const retryAfterS = Number.isFinite(header) && header > 0 ? header : (body?.retry_after_s ?? null)
     throw new ApiRequestError(response.status, body, retryAfterS)
   }
-  return (await response.json()) as T
+  // 204: accepted, and nothing to read.
+  return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 const post = <T>(path: string, body?: unknown) =>
@@ -83,6 +84,8 @@ export const api = {
   setGuardrail: (runId: string, auto: boolean) => put<Run>(`/v1/runs/${runId}/guardrail`, { auto }),
   tryMessage: (runId: string, text: string) =>
     post<TryMessageAccepted>(`/v1/runs/${runId}/messages`, { text }),
+  /** Adds a report to the run behind the key; the answer tells nothing about that run. */
+  sendReport: (reportKey: string, text: string) => post<void>(`/v1/reports/${reportKey}`, { text }),
   message: (messageId: string) => request<MessageDetail>(`/v1/messages/${messageId}`),
   /** keepalive: an action that still waited for its undo is sent while the page unloads. */
   applyAction: (messageId: string, action: ActionRequest, idempotencyKey: string) =>

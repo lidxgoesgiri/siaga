@@ -6,10 +6,13 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
 ## How a message flows
 
 1. **In.** The replay driver (every 250 ms, per playing run), `POST /v1/messages` (webhook, bearer
-   token), `POST /v1/runs/{id}/import` (a visitor's own list, at most 300 messages a run) or
-   `POST /v1/runs/{id}/messages` (one typed message) store the message and a `gate` job in one
-   transaction. Only the text with phone numbers masked is stored. A run of the event
-   `own_messages` has no posts to replay: it is fed only by the other three, uses the `final` model,
+   token), `POST /v1/runs/{id}/import` (a visitor's own list, at most 300 messages a run),
+   `POST /v1/runs/{id}/messages` (one typed message) or `POST /v1/reports/{report_key}` (one report
+   from a phone or an SMS gateway) store the message and a `gate` job in one
+   transaction. Only the text with phone numbers masked is stored. The report key of a run is not its
+   id: it adds a message and opens nothing, and the answer to a report names neither the message nor
+   the run. A run of the event
+   `own_messages` has no posts to replay: it is fed only by the other four, uses the `final` model,
    starts with its LLM off, and looks its places up in the run's `country`. A message whose (run, keyed
    HMAC-SHA256 of source, text as received and sent_at) or (run, source, external_id) is already
    stored is a duplicate and maps to the stored id.
@@ -19,7 +22,7 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    from the run's seed and the message id), and write the receipt, the `message.decided` event and
    any follow-up `extract` job in one transaction. A job whose lease ran out (its worker died) is
    claimed again; receipts are inserted `ON CONFLICT DO NOTHING`, so the second run has no effect.
-   A message typed into the console is decided out of turn, in a batch of its own, so it does not
+   A message typed into the console or sent through the report link is decided out of turn, in a batch of its own, so it does not
    wait behind the posts a replay has queued.
 3. **LLM.** Extraction workers fill the fields of queue cards and check doubt-band messages
    (`g >= SIAGA_DOUBT_BAND`) for promotion. Promotion only adds to the queue. The server asks
@@ -117,7 +120,7 @@ The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "S
 | `SIAGA_DOUBT_BAND` | 0.8 | Lowest g sent to the LLM for promotion |
 | `SIAGA_REPLAY_TICK_MS` | 250 | How often the replay sends the next due messages |
 | `SIAGA_RATE_PER_IP` | 600 | `/v1` requests per minute per client IP |
-| `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` / `SIAGA_CONTROLS_PER_RUN` | 10 / 240 / 30 | Per-run limits per minute (typed messages are also limited to twice `SIAGA_TRY_PER_RUN` per client) |
+| `SIAGA_TRY_PER_RUN` / `SIAGA_ACTIONS_PER_RUN` / `SIAGA_CONTROLS_PER_RUN` | 10 / 240 / 30 | Per-run limits per minute (typed messages and reports share the first, and are also limited to twice `SIAGA_TRY_PER_RUN` per client) |
 | `SIAGA_MAX_RUNS_PER_IP` / `SIAGA_RUNS_PER_IP_HOUR` | 2 / 10 | Active runs and run creations per client |
 | `SIAGA_RUN_MAX_PLAY_S` | 3600 | A run still playing this long after creation is stopped |
 | `SIAGA_MAX_STREAMS_PER_IP` / `SIAGA_MAX_STREAMS` | 6 / 200 | Open SSE streams per client and in total |

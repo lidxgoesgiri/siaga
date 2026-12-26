@@ -5,3 +5,8 @@
 export function loadConsolePage() {
   return import('./ConsolePage')
 }
+
+/** Loads the page behind a run's report link, in a small chunk of its own. */
+export function loadReportPage() {
+  return import('./report/ReportPage')
+}
