@@ -49,6 +49,8 @@ key=$(field report_key)
 team=$(field sar)
 expect 204 "a report from the field needs no sign-in" "/v1/reports/$key" "${json[@]}" \
   -d '{"text":"Two people trapped on the roof, the water is rising, please send help"}'
+expect 404 "an answer to a report needs no sign-in, only the report it belongs to" \
+  "/v1/reports/$key/00000000-0000-4000-8000-000000000000" "${json[@]}" -d '{"text":"Kochi"}'
 for _ in {1..30}; do
   curl -sS -o "$body" "${me[@]}" "${site%/}/v1/runs/$run/queue"
   card=$(field id)

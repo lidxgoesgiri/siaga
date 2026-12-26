@@ -148,7 +148,7 @@ export function SummaryFold({
                       {!source.own && ` · ${formatEventTime(card.t)}`}
                     </span>
                   </div>
-                  <p className="mt-1 break-words">{decodeEntities(card.text)}</p>
+                  <p className="mt-1 break-words whitespace-pre-line">{decodeEntities(card.text)}</p>
                 </li>
               ))}
             </ul>

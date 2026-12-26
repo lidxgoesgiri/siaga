@@ -1,0 +1,17 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/report-receipt.schema.json",
+  "description": "POST /v1/reports/{report_key} responses: the map finds no town in the text, then one in the answer.",
+  "examples": [
+    {
+      "report": "01a2456e-8285-7000-8000-00000000232b",
+      "place": null
+    },
+    {
+      "report": "01a2456e-8285-7000-8000-00000000232b",
+      "place": "Dickinson"
+    }
+  ]
+}

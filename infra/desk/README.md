@@ -52,6 +52,8 @@ curl https://siaga.example.org/v1/messages \
 
 A message with the same `source` and `external_id` is stored once, so a program can send it again after an error.
 
+A report that names no town the map knows gets a question back: where are you? The page behind the link asks it in place of the form. By SMS it is the reply to the sender, as `<Response><Message>…</Message></Response>`, which Twilio sends on by itself; another gateway has to do that. The sender's next SMS within half an hour is then the answer, and nobody is asked more than twice in that time. For this the run needs a country, picked when it is started, or the replay of a disaster: without one there is no map to look a place up in. The server keeps the sender's number only as a hash with a key. Whoever knows the link can report, under any number.
+
 Under "Teams in the field" the controls have a link and a QR code for each team. The team opens it on its phone, without a sign-in, and sees what the desk assigns to it. When it takes a job or is done with it, that shows on the cards and on the draft in the console. Each run has links of its own.
 
 A dispatch system can do the same in place of a phone. It asks for a team's list every few seconds and answers for the team:

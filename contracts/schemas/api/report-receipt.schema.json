@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/report-receipt.schema.json",
+  "title": "ReportReceipt",
+  "description": "What POST /v1/reports/{report_key} and an answer to it say to the sender when the run has a map: the place it finds in the text. Without one the page asks where they are.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report", "place"],
+  "properties": {
+    "report": { "description": "Names the report in the path of an answer. Not the id of its message, which would lead to the run.", "$ref": "../common.schema.json#/$defs/Uuid" },
+    "place": { "description": "The town, as the map knows it; null when the text names none.", "type": ["string", "null"], "minLength": 1 }
+  }
+}

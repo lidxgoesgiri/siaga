@@ -56,6 +56,32 @@ test('the report page sends what a person writes, until the desk ends its run', 
   ])
 })
 
+test('a report that names no town gets the question where it is', async ({ page }) => {
+  const report = '01a2456e-0000-7000-8000-00000000000a'
+  const sent: unknown[] = []
+  await page.route('**/v1/reports/**', (route) => {
+    sent.push([new URL(route.request().url()).pathname, route.request().postDataJSON()])
+    return route.fulfill({ json: { report, place: sent.length === 1 ? null : 'Naga' } })
+  })
+  await page.goto(reportPage)
+  await page.getByLabel('Your report').fill('Six people on a roof')
+  await page.getByRole('button', { name: 'Send report' }).click()
+  const where = page.getByLabel('Where is it?')
+  await expect(where).toBeFocused()
+  await expect(page.getByRole('status')).toHaveText('Report sent. The desk has it.')
+  await expectNoSeriousA11yIssues(page, 'the question where a report is')
+  expect(await undersized(page, { min: 24 }), 'the question').toEqual([])
+
+  await where.fill('Naga, by the bridge')
+  await page.getByRole('button', { name: 'Send the place' }).click()
+  await expect(page.getByRole('status')).toHaveText('Thank you. On the map your report stands at Naga.')
+  await expect(page.getByLabel('Your report')).toHaveValue('')
+  expect(sent).toEqual([
+    [`/v1/reports/${run.report_key}`, { text: 'Six people on a roof' }],
+    [`/v1/reports/${run.report_key}/${report}`, { text: 'Naga, by the bridge' }],
+  ])
+})
+
 test('what a message became leads to its card, and the page around the panels stays put', async ({ page }, testInfo) => {
   await openMessageBox(page, testInfo)
   await page.getByLabel('Message', { exact: true }).fill('We are trapped')

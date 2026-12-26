@@ -29,7 +29,7 @@ use siaga_core::stats::MissMonitor;
 ///
 /// Not g: g takes the larger of two ratios, and the requests threshold lies so low that a post the
 /// model finds 10% urgent can stand above one it finds 90% urgent.
-fn priority(card: &Card) -> f64 {
+pub(crate) fn priority(card: &Card) -> f64 {
     let urgency = card.extraction.as_ref().and_then(|e| e.urgency);
     let cry = card.origin != Origin::Replay && card.distress_word.is_some();
     if card.promoted || urgency == Some(Urgency::High) || cry {

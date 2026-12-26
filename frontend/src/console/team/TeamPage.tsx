@@ -166,7 +166,7 @@ function Job({
   const list = (texts: string[]) => (
     <ul className="mt-2 flex flex-col gap-2 text-sm">
       {texts.map((text, index) => (
-        <li key={index} className="border-l-2 border-border pl-3 break-words">
+        <li key={index} className="border-l-2 border-border pl-3 break-words whitespace-pre-line">
           {decodeEntities(text)}
         </li>
       ))}

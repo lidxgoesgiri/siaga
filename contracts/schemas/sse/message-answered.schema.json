@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/sse/message-answered.schema.json",
+  "title": "MessageAnswered",
+  "description": "Payload of message.answered: the person who sent a report was asked where they are and answered. The answer stands on the report's card.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text"],
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
+    "text": { "description": "The whole text with phone numbers replaced by [phone]: the report, then each answer on a line of its own that starts with \"Where: \".", "type": "string", "minLength": 1 }
+  }
+}

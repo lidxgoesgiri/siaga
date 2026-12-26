@@ -9,6 +9,7 @@ import type {
   GuardrailTightened,
   Incident,
   LlmState,
+  MessageAnswered,
   MessageDecided,
   QueueSnapshot,
   RecordingHeader,
@@ -29,6 +30,7 @@ export type SseEventMap = {
   'action.applied': ActionApplied
   'guardrail.tightened': GuardrailTightened
   'draft.updated': Draft
+  'message.answered': MessageAnswered
 }
 
 export type SseEventName = keyof SseEventMap
@@ -45,6 +47,7 @@ export const SSE_EVENT_NAMES = [
   'action.applied',
   'guardrail.tightened',
   'draft.updated',
+  'message.answered',
 ] as const satisfies readonly SseEventName[]
 
 export const isSseEventName = (value: string): value is SseEventName =>

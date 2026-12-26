@@ -25,13 +25,16 @@ function show(page: ReactElement) {
 }
 
 const accepted = () => new Response(null, { status: 204 })
+const REPORT = '01a2456e-0000-7000-8000-00000000000a'
+/** What a server with a map says: where it puts the report. */
+const at = (place: string | null, report = REPORT) => () => Response.json({ report, place })
 const refused = (status: number, message: string, more = {}) => () => Response.json({ code: 'any', message, ...more }, { status })
-const field = () => screen.getByLabelText<HTMLTextAreaElement>('Your report')
+const field = (label = 'Your report') => screen.getByLabelText<HTMLTextAreaElement>(label)
 const button = () => screen.getByRole('button', { name: /^Send/ })
 
-function send(text: string) {
-  fireEvent.change(field(), { target: { value: text } })
-  fireEvent.submit(field().closest('form') as HTMLFormElement)
+function send(text: string, label?: string) {
+  fireEvent.change(field(label), { target: { value: text } })
+  fireEvent.submit(field(label).closest('form') as HTMLFormElement)
 }
 
 describe('ReportPage', () => {
@@ -69,6 +72,50 @@ describe('ReportPage', () => {
     // The same words twice would not be read out again.
     send('The bridge is gone')
     expect(await screen.findByText('2 reports sent. The desk has them.')).toBeDefined()
+  })
+
+  it('asks where it is when the map finds no town in a report, and sends the answer to that report', async () => {
+    const fetch = open(at(null), at(null, KEY), at('Aluva', KEY), at('Kochi'))
+    send('Six people trapped in a school')
+    expect(await screen.findByLabelText('Where is it?')).toBe(document.activeElement)
+    expect(screen.getByRole('status').textContent).toBe('Report sent. The desk has it.')
+    expect(screen.queryByLabelText('Your report')).toBeNull()
+    expect(field('Where is it?').value).toBe('')
+
+    send('near the old mosque', 'Where is it?')
+    expect(await screen.findByText(/The map does not know that place/)).toBe(screen.getByRole('status'))
+    expect(fetch.mock.calls[1]?.[0]).toBe(`/v1/reports/${KEY}/${REPORT}`)
+    // The report has another name now: the server took the two in as one of its own.
+    send('Aluva', 'Where is it?')
+    expect(await screen.findByText('Thank you. On the map your report stands at Aluva.')).toBe(screen.getByRole('status'))
+    expect(fetch.mock.calls[2]?.[0]).toBe(`/v1/reports/${KEY}/${KEY}`)
+    expect(fetch.mock.calls[2]?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ text: 'Aluva' }) })
+
+    send('Water rising in Kochi')
+    expect(await screen.findByText('2 reports sent. The desk has them. On the map the last one stands at Kochi.')).toBeDefined()
+    expect(fetch.mock.calls[3]?.[0]).toBe(`/v1/reports/${KEY}`)
+  })
+
+  it('puts the cursor back into the question when the map does not know the answer', async () => {
+    open(at(null), at(null))
+    send('Six people trapped in a school')
+    await screen.findByLabelText('Where is it?')
+    button().focus()
+    send('near the old mosque', 'Where is it?')
+    await screen.findByText(/The map does not know that place/)
+    expect(field('Where is it?')).toBe(document.activeElement)
+  })
+
+  it('takes a report without its place from someone who does not know it', async () => {
+    const fetch = open(at(null), accepted)
+    send('Six people trapped in a school')
+    await screen.findByLabelText('Where is it?')
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this question' }))
+    expect(field()).toBe(document.activeElement)
+    expect(screen.getByRole('status').textContent).toBe('The desk has your report, without a place.')
+    send('The bridge is gone')
+    expect(await screen.findByText('2 reports sent. The desk has them.')).toBeDefined()
+    expect(fetch.mock.calls[1]?.[0]).toBe(`/v1/reports/${KEY}`)
   })
 
   it('keeps the text when the report did not arrive, and says when to try again', async () => {
