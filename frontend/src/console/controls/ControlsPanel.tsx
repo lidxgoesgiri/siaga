@@ -14,6 +14,7 @@ import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import { inQueue, type ConsoleState } from '../data/store'
 import { OwnMessagesControls } from '../own/OwnMessagesControls'
+import { SpotCheck } from '../own/SpotCheck'
 import { CopyButton } from './CopyButton'
 import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
@@ -29,7 +30,8 @@ export interface ControlsPanelProps {
 
 /**
  * Right column: guarantees, the α dial, replay controls, metrics, the LLM switch and "Try a message".
- * The visitor's own messages have no replay to control and no labels to raise an alarm.
+ * The visitor's own messages have no replay to control and no labels to raise an alarm; a person
+ * can check what the line set aside instead.
  */
 export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsPanelProps) {
   const { own } = source
@@ -41,7 +43,7 @@ export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsP
         <ReplayControls state={state} source={source} onNewRun={onNewRun} />
       )}
       <DialControl state={state} source={source} />
-      {!own && <GuardrailControl state={state} source={source} />}
+      {own ? <SpotCheck state={state} source={source} own={own} /> : <GuardrailControl state={state} source={source} />}
       <GuaranteePanel guarantee={state.guarantee} alphaOptions={source.info.alphaOptions} own={own !== undefined} />
       <Metrics state={state} />
       <LlmControls llm={state.llm} source={source} />
