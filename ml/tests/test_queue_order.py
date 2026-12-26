@@ -94,7 +94,10 @@ def test_the_table_names_every_order_and_both_shares() -> None:
     assert "| Requests for help first, as in the console | 40.0% | 70.0% (lowest event 70.0%) | 30.0% | 60.0%" in text
     assert "| Most likely urgent first | 2.0% | 100.0% (lowest event 100.0%) | 3.0% | 90.0%" in text
     assert "| Oldest first | 5.0% | 50.0% (lowest event 50.0%) | 6.0% | 40.0% (lowest event 40.0%) |" in text
-    assert "The lowest event is `flood`, which has 3 urgent messages in all." in text
+    assert (
+        "The lowest event in the console's order is `flood` among the first 20 cards (3 urgent messages in all) "
+        "and `flood` among the first 100 (3)." in text
+    )
     assert "eval/results/queue_order.json" in text
     assert "The queue of `fire` holds fewer than 90% of its urgent messages" in text
     assert "In order of arrival it takes 100.0% in the median event" in text

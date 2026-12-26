@@ -129,24 +129,29 @@ describe('Evidence', () => {
     shows('requests', 0.1)
   })
 
-  it('sets the order of the queue beside oldest first, and names the event where it helps least', async () => {
+  it('sets the order of the queue beside oldest first, says what it costs and where it helps least', async () => {
     renderSection(<Evidence />)
-    const { most_likely_urgent_first: sorted, oldest_first: oldest } = queueOrder.summary.first
-    for (const first of ['20', '100'] as const) {
-      const cards = await screen.findByRole('group', { name: `Urgent among the first ${first} cards` })
-      expect(within(cards).getAllByRole('term').map((term) => term.textContent)).toEqual(['Most likely urgent first', 'Oldest first'])
-      const shares = within(cards).getAllByRole('definition').map((share) => share.textContent)
-      expect(shares).toEqual([percent(sorted[first].mean), percent(oldest[first].mean)])
+    const { first: urgent, first_requests: requests } = queueOrder.summary
+    for (const [name, shares] of [['Requests for help', requests], ['Urgent', urgent]] as const) {
+      const cards = await screen.findByRole('group', { name: `${name} among the first 20 cards` })
+      expect(within(cards).getAllByRole('term').map((term) => term.textContent)).toEqual(['Requests for help first', 'Oldest first'])
+      expect(within(cards).getAllByRole('definition').map((share) => share.textContent)).toEqual([
+        percent(shares.requests_first['20'].mean),
+        percent(shares.oldest_first['20'].mean),
+      ])
     }
+    const cost = screen.getByText(/^By the urgency score alone/).textContent
+    expect(cost).toContain(`${percent(urgent.most_likely_urgent_first['20'].mean)} of the first 20 cards would be urgent`)
+    expect(cost).toContain(`${percent(requests.most_likely_urgent_first['20'].mean)} requests for help`)
     const { read_for_90, arrival_for_90 } = queueOrder.summary
     const read = (label: string) => screen.getByText(label).parentElement?.textContent
     expect(read('Read to meet 90% of the urgent posts')).toContain(percent(read_for_90.median))
     expect(read('The same in order of arrival')).toContain(percent(arrival_for_90.median))
     const note = screen.getByText(/^Averages over/).textContent
-    const lowest = queueOrder.per_event.find((e) => e.event === sorted['20'].lowest_event)!
-    expect(note).toContain('Canada Wildfires 2016')
-    expect(note).toContain(`${percent(sorted['20'].lowest)} and ${percent(sorted['100'].lowest)}`)
-    expect(note).toContain(`${count(lowest.n_urgent)} of its ${count(lowest.n_messages)} posts are urgent`)
+    const lowest = queueOrder.per_event.find((e) => e.event === urgent.requests_first['20'].lowest_event)!
+    expect(note).toContain('Hurricane Florence 2018')
+    expect(note).toContain(`${percent(lowest.first.requests_first['20'])} of its first 20 cards`)
+    expect(note).toContain(`${count(lowest.n_urgent)} of its ${count(lowest.n_messages)} posts in all`)
   })
 
   it('tells what was measured, not with which tools', async () => {

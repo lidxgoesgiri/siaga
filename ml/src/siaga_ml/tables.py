@@ -177,8 +177,8 @@ def queue_order_table(doc: dict[str, Any]) -> list[str]:
         return f"{pct(s['first_requests'][name][n]['mean'])} | {pct(v['mean'])} (lowest event {pct(v['lowest'])})"
 
     reads, label, words = s["read_for_90"], s["label"], s["words"]
-    worst = s["first"]["requests_first"]["100"]["lowest_event"]
-    n_urgent = next(r["n_urgent"] for r in doc["per_event"] if r["event"] == worst)
+    n_urgent = {r["event"]: r["n_urgent"] for r in doc["per_event"]}
+    worst, worst_100 = (s["first"]["requests_first"][n]["lowest_event"] for n in ("20", "100"))
     short = short_queues(doc)
     return [
         f"### What a dispatcher meets first ({len(doc['events'])} held-out events, {A} = {doc['alpha']:.0%})",
@@ -195,7 +195,10 @@ def queue_order_table(doc: dict[str, Any]) -> list[str]:
             )
         ),
         "",
-        f"The lowest event is `{worst}`, which has {n_urgent} urgent messages in all.",
+        f"The lowest event in the console's order is `{worst}` among the first 20 cards ({n_urgent[worst]} urgent "
+        f"messages in all) and `{worst_100}` among the first 100 ({n_urgent[worst_100]}). By the urgency score alone "
+        "more of the first cards are urgent, but nearly all of those tell of people hurt, dead or missing, and hardly "
+        "one asks for help. The order was chosen on these same events.",
         "",
         f"A dispatcher who works from the top has met 90% of an event's urgent messages after reading "
         f"{pct(reads['median'])} of its messages in the median event, {pct(reads['highest'])} at most; "
