@@ -13,6 +13,7 @@ import { DURATION_MS } from '@/shared/motion/tokens'
 import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import { inQueue, type ConsoleState } from '../data/store'
+import { LabelCheck } from '../own/LabelCheck'
 import { OwnMessagesControls } from '../own/OwnMessagesControls'
 import { SpotCheck } from '../own/SpotCheck'
 import { CopyButton } from './CopyButton'
@@ -42,6 +43,7 @@ export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsP
       ) : (
         <ReplayControls state={state} source={source} onNewRun={onNewRun} />
       )}
+      {own && <LabelCheck state={state} source={source} own={own} />}
       <DialControl state={state} source={source} />
       {own ? <SpotCheck state={state} source={source} own={own} /> : <GuardrailControl state={state} source={source} />}
       <GuaranteePanel guarantee={state.guarantee} alphaOptions={source.info.alphaOptions} own={own !== undefined} />

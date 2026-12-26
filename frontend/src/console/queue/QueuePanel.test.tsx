@@ -89,7 +89,7 @@ describe('QueuePanel', () => {
   })
 
   it("shows no event time for the visitor's own messages, which have none", () => {
-    const own = { imported: 1, country: null, add: vi.fn(), below: vi.fn() }
+    const own = { imported: 1, list: [], country: null, add: vi.fn(), below: vi.fn() }
     render(queue(fakeSource({ own })))
     const list = screen.getByRole('list', { name: 'Dispatcher queue' })
     expect(firstCard(list).textContent).toMatch(/score \d\.\d\d/)

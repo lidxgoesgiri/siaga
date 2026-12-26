@@ -9,7 +9,7 @@ import { api } from './api'
 import { newIdempotencyKey, type OwnMessages, type RunSource, type RunSourceListener } from './source'
 
 /** `list` is set for a run of the visitor's own messages. */
-export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' | 'country'>): RunSource {
+export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' | 'list' | 'country'>): RunSource {
   const runId = run.id
   return {
     kind: 'live',

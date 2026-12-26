@@ -24,7 +24,7 @@ const card = (id: string): Card => ({
 })
 
 function check(over: Partial<ConsoleState> = {}, below = vi.fn(async () => ['a', 'b', 'c'].map(card))) {
-  const own: OwnMessages = { imported: 10, country: null, add: vi.fn(), below }
+  const own: OwnMessages = { imported: 10, list: [], country: null, add: vi.fn(), below }
   const applyAction = vi.fn(async () => undefined)
   const source = { own, applyAction } as unknown as RunSource
   const state: ConsoleState = {

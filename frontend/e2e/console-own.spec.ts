@@ -6,7 +6,15 @@ type Examples<T> = { examples: T[] }
 const eventList = fixtureJson<Examples<unknown>>('api/events.json').examples[0]
 const run = fixtureJson<Examples<{ id: string }>>('api/run.json').examples[0]!
 const belowLine = { ...fixtureJson<Examples<{ items: unknown[] }>>('api/summary.json').examples[0]!, next_cursor: null }
-const sorted = fixtureText('sse/mock-run.ndjson').match(/"message\.decided"/g)!.length
+const mockRun = fixtureText('sse/mock-run.ndjson')
+  .split('\n')
+  .filter(Boolean)
+  .map((line) => JSON.parse(line) as { event: string; data: { id: string; cards: { id: string }[] } })
+const decided = mockRun.filter(({ event }) => event === 'message.decided').map(({ data }) => data.id)
+const sorted = decided.length
+const queued = mockRun.findLast(({ event }) => event === 'queue.snapshot')!.data.cards.map((card) => card.id)
+/** The ids a list gets: its first message ends in the queue of the mock run, the others below the line. */
+const listIds = [queued[0], ...decided.filter((id) => !queued.includes(id))]
 
 /** A server that takes any list; the fake stream then plays the mock run as if it were that list. */
 async function serverUp(page: Page, testInfo: TestInfo) {
@@ -22,7 +30,8 @@ async function serverUp(page: Page, testInfo: TestInfo) {
   await page.route('**/v1/runs/*/import', (route) => {
     const list = route.request().postDataJSON() as { messages: string[] }
     sent.lists.push(list)
-    return route.fulfill({ status: 202, json: { accepted: list.messages.length, duplicates: 0, ids: list.messages.map(() => id) } })
+    const ids = list.messages.map((_, i) => listIds[i])
+    return route.fulfill({ status: 202, json: { accepted: ids.length, duplicates: 0, ids } })
   })
   await page.route('**/v1/runs/*/summary**', (route) => route.fulfill({ json: belowLine }))
   return sent
@@ -83,6 +92,25 @@ test("sorts a visitor's own list and gives the result back as a file", async ({ 
   const [header, first] = readFileSync(await file.path(), 'utf8').split('\r\n')
   expect(header).toBe('\uFEFForder,status,score,type,word of distress,place,message')
   expect(first).toMatch(/^1,/)
+})
+
+test('compares the queue with the marks a file brings', async ({ page }, testInfo) => {
+  await serverUp(page, testInfo)
+  await page.goto('/console?event=own_messages')
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'marked.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('text,urgent\nTrapped on the roof,yes\nMy brother is missing,yes\nThe road is open,no\n'),
+  })
+  await expect(page.getByText('3 of 300 messages · 2 marked as urgent')).toBeVisible()
+  await page.getByRole('button', { name: 'Sort 3 messages' }).click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  await showSection(page, 'Controls')
+  await expect(page.getByText(`${sorted} of ${sorted} sorted`)).toBeVisible({ timeout: 10_000 })
+  const comparison = page.getByRole('region', { name: 'Did the line miss any?' })
+  await expect(comparison).toContainText('2 of 3 messages are marked as urgent. 1 is in the queue, 1 was set aside:')
+  await expect(comparison.getByRole('listitem')).toHaveText(['My brother is missing'])
+  await expectNoSeriousA11yIssues(page, 'the comparison with the marks')
 })
 
 test('says how many of the messages it set aside can be urgent', async ({ page }, testInfo) => {

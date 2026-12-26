@@ -60,7 +60,7 @@ function RecordedButton({ onClick, primary = false }: { onClick: () => void; pri
 /** Everything before a run plays: checking, waking, choosing an event, and the failure states. */
 export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRecorded, onRetry }: BootScreenProps) {
   const own = initialEvent === OWN_MESSAGES
-  const [draft, setDraft] = useState<OwnDraft>({ text: '', country: '', llm: false })
+  const [draft, setDraft] = useState<OwnDraft>({ text: '', urgent: new Set(), country: '', llm: false })
   switch (phase.kind) {
     case 'checking':
     case 'loading-recorded':

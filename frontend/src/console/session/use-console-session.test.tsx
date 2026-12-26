@@ -129,20 +129,36 @@ describe("a run of the visitor's own messages", () => {
   it('creates the run, sends the list and shows how much of it is new', async () => {
     const asked = server(() => Response.json({ accepted: 2, duplicates: 0, ids: ['a', 'b'] }, { status: 202 }))
     const result = await ready()
-    await act(() => result.current.startOwn({ messages, country: 'PH', llm: false }))
+    await act(() => result.current.startOwn({ messages, urgent: new Set(['Trapped on the roof']), country: 'PH', llm: false }))
     // The model stays off, as the server starts such a run.
     expect(asked).toEqual([
       'POST /runs {"event":"own_messages","country":"PH"}',
       `POST /runs/${run.id}/import {"messages":["Trapped on the roof","The road is open"]}`,
     ])
     const { phase } = result.current
-    expect(phase.kind === 'running' && phase.source.own).toMatchObject({ imported: 2, country: 'PH' })
+    expect(phase.kind === 'running' && phase.source.own).toMatchObject({
+      imported: 2,
+      country: 'PH',
+      list: [
+        { id: 'a', text: 'Trapped on the roof', urgent: true },
+        { id: 'b', text: 'The road is open', urgent: false },
+      ],
+    })
+  })
+
+  it('keeps a message that stands twice in the list once', async () => {
+    server(() => Response.json({ accepted: 1, duplicates: 1, ids: ['a', 'a'] }, { status: 202 }))
+    const result = await ready()
+    const twice = ['Send a boat', 'Send a boat']
+    await act(() => result.current.startOwn({ messages: twice, urgent: new Set(twice), country: null, llm: false }))
+    const { phase } = result.current
+    expect(phase.kind === 'running' && phase.source.own?.list).toEqual([{ id: 'a', text: 'Send a boat', urgent: true }])
   })
 
   it('turns the language model on before the list goes in, when asked to', async () => {
     const asked = server(() => Response.json({ accepted: 2, duplicates: 0, ids: ['a', 'b'] }, { status: 202 }))
     const result = await ready()
-    await act(() => result.current.startOwn({ messages, country: null, llm: true }))
+    await act(() => result.current.startOwn({ messages, urgent: new Set(), country: null, llm: true }))
     expect(asked.map((line) => line.split(' {')[0])).toEqual(['POST /runs', `PUT /runs/${run.id}/llm`, `POST /runs/${run.id}/import`])
     expect(asked[0]).toBe('POST /runs {"event":"own_messages"}')
   })
@@ -150,7 +166,7 @@ describe("a run of the visitor's own messages", () => {
   it("stops the run and says why in the server's words when the list is refused", async () => {
     const asked = server(() => Response.json({ code: 'too_large', message: 'a message text is larger than 4 KB' }, { status: 413 }))
     const result = await ready()
-    await act(() => result.current.startOwn({ messages, country: null, llm: false }))
+    await act(() => result.current.startOwn({ messages, urgent: new Set(), country: null, llm: false }))
     expect(result.current.phase).toMatchObject({ kind: 'failed', message: 'a message text is larger than 4 KB' })
     // Else it would hold one of the shared slots.
     expect(asked.at(-1)).toBe(`POST /runs/${run.id}/stop`)
@@ -183,7 +199,12 @@ describe('the form for own messages', () => {
     expect(screen.getByText('2 of 300 messages')).toBeDefined()
     fireEvent.change(screen.getByLabelText(/^Country/), { target: { value: 'PH' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sort 2 messages' }))
-    expect(onStartOwn).toHaveBeenCalledWith({ messages: ['Trapped on the roof', 'The road is open'], country: 'PH', llm: false })
+    expect(onStartOwn).toHaveBeenCalledWith({
+      messages: ['Trapped on the roof', 'The road is open'],
+      urgent: new Set(),
+      country: 'PH',
+      llm: false,
+    })
   })
 
   it('takes the first 300 of a longer list and says so', () => {
@@ -207,12 +228,26 @@ describe('the form for own messages', () => {
     expect(field().value).toBe('Trapped on the roof\nThe road is open')
   })
 
+  it('counts the messages a file marks as urgent, and sends the marks along', async () => {
+    const onStartOwn = vi.fn()
+    render(boot({ onStartOwn }))
+    const marked = new File(['text,urgent\nTrapped on the roof,yes\nThe road is open,no\nSend a boat,yes'], 'marked.csv')
+    fireEvent.change(screen.getByTestId('own-file'), { target: { files: [marked] } })
+    expect(await screen.findByText('3 of 300 messages · 2 marked as urgent')).toBeDefined()
+    // A message that is taken out takes its mark with it.
+    fireEvent.change(field(), { target: { value: 'Trapped on the roof\nThe road is open' } })
+    expect(screen.getByText('2 of 300 messages · 1 marked as urgent')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Sort 2 messages' }))
+    expect(onStartOwn.mock.calls[0]?.[0].urgent.has('Trapped on the roof')).toBe(true)
+  })
+
   it('offers a practice list with its country, and says that it is made up', () => {
     render(boot())
     fireEvent.click(screen.getByRole('button', { name: 'Use a practice list' }))
     expect(field().value.split('\n').length).toBeGreaterThan(30)
     expect(screen.getByLabelText<HTMLSelectElement>(/^Country/).value).toBe('PH')
     expect(screen.getByText(/made-up/)).toBeDefined()
+    expect(screen.getByText(/21 marked as urgent/)).toBeDefined()
   })
 
   it('keeps what was typed through a start that failed', () => {

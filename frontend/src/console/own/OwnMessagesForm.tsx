@@ -4,13 +4,15 @@ import { Button } from '@/shared/ui/button'
 import { plural } from '../format'
 import type { OwnList } from '../session/use-console-session'
 import { COUNTRIES, MAX_MESSAGES, countText, messagesOfFile, splitMessages } from './messages'
-import { SAMPLE } from './sample'
+import { SAMPLE, SAMPLE_URGENT } from './sample'
 
 const MAX_FILE_BYTES = 5_000_000
 
 /** The form as typed; the start screen keeps it, so a start that fails loses nothing. */
 export interface OwnDraft {
   text: string
+  /** The messages a file marks as urgent; one that is edited loses its mark. */
+  urgent: ReadonlySet<string>
   country: string
   llm: boolean
 }
@@ -32,17 +34,18 @@ export function OwnMessagesForm({
   const [fileError, setFileError] = useState<string | null>(null)
   const found = splitMessages(draft.text)
   const messages = found.slice(0, MAX_MESSAGES)
+  const marked = messages.filter((message) => draft.urgent.has(message)).length
 
-  const setText = (text: string) => {
+  const change = (next: Partial<OwnDraft>) => {
     setFileError(null)
-    onChange({ ...draft, text })
+    onChange({ ...draft, ...next })
   }
 
   const open = async (chosen: File) => {
     if (chosen.size > MAX_FILE_BYTES) return setFileError(`${chosen.name} is larger than 5 MB.`)
-    const lines = messagesOfFile(chosen.name, await chosen.text())
-    if (lines.length === 0) return setFileError(`No message found in ${chosen.name}.`)
-    setText(lines.join('\n'))
+    const list = messagesOfFile(chosen.name, await chosen.text())
+    if (list.messages.length === 0) return setFileError(`No message found in ${chosen.name}.`)
+    change({ text: list.messages.join('\n'), urgent: list.urgent })
   }
 
   return (
@@ -50,7 +53,8 @@ export function OwnMessagesForm({
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        if (messages.length > 0 && !starting) onStart({ messages, country: draft.country || null, llm: draft.llm })
+        if (messages.length === 0 || starting) return
+        onStart({ messages, urgent: draft.urgent, country: draft.country || null, llm: draft.llm })
       }}
     >
       <label htmlFor={`${id}-text`} className="text-xs font-semibold text-ink-dim">
@@ -63,25 +67,20 @@ export function OwnMessagesForm({
         value={draft.text}
         rows={8}
         aria-describedby={`${id}-count ${id}-privacy`}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => change({ text: event.target.value })}
         className="-mt-2 rounded-md border border-input bg-canvas px-3 py-2 text-base text-ink sm:text-sm pointer-coarse:text-base"
       />
       <p id={`${id}-count`} className="-mt-1 text-xs text-ink-dim">
         {countText(found.length, MAX_MESSAGES)}
+        {marked > 0 && ` · ${marked} marked as urgent`}
         {draft.text === SAMPLE && ' · a made-up typhoon drill in Bicol, Philippines'}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => file.current?.click()}>
+        <Button size="sm" aria-describedby={`${id}-marks`} onClick={() => file.current?.click()}>
           <FileUp aria-hidden="true" />
           Open a CSV or text file
         </Button>
-        <Button
-          size="sm"
-          onClick={() => {
-            setFileError(null)
-            onChange({ ...draft, text: SAMPLE, country: 'PH' })
-          }}
-        >
+        <Button size="sm" onClick={() => change({ text: SAMPLE, urgent: SAMPLE_URGENT, country: 'PH' })}>
           <ListChecks aria-hidden="true" />
           Use a practice list
         </Button>
@@ -99,6 +98,9 @@ export function OwnMessagesForm({
           }}
         />
       </div>
+      <p id={`${id}-marks`} className="-mt-1 text-xs text-ink-dim">
+        With a column named “urgent” (yes or no) in the file, the console also says which of them it would have missed.
+      </p>
       <p role="status" className={fileError ? 'text-xs text-ink' : 'sr-only'}>
         {fileError}
       </p>

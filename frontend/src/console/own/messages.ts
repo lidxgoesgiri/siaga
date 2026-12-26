@@ -21,8 +21,10 @@ export const splitMessages = (text: string): string[] => text.split('\n').map(on
 export const countText = (found: number, room: number): string =>
   found > room ? `${plural(found, 'message')}: only the first ${room} are sorted` : `${found} of ${plural(room, 'message')}`
 
-/** Header names of a column that holds the messages. */
+/** Header names of a column that holds the messages, and of one that marks the urgent ones. */
 const MESSAGE_COLUMN = /^(text|texts|message|messages|tweet|tweet_text|content|body|description|report|pesan|teks)$/i
+const URGENT_COLUMN = /^(urgent|is_urgent|mendesak)$/i
+const YES = /^(yes|y|true|1|x|urgent|ya)$/i
 
 function parseTable(text: string, separator: string): string[][] {
   const rows: string[][] = []
@@ -52,23 +54,35 @@ function parseTable(text: string, separator: string): string[][] {
   return rows
 }
 
+/** The messages of a list, and the texts of those that were marked as urgent before Siaga saw them. */
+export interface MarkedList {
+  messages: string[]
+  urgent: ReadonlySet<string>
+}
+
 /** The messages of a CSV file, from the column its header names or else the one with the most text; of any other text, its lines. */
-export function messagesOfFile(name: string, content: string): string[] {
+export function messagesOfFile(name: string, content: string): MarkedList {
   const text = content.replace(/^\uFEFF/, '')
-  if (/\.txt$/i.test(name)) return splitMessages(text)
+  const unmarked = () => ({ messages: splitMessages(text), urgent: new Set<string>() })
+  if (/\.txt$/i.test(name)) return unmarked()
   const uses = (separator: string) => (text.split('\n', 1)[0] ?? '').split(separator).length
   const separator = [',', ';', '\t'].reduce((best, next) => (uses(next) > uses(best) ? next : best))
   const rows = parseTable(text, separator)
   const header = rows[0] ?? []
   // Rows of different lengths are no table but lines with commas of their own.
-  if (rows.some((row) => row.length !== header.length)) return splitMessages(text)
+  if (rows.some((row) => row.length !== header.length)) return unmarked()
   const named = header.findIndex((cell) => MESSAGE_COLUMN.test(cell.trim()))
+  const marks = header.findIndex((cell) => URGENT_COLUMN.test(cell.trim()))
   const letters = (column: number) => rows.reduce((sum, row) => sum + (row[column]?.length ?? 0), 0)
   const column = named >= 0 ? named : header.reduce((best, _, i) => (letters(i) > letters(best) ? i : best), 0)
-  return rows
-    .slice(named >= 0 ? 1 : 0)
-    .map((row) => oneLine(row[column] ?? ''))
-    .filter((message) => message !== '')
+  const list = rows
+    .slice(named >= 0 || marks >= 0 ? 1 : 0)
+    .map((row) => ({ message: oneLine(row[column] ?? ''), marked: YES.test(row[marks]?.trim() ?? '') }))
+    .filter(({ message }) => message !== '')
+  return {
+    messages: list.map(({ message }) => message),
+    urgent: new Set(list.filter(({ marked }) => marked).map(({ message }) => message)),
+  }
 }
 
 const regionName = new Intl.DisplayNames(['en'], { type: 'region' })
