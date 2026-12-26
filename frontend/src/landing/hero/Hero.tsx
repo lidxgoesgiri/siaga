@@ -25,12 +25,10 @@ export function Hero({ state }: { state: HeroState }) {
             The calls for help, found in the flood.
           </h1>
           <p className="relative max-w-[34rem] text-lg leading-relaxed text-ink-dim sm:text-xl">
-            Siaga sorts disaster posts as they arrive and drafts the next assignment for a person to approve. It bounds
-            how many urgent posts it misses:{' '}
-            <strong className="font-medium text-ink">
-              at most <TermHint term="α" definition={TERMS.alpha} />, the share you accept, with 95% confidence
-            </strong>
-            , checked live.
+            Siaga sorts disaster posts as they arrive and drafts the next assignment for a person to approve. You choose
+            how many urgent posts it may miss,{' '}
+            <strong className="font-medium text-ink">at most 2%, 5% or 10%, with 95% confidence</strong>, and it checks
+            that live.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -114,18 +112,17 @@ function HeroFigure({ state }: { state: HeroState }) {
         <dl title={sourceTitle(source)} className="grid grid-cols-3 gap-x-6 gap-y-1" aria-hidden="true">
           <Counter label="Scanned" value={count(shown.scanned)} />
           <Counter label="Read by people" value={count(shown.read)} />
-          <Counter label="P0 missed" value={count(shown.missed)} tone={shown.missed > 0 ? 'emergency' : undefined} />
+          <Counter label="Urgent missed" value={count(shown.missed)} tone={shown.missed > 0 ? 'emergency' : undefined} />
         </dl>
 
         <p id="hero-figure-caption" className="relative text-sm leading-relaxed text-ink-dim">
-          {count(messages.length)} real posts from {name}, scored by a model trained without this event, at α ={' '}
-          {alphaLabel(sample.alpha)}. Height is the gate score, and the line across is the threshold{' '}
-          <TermHint term="τ" definition={TERMS.tau} />. Red marks <TermHint term="P0" definition={TERMS.p0} /> posts in the
-          dataset labels; a ringed red dot under the line is one the gate missed.
+          {count(messages.length)} real posts from {name}, sorted by a model that never saw this event, with the limit at{' '}
+          {alphaLabel(sample.alpha)}. The higher a dot, the more urgent it looks to the model. Red marks the posts that were{' '}
+          <TermHint term="urgent" definition={TERMS.urgent} />; a ringed red dot under the line is one it missed.
           <span className="sr-only">
             {' '}
             Final counts: {count(total.scanned)} posts scanned, {count(total.read)} read by people (
-            {percent(total.read / Math.max(total.scanned, 1))}), {count(total.missed)} of {count(nP0)} P0 posts missed.
+            {percent(total.read / Math.max(total.scanned, 1))}), {count(total.missed)} of {count(nP0)} urgent posts missed.
           </span>
         </p>
         <SourceNote source={source} />
@@ -149,9 +146,9 @@ function Counter({ label, value, tone }: { label: string; value: string; tone?: 
 function FlowLabels({ lineY }: { lineY: number | null }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-xs">
-      <span className="absolute top-2.5 left-3 text-ink-dim">gate score, log scale</span>
+      <span className="absolute top-2.5 left-3 text-ink-dim">score, log scale</span>
       <span className="absolute top-2.5 right-3 text-ink">Read by people</span>
-      <span className="absolute right-3 bottom-2.5 text-ink-dim">Summary</span>
+      <span className="absolute right-3 bottom-2.5 text-ink-dim">Set aside</span>
       {lineY === null ? null : <ThresholdLine y={lineY} />}
     </div>
   )
@@ -161,7 +158,6 @@ function ThresholdLine({ y }: { y: number }) {
   return (
     <div className="threshold-line absolute inset-x-0" style={{ top: y - 1 }}>
       <div className="h-0.5 w-full bg-signal" />
-      <span className="absolute -top-5 left-3 font-mono text-xs text-ink">τ</span>
     </div>
   )
 }

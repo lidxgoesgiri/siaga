@@ -262,11 +262,11 @@ function HoverCard({ hover, layout }: { hover: Hover; layout: FlowLayout }) {
     >
       <p className="line-clamp-4 text-sm text-ink">{decodeEntities(message.text)}</p>
       <p className="mt-2 flex flex-wrap gap-x-3 font-mono text-xs text-ink-dim tabular-nums">
-        <span>g {score(message.g)}</span>
+        <span>score {score(message.g)}</span>
         <span className={message.is_p0 ? 'text-emergency' : undefined}>
-          {message.is_p0 ? 'P0' : 'not P0'} ({message.label.replace(/_/g, ' ')})
+          {message.is_p0 ? 'urgent' : 'not urgent'} ({message.label.replace(/_/g, ' ')})
         </span>
-        <span>{message.passed ? 'read by people' : 'summary'}</span>
+        <span>{message.passed ? 'read by people' : 'set aside'}</span>
       </p>
     </div>
   )

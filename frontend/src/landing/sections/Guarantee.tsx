@@ -20,7 +20,7 @@ import type { HeroState } from '../data/useHeroSample'
 import { useElementSize } from '../hooks/useElementSize'
 
 const SCORES: { id: ScoreName; label: string; guards: string }[] = [
-  { id: 's0', label: 'Any urgent post (s₀)', guards: 'P0 posts' },
+  { id: 's0', label: 'Any urgent post (s₀)', guards: 'urgent posts' },
   { id: 's1', label: 'Requests for help (s₁)', guards: 'requests for help' },
 ]
 
