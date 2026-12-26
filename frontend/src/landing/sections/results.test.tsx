@@ -5,9 +5,11 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import llmOnly from '@eval/results/llm_only.json'
 import loeo from '@eval/results/loeo.json'
+import queueOrder from '@eval/results/queue_order.json'
 import promotion from '@eval/results/siaga_llm.json'
-import { percent } from '../data/format'
+import { count, percent } from '../data/format'
 import { LINKS } from '../links'
+import { Architecture } from './Architecture'
 import { Evidence } from './Evidence'
 import { FailSafe } from './FailSafe'
 import { Protocol } from './Protocol'
@@ -77,6 +79,7 @@ describe('FailSafe', () => {
     expect(llm.getAttribute('aria-checked')).toBe('false')
     // Needs, location and people.
     expect(within(fields).getAllByText('not extracted')).toHaveLength(3)
+    expect(within(fields).getByText('rules write them')).toBeDefined()
     expect(gate.textContent).toBe(before)
   })
 
@@ -126,11 +129,50 @@ describe('Evidence', () => {
     shows('requests', 0.1)
   })
 
+  it('sets the order of the queue beside oldest first, and names the event where it helps least', async () => {
+    renderSection(<Evidence />)
+    const { most_likely_urgent_first: sorted, oldest_first: oldest } = queueOrder.summary.first
+    for (const first of ['20', '100'] as const) {
+      const cards = await screen.findByRole('group', { name: `Urgent among the first ${first} cards` })
+      expect(within(cards).getAllByRole('term').map((term) => term.textContent)).toEqual(['Most likely urgent first', 'Oldest first'])
+      const shares = within(cards).getAllByRole('definition').map((share) => share.textContent)
+      expect(shares).toEqual([percent(sorted[first].mean), percent(oldest[first].mean)])
+    }
+    const { read_for_90, arrival_for_90 } = queueOrder.summary
+    const read = (label: string) => screen.getByText(label).parentElement?.textContent
+    expect(read('Read to meet 90% of the urgent posts')).toContain(percent(read_for_90.median))
+    expect(read('The same in order of arrival')).toContain(percent(arrival_for_90.median))
+    const note = screen.getByText(/^Averages over/).textContent
+    const lowest = queueOrder.per_event.find((e) => e.event === sorted['20'].lowest_event)!
+    expect(note).toContain('Canada Wildfires 2016')
+    expect(note).toContain(`${percent(sorted['20'].lowest)} and ${percent(sorted['100'].lowest)}`)
+    expect(note).toContain(`${count(lowest.n_urgent)} of its ${count(lowest.n_messages)} posts are urgent`)
+  })
+
   it('tells what was measured, not with which tools', async () => {
     renderSection(<Evidence />)
     expect(await screen.findAllByText('Test server: 4 vCPU, 16 GB RAM')).toHaveLength(3)
     expect(await screen.findByRole('img', { name: /^The LLM's sample/ })).toBeDefined()
     expect(screen.getByRole('region').textContent).not.toMatch(/POST \/|\boha\b|Linux|Intel|siaga-eval|requests a day|\.json/)
+  })
+})
+
+describe('Architecture', () => {
+  it('describes every box of the diagram in the list, the agent among them', () => {
+    renderSection(<Architecture />)
+    const boxes = [...document.querySelectorAll('svg text:nth-of-type(1)')].map((title) => title.textContent)
+    const described = screen.getAllByRole('listitem').map((item) => item.querySelector('.font-semibold')?.textContent)
+    expect(boxes).toContain('Incident agent')
+    expect([...described].sort()).toEqual([...boxes].sort())
+  })
+
+  it('says what a desk brings to run it, and that none does yet', () => {
+    renderSection(<Architecture />)
+    const needs = screen.getByRole('group', { name: 'What a desk needs to run it' })
+    // The fewest labels with which no miss at all still proves the limit: 0.95^72 and 0.98^183 are under δ / 2.
+    expect(needs.textContent).toContain('72 requests for help')
+    expect(needs.textContent).toContain('183 at 2%')
+    expect(needs.textContent).toContain('No agency uses Siaga')
   })
 })
 

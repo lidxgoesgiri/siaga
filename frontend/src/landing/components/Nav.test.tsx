@@ -56,6 +56,7 @@ describe('Nav', () => {
     const menu = document.getElementById('mobile-nav') as HTMLElement
     expect(menu.hidden).toBe(false)
     expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Agent',
       'How it works',
       'Guarantee',
       'Evidence',

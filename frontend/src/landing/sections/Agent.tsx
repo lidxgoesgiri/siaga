@@ -1,0 +1,172 @@
+import { ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router'
+import type { DraftReport } from '@/contract'
+import { decodeEntities } from '@/shared/lib/entities'
+import { ROLE_LABEL, STEP_ACTOR } from '@/shared/lib/labels'
+import { cn } from '@/shared/lib/utils'
+import { Reveal } from '../components/Reveal'
+import { Pending, Section } from '../components/Section'
+import { SectionHeading } from '../components/SectionHeading'
+import { count } from '../data/format'
+import { sourceTitle, type Sourced } from '../data/provenance'
+import { splitAtQuote } from '../data/quote'
+import { loadDraftSample, type DraftSample } from '../data/sources'
+import { useAsyncData } from '../data/useAsyncData'
+import { CONSOLE_HREF } from '../links'
+
+const LINK =
+  'inline-flex min-h-9 w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11'
+
+/** One draft of the incident agent out of the recorded run, with the posts it cites and every step. */
+export function Agent() {
+  const sample = useAsyncData(loadDraftSample)
+  const source = sample.status === 'ready' ? sample.value : null
+  return (
+    <Section id="agent" labelledBy="agent-title">
+      <SectionHeading
+        id="agent-title"
+        title={'An agent drafts. Code\u00a0checks. A person decides.'}
+        lead={
+          <p>
+            When two likely urgent posts name the same place, a language model reads what came in from there and drafts
+            one assignment for one team. Plain code then looks up every quote, number, name and place in the posts it
+            cites. Nothing is assigned until a person approves.
+          </p>
+        }
+      />
+      <div className="mt-12 flex flex-col gap-8">
+        {sample.status === 'loading' ? null : source ? (
+          <Example source={source} />
+        ) : (
+          <Pending file="data/agent/draft-sample.json" what="A draft of the agent" />
+        )}
+      </div>
+    </Section>
+  )
+}
+
+function Example({ source }: { source: Sourced<DraftSample> }) {
+  const { draft, event_name, reports, run } = source.data
+  const texts = new Map(reports.map((report) => [report.id, report.text]))
+  const cases = [
+    `${count(run.by_model)} drafted by the model`,
+    `${count(run.by_rules)} by rules`,
+    ...(run.nothing > 0 ? [`${count(run.nothing)} with nothing to assign`] : []),
+  ]
+  return (
+    <>
+      <Reveal className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
+          <h3 className="font-display text-2xl leading-tight font-semibold">What people posted</h3>
+          <p className="mt-1 text-sm text-ink-dim">
+            Real posts from the {event_name}. Underlined are the words the draft relies on.
+          </p>
+          <ul aria-label="Posts the draft cites" className="mt-5 flex flex-col gap-5">
+            {draft.reports.map((report, index) =>
+              report.quote === null ? null : (
+                <Cited
+                  key={report.message_id}
+                  number={index + 1}
+                  found={report.found}
+                  text={decodeEntities(texts.get(report.message_id) ?? '')}
+                  quote={decodeEntities(report.quote)}
+                />
+              ),
+            )}
+          </ul>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <h3 className="font-display text-2xl leading-tight font-semibold">
+              {draft.team ? `${ROLE_LABEL[draft.team]} team to ${draft.place}` : draft.place}
+            </h3>
+            <span className="mt-1.5 rounded-[2px] bg-ink px-1.5 text-xs font-semibold text-canvas" title={draft.model ?? undefined}>
+              LLM
+            </span>
+          </div>
+          <p className="mt-3 text-lg leading-relaxed break-words">{decodeEntities(draft.summary ?? '')}</p>
+          <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-dim">
+            <div className="flex gap-2">
+              <dt>Needs</dt>
+              <dd className="text-ink">{draft.needs.join(', ').replaceAll('_', ' ')}</dd>
+            </div>
+            {draft.people === null ? null : (
+              <div className="flex gap-2">
+                <dt>People</dt>
+                <dd className="font-mono text-ink tabular-nums">{count(draft.people)}</dd>
+              </div>
+            )}
+          </dl>
+          <ol aria-label="What happened" className="mt-5 flex flex-col gap-2 border-t border-border pt-5 text-sm">
+            {draft.steps.map((step, index) => (
+              <li key={index} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3">
+                <span className={cn('font-semibold', step.kind === 'checked' ? 'text-verify' : 'text-ink-dim')}>
+                  {STEP_ACTOR[step.kind]}
+                </span>
+                <span className="break-words">
+                  {step.kind === 'checked' ? (
+                    <ShieldCheck aria-hidden="true" className="mr-1 inline size-4 align-[-0.2em] text-verify" />
+                  ) : null}
+                  {decodeEntities(step.text)}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-5 border-t border-border pt-4 text-sm text-ink-dim">
+            Now it waits for a person, who approves it, sends another team or dismisses it.
+          </p>
+          <Link to={CONSOLE_HREF} viewTransition className={LINK}>
+            Decide on one in the live console
+          </Link>
+        </div>
+      </Reveal>
+
+      <Reveal>
+        <dl title={sourceTitle(source)} className="grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Posts in this run" value={count(run.messages)} note={event_name} />
+          <Stat label="Cases finished" value={count(run.finished)} note={cases.join(', ')} />
+          <Stat label="Sent back by the check" value={count(run.sent_back)} note="with the reason, before anyone saw them" />
+          <Stat
+            label="Posts the model cited that are urgent"
+            value={`${count(run.cited_urgent)} of ${count(run.cited)}`}
+            note="by the labels people gave them in the dataset"
+          />
+        </dl>
+        <Link to={`${CONSOLE_HREF}?source=recorded`} viewTransition className={cn(LINK, 'mt-5')}>
+          Watch this run in the console
+        </Link>
+      </Reveal>
+    </>
+  )
+}
+
+/** A cited post in full. The number is the one the steps use. */
+function Cited({ number, found, text, quote }: { number: number; found: DraftReport['found']; text: string; quote: string }) {
+  const [before, quoted, after] = splitAtQuote(text, quote) ?? [text, '', '']
+  return (
+    <li className="border-l-2 border-input pl-4">
+      <p className="text-xs text-ink-dim">
+        <span className="font-semibold">Report {number}</span>
+        {found === 'search' ? ', found by its search' : null}
+      </p>
+      <blockquote className="mt-1 leading-relaxed break-words text-ink-dim">
+        {before}
+        {quoted ? (
+          <mark className="bg-transparent text-ink underline decoration-verify decoration-2 underline-offset-4">{quoted}</mark>
+        ) : null}
+        {after}
+      </blockquote>
+    </li>
+  )
+}
+
+function Stat({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="flex flex-col gap-1 border-l-2 border-input pl-4">
+      <dt className="text-xs text-ink-dim">{label}</dt>
+      <dd className="font-mono text-3xl font-medium text-ink tabular-nums">{value}</dd>
+      <dd className="text-xs text-ink-dim">{note}</dd>
+    </div>
+  )
+}

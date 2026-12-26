@@ -1,4 +1,4 @@
-import type { Alpha, HumaidClass, Origin } from '@/contract'
+import type { Alpha, DemoRole, DraftStepKind, HumaidClass, Origin } from '@/contract'
 
 /** The ten HumAID classes in the order of ClassCounts. */
 export const HUMAID_CLASSES = [
@@ -36,6 +36,22 @@ export const CLASS_LABEL: Record<HumaidClass, string> = {
 
 export const isP0Class = (value: HumaidClass): boolean =>
   (P0_CLASSES as readonly HumaidClass[]).includes(value)
+
+/** The three demo roles a message can be assigned to. */
+export const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
+
+/** Who takes a step of a draft. */
+export const STEP_ACTOR: Record<DraftStepKind, 'Agent' | 'Check' | 'Rules' | 'Person'> = {
+  read: 'Agent',
+  search: 'Agent',
+  draft: 'Agent',
+  nothing: 'Agent',
+  sent_back: 'Check',
+  checked: 'Check',
+  rules: 'Rules',
+  approved: 'Person',
+  dismissed: 'Person',
+}
 
 /** "2%", "5%", "10%". */
 export function formatAlpha(alpha: Alpha | number): string {

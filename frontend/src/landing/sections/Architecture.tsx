@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { delta } from '@data/calibration/final.json'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { Reveal } from '../components/Reveal'
@@ -24,6 +25,7 @@ const NODES: Node[] = [
   { id: 'console', title: 'Console', detail: 'queue and summary', x: 904, y: 70 },
   { id: 'audit', title: 'Audit sample', detail: '3% under the line', x: 368, y: 240, tone: 'audit' },
   { id: 'llm', title: 'LLM extraction', detail: 'Adaption, breaker', x: 725, y: 240, tone: 'side' },
+  { id: 'agent', title: 'Incident agent', detail: 'draft, code check', x: 904, y: 240, tone: 'side' },
 ]
 
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<string, Node>
@@ -58,6 +60,8 @@ const WIRES: { d: string; tone?: 'audit' | 'side' }[] = [
   { d: elbow(bottom(byId.gate, -30), top(byId.audit, 30)), tone: 'audit' },
   { d: elbow(bottom(byId.gate, 30), top(byId.llm, -30)), tone: 'side' },
   { d: straight(top(byId.llm, 20), bottom(byId.sse, 20)), tone: 'side' },
+  { d: straight(right(byId.llm), left(byId.agent)), tone: 'side' },
+  { d: straight(top(byId.agent), bottom(byId.console)), tone: 'side' },
 ]
 
 const STEPS = [
@@ -73,8 +77,30 @@ const STEPS = [
     'LLM extraction',
     'reads the likely urgent posts for needs, places and head counts through Adaption. Gemini, Groq and OpenRouter stand in when it cannot answer, each behind its own circuit breaker. The LLM can promote a post, never demote one.',
   ],
-  ['SSE stream', 'pushes every decision and the guarantee status to the browser.'],
-  ['Console', 'shows the queue, most likely urgent first, and the summary below the line.'],
+  [
+    'Incident agent',
+    'opens a case when two likely urgent posts name the same place, may search the run once, and drafts one assignment. Plain code looks up every quote, number, name and place in the cited posts and sends the draft back when one is missing. Without an LLM, rules write the draft.',
+  ],
+  ['SSE stream', 'pushes every decision, every step of a draft and the guarantee status to the browser.'],
+  ['Console', 'shows the queue, most likely urgent first, the drafts that wait for a person, and the summary below the line.'],
+] as const
+
+/** The fewest labelled requests for help that prove both limits at α when none is missed: (1 - α)^n ≤ δ / 2. */
+const labelsNeeded = (alpha: number) => Math.ceil(Math.log(delta / 2) / Math.log(1 - alpha))
+
+const NEEDS = [
+  [
+    'Labels of its own',
+    `${labelsNeeded(0.05)} requests for help it has labeled prove both limits at α = 5%, ${labelsNeeded(0.02)} at 2%, with the line under the lowest of them. More labels let the line rise, and people read less.`,
+  ],
+  [
+    'No paid calls',
+    'The gate makes none, and this demo runs on a tenth of a CPU and 512 MB. The LLM is optional.',
+  ],
+  [
+    'One API',
+    'Posts come in over a webhook. The queue, the drafts and a receipt for every decision go out over the same API.',
+  ],
 ] as const
 
 /** Drawn at its own size inside the page column, so its 12px labels are 12px on screen. */
@@ -155,12 +181,13 @@ function Diagram() {
 }
 
 export function Architecture() {
+  const needs = useId()
   return (
     <Section id="architecture" labelledBy="architecture-title">
       <SectionHeading
         id="architecture-title"
         title="One Rust binary on the live path."
-        lead="Ingest, the gate, extraction and the stream run in Rust. Training and evaluation run offline in Python, and their outputs are committed files the server loads."
+        lead="Ingest, the gate, extraction, the agent and the stream run in Rust. Training and evaluation run offline in Python, and their outputs are committed files the server loads."
       />
       <Reveal className="mt-12 hidden rounded-xl border border-border bg-canvas p-2 xl:block">
         <Diagram />
@@ -180,6 +207,25 @@ export function Architecture() {
           </li>
         ))}
       </ol>
+      <Reveal className="mt-12">
+        <div role="group" aria-labelledby={needs} className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 sm:p-6">
+          <h3 id={needs} className="font-display text-2xl leading-tight font-semibold text-ink">
+            What a desk needs to run it
+          </h3>
+          <dl className="grid gap-x-8 gap-y-5 md:grid-cols-3">
+            {NEEDS.map(([title, text]) => (
+              <div key={title} className="flex flex-col gap-1">
+                <dt className="font-semibold text-ink">{title}</dt>
+                <dd className="text-ink-dim">{text}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="max-w-prose text-sm text-ink-dim">
+            No agency uses Siaga yet. The model here learned from posts licensed for non-commercial use, so a desk trains
+            on its own, and a run here is still a replay that the webhook adds posts to.
+          </p>
+        </div>
+      </Reveal>
     </Section>
   )
 }

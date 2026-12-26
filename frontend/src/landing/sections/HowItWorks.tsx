@@ -57,8 +57,13 @@ export function HowItWorks({ hero }: { hero: HeroState }) {
       <div className="flex flex-col gap-14">
         <SectionHeading
           id="how-title"
-          title="Four steps, and only the first one is a model."
-          lead={<p>The rest is arithmetic you can check, and a rule the LLM cannot break.</p>}
+          title="One small model, then arithmetic you can check."
+          lead={
+            <p>
+              Four steps decide what a person reads. The language model works after them: it can lift a post, never push
+              one down.
+            </p>
+          }
         />
         <StickyScroll
           steps={STEPS}

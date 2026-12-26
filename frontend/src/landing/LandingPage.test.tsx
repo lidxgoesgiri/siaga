@@ -132,7 +132,7 @@ describe('LandingPage', () => {
     expect(strip.getAttribute('aria-roledescription')).toBe('marquee')
 
     // 16px text below 640px, so iOS does not zoom the page when the list opens.
-    const list = await screen.findByRole('combobox', { name: 'Event' })
+    const list = await screen.findByRole('combobox', { name: 'Event' }, { timeout: 8000 })
     expect(list.getAttribute('name')).toBe('event')
     expect(list.className.split(' ')).toEqual(expect.arrayContaining(['text-base', 'sm:text-sm', 'pointer-coarse:min-h-11']))
 

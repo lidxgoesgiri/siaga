@@ -2,16 +2,17 @@ import { ChevronDown, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Card, Draft, DraftDecision, DraftReport, DraftStepKind } from '@/contract'
+import type { Card, Draft, DraftDecision, DraftReport } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { decodeEntities } from '@/shared/lib/entities'
+import { ROLE_LABEL, STEP_ACTOR } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Button } from '@/shared/ui/button'
 import { formatClock, plural } from '../format'
 import { UndoButton } from './QueueCard'
-import { DEMO_ROLES, ROLE_LABEL, statusOf } from './status'
+import { DEMO_ROLES, statusOf } from './status'
 
 /** Undecided drafts shown at first, so that the queue stays in sight. */
 const LISTED = 3
@@ -278,18 +279,6 @@ function DraftCard({
   )
 }
 
-const ACTOR: Record<DraftStepKind, 'Agent' | 'Check' | 'Rules' | 'Person'> = {
-  read: 'Agent',
-  search: 'Agent',
-  draft: 'Agent',
-  nothing: 'Agent',
-  sent_back: 'Check',
-  checked: 'Check',
-  rules: 'Rules',
-  approved: 'Person',
-  dismissed: 'Person',
-}
-
 /** "6 steps, sent back once". */
 function stepsText(draft: Draft): string {
   const back = draft.steps.filter((step) => step.kind === 'sent_back').length
@@ -389,7 +378,7 @@ function DraftBody({
         <ol aria-label="Steps" className="flex flex-col gap-1 text-xs">
           {draft.steps.map((step, index) => (
             <li key={index} className="flex gap-2">
-              <span className="w-10 shrink-0 font-semibold text-ink-dim">{ACTOR[step.kind]}</span>
+              <span className="w-10 shrink-0 font-semibold text-ink-dim">{STEP_ACTOR[step.kind]}</span>
               <span className="min-w-0 break-words">{decodeEntities(step.text)}</span>
             </li>
           ))}

@@ -1,5 +1,5 @@
 import { m } from 'motion/react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Alpha, LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
 import { useMotion } from '../hooks/useMotion'
 import { cn } from '@/shared/lib/utils'
@@ -11,14 +11,15 @@ import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { SourceNote } from '../components/SourceNote'
 import { DataTable, TableToggle } from '../components/TableToggle'
-import { alphaLabel, count, fixed, percent } from '../data/format'
+import { alphaLabel, count, eventName, fixed, percent } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
-import { loadLlmSample, loadLoadtests, loadLoeo } from '../data/sources'
+import { loadLlmSample, loadLoadtests, loadLoeo, loadQueueOrder } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import { useElementSize } from '../hooks/useElementSize'
 
 type Target = 'p0' | 'requests'
 type LlmSource = NonNullable<Awaited<ReturnType<typeof loadLlmSample>>>
+type QueueOrder = Awaited<ReturnType<typeof loadQueueOrder>>
 /** What the chart and its table show of a method. */
 type Row = Pick<LoeoResult, 'method' | 'label' | 'alpha' | 'fnr' | 'fnr_ci_low' | 'fnr_ci_high' | 'read_share'>
 
@@ -29,6 +30,7 @@ export function Evidence() {
   const loeo = useAsyncData(loadLoeo)
   const loadtests = useAsyncData(loadLoadtests)
   const llm = useAsyncData(loadLlmSample)
+  const order = useAsyncData(loadQueueOrder)
   return (
     <Section id="evidence" labelledBy="evidence-title">
       <div className="flex flex-col gap-12">
@@ -47,6 +49,11 @@ export function Evidence() {
           <LoeoPanel source={loeo.value} llm={llm.status === 'ready' ? llm.value : null} />
         ) : (
           <Pending file="eval/results/loeo.json" what="Leave-one-event-out results" />
+        )}
+        {order.status === 'loading' ? null : order.status === 'ready' ? (
+          <OrderPanel source={order.value} />
+        ) : (
+          <Pending file="eval/results/queue_order.json" what="What a dispatcher meets first" />
         )}
         {loadtests.status === 'ready' && loadtests.value.length > 0 ? (
           <LoadPanel sources={loadtests.value} />
@@ -340,6 +347,107 @@ function DotWhisker({ rows, alpha, label }: { rows: Row[]; alpha: number; label:
 
 /** An outline in the panel's color, which keeps the dashed α line out of the letters. */
 const OUTLINED = 'stroke-surface [paint-order:stroke] [stroke-linejoin:round]'
+
+/** How many of the first cards are urgent, in the order of the queue and in the order of arrival. */
+function OrderPanel({ source }: { source: QueueOrder }) {
+  const { alpha, events, per_event, summary } = source.data
+  const { most_likely_urgent_first: sorted, oldest_first: oldest } = summary.first
+  const { median, highest, n_events } = summary.read_for_90
+  const firsts = ['20', '100'] as const
+  const weakest = per_event.find((e) => e.event === sorted['20'].lowest_event)
+  const caption = 'Share of urgent posts among the first cards of the queue'
+  return (
+    <Reveal className="flex flex-col gap-4">
+      <h3 className="font-display text-3xl font-semibold">What a dispatcher meets first</h3>
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:p-6" title={sourceTitle(source)}>
+        <dl className="flex flex-wrap gap-x-12 gap-y-4">
+          <Headline label="Read to meet 90% of the urgent posts">
+            <CountUp value={median} format={(v) => percent(v)} />
+          </Headline>
+          <Headline label="The same in order of arrival">
+            <CountUp value={summary.arrival_for_90.median} format={(v) => percent(v)} />
+          </Headline>
+        </dl>
+        <p className="max-w-prose text-sm text-ink-dim">
+          Shares of all posts, in the median event. The most it took from the top was {percent(highest)}, where the whole
+          queue is {percent(summary.queue_share)}. In {events.length - n_events} of the {events.length} events the queue
+          itself holds fewer than 90% of the urgent posts.
+        </p>
+        <TableToggle
+          caption={caption}
+          chart={
+            <div className="flex flex-col gap-6">
+              {firsts.map((first) => (
+                <FirstCards
+                  key={first}
+                  title={`Urgent among the first ${first} cards`}
+                  rows={[
+                    ['Most likely urgent first', sorted[first].mean],
+                    ['Oldest first', oldest[first].mean],
+                  ]}
+                />
+              ))}
+            </div>
+          }
+          table={
+            <DataTable
+              caption={caption}
+              head={['Cards', 'Most likely urgent first', 'Lowest event', 'Oldest first', 'Lowest event']}
+              rows={firsts.map((first) => [
+                `First ${first}`,
+                percent(sorted[first].mean),
+                percent(sorted[first].lowest),
+                percent(oldest[first].mean),
+                percent(oldest[first].lowest),
+              ])}
+            />
+          }
+        />
+        <p className="max-w-prose text-sm text-ink-dim">
+          Averages over {events.length} events the model had not seen, at α = {alphaLabel(alpha)}, measured after the
+          pre-registered runs.
+          {weakest
+            ? ` The lowest is ${eventName(weakest.event)}, at ${percent(sorted['20'].lowest)} and ${percent(sorted['100'].lowest)}: ${count(weakest.n_urgent)} of its ${count(weakest.n_messages)} posts are urgent.`
+            : null}
+        </p>
+        <SourceNote source={source} />
+      </div>
+    </Reveal>
+  )
+}
+
+/** Shares of a whole as bars: ink for the order Siaga uses, dim for the one it is compared with. */
+function FirstCards({ title, rows }: { title: string; rows: [label: string, share: number][] }) {
+  const id = useId()
+  const { reducedMotion } = useMotion()
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="text-sm font-semibold text-ink">
+        {title}
+      </p>
+      <dl className="mt-2 flex flex-col gap-2 text-sm">
+        {rows.map(([label, share], i) => (
+          <div key={label} className={cn('grid gap-x-3 sm:grid-cols-[11rem_minmax(0,1fr)]', i === 0 ? 'text-ink' : 'text-ink-dim')}>
+            <dt>{label}</dt>
+            <dd className="grid grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-3 font-mono tabular-nums">
+              <span aria-hidden="true" className="h-3 rounded-r-sm bg-border/60">
+                <m.span
+                  className="block h-full origin-left rounded-r-sm bg-current"
+                  style={{ width: `${share * 100}%` }}
+                  initial={reducedMotion ? false : { scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, ease: EASE.out }}
+                />
+              </span>
+              <span className="text-right">{percent(share)}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
 
 function LoadPanel({ sources }: { sources: Sourced<LoadtestResult>[] }) {
   const shown = sources.slice(0, 3)

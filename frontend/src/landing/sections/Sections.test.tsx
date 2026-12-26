@@ -48,7 +48,7 @@ const nextIdleMoment = () =>
 describe('Sections', () => {
   it('are all on the page at once for a visitor who uses it', () => {
     render(page(true))
-    expect(sections()).toHaveLength(8)
+    expect(sections()).toHaveLength(9)
     expect(onMount).toHaveBeenCalledTimes(1)
   })
 
@@ -56,12 +56,12 @@ describe('Sections', () => {
     render(page(false))
     expect(sections().map(({ id }) => id)).toEqual(['problem'])
     nextIdleMoment()
-    expect(sections().map(({ id }) => id)).toEqual(['problem', 'how-it-works'])
-    for (let step = 0; step < 5; step++) nextIdleMoment()
-    expect(sections()).toHaveLength(7)
+    expect(sections().map(({ id }) => id)).toEqual(['problem', 'agent'])
+    for (let step = 0; step < 6; step++) nextIdleMoment()
+    expect(sections()).toHaveLength(8)
     expect(onMount).not.toHaveBeenCalled()
     nextIdleMoment()
-    expect(sections()).toHaveLength(8)
+    expect(sections()).toHaveLength(9)
     expect(onMount).toHaveBeenCalledTimes(1)
   })
 
@@ -69,7 +69,7 @@ describe('Sections', () => {
     const { rerender } = render(page(false))
     const [first] = sections()
     rerender(page(true))
-    expect(sections()).toHaveLength(8)
+    expect(sections()).toHaveLength(9)
     expect(sections()[0]).toBe(first)
     expect(onMount).toHaveBeenCalledTimes(1)
   })

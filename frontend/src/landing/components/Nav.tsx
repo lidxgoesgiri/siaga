@@ -8,6 +8,7 @@ import { useDismiss } from '@/shared/hooks/use-dismiss'
 import { Button } from '@/shared/ui/button'
 
 const SECTIONS = [
+  { id: 'agent', label: 'Agent' },
   { id: 'how-it-works', label: 'How it works' },
   { id: 'guarantee', label: 'Guarantee' },
   { id: 'evidence', label: 'Evidence' },

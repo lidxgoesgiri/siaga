@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Siaga
-description: "An operations desk for disaster-message triage, by night or by daylight: calm, precise and checkable. In the dark theme a near-black canvas (#0B0D10) carries two charcoal surfaces (#12151A, #191D24) edged in hairlines, light text (#ECEEF1) and a dim tier (#9AA3AF); in the light theme a cool gray canvas (#F4F6F8) carries white cards with near-black text (#11151B). One motif runs through both screens, the threshold line τ, drawn in signal yellow (#FFD23F, on light a darker #B27600), which otherwise marks only the primary action and the focus ring. Emergency red (#FF5B3A) is spent on P0 messages and the guarantee alarm, verify cyan (#5CC8E0) on audit samples, guarantee status and data-origin labels, and every color comes with text or an icon. Headings are Barlow Condensed 600 in sentence case, text and UI Public Sans, numbers JetBrains Mono with tabular figures. The landing page proves the guarantee in one animated scroll; the console stays dense and quiet and moves only when a state changes."
+description: "An operations desk for disaster-message triage, by night or by daylight: calm, precise and checkable. In the dark theme a near-black canvas (#0B0D10) carries two charcoal surfaces (#12151A, #191D24) edged in hairlines, light text (#ECEEF1) and a dim tier (#9AA3AF); in the light theme a cool gray canvas (#F4F6F8) carries white cards with near-black text (#11151B). One motif runs through both screens, the threshold line τ, drawn in signal yellow (#FFD23F, on light a darker #B27600), which otherwise marks only the primary action and the focus ring. Emergency red (#FF5B3A) is spent on P0 messages and the guarantee alarm, verify cyan (#5CC8E0) on audit samples, guarantee status, data-origin labels and the check of a draft, and every color comes with text or an icon. Headings are Barlow Condensed 600 in sentence case, text and UI Public Sans, numbers JetBrains Mono with tabular figures. The landing page proves the guarantee in one animated scroll; the console stays dense and quiet and moves only when a state changes."
 
 colors:
   canvas: "#0B0D10"
@@ -329,7 +329,7 @@ The page follows the system's color scheme until the visitor picks a theme with 
 - **Signal yellow** (`{colors.signal}` #FFD23F, light #B27600): the τ line, the edge of the primary action and the focus ring. Nothing else. On light surfaces the bright yellow measures 1.44:1 at most, so lines take the darker value there.
 - **Signal fill** (`{colors.signal-fill}` #FFD23F in both): the fill of the primary action, always inside a 1px `{colors.signal}` edge. Text on it is `{colors.on-signal}`.
 - **Emergency red** (`{colors.emergency}` #FF5B3A, light #C43012): P0 messages and the guarantee alarm. Nothing else. Text on a red fill is `{colors.on-emergency}`: near-black on the dark theme's red, white on the light theme's.
-- **Verify cyan** (`{colors.verify}` #5CC8E0, light #0A697E): audit samples, guarantee status and data-origin labels. Nothing else. Used as text, edges and small dots, never as a large fill.
+- **Verify cyan** (`{colors.verify}` #5CC8E0, light #0A697E): audit samples, guarantee status, data-origin labels, and the check of a draft with the words it relies on. Nothing else. Used as text, edges and small dots, never as a large fill.
 
 ### Surface
 - **Canvas** (`{colors.canvas}` #0B0D10, light #F4F6F8): page background on both screens.
