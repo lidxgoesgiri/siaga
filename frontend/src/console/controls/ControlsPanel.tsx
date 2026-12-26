@@ -385,10 +385,10 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
         Simulate LLM down
       </Button>
       <p id={`${id}-note`} className="text-xs text-ink-dim">
-        {offReason ??
-          (open
-            ? 'Extraction has stopped. The gate still filters every message and both guarantees still apply; new cards show no extracted fields.'
-            : 'The LLM fills in needs, place and people for likely urgent messages. It also reads those just below the line and can move one up, never down.')}
+        {offReason && `${offReason} `}
+        {open
+          ? 'Extraction has stopped. The gate still filters every message and both guarantees still apply; new cards show no extracted fields.'
+          : 'The LLM fills in needs, place and people for likely urgent messages. It also reads those just below the line and can move one up, never down. A run keeps most of its calls for the incident agent and the messages you type: a card that got none shows no extracted fields, and its receipt says why.'}
       </p>
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>

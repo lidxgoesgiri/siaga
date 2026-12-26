@@ -110,6 +110,15 @@ describe('ControlsPanel', () => {
     expect(await screen.findByText('AI details unavailable (quota reached)')).toBeDefined()
   })
 
+  it.each(['live', 'recorded'] as const)('says that a run keeps calls for the agent, so not every card has AI details (%s)', (kind) => {
+    const source = { ...createMockSource(), kind }
+    const llm = { mode: 'on', breaker: 'closed', reason: null, quota_left: 12, resets_at: null } as const
+    render(wrap(<ControlsPanel state={{ ...playing, llm }} source={source} onNewRun={() => {}} onShowCard={() => {}} />))
+    const button = screen.getByRole('button', { name: 'Simulate LLM down' })
+    expect(description(button)).toMatch(/keeps most of its calls for the incident agent and the messages you type/)
+    expect(description(button)).toMatch(/its receipt says why/)
+  })
+
   it('shows the guardrail step and turns the guardrail off', async () => {
     const setGuardrail = vi.fn(async (auto: boolean) => auto)
     const mock = createMockSource()
