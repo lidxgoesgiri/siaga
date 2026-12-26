@@ -137,12 +137,18 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 |---|---|
 | **Who runs it** | A desk that gets more messages in a disaster than it can read in time: an emergency operations centre, an aid organisation's hotline, the outage desk of a utility. |
 | **What they gain** | On held-out disasters, 90% of the urgent messages after 31.4% of the reading instead of 86.9% (median event). At ten seconds a message, which is an assumption, that is 6.6 hours instead of 17.7 for the 7,278 messages of Hurricane Maria. Then a draft of who to send where, with the words it relies on. |
-| **What they bring** | Past messages they have labelled. The limit holds for messages like the ones it was calibrated on, so each desk calibrates on its own. 72 of its own requests for help certify both guarantees at α = 5%, 183 at 2% and 36 at 10%, with the line under the lowest of them. More labels let the line rise: the calibration here has 1,041 urgent messages, 259 of them requests for help, and leaves 38 and 6 under the line at 5%. |
+| **What they bring** | Past messages with a type each, in a CSV file. The limit holds for messages like the ones it was calibrated on, so each desk sets a line of its own: [one command](ml/README.md#a-model-of-a-desks-own) trains a model on half of the messages and sets the line with the other half. Nothing of HumAID, whose licence is non-commercial, is in the result, and the code is MIT. 72 urgent messages in the file certify a line at α = 10%, 144 at 5% and 366 at 2%, and more of them let the line rise. |
 | **How they check it on their own messages** | Before a disaster, with past messages: a CSV with a column named `urgent`, and the console says which of the marked ones the line would have missed. During one, without labels: someone reads a random part of what was set aside. The console says how many urgent messages there can be among all of it, and an urgent one they find goes to a team from there. |
 | **How messages get in** | A list in the console, a page that people in the field open on their phones, an SMS gateway, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk feeds as many as it wants and sets the hours itself (`SIAGA_RUN_MAX_PLAY_S`, `SIAGA_RUN_TTL_S`). |
 | **What it costs to run** | The gate makes no paid call. The hosted demo runs on free plans, its server on a tenth of a CPU and 512 MB; half a CPU with the same memory costs [$7 a month at Render](https://render.com/pricing) (December 2026). The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent that writes and two for the one that reviews. |
 | **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
-| **What is still missing** | A model a paying desk may use: HumAID's licence is non-commercial, so that desk trains on its own labels (the code is MIT). Sign-in, roles, and a link to a dispatch system. |
+| **What is still missing** | Sign-in, roles, and a link to a dispatch system. |
+
+<!-- tables:begin desk -->
+**What 1,000 labels buy.** A model trained and calibrated on 1,000 labelled messages of other disasters, and on nothing else, meets 90% of the urgent messages of a new one after reading 48.2% of all messages, against 31.6% with the published model and 86.9% in order of arrival; its line at α = 10% held in 81 of 90 trials. With the first 1,000 messages of the disaster itself it takes 46.2%, but the line held only in 37 of 55, because later messages differ from the first ones. Exploratory, not pre-registered.
+
+_Source: `eval/results/desk_labels.json`, commit `710a4330557a`, generated 2026-12-26T18:13:32Z._
+<!-- tables:end desk -->
 
 ## 🧪 Evaluation
 
@@ -160,7 +166,7 @@ The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATI
 _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._ _Source: `eval/results/loeo.json`, commit `42776ee8c615`, generated 2026-12-04T03:49:54Z._
 <!-- tables:end eval -->
 
-**[All tables](eval/results/README_TABLES.md)**: requests for help, every held-out disaster, the lockbox, the order of the queue, the planted errors, the LLM on 500 messages.
+**[All tables](eval/results/README_TABLES.md)**: requests for help, every held-out disaster, the lockbox, the order of the queue, the planted errors, a desk's own labels, the LLM on 500 messages.
 
 - **The promise covers messages like the ones the model learned from,** the first rate of each row. The second rate holds out each of the 18 disasters in turn (leave-one-event-out), which is what the demo replays. Two of the 18 went over α = 5%: the assumption failing on new data, and the reason why the console tracks the running miss rate.
 - **The price is reading.** The calibrated thresholds stay under α, and the reading load grows as α shrinks.
