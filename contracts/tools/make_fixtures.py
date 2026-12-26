@@ -1951,7 +1951,7 @@ def api_files(
     news = "Nothing to assign: These reports are news of the death toll."
     other_drafts = [
         first | unread | {"status": "working", "model": None, "origin": None, "reports": [], "steps": []},
-        first | {"objection": objection, "steps": first["steps"][:-1] + [objected]},
+        first | {"objection": objection, "steps": [*first["steps"][:-1], objected]},
         decided("approved", f"Approved: {n_cited} reports assigned to the SAR team."),
         decided("dismissed", "Dismissed."),
         first
