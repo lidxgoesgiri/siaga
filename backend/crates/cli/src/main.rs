@@ -105,6 +105,18 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Ask the agent that reviews drafts about drafts whose flaw is known. One question to the language
+    /// model for each draft that has no answer in --output yet, with the keys the server reads.
+    ReviewDrafts {
+        #[arg(long, default_value = "crates/cli/review_cases.json")]
+        cases: PathBuf,
+        /// Commit of the code that asks, for a new result file.
+        #[arg(long)]
+        commit: String,
+        /// Answers and counts (JSON), written after every answer.
+        #[arg(long, default_value = "../eval/results/review.json")]
+        output: PathBuf,
+    },
 }
 
 fn parse_alpha(s: &str) -> Result<Alpha, String> {
@@ -283,6 +295,24 @@ async fn run(command: Command) -> Result<(), CliError> {
             let counts = serde_json::to_string_pretty(&siaga_cli::planted::plant(&text)?)
                 .map_err(|e| write_err(e.into()))?;
             writeln!(writer(output.as_deref())?, "{counts}").map_err(write_err)
+        }
+        Command::ReviewDrafts {
+            cases,
+            commit,
+            output,
+        } => {
+            use siaga_cli::reviews::{Reviews, review};
+            let cases = read_json(&cases)?;
+            let mut reviews = match output.exists() {
+                true => read_json(&output)?,
+                false => Reviews::new(commit),
+            };
+            let reviewer = siaga_llm::LlmExtractor::new(siaga_llm::LlmConfig::from_env());
+            review(&cases, &reviewer, &mut reviews, |reviews| {
+                let json = serde_json::to_string_pretty(reviews).map_err(|e| write_err(e.into()))?;
+                writeln!(writer(Some(&output))?, "{json}").map_err(write_err)
+            })
+            .await
         }
     }
 }

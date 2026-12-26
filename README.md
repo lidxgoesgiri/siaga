@@ -27,7 +27,7 @@ _The console during a replay of the Kerala floods: three of the agent's drafts a
 
 ## TL;DR
 
-- **What it is.** A gate for disaster messages. A small classifier scores each message. Whatever Siaga cannot safely set aside goes to the dispatcher's queue, requests for help on top; the rest goes to a summary that stays searchable. When urgent reports gather at one place, an AI agent drafts one assignment from them, plain code checks every quote, number, name and place of the draft against the reports, and a person approves or dismisses it.
+- **What it is.** A gate for disaster messages. A small classifier scores each message. Whatever Siaga cannot safely set aside goes to the dispatcher's queue, requests for help on top; the rest goes to a summary that stays searchable. When urgent reports gather at one place, an AI agent drafts one assignment from them, plain code checks every quote, number, name and place of the draft against the reports, a second agent looks for what code cannot see, and a person approves or dismisses it.
 - **Who it is for.** Dispatchers who cannot read every message in time. They pick the share of urgent messages Siaga may miss: at most 2%, 5% or 10%.
 - **Why it is different.** That limit is a statistical guarantee: it holds with 95% confidence, as long as new messages resemble the calibration data. No LLM decides what is hidden or who is sent: it may move a message up but never out, and its drafts assign nothing until a person approves.
 - **How to check it.** The protocol was pre-registered, the demo replays real posts through a model trained without that disaster, and the evaluation and load tables on this page are generated from result files committed here.
@@ -39,7 +39,7 @@ Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.
 Open the [live console](https://siaga-three.vercel.app/console). It offers a replay of the Kerala floods (2018) at 300×; any of the 19 disasters can be picked in the same form.
 
 1. **Watch it sort.** Posts arrive in their original rhythm, sped up. Those above the line fill the queue, requests for help on top; the rest fold into the summary, and incidents appear on the map. The line under **Queue** counts how many posts one has to read to meet 90% of the urgent ones so far: from the top, and in the order they came.
-2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read and what the check sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
+2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read, what it searched for and what was sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
 3. **Move the limit.** From 10% to 2% the line drops: the queue grows, and people read more.
 4. **Simulate LLM down.** The badge changes and the guarantee panel still holds, because the gate never needed the LLM.
 5. **Try a message.** Type "Bridge collapsed with cars on it, send rescue". Its scores leave it under the line at 5%, and the words "send rescue" bring it to the queue.
@@ -69,7 +69,9 @@ flowchart LR
   Q -.->|two urgent reports at one place| A[Incident agent<br/>drafts one assignment]
   A -.-> K[Check in plain code<br/>every quote, number,<br/>name and place]
   K -.->|a claim is in no report| A
-  K --> D[A person approves<br/>or dismisses]
+  K -.-> V[Second agent<br/>two jobs? wrong team?<br/>an item nobody asked for?]
+  V -.->|objects| A
+  V --> D[A person approves<br/>or dismisses]
   D -->|assigns the cited reports| Q
 ```
 
@@ -78,7 +80,7 @@ flowchart LR
 3. **Gate.** A message goes to the queue when either score clears its threshold, and so does one with a plain word of distress, such as "trapped" or "send rescue". The rest go to the summary, and a random 3% of them to an audit sample.
 4. **Order.** Likely requests for help lead the queue, then come all other cards, in both parts the most likely urgent first. From s₀ = 0.5 a card is labelled *Urgent*, under that *To check*. The line is set low so that little is missed, which is why most cards are there to be ruled out.
 5. **Extract, upward only.** An LLM fills in structured fields for the requests for help and may move a borderline message up into the queue. It never moves one out, and a summary with a number that the message does not give is left off the card.
-6. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason: in the recorded run one had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out. What passes waits for a person, who approves it, sends another team or dismisses it.
+6. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason: in the recorded run one had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out. A second agent then reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it. A person approves the draft, sends another team or dismisses it.
 
 When the LLM is wrong, slow or down, the limit still holds and only the reading load changes; the drafts then come from rules, and say so.
 
@@ -117,7 +119,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 🎚️ **The α dial** | Moves the line between 2%, 5% and 10% and re-gates every message nobody has acted on. Values the calibration data cannot certify are disabled, with the reason. |
 | **Guarantee panel** | Shows each guarantee's calibration next to the running miss rate and its bounds. When that rate is above α but rests on too few labels to raise the alarm, the panel says so. |
 | 🛡️ **Shift guardrail** | Lowers α one certified step when a guarantee's alarm fires, and never raises it. On by default; one switch per run. |
-| 🧭 **Incident agent** | Turns the reports of one place into one assignment. Every step is on the screen: what it read, what it searched for, what the check sent back and why. |
+| 🧭 **Two agents and a check** | One agent turns the reports of one place into one assignment, plain code checks its claims, a second agent reviews it. Every step is on the screen: what was read, searched for and sent back, by whom and why. |
 | 📋 **Your own messages** | Puts a pasted list or a file through the same gate, map and drafts, compares the queue with the marks the file brings, and lets a person check what was set aside. No text goes to a language model unless the box for it is ticked; without one, rules write the drafts. |
 | **Receipts** | Keep the scores, thresholds, model and calibration versions of every decision. A receipt never changes; what a dispatcher does is stored next to it. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
@@ -137,7 +139,7 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 | **What they bring** | Past messages they have labelled. The limit holds for messages like the ones it was calibrated on, so each desk calibrates on its own. 72 of its own requests for help certify both guarantees at α = 5%, 183 at 2% and 36 at 10%, with the line under the lowest of them. More labels let the line rise: the calibration here has 1,041 urgent messages, 259 of them requests for help, and leaves 38 and 6 under the line at 5%. |
 | **How they check it on their own messages** | Before a disaster, with past messages: a CSV with a column named `urgent`, and the console says which of the marked ones the line would have missed. During one, without labels: someone reads a random part of what was set aside. The console says how many urgent messages there can be among all of it, and an urgent one they find goes to a team from there. |
 | **How messages get in** | A list in the console, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk feeds as many as it wants and sets the hours itself (`SIAGA_RUN_MAX_PLAY_S`, `SIAGA_RUN_TTL_S`). |
-| **What it costs to run** | The gate makes no paid call. The hosted demo runs on free plans, its server on a tenth of a CPU and 512 MB; half a CPU with the same memory costs [$7 a month at Render](https://render.com/pricing) (December 2026). The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent. |
+| **What it costs to run** | The gate makes no paid call. The hosted demo runs on free plans, its server on a tenth of a CPU and 512 MB; half a CPU with the same memory costs [$7 a month at Render](https://render.com/pricing) (December 2026). The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent that writes and two for the one that reviews. |
 | **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
 | **What is still missing** | A model a paying desk may use: HumAID's licence is non-commercial, so that desk trains on its own labels (the code is MIT). Sign-in, roles, and a link to a dispatch system. |
 
@@ -191,15 +193,15 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID; a replay uses the model trained without its event. The embedding runs inside the Rust server, and its scores match Python's within 1e-5 on 2,000 messages, checked in CI. |
 | A visitor's own messages | **Real, not measured** | The same gate, map and drafts, with the final model, trained on the 18 events outside the lockbox. The console counts misses only against marks the list brings; the check of what was set aside rests on the reader's own verdicts. Marks and verdicts stay in the browser. The practice list is 48 made-up messages of a typhoon drill, 21 of them marked as urgent by us. |
 | Running miss rate | **Dataset labels, corrected by dispatchers** | Messages without a dataset label are not measured. In production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
-| LLM fields, promotion and the agent | **Real on the hosted demo** | `nemotron-SEA-LION-v4.8-120b-a12b`, an open model hosted by Adaption, answers against a JSON schema. The fallback to Gemini, Groq and OpenRouter is tested against a mock provider, not on the hosted demo. The check on the drafts and the rules that write one without a model are plain code. |
+| LLM fields, promotion and the two agents | **Real on the hosted demo** | `nemotron-SEA-LION-v4.8-120b-a12b`, an open model hosted by Adaption, answers against a JSON schema. The fallback to Gemini, Groq and OpenRouter is tested against a mock provider, not on the hosted demo. The check on the drafts and the rules that write one without a model are plain code. |
 | The three teams | **Simulated** | An approval is stored next to the gate's receipt and is sent to nobody. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM alone, and LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026. 69 of the messages are urgent and 23 ask for help, so the intervals are wide. |
-| Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on. Nobody decided on its drafts. |
+| Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on, made before there was a second agent. Nobody decided on its drafts. |
 | Load test | **Real, on the build machine** | Real requests against the real server and Postgres, with generated messages. |
 
 > [!NOTE]
-> **The LLM quota.** The server caps itself at 50 LLM requests a day and 20 a replay, 12 of which are kept back for the agent and typed messages. Answers are kept in Postgres by the hash of the question, so what the model has answered once costs no request in a later replay. When the quota is spent or the provider fails, the LLM badge says so, cards show no LLM fields and rules write the drafts.
+> **The LLM quota.** The server caps itself at 50 LLM requests a day and 20 a replay, 12 of which are kept back for the agents and typed messages. Answers are kept in Postgres by the hash of the question, so what the model has answered once costs no request in a later replay. When the quota is spent or the provider fails, the LLM badge says so, cards show no LLM fields and rules write the drafts.
 
 ## 🏗️ Architecture
 
@@ -220,7 +222,7 @@ flowchart LR
   S -.->|borderline only| L
   L -.->|fields; promotion up only| Q
   Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
-  C -.->|two likely urgent reports| D[Incident agent<br/>search, draft,<br/>check in plain code]
+  C -.->|two likely urgent reports| D[Two agents<br/>search and draft,<br/>check in plain code,<br/>review]
   D -.->|a person approves| Q
   PG -->|LISTEN/NOTIFY| E[SSE stream] --> UI[Console<br/>queue, map, α dial,<br/>guarantee panel]
   PG --> M[Guarantee monitor<br/>anytime-valid bounds]
@@ -276,6 +278,7 @@ Three failures appeared only there. Each was reproduced before it was fixed, and
 - **The reading load is high at small α.** At α = 2% people read most messages; that is the price of the limit with this classifier.
 - **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
 - **The drafts are checked, not graded.** The check proves that every quote, number, name and place of a draft stands in the reports it cites. It does not prove that a report is true, that the claims of a draft belong together (a number may come from another cited report) or that the team is the right one, and nobody has measured how often a dispatcher would approve. When the reports of a draft name no place in common, the console asks the person to check that one team can serve them; the draft still passes. A draft that rules wrote says so.
+- **The second agent is not measured yet.** It is a language model too, so it can agree with a bad draft or object to a good one, and nobody has counted how often it does. The drafts for that count, 23 with a known flaw and 10 without, are in [`review_cases.json`](backend/crates/cli/review_cases.json), and `siaga-cli review-drafts` asks about each of them once.
 - **No live channel.** Messages come from a replay, a list in the console or the webhook, which accepts any source. Nothing connects X, WhatsApp or SMS to it yet.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
 - **Free hosting.** The hosted API runs on a free instance with 0.1 CPU that sleeps when idle (until January 10 it asks for its own health page every five minutes, which keeps it awake); the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.

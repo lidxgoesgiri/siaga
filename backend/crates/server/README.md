@@ -38,8 +38,9 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    the map, 60 seconds at most, so the same replay asks the same questions. It then asks the LLM for
    one step at a time: search the run once, draft an assignment, or say there is nothing to assign,
    in four answers at most. Plain code (`siaga_core::agent`) checks each draft against the reports it
-   cites and sends it back with the reasons. Without an LLM, or when none of its drafts pass, rules
-   write one from the urgent reports. Each step is a `draft.updated` event. Only
+   cites and sends it back with the reasons. A second prompt then reviews what passed: its first
+   objection sends the draft back too, its second one stays on the draft for the person who decides.
+   Without an LLM, or when none of its drafts pass, rules write one from the urgent reports. Each step is a `draft.updated` event. Only
    `POST /v1/drafts/{id}/decision` assigns reports, the way a dispatcher's own action does; every
    draft that found nothing doubles how many reports the incident needs for the next one.
 6. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
