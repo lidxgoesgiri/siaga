@@ -261,7 +261,21 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 - **One binary.** The API, the workers and the event stream are one Rust server. Postgres holds everything that must survive a crash.
 - **Nothing is decided twice.** Jobs use `FOR UPDATE SKIP LOCKED` with leases, so a crashed worker's job is claimed again; receipts are immutable and inserted idempotently.
 - **The LLM is fenced in.** A JSON schema, a circuit breaker per provider, caps per minute, run and day counted in Postgres, and answers cached by the hash of the question. The text of a message is treated as data.
-- **Two people, one draft.** When both decide the same draft at once, one decision is stored and the other gets a conflict.
+
+**What must hold, and the test that holds it:**
+
+| Promise | Test |
+|---|---|
+| The language model can raise a card, never lower one | [`the_most_urgent_card_comes_first_and_the_llm_can_only_raise_one`](backend/crates/server/src/view.rs) |
+| When none of the agent's drafts passes the check, rules write the draft, and it says so | [`a_model_that_never_gets_it_right_gives_way_to_the_rules`](backend/crates/server/tests/drafts.rs) |
+| When the two agents do not agree, the person sees the draft and the objection | [`when_writer_and_reviewer_do_not_agree_a_person_sees_draft_and_objection`](backend/crates/server/tests/drafts.rs) |
+| A draft is no order: a team sees the job after a person approved it | [`a_team_takes_what_the_desk_approves_and_the_desk_sees_it`](backend/crates/server/tests/drafts.rs) |
+| Of two people who decide one draft at once, one wins and the other gets a conflict | [`of_two_people_deciding_at_once_one_wins`](backend/crates/server/tests/drafts.rs) |
+| A worker killed in the middle of its work loses no message | [`a_worker_killed_mid_run_loses_no_message`](backend/crates/server/tests/server.rs) |
+| The guardrail lowers α one step on an alarm, and only then | [`the_guardrail_lowers_alpha_on_an_alarm_and_only_then`](backend/crates/server/tests/server.rs) |
+| The caps on model calls hold when 40 requests come at once | [`llm_quota_counts_hold_under_concurrency_and_across_days`](backend/crates/server/tests/server.rs) |
+| The text of a message cannot end its place in the prompt | [`the_text_cannot_close_the_data_block`](backend/crates/llm/src/schema.rs) |
+| A phone number in a message is masked before anything is stored | [`a_phone_number_never_reaches_the_database`](backend/crates/server/tests/server.rs) |
 
 The parts one by one are in [DEVELOPMENT.md](DEVELOPMENT.md#the-parts), the server's flow in [its README](backend/crates/server/README.md).
 
