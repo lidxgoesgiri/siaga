@@ -85,13 +85,13 @@ const STEPS = [
   ['Console', 'shows the queue, requests for help first, the drafts that wait for a person, and the summary below the line.'],
 ] as const
 
-/** The fewest labelled requests for help that prove both limits at α when none is missed: (1 - α)^n ≤ δ / 2. */
-const labelsNeeded = (alpha: number) => Math.ceil(Math.log(delta / 2) / Math.log(1 - alpha))
+/** The fewest labelled urgent messages that prove α: half of them set the line, and with none missed (1 - α)^n ≤ δ / 2. */
+const labelsNeeded = (alpha: number) => 2 * Math.ceil(Math.log(delta / 2) / Math.log(1 - alpha))
 
 const NEEDS = [
   [
     'Labels of its own',
-    `${labelsNeeded(0.05)} requests for help it has labeled prove both limits at α = 5%, ${labelsNeeded(0.02)} at 2%, with the line under the lowest of them. More labels let the line rise, and people read less.`,
+    `Past messages and their types in a CSV file. Half of them train a model, the other half set its line: ${labelsNeeded(0.1)} urgent messages prove a limit of 10%, ${labelsNeeded(0.05)} one of 5%.`,
   ],
   [
     'No paid calls',
@@ -99,7 +99,7 @@ const NEEDS = [
   ],
   [
     'One API',
-    'Posts come in over a webhook. The queue, the drafts and a receipt for every decision go out over the same API.',
+    'Messages come in from a list, a page on a phone, an SMS gateway or a webhook. The queue, the drafts and a receipt for every decision go out over the same API.',
   ],
 ] as const
 
@@ -221,8 +221,8 @@ export function Architecture() {
             ))}
           </dl>
           <p className="max-w-prose text-sm text-ink-dim">
-            No agency uses Siaga yet. The model here learned from posts licensed for non-commercial use, so a desk trains
-            on its own, and a run here is still a replay that the webhook adds posts to.
+            No agency uses Siaga yet. The model here learned from posts licensed for non-commercial use. One command
+            trains another on the desk's own messages and nothing else.
           </p>
         </div>
       </Reveal>
