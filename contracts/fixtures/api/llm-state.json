@@ -16,7 +16,7 @@
       "mode": "simulated_down",
       "breaker": "open",
       "reason": "simulated",
-      "quota_left": 0,
+      "quota_left": 3,
       "resets_at": "2026-12-06T00:00:00.000Z"
     }
   ]

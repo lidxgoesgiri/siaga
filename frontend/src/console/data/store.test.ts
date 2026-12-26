@@ -47,13 +47,23 @@ describe('console store', () => {
     expect(state.cards.every(inQueue)).toBe(true)
   })
 
+  const card = (id: string, more: Partial<Card>): Card => ({
+    ...(foldUntil((e) => e.event === 'action.applied').cards[0] as Card),
+    extraction: null,
+    id,
+    ...more,
+  })
+
+  it('puts a likely request for help above news the model is surer of', () => {
+    const cards = [
+      card('news of the death toll', { s0: 1, s1: 0 }),
+      card('request', { s0: 0.6, s1: 0.5 }),
+      card('surer request', { s0: 0.9, s1: 0.9 }),
+    ]
+    expect(cards.sort(compareCards).map((c) => c.id)).toEqual(['surer request', 'request', 'news of the death toll'])
+  })
+
   it('puts the likeliest urgent card first, and lets the LLM only raise one', () => {
-    const card = (id: string, more: Partial<Card>): Card => ({
-      ...(foldUntil((e) => e.event === 'action.applied').cards[0] as Card),
-      extraction: null,
-      id,
-      ...more,
-    })
     const read = (urgency: 'low' | 'high') => ({ urgency }) as Card['extraction']
     const cards = [
       card('far past the line', { s0: 0.2, g: 9 }),

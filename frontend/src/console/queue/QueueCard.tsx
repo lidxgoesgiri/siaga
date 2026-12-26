@@ -55,6 +55,9 @@ export function QueueCard({
   const actioned = card.action !== null
   const queued = inQueue(card)
   const extraction = card.extraction
+  const missing = extraction && extraction.status !== 'ok' ? noDetails(extraction.status) : null
+  // These hold for nearly every card at once, so they stand in the receipt and not on each face.
+  const sharedReason = extraction?.status === 'quota' || extraction?.status === 'breaker'
 
   return (
     <article
@@ -161,9 +164,7 @@ export function QueueCard({
           )}
         </dl>
       )}
-      {extraction && extraction.status !== 'ok' && (
-        <p className="mt-2 text-xs text-ink-dim">{noDetails(extraction.status)}</p>
-      )}
+      {missing && !sharedReason && <p className="mt-2 text-xs text-ink-dim">{missing}</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
         {queued && !actioned && !actionsOff && (
@@ -293,6 +294,7 @@ export function QueueCard({
               </div>
             )}
           </dl>
+          {missing && sharedReason && <p className="mt-2 text-xs text-ink-dim">{missing}</p>}
         </div>
       )}
     </article>

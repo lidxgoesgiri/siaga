@@ -63,7 +63,8 @@ pub enum RunStatus {
 #[serde(deny_unknown_fields)]
 pub struct QueueSnapshot {
     pub alpha: Alpha,
-    /// The queue: passed, promoted, holding a word of distress, or acted on. Most urgent first.
+    /// The queue: passed, promoted, holding a word of distress, or acted on. Likely requests for
+    /// help first, then most urgent first.
     pub cards: Vec<Card>,
     /// Cards drawn for the audit sample from below the line.
     pub audit: Vec<Card>,

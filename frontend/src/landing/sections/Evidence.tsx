@@ -348,14 +348,19 @@ function DotWhisker({ rows, alpha, label }: { rows: Row[]; alpha: number; label:
 /** An outline in the panel's color, which keeps the dashed α line out of the letters. */
 const OUTLINED = 'stroke-surface [paint-order:stroke] [stroke-linejoin:round]'
 
-/** How many of the first cards are urgent, in the order of the queue and in the order of arrival. */
+const ORDERS = [
+  ['requests_first', 'Requests for help first'],
+  ['most_likely_urgent_first', 'By the urgency score alone'],
+  ['oldest_first', 'Oldest first'],
+] as const
+
+/** What the first cards are, in the order of the queue and in the order of arrival. */
 function OrderPanel({ source }: { source: QueueOrder }) {
   const { alpha, events, per_event, summary } = source.data
-  const { most_likely_urgent_first: sorted, oldest_first: oldest } = summary.first
+  const { first: urgent, first_requests: requests } = summary
   const { median, highest, n_events } = summary.read_for_90
-  const firsts = ['20', '100'] as const
-  const weakest = per_event.find((e) => e.event === sorted['20'].lowest_event)
-  const caption = 'Share of urgent posts among the first cards of the queue'
+  const weakest = per_event.find((e) => e.event === urgent.requests_first['20'].lowest_event)
+  const caption = 'Shares among the first cards of the queue'
   return (
     <Reveal className="flex flex-col gap-4">
       <h3 className="font-display text-3xl font-semibold">What a dispatcher meets first</h3>
@@ -377,14 +382,11 @@ function OrderPanel({ source }: { source: QueueOrder }) {
           caption={caption}
           chart={
             <div className="flex flex-col gap-6">
-              {firsts.map((first) => (
+              {([['Requests for help', requests], ['Urgent', urgent]] as const).map(([name, shares]) => (
                 <FirstCards
-                  key={first}
-                  title={`Urgent among the first ${first} cards`}
-                  rows={[
-                    ['Most likely urgent first', sorted[first].mean],
-                    ['Oldest first', oldest[first].mean],
-                  ]}
+                  key={name}
+                  title={`${name} among the first 20 cards`}
+                  rows={[ORDERS[0], ORDERS[2]].map(([key, label]) => [label, shares[key]['20'].mean])}
                 />
               ))}
             </div>
@@ -392,22 +394,24 @@ function OrderPanel({ source }: { source: QueueOrder }) {
           table={
             <DataTable
               caption={caption}
-              head={['Cards', 'Most likely urgent first', 'Lowest event', 'Oldest first', 'Lowest event']}
-              rows={firsts.map((first) => [
-                `First ${first}`,
-                percent(sorted[first].mean),
-                percent(sorted[first].lowest),
-                percent(oldest[first].mean),
-                percent(oldest[first].lowest),
+              head={['Order', 'Requests in the first 20', 'Urgent in the first 20', 'Requests in the first 100', 'Urgent in the first 100']}
+              rows={ORDERS.map(([key, label]) => [
+                label,
+                ...(['20', '100'] as const).flatMap((n) => [percent(requests[key][n].mean), percent(urgent[key][n].mean)]),
               ])}
             />
           }
         />
         <p className="max-w-prose text-sm text-ink-dim">
+          By the urgency score alone, {percent(urgent.most_likely_urgent_first['20'].mean)} of the first 20 cards would be
+          urgent, but only {percent(requests.most_likely_urgent_first['20'].mean)} requests for help: the other urgent
+          ones tell of people hurt, dead or missing.
+        </p>
+        <p className="max-w-prose text-sm text-ink-dim">
           Averages over {events.length} events the model had not seen, at α = {alphaLabel(alpha)}, measured after the
-          pre-registered runs.
+          pre-registered runs. The order was chosen on these same events.
           {weakest
-            ? ` The lowest is ${eventName(weakest.event)}, at ${percent(sorted['20'].lowest)} and ${percent(sorted['100'].lowest)}: ${count(weakest.n_urgent)} of its ${count(weakest.n_messages)} posts are urgent.`
+            ? ` It helps least in ${eventName(weakest.event)}: ${percent(weakest.first.requests_first['20'])} of its first 20 cards are urgent, and ${count(weakest.n_urgent)} of its ${count(weakest.n_messages)} posts in all.`
             : null}
         </p>
         <SourceNote source={source} />

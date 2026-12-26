@@ -110,7 +110,7 @@ export async function loadLlmSample() {
   return { promotion, llmOnly: { data: { commit, generated_at, fixture, summary }, file: 'eval/results/llm_only.json' } }
 }
 
-/** What a dispatcher meets first, with the most likely urgent post on top and with the oldest on top. */
+/** What a dispatcher meets first: with requests for help on top, by the urgency score alone, and oldest first. */
 export async function loadQueueOrder() {
   const { default: data } = await import('@eval/results/queue_order.json')
   return { data, file: 'eval/results/queue_order.json' }

@@ -12,7 +12,9 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common::{Options, count, eventually, get, ingest_body, ingest_request, json_request, new_run, send};
-use siaga_contract::{GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage};
+use siaga_contract::{
+    Card, GuaranteeUpdated, LlmMode, LlmState, MessageDetail, QueueSnapshot, Run, SummaryPage,
+};
 use siaga_core::{ExtractOutcome, ExtractRequest, Extractor};
 use siaga_llm::{LlmConfig, LlmExtractor, Provider, Route};
 use siaga_server::dev::{HashEmbedder, OffExtractor};
@@ -508,9 +510,10 @@ async fn alpha_changes_regate_from_stored_scores() {
         serde_json::from_value(send(r.clone(), get(&format!("/v1/runs/{run}/queue"))).await.body).unwrap();
     assert_eq!(before.decided, 120);
     assert_eq!(before.cards.len() as u64 + before.summary.total, 120);
+    let place = |c: &Card| (c.s1 >= 0.5, c.s0);
     assert!(
-        before.cards.windows(2).all(|w| w[0].s0 >= w[1].s0),
-        "most urgent first"
+        before.cards.windows(2).all(|w| place(&w[0]) >= place(&w[1])),
+        "requests for help first, then most urgent first"
     );
 
     let put = send(
@@ -2312,18 +2315,19 @@ async fn a_word_of_distress_reaches_the_queue_whatever_the_score() {
     assert_eq!(g.guarantees[0].running_missed, not_passed as u64);
 }
 
-/// A run has few LLM calls. They go to what is likely urgent and to what the gate nearly passed;
-/// every other queue card goes straight to the map.
+/// A run has few LLM calls. They go to likely requests for help, which lead the queue, and to what
+/// the gate nearly passed; every other queue card goes straight to the map, an urgent one too.
 #[tokio::test]
-async fn the_llm_reads_likely_urgent_and_nearly_passed_messages() {
+async fn the_llm_reads_requests_for_help_and_nearly_passed_messages() {
     let app = app!(Options {
         embedder: Arc::new(common::SpreadEmbedder::default()),
         geo: Some(Arc::new(common::NoPlace)),
         ..Options::default()
     });
     let run = live_run_of(&app, 0.1, &mixed_texts(160)).await;
-    let rows: Vec<(bool, f64, f64, bool, Option<String>, bool)> = sqlx::query_as(
-        "SELECT d.passed, d.s0, d.g, d.distress_word IS NOT NULL,
+    type Row = (bool, f64, f64, f64, bool, Option<String>, bool);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT d.passed, d.s0, d.s1, d.g, d.distress_word IS NOT NULL,
                 (SELECT j.purpose FROM jobs j WHERE j.kind = 'extract' AND j.message_id = d.message_id),
                 EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'cluster' AND j.message_id = d.message_id)
            FROM decisions d WHERE d.run_id = $1",
@@ -2332,19 +2336,20 @@ async fn the_llm_reads_likely_urgent_and_nearly_passed_messages() {
     .fetch_all(&app.state.pool)
     .await
     .unwrap();
-    let mut seen = [0; 5];
-    for (passed, s0, g, word, purpose, to_the_map) in rows {
+    let mut seen = [0; 6];
+    for (passed, s0, s1, g, word, purpose, to_the_map) in rows {
         let (kind, reads, mapped) = match (passed, word) {
-            (true, _) if s0 >= 0.5 => (0, Some("queue"), false),
-            (true, _) => (1, None, true),
-            (false, _) if g >= 0.8 => (2, Some("promotion"), false),
-            (false, true) => (3, None, true),
-            (false, false) => (4, None, false),
+            (true, _) if s1 >= 0.5 => (0, Some("queue"), false),
+            (true, _) if s0 >= 0.5 => (1, None, true),
+            (true, _) => (2, None, true),
+            (false, _) if g >= 0.8 => (3, Some("promotion"), false),
+            (false, true) => (4, None, true),
+            (false, false) => (5, None, false),
         };
         assert_eq!(
             (purpose.as_deref(), to_the_map),
             (reads, mapped),
-            "passed {passed}, s0 {s0}, g {g}, word {word}"
+            "passed {passed}, s0 {s0}, s1 {s1}, g {g}, word {word}"
         );
         seen[kind] += 1;
     }

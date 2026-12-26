@@ -164,3 +164,16 @@ main results.
   first 20 and 100 cards in this order and oldest first, how much is read from the top until 90% of the
   urgent messages are met, and how much when every message is read in order of arrival, how often the
   label is right, and what the words add.
+- **Dec 26, 2026, later the same day: requests for help lead the queue.** Not pre-registered either, and
+  chosen on the same held-out events, after ten orders were compared on them. Its numbers describe those
+  events and promise nothing about a new one. The gate, its scores, its thresholds, the "Urgent" label and
+  every miss rate stay as they are.
+  By s0 alone the first cards of a flood were news of its death toll: the model is surest of those, and the
+  dataset labels them urgent, but a dispatcher acts on requests for help. A card with s1 >= 0.5 now stands
+  in front of every other card. Within both parts the queue runs by s0, high to low, then oldest first.
+  The price is fewer urgent posts among the first cards: about 60% of the posts with s1 >= 0.5 are requests
+  for help by their label, and most of the others are calls for donations or volunteers and words of
+  support, which the dataset does not count as urgent.
+  `siaga-eval queue-order` now reports this order beside the earlier one and oldest first, with the share of
+  requests for help next to the share of urgent posts. In the same change, the LLM fills in fields for posts
+  with s1 >= 0.5, no longer for all with s0 >= 0.5; what it may promote is unchanged.

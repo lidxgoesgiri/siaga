@@ -661,13 +661,17 @@ describe('QueueCard', () => {
     expect(screen.queryByText(/Word of distress/)).toBeNull()
   })
 
+  // A used-up quota and an offline AI leave nearly every card without details: one line on each would drown the posts.
   it.each([
-    ['failed', 'no usable answer'],
-    ['quota', 'quota reached'],
-    ['breaker', 'AI offline'],
-  ] as const)('says why the AI details of a card are missing (%s)', (status, why) => {
+    ['failed', 'no usable answer', 'on its face'],
+    ['quota', 'quota reached', 'in its receipt'],
+    ['breaker', 'AI offline', 'in its receipt'],
+  ] as const)('says why the AI details of a card are missing (%s: %s, %s)', (status, why, where) => {
     const extraction = { status, needs: [], location: null, people: null, urgency: null, contact: null, summary: null, origin: 'live', model: null }
     renderCard({ ...(state.cards[0] as Card), extraction: extraction as Card['extraction'] }, null)
-    expect(screen.getByText(`AI details unavailable (${why})`)).toBeDefined()
+    const reason = `AI details unavailable (${why})`
+    expect(screen.queryAllByText(reason)).toHaveLength(where === 'on its face' ? 1 : 0)
+    fireEvent.click(screen.getByRole('button', { name: 'Receipt' }))
+    expect(screen.getAllByText(reason)).toHaveLength(1)
   })
 })

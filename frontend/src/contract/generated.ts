@@ -1361,7 +1361,7 @@ export interface MessageDecided {
 export interface QueueSnapshot {
   alpha: Alpha
   /**
-   * The queue: passed, promoted, holding a word of distress, or acted on. Most urgent first, by the larger of s0 and, for a card the LLM promoted or called highly urgent, 0.5; then received_at ascending.
+   * The queue: passed, promoted, holding a word of distress, or acted on. Likely requests for help (s1 of at least 0.5) first; then most urgent first, by the larger of s0 and, for a card the LLM promoted or called highly urgent, 0.5; then received_at ascending.
    */
   cards: Card[]
   /**
