@@ -1270,6 +1270,19 @@ export interface GuaranteeUpdated {
    * Messages with a dispatcher's correction (action wrong_class). On a message with a dataset label it replaces that label in the running miss rates; on one without, it is only counted. Absent in recordings made before it existed.
    */
   corrections?: number
+  /**
+   * How many messages a person reads to meet nine in ten of those the labels call urgent so far. Absent while no label does, and in recordings made before it existed.
+   */
+  reading?: {
+    /**
+     * Reading the queue from the top. Null when the queue holds fewer than nine in ten of them.
+     */
+    from_top: number | null
+    /**
+     * Reading every message in the order they came.
+     */
+    in_order: number
+  }
 }
 /**
  * Payload of guardrail.tightened: an active guarantee was in alarm, so the server moved the run to the next certified alpha below (shift response). A queue.snapshot and a guarantee.updated at the new alpha follow. The guardrail only ever lowers alpha, so it can only add messages to the queue.

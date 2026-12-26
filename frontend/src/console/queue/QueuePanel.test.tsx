@@ -96,6 +96,24 @@ describe('QueuePanel', () => {
     expect(within(list).queryAllByText(/T\+/)).toEqual([])
   })
 
+  it('says how far down the queue to read for nine in ten of the posts labelled urgent', () => {
+    const guarantee = state.guarantee
+    if (!guarantee) throw new Error('the run has no guarantee yet')
+    const { rerender } = render(queue(fakeSource()))
+    expect(screen.getByText(/labelled urgent/).textContent).toBe(
+      'To meet 90% of the posts labelled urgent so far, read 17 from the top; in the order they came, 89.',
+    )
+
+    // The queue holds fewer than nine in ten of them: then no number of cards is enough.
+    const short = { ...state, guarantee: { ...guarantee, reading: { from_top: null, in_order: 89 } } }
+    rerender(queue(fakeSource(), null, short))
+    expect(screen.queryByText(/labelled urgent/)).toBeNull()
+
+    // An older recording does not say.
+    rerender(queue(fakeSource(), null, { ...state, guarantee: { ...guarantee, reading: undefined } }))
+    expect(screen.queryByText(/labelled urgent/)).toBeNull()
+  })
+
   it('runs shortcuts only while the queue has focus', async () => {
     const list = renderQueue(fakeSource())
     const acknowledged = () => within(list).queryAllByText(/^Acknowledged/).length

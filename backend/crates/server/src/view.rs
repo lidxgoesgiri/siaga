@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use siaga_contract::{
     ActionApplied, ActionKind, Card, ClassCounts, ClassProbabilities, DemoRole, Draft, Extraction,
     ExtractionStatus, GuaranteeState, GuaranteeUpdated, HumaidClass, Incident, IncidentPriority, LabelSource,
-    MessageDetail, Need, Origin, QueueSnapshot, QueueSummary, Receipt, ScoreName, SummaryPage, Timestamp,
-    Urgency,
+    MessageDetail, Need, Origin, QueueSnapshot, QueueSummary, Reading, Receipt, ScoreName, SummaryPage,
+    Timestamp, Urgency,
 };
 use siaga_core::{Gate, LIKELY_URGENT, Scores, Thresholds};
 use sqlx::{PgConnection, PgPool};
@@ -298,12 +298,21 @@ pub async fn guarantee(
                    ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)) AS passed,
                    ($4 OR coalesce(d.s0 >= $2, false) OR coalesce(d.s1 >= $3, false)
                     OR coalesce(e.promoted, false) OR d.distress_word IS NOT NULL
-                    OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue
+                    OR EXISTS (SELECT 1 FROM actions a WHERE a.message_id = d.message_id)) AS in_queue,
+                   -- The queue's order (`compare_cards`).
+                   d.s1 >= $5 AS asks,
+                   CASE WHEN e.promoted OR e.urgency = 'high' THEN greatest(d.s0, $5) ELSE d.s0 END AS priority,
+                   m.received_at, m.t, m.id
               FROM decisions d
               JOIN messages m ON m.id = d.message_id
               LEFT JOIN extractions e ON e.message_id = d.message_id
               LEFT JOIN corrected c ON c.message_id = d.message_id
              WHERE d.run_id = $1
+        ), ranked AS (
+            SELECT q.*,
+                   row_number() OVER (ORDER BY in_queue DESC, asks DESC, priority DESC, received_at, t, id) AS from_top,
+                   row_number() OVER (ORDER BY received_at, t, id) AS in_order
+              FROM q
         )
         SELECT count(*) AS "decided!",
                count(*) FILTER (WHERE in_queue) AS "queued!",
@@ -316,13 +325,16 @@ pub async fn guarantee(
                count(*) FILTER (WHERE label = 'requests_or_urgent_needs') AS "req_n!",
                count(*) FILTER (WHERE label = 'requests_or_urgent_needs' AND NOT passed) AS "req_missed!",
                count(*) FILTER (WHERE corrected) AS "corrections!",
-               count(*) FILTER (WHERE dataset) AS "dataset_labels!"
-          FROM q
+               count(*) FILTER (WHERE dataset) AS "dataset_labels!",
+               percentile_disc(0.9) WITHIN GROUP (ORDER BY from_top) FILTER (WHERE is_p0) AS from_top,
+               percentile_disc(0.9) WITHIN GROUP (ORDER BY in_order) FILTER (WHERE is_p0) AS in_order
+          FROM ranked
         "#,
         run.id,
         thresholds.tau0,
         thresholds.tau1,
-        thresholds.tau0.is_none() && thresholds.tau1.is_none()
+        thresholds.tau0.is_none() && thresholds.tau1.is_none(),
+        LIKELY_URGENT
     )
     .fetch_one(&mut *conn)
     .await?;
@@ -373,6 +385,11 @@ pub async fn guarantee(
         audited: c.audited.max(0) as u64,
         read_share: (decided > 0).then(|| queued as f64 / decided as f64),
         corrections: Some(c.corrections.max(0) as u64),
+        // A place past the queue's end is a message below the line, which nobody reads.
+        reading: c.in_order.map(|in_order| Reading {
+            from_top: c.from_top.filter(|&n| n <= c.queued).map(|n| n as u64),
+            in_order: in_order as u64,
+        }),
     })
 }
 

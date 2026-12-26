@@ -49,7 +49,11 @@
       "promoted": 1,
       "audited": 2,
       "read_share": 0.275591,
-      "corrections": 0
+      "corrections": 0,
+      "reading": {
+        "from_top": 20,
+        "in_order": 119
+      }
     }
   ]
 }

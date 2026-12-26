@@ -38,7 +38,7 @@ Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.
 
 Open the [live console](https://siaga-three.vercel.app/console). It offers a replay of the Kerala floods (2018) at 300×; any of the 19 disasters can be picked in the same form.
 
-1. **Watch it sort.** Posts arrive in their original rhythm, sped up. Those above the line fill the queue, requests for help on top; the rest fold into the summary, and incidents appear on the map.
+1. **Watch it sort.** Posts arrive in their original rhythm, sped up. Those above the line fill the queue, requests for help on top; the rest fold into the summary, and incidents appear on the map. The line under **Queue** counts how many posts one has to read to meet 90% of the urgent ones so far: from the top, and in the order they came.
 2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read and what the check sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
 3. **Move the limit.** From 10% to 2% the line drops: the queue grows, and people read more.
 4. **Simulate LLM down.** The badge changes and the guarantee panel still holds, because the gate never needed the LLM.

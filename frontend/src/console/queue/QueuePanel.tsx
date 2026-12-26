@@ -214,6 +214,8 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
     </motion.div>
   )
 
+  const figure = (n: number) => <span className="font-mono text-ink tabular-nums">{n.toLocaleString('en-US')}</span>
+  const reading = state.guarantee?.reading
   const failed = Object.keys(actions.errors).length
   const undoable = actions.waiting.size
 
@@ -240,10 +242,14 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
           )}
         </div>
         <p className="text-xs text-ink-dim">
-          <span className="font-mono text-ink tabular-nums">{counts.urgent.toLocaleString('en-US')}</span> urgent to act on ·{' '}
-          <span className="font-mono text-ink tabular-nums">{counts.queued.toLocaleString('en-US')}</span> in the queue,
-          requests for help first
+          {figure(counts.urgent)} urgent to act on · {figure(counts.queued)} in the queue, requests for help first
         </p>
+        {reading?.from_top && (
+          <p className="text-xs text-ink-dim">
+            To meet 90% of the posts labelled urgent so far, read {figure(reading.from_top)} from the top; in the order they
+            came, {figure(reading.in_order)}.
+          </p>
+        )}
         {offReason === null ? (
           <p id="queue-shortcuts" className="text-xs text-ink-dim pointer-coarse:hidden">
             With the queue focused: <kbd className="font-mono">j</kbd>/<kbd className="font-mono">k</kbd> move,{' '}

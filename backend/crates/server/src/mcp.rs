@@ -166,7 +166,9 @@ fn tools() -> Vec<Value> {
             "Read the guarantees",
             "Both guarantees at the run's alpha: the calibrated threshold and bound (tau, k, n, ucb) \
              and the running miss rate on labelled messages with its anytime-valid bounds and alarm. \
-             Also the run's read load (queued / decided).",
+             Also the run's read load (queued / decided), and how many messages a person reads to \
+             meet nine in ten of those labelled urgent: from the top of the queue, and in the order \
+             they came.",
             json!({ "run_id": run_id_schema() }),
             &["run_id"],
         ),
