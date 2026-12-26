@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import ReportPage from './ReportPage'
@@ -9,14 +10,18 @@ const KEY = '01a2456e-0000-7000-8000-000000000002'
 function open(...answers: (() => Response | Promise<Response>)[]) {
   const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve().then(() => answers.shift()!()))
   vi.stubGlobal('fetch', fetch)
+  show(<ReportPage />)
+  return fetch
+}
+
+function show(page: ReactElement) {
   render(
     <MemoryRouter initialEntries={[`/report/${KEY}`]}>
       <Routes>
-        <Route path="/report/:key" element={<ReportPage />} />
+        <Route path="/report/:key" element={page} />
       </Routes>
     </MemoryRouter>,
   )
-  return fetch
 }
 
 const accepted = () => new Response(null, { status: 204 })
@@ -40,6 +45,17 @@ describe('ReportPage', () => {
     expect(about.join(' ')).toMatch(/In English/)
     expect(about.join(' ')).toMatch(/Leave out names and phone numbers/)
     expect(about.join(' ')).toMatch(/external AI model may read the text and log it/)
+    expect(about.join(' ')).toMatch(/deleted after 24 hours/)
+  })
+
+  it("does not call a desk's own server a demonstration, nor promise an answer", async () => {
+    vi.stubEnv('VITE_OWN_SERVER', '1')
+    vi.resetModules()
+    const { default: Page } = await import('./ReportPage')
+    show(<Page />)
+    const notice = screen.getByText(/nobody answers here/).closest('p') as HTMLElement
+    expect(notice.textContent).toMatch(/call your local emergency number/)
+    expect(screen.getByRole('main').textContent).not.toMatch(/demonstration|24 hours/)
   })
 
   it('sends a report to the link it was opened with, and says so each time', async () => {

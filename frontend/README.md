@@ -91,6 +91,7 @@ Set them in the shell or in `.env.local` (start from `.env.example`). Only `.env
 | Variable | Read by | Meaning |
 | --- | --- | --- |
 | `VITE_API_BASE` | the app, fixed at build time | Origin of the API, the Render web service URL in production (a Vercel project setting). Empty or unset means same origin, which is what the dev proxy serves. |
+| `VITE_OWN_SERVER` | the app, fixed at build time | `1` in the site of a desk's own server, which `infra/desk/Dockerfile` sets: the report page then speaks for a desk and not for a demo. |
 | `VITE_SITE_URL` | `index.html` at build time | Deployed origin of the site, for absolute Open Graph and Twitter image URLs (`/og.png`). Empty takes the project's production address on Vercel (`VERCEL_PROJECT_PRODUCTION_URL`), and root-relative URLs, which most crawlers ignore, anywhere else. |
 | `SIAGA_DEV_API` | `pnpm dev` and `pnpm preview` | Backend that `/v1`, `/healthz` and `/readyz` are proxied to. Defaults to `http://localhost:8080`. |
 | `SIAGA_ALLOW_FIXTURES` | `pnpm build`, from the shell only | `1` turns the fixture guard's error into a warning. Preview builds only. |
