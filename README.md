@@ -2,7 +2,7 @@
 
 # Siaga
 
-**Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, states how many urgent messages it may miss, and drafts the next assignment for a person to approve.**
+**Siaga turns the messages of a disaster into the next assignment for a team in the field.** Two AI agents draft and review it, plain code looks up every quote, number, name and place of it in the reports, and a person approves. The urgent messages come first, and Siaga states how many of them it may miss: at most 2%, 5% or 10%, with 95% confidence.
 
 [![backend](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml)
 [![frontend](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml)
@@ -27,10 +27,10 @@ _The console during a replay of the Kerala floods: three of the agent's drafts a
 
 ## TL;DR
 
-- **What it is.** A gate for disaster messages. A small classifier scores each message. Whatever Siaga cannot safely set aside goes to the dispatcher's queue, requests for help on top; the rest goes to a summary that stays searchable. When urgent reports gather at one place, an AI agent drafts one assignment from them, plain code checks every quote, number, name and place of the draft against the reports, a second agent looks for what code cannot see, and a person approves or dismisses it.
+- **What it is.** Messages come in, an assignment goes out. A small classifier puts the urgent messages first, and whatever Siaga can safely set aside goes to a summary that stays searchable. Where urgent reports gather at one place, an AI agent reads them, searches for more and drafts one assignment. Plain code compares the draft with the reports, a second agent looks for what code cannot see, a person approves, and the team gets the job on its phone.
 - **Who it is for.** Dispatchers who cannot read every message in time. They pick the share of urgent messages Siaga may miss: at most 2%, 5% or 10%.
-- **Why it is different.** That limit is a statistical guarantee: it holds with 95% confidence, as long as new messages resemble the calibration data. No LLM decides what is hidden or who is sent: it may move a message up but never out, and its drafts assign nothing until a person approves.
-- **How to check it.** The protocol was pre-registered, the demo replays real posts through a model trained without that disaster, and the evaluation and load tables on this page are generated from result files committed here.
+- **Why it is different.** The agents are checked, not trusted: a number or a place that no report holds sends the draft back with the reason, and nothing is assigned until a person approves. What the gate sets aside has a limit, a statistical guarantee: it holds with 95% confidence, as long as new messages resemble the calibration data. No LLM decides what is hidden: it may move a message up but never out.
+- **How to check it.** [One case of the agents](#-one-case-step-by-step) is on this page, from the posts to the assignment. The protocol was pre-registered, the demo replays real posts through a model trained without that disaster, and the tables on this page are generated from files committed here.
 
 Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/) in its build window, December 1–31, 2026.
 
@@ -57,7 +57,36 @@ In a disaster the urgent posts arrive buried in everything else. In Hurricane Ma
 
 A keyword list or a classifier with a fixed threshold cuts the reading, but neither says how many urgent messages it hides. On the test data the keyword list misses more of them than a limit of 5% allows, and the fixed threshold misses a quarter ([Evaluation](#-evaluation)).
 
+## 🧭 One case, step by step
+
+Aluva in the recorded run of the Kerala floods (2018). The posts are real, and the steps are the run's own log; [the tour](https://siaga-three.vercel.app/console?source=recorded) plays them.
+
+<!-- tables:begin case -->
+The agent read 8 reports and cites 4 of them. The classifier had scored 2 of the 4 under 0.5, so the queue did not mark them urgent.
+
+| Report | Classifier's score | Words the agent quotes |
+|---|---|---|
+| 2 | 0.16 | 9ppl stuck in 1st floor @ Aluva, Kerala. Ad: Sivam, Old Desom Road, next to Old Match factory, Thottekattukara |
+| 4 | 0.18 | Urgent help required many families stranded at Location : East Kadungallor, Aluva, Chengamata road joining rajasree school road |
+| 5 | 0.71 | A Family Need urgent Help. contact number:[phone],Chattukulam Siva Temple Rd, Kadungalloor, Aluva, Kerala 683511 |
+| 7 | 0.76 | need help with supplies(food &amp; water) for 91 year old grandmother(she is alone) in aluva |
+
+| Who | What happened |
+|---|---|
+| Writer | Read 7 reports from Aluva. |
+| Writer | Searched for “Aluva” or “Kadungalloor” or “Chattukulam”: 1 more report. Search for more reports about the same location and people to ensure all urgent needs are captured before drafting. |
+| Writer | Drafted an assignment for the SAR team from reports 2, 4, 5 and 7. |
+| Check | Checked: every quote, number, name and place is in the cited reports. |
+| Person | Approves the draft, sends another team or dismisses it. |
+
+> **Search and rescue to Aluva, Kerala.** Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd; deliver food and water to 91-year-old grandmother alone in Aluva.
+
+_Source: `data/agent/draft-sample.json`, commit `e4fa612bf34c`, recorded 2026-12-26T13:45:38.505Z, before there was a second agent._
+<!-- tables:end case -->
+
 ## 🛟 How Siaga works
+
+Siaga does two things: it decides which message a person reads first, and it turns the reports of one place into an assignment.
 
 ```mermaid
 ---
@@ -72,24 +101,32 @@ flowchart TB
   M --> C[Classifier<br/>urgent? asks for help?]
   C -->|"either score above its line"| Q
   C -->|otherwise| S[Low-priority summary<br/>searchable]
-  Q -.->|two urgent reports at one place| A[Incident agent<br/>drafts one assignment]
-  Q <-.->|requests for help| L[LLM<br/>fills in fields,<br/>promotes upward only]
-  S -.->|borderline only| L
-  A -.-> K[Check in plain code<br/>every quote, number,<br/>name and place]
-  K -.->|a claim is in no report| A
-  K -.-> V[Second agent<br/>two jobs? wrong team?<br/>an item nobody asked for?]
-  V -.->|objects| A
-  V --> D[A person approves<br/>or dismisses]
-  D -->|assigns the cited reports| Q
+  Q -->|two urgent reports at one place| A
+  subgraph case [One case]
+    A[Writer agent<br/>reads, searches for more,<br/>drafts one assignment] --> K[Check in plain code<br/>every quote, number,<br/>name and place]
+    K -->|in no report| A
+    K --> V[Reviewer agent<br/>two jobs? wrong team?<br/>an item nobody asked for?]
+    V -->|objects| A
+  end
+  V --> D[A person approves,<br/>sends another team<br/>or dismisses]
+  D --> T[The team<br/>gets the job on its phone]
 ```
+
+**Which message first**
 
 1. **Score.** A sentence embedding (`all-MiniLM-L6-v2`) and one logistic regression give each message two scores: s₀, how likely it is urgent, and s₁, how likely it is a request for help.
 2. **Calibrate.** For each score Siaga picks a threshold τ, the line, on labelled messages the classifier never trained on. With 95% confidence, at most the chosen share α of each kind falls below it.
 3. **Gate.** A message goes to the queue when either score clears its threshold, and so does one with a plain word of distress, such as "trapped" or "send rescue". The rest go to the summary, and a random 3% of them to an audit sample.
 4. **Order.** Likely requests for help lead the queue, then come all other cards, in both parts the most likely urgent first. From s₀ = 0.5 a card is labelled *Urgent*, under that *To check*. A plain word of distress makes a message that a person sends *Urgent* at any score; in a replayed post such a word is mostly news, so there it only brings the post to the queue. The line is set low so that little is missed, which is why most cards are there to be ruled out.
 5. **Extract, upward only.** An LLM fills in structured fields for the requests for help and may move a borderline message up into the queue. It never moves one out, and a summary with a number that the message does not give is left off the card.
+
+**From the reports to the assignment**
+
 6. **Ask where.** No team can go to a report without a place, and most cries for help name none: in the recorded run 85 of the 127 likely urgent requests for help name no town that the map knows. The people behind old posts cannot be asked, but whoever reports to Siaga gets the question at once, on the phone page or as the reply to the SMS: where are you? The answer goes onto the card, and with it the report reaches the map and the agents. A rule asks, so it works without an LLM.
-7. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason: in the recorded run one had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out. A second agent then reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it. A person approves the draft, sends another team or dismisses it.
+7. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team, with the words it relies on.
+8. **Check.** Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. What none of them holds sends the draft back with the reason: in the recorded run one draft had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out.
+9. **Review.** A second agent reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it.
+10. **Decide.** A person approves the draft, sends another team or dismisses it. The team finds the job on its phone, takes it there and says when it is done.
 
 When the LLM is wrong, slow or down, the limit still holds and only the reading load changes; the drafts then come from rules, and say so.
 
@@ -125,10 +162,10 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 
 | Feature | What it does |
 |---|---|
+| 🧭 **Two agents and a check** | One agent turns the reports of one place into one assignment, plain code checks its claims, a second agent reviews it. Every step is on the screen: what was read, searched for and sent back, by whom and why. |
 | 🎚️ **The α dial** | Moves the line between 2%, 5% and 10% and re-gates every message nobody has acted on. Values the calibration data cannot certify are disabled, with the reason. |
 | **Guarantee panel** | Shows each guarantee's calibration next to the running miss rate and its bounds. When that rate is above α but rests on too few labels to raise the alarm, the panel says so. |
 | 🛡️ **Shift guardrail** | Lowers α one certified step when a guarantee's alarm fires, and never raises it. On by default; one switch per run. |
-| 🧭 **Two agents and a check** | One agent turns the reports of one place into one assignment, plain code checks its claims, a second agent reviews it. Every step is on the screen: what was read, searched for and sent back, by whom and why. |
 | 📋 **Your own messages** | Puts a pasted list or a file through the same gate, map and drafts, compares the queue with the marks the file brings, and lets a person check what was set aside. No text goes to a language model unless the box for it is ticked; without one, rules write the drafts. |
 | **Receipts** | Keep the scores, thresholds, model and calibration versions of every decision. A receipt never changes; what a dispatcher does is stored next to it. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
@@ -361,7 +398,7 @@ make web                                  # the frontend dev server, proxying AP
 ## 🙏 Credits and licence
 
 - **Code.** [MIT License](LICENSE).
-- **Data.** The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/` and the result files built from them) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
+- **Data.** The files derived from the HumAID dataset (the tweet texts in `data/replay/`, `data/parity/`, `frontend/public/data/`, the result files built from them and the posts quoted on this page) stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
 - **Third-party work.** HumAID, GeoNames and OpenStreetMap data; the `all-MiniLM-L6-v2` embedding model; Adaption, Gemini, Groq and free OpenRouter models; OpenFreeMap and OpenMapTiles for the map; Barlow Condensed, Public Sans and JetBrains Mono; components from Animate UI and Aceternity UI; Motion and Lenis.
 
 Every source, licence and dependency is listed in [CREDITS.md](CREDITS.md).

@@ -4,25 +4,28 @@ Writes eval/results/README_TABLES.md and fills the marked blocks of README.md:
 
     <!-- tables:begin NAME -->  ...  <!-- tables:end NAME -->
 
-with NAME one of `headline`, `desk`, `eval` (one table; README_TABLES.md has them all) and `load`.
-Every number is read from eval/results/*.json or loadtest/results/*.json, and the commit of each source
-file is printed under its table.
+with NAME one of `headline`, `case`, `desk`, `eval` (one table; README_TABLES.md has them all) and `load`.
+Every number is read from eval/results/*.json, loadtest/results/*.json or, for the case, from
+data/agent/draft-sample.json, and the commit of each source file is printed under its table.
 `check()` (`siaga-eval tables --check`) fails when either file differs from what the result
 files produce.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from pathlib import Path
 from typing import Any
 
 from . import paths
+from .queue_order import LIKELY_URGENT
 
 OUT = paths.RESULTS_DIR / "README_TABLES.md"
 README = paths.REPO_ROOT / "README.md"
 LOADTEST_DIR = paths.REPO_ROOT / "loadtest" / "results"
+CASE = paths.REPO_ROOT / "data" / "agent" / "draft-sample.json"
 HEADLINE_ALPHA = 0.05
 LOAD_SCENARIOS = ("steady", "spike_10x", "spike_10x_llm_off")
 A = "\N{GREEK SMALL LETTER ALPHA}"
@@ -241,6 +244,51 @@ def agent_check_line(doc: dict[str, Any]) -> str:
         f"We planted {planted:,} errors in the {doc['drafts']} drafts the model wrote in the recorded run, one "
         f"at a time, and the check in plain code sent back {sent_back:,} of them. An item that nobody asked for "
         f"gets past it ({item['sent_back']} of {item['planted']}), which is one reason why a person decides."
+    )
+
+
+TEAMS = {"sar": "Search and rescue", "medical": "Medical", "logistics": "Logistics"}
+# Who took a step, as the console names them; the writer took all others.
+ACTORS = {"sent_back": "Check", "checked": "Check", "objected": "Reviewer", "agreed": "Reviewer", "rules": "Rules"}
+
+
+def cell(text: str) -> str:
+    """Text of a post or a model in a Markdown table: one line, no HTML, no new column."""
+    return html.escape(html.unescape(" ".join(text.split())), quote=False).replace("|", "\\|")
+
+
+def case_text(doc: dict[str, Any]) -> str:
+    """The README's example of the agents: the words a draft rests on, every step, the assignment."""
+    draft, scores = doc["draft"], {r["id"]: r["s0"] for r in doc["reports"]}
+    # Numbered as in the steps, where the reports that the draft does not cite count too.
+    cited = [(n, scores[r["message_id"]], r["quote"]) for n, r in enumerate(draft["reports"], 1) if r["quote"]]
+    low = sum(s0 < LIKELY_URGENT for _, s0, _ in cited)
+    intro = f"The agent read {len(draft['reports'])} reports and cites {len(cited)} of them."
+    if low:
+        intro += (
+            f" The classifier had scored {low} of the {len(cited)} under {LIKELY_URGENT}, "
+            "so the queue did not mark them urgent."
+        )
+    steps = [(ACTORS.get(s["kind"], "Writer"), s["text"]) for s in draft["steps"]]
+    unread = "" if any(who == "Reviewer" for who, _ in steps) else ", before there was a second agent"
+    return "\n".join(
+        [
+            intro,
+            "",
+            "| Report | Classifier's score | Words the agent quotes |",
+            "|---|---|---|",
+            *(f"| {n} | {s0:.2f} | {cell(quote)} |" for n, s0, quote in cited),
+            "",
+            "| Who | What happened |",
+            "|---|---|",
+            *(f"| {who} | {cell(text)} |" for who, text in steps),
+            "| Person | Approves the draft, sends another team or dismisses it. |",
+            "",
+            f"> **{TEAMS[draft['team']]} to {cell(draft['place'])}.** {cell(draft['summary'])}",
+            "",
+            f"_Source: `data/agent/draft-sample.json`, commit `{doc['commit'][:12]}`, recorded "
+            f"{doc['generated_at']}{unread}._",
+        ]
     )
 
 
@@ -540,7 +588,8 @@ def blocks() -> dict[str, str | None]:
         summary = "\n".join([*summary_table(ind, loeo), "", sources])
     own = load("desk_labels.json")
     desk = desk_labels_text(own) if own else None
-    return {"headline": headline(), "desk": desk, "eval": summary, "load": load_table()}
+    case = case_text(json.loads(CASE.read_text(encoding="utf-8")))
+    return {"headline": headline(), "case": case, "desk": desk, "eval": summary, "load": load_table()}
 
 
 BLOCK = re.compile(r"(<!-- tables:begin (\w+) -->\n)(.*?)(<!-- tables:end \2 -->)", re.S)
