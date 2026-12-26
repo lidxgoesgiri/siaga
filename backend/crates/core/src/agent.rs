@@ -142,14 +142,9 @@ pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
         1..=MAX_SUMMARY => {}
         _ => wrong.push("The summary is too long: say it in at most 45 words.".to_owned()),
     }
-    let mut claimed: Vec<String> = numbers(&draft.summary)
-        .into_iter()
-        .filter(|(n, end)| {
-            let (before, after) = draft.summary.split_at(*end);
-            // "One" is mostly an article, and "2 urgent reports" counts what the draft cites.
-            let article = n == "1" && before.to_lowercase().ends_with("one");
-            !article && (*n != cited.len().to_string() || !counts_reports(after))
-        })
+    let mut claimed: Vec<String> = stated(&draft.summary)
+        // "2 urgent reports" counts what the draft cites.
+        .filter(|(n, end)| *n != cited.len().to_string() || !counts_reports(&draft.summary[*end..]))
         .map(|(n, _)| n)
         .collect();
     claimed.extend(draft.people.map(|p| p.to_string()));
@@ -346,10 +341,10 @@ fn holds(text: &str, name: &str) -> bool {
             .any(|tag| spelled(tag.as_str()).replace(' ', "").contains(&glued))
 }
 
-// India writes a lakh as 1,00,000.
+// India writes a lakh as 1,00,000, and a post in a hurry glues words together: "can getFifty people".
 #[allow(clippy::expect_used)]
 static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+|\pL+")
+    Regex::new(r"[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+|\p{Lu}*\p{Ll}+|\pL+")
         .expect("valid pattern")
 });
 
@@ -449,7 +444,7 @@ impl Number {
             return joins;
         }
         let by = match word {
-            "k" if gap.is_empty() && self.written.is_some() => 1_000,
+            "k" if gap.trim().is_empty() && self.written.is_some() => 1_000,
             word => match times(word.strip_suffix('s').unwrap_or(word)) {
                 Some(by) => by,
                 None => return false,
@@ -490,6 +485,19 @@ fn numbers(text: &str) -> Vec<(String, usize)> {
             (n.written.unwrap_or_else(|| value.to_string()), n.end)
         })
         .collect()
+}
+
+/// The numbers a summary states, without "one": that is mostly an article.
+fn stated(summary: &str) -> impl Iterator<Item = (String, usize)> {
+    numbers(summary)
+        .into_iter()
+        .filter(|(n, end)| n != "1" || !summary[..*end].to_lowercase().ends_with("one"))
+}
+
+/// Whether every number a summary states is one that `text` gives, however either writes it.
+pub fn numbers_from(text: &str, summary: &str) -> bool {
+    let known = numbers(text);
+    stated(summary).all(|(n, _)| known.iter().any(|(k, _)| *k == n))
 }
 
 /// Whether the words after a number say that it counts reports: "2 urgent reports".
@@ -792,6 +800,8 @@ mod tests {
             ("Twenty five people stuck", "Rescue 25 people."),
             ("25 people stuck", "Rescue twenty-five people."),
             ("50k people stuck", "Rescue 50,000 people."),
+            ("50 k people stuck", "Rescue 50,000 people."),
+            ("Send all you can getFifty people stuck", "Rescue 50 people."),
             ("1,00,000 people stuck", "Rescue 100000 people."),
             ("2 lakh people stuck", "Rescue 200,000 people."),
             ("Two hundred and fifty people stuck", "Rescue 250 people."),
@@ -818,11 +828,24 @@ mod tests {
             ("Five hundred people stuck", "Rescue 100 people.", "100"),
             ("Five hundred people stuck", "Rescue 5 people.", "5"),
             ("50k people stuck", "Rescue 50 people.", "50"),
+            ("50 k people stuck", "Rescue 50 people.", "50"),
             ("Twenty people, five boats", "Rescue 25 people.", "25"),
         ] {
             let expected = vec![format!("The number {number} is in no cited report.")];
             assert_eq!(said(&[text], summary, None), expected, "{text}: {summary}");
         }
+    }
+
+    #[test]
+    fn a_summary_takes_its_numbers_from_the_text() {
+        let text = "50 k food packets required at the stadium, for five days";
+        assert!(numbers_from(text, "50,000 food packets for 5 days."));
+        assert!(numbers_from(
+            text,
+            "Food packets at the stadium, one of many requests."
+        ));
+        assert!(!numbers_from(text, "50 food packets required at the stadium."));
+        assert!(!numbers_from(text, "50,000 food packets for 2 days."));
     }
 
     #[test]
