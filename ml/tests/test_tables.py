@@ -41,6 +41,21 @@ def test_the_readme_example_of_reading_time_is_the_measured_one() -> None:
     assert f"{top:.1f} hours instead of {arrival:.1f} for the {maria['n_messages']:,} messages of Hurricane" in text
 
 
+def test_the_readme_table_puts_a_known_and_a_new_disaster_side_by_side() -> None:
+    def row(method: str, target: str, fnr: float, over: int | None) -> dict[str, object]:
+        rates = {"fnr": fnr, "fnr_ci_low": 0.0, "fnr_ci_high": 0.5, "read_share": 2 * fnr}
+        head = {"method": method, "label": method.title(), "alpha": None if over is None else 0.05, "target": target}
+        return head | rates | {"violations": over, "n_events": 18}
+
+    known = {"results": [row("keyword", "p0", 0.1, None), row("siaga", "p0", 0.01, 2)]}
+    new = {"results": [row("siaga", "requests", 0.4, 0), row("siaga", "p0", 0.02, 2), row("keyword", "p0", 0.2, None)]}
+    lines = tables.summary_table(known, new)
+    assert lines[-2:] == [
+        "| Keyword | 10.0% [0.0%, 50.0%] | 20.0% [0.0%, 50.0%] | n/a | 40.0% |",
+        "| Siaga at \N{GREEK SMALL LETTER ALPHA} = 5% | 1.0% [0.0%, 50.0%] | 2.0% [0.0%, 50.0%] | 2 of 18 | 4.0% |",
+    ]
+
+
 def test_the_check_on_the_agent_is_shown_with_what_gets_past_it() -> None:
     doc = {
         "commit": "0123abcdef0123",

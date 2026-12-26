@@ -68,6 +68,7 @@ describe('ConsolePage', () => {
     const panel = screen.getByRole('region', { name: 'Help and shortcuts' })
     expect(panel.textContent).toContain('next card')
     expect(panel.textContent).toContain('τ')
+    expect(panel.textContent).toContain('Requests for help lead the queue')
     // Escape closes it and gives the focus back.
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Help and shortcuts' })).toBeNull()

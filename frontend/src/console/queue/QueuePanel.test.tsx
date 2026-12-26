@@ -84,7 +84,7 @@ describe('QueuePanel', () => {
   it('lists the queue above the τ line, then the summary', () => {
     const list = renderQueue(fakeSource())
     expect(within(list).getAllByRole('article')).toHaveLength(FIRST_PAGE)
-    expect(screen.getByRole('separator', { name: /Threshold line/ }).textContent).toContain('α 5%')
+    expect(screen.getByRole('separator', { name: /Threshold line/ }).textContent).toContain('limit 5%')
     expect(screen.getByRole('button', { name: /Summary below the line/ })).toBeDefined()
   })
 

@@ -73,7 +73,7 @@ test('the page names no file, commit or command', async ({ page, viewport, reduc
   await openAndScroll(page, 100)
   await complete(page)
   const words = (await page.locator('main, footer').allTextContents()).join(' ')
-  expect(words).not.toMatch(/\S+\.(json|md|txt)\b|\bcommit [0-9a-f]{7}|\boha\b|siaga-eval|Linux \d/)
+  expect(words).not.toMatch(/\S+\.(json|md|txt)\b|\bcommit [0-9a-f]{7}|\boha\b|siaga-eval|Linux \d|\bP0\b/)
 })
 
 test('a page scrolled down before its sections are there does not end up at the footer', async ({ page }) => {
@@ -194,7 +194,7 @@ for (const { pointer, min, use } of POINTERS) {
 test('a term opens its definition from the keyboard, inside the screen, and closes on Escape', async ({ page, viewport }) => {
   await page.goto('/')
   const width = viewport?.width ?? 0
-  for (const name of ['α', 'τ', 'P0']) {
+  for (const name of ['urgent', 'τ', 'α']) {
     const term = page.getByRole('main').getByRole('button', { name, exact: true }).first()
     await term.focus()
     await page.keyboard.press('Enter')

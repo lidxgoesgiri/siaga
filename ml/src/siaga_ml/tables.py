@@ -4,8 +4,9 @@ Writes eval/results/README_TABLES.md and fills the marked blocks of README.md:
 
     <!-- tables:begin NAME -->  ...  <!-- tables:end NAME -->
 
-with NAME one of `headline`, `eval` and `load`. Every number is read from eval/results/*.json or
-loadtest/results/*.json, and the commit of each source file is printed under its table.
+with NAME one of `headline`, `eval` (one table; README_TABLES.md has them all) and `load`. Every
+number is read from eval/results/*.json or loadtest/results/*.json, and the commit of each source
+file is printed under its table.
 `check()` (`siaga-eval tables --check`) fails when either file differs from what the result
 files produce.
 """
@@ -313,6 +314,23 @@ def llm_sample_table(b2: dict[str, Any] | None, promotion: dict[str, Any] | None
     return lines
 
 
+def summary_table(ind: dict[str, Any], loeo: dict[str, Any]) -> list[str]:
+    """The README's one table: each method on disasters it knows and on one it has never seen."""
+    new = {r["method"] + str(r["alpha"]): r for r in loeo["results"] if r["target"] == "p0"}
+    lines = [
+        "| Method | Urgent messages missed, disasters it was trained on (95% CI) "
+        "| Urgent messages missed, a disaster it has never seen (95% CI) "
+        f"| New disasters above {A} | Read by people, new disaster |",
+        "|---|---|---|---|---|",
+    ]
+    for r in ind["results"]:
+        if r["target"] == "p0":
+            n = new[r["method"] + str(r["alpha"])]
+            over = "n/a" if n["violations"] is None else f"{n['violations']} of {n['n_events']}"
+            lines.append(f"| {method_name(r)} | {ci(r)} | {ci(n)} | {over} | {pct(n['read_share'])} |")
+    return lines
+
+
 def eval_parts() -> list[list[str]]:
     parts: list[list[str]] = [[INTRO]]
     ind = load("in_distribution.json")
@@ -449,8 +467,11 @@ def load_table() -> str | None:
 
 
 def blocks() -> dict[str, str | None]:
-    eval_text = join(eval_parts()).rstrip("\n")
-    return {"headline": headline(), "eval": eval_text, "load": load_table()}
+    ind, loeo, summary = load("in_distribution.json"), load("loeo.json"), None
+    if ind and loeo:
+        sources = f"{source(ind, 'in_distribution.json')} {source(loeo, 'loeo.json')}"
+        summary = "\n".join([*summary_table(ind, loeo), "", sources])
+    return {"headline": headline(), "eval": summary, "load": load_table()}
 
 
 BLOCK = re.compile(r"(<!-- tables:begin (\w+) -->\n)(.*?)(<!-- tables:end \2 -->)", re.S)

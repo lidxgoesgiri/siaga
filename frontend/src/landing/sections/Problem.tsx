@@ -48,7 +48,7 @@ export function Problem({ hero }: { hero: HeroState }) {
             selected ? (
               <p title={sourceTitle(selected)}>
                 In {selected.data.event_name}, {count(selected.data.n_labeled)} labeled tweets came in.{' '}
-                <span className="text-ink">{count(selected.data.n_p0)}</span> of them were P0: someone hurt, missing, or
+                <span className="text-ink">{count(selected.data.n_p0)}</span> of them were urgent: someone hurt, missing, or
                 asking for help ({percent(selected.data.share_p0)}). Every red ring behind this text is one of those posts,
                 replayed at the event&apos;s own pace.
               </p>
@@ -94,7 +94,7 @@ function ChartHeader({
             <span aria-hidden="true" className="h-0.5 w-4 bg-ink" /> all labeled tweets
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="size-2.5 bg-emergency" /> P0 tweets
+            <span aria-hidden="true" className="size-2.5 bg-emergency" /> urgent tweets
           </span>
         </p>
       </div>
@@ -124,8 +124,8 @@ function ChartHeader({
 function HourTable({ stats }: { stats: EventStats }) {
   return (
     <DataTable
-      caption={`Labeled and P0 tweets per hour, ${stats.event_name}`}
-      head={['Hour (UTC)', 'Labeled tweets', 'P0 tweets']}
+      caption={`Labeled and urgent tweets per hour, ${stats.event_name}`}
+      head={['Hour (UTC)', 'Labeled tweets', 'Urgent tweets']}
       rows={stats.per_hour.map((v, i) => [
         hourLabel(stats.hour_labels[i]),
         count(v),
@@ -217,7 +217,7 @@ function PostStrip({ sample }: { sample: HeroSample }) {
               {m.is_p0 ? (
                 <span className="inline-flex items-center gap-1.5 text-emergency">
                   <span aria-hidden="true" className="size-2 rounded-full bg-emergency" />
-                  P0
+                  urgent
                 </span>
               ) : null}
               <span>{m.label.replace(/_/g, ' ')}</span>

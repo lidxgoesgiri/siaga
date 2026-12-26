@@ -214,7 +214,6 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
     </motion.div>
   )
 
-  const alphaText = state.alpha === null ? '' : ` · α ${formatAlpha(state.alpha)}`
   const failed = Object.keys(actions.errors).length
   const undoable = actions.waiting.size
 
@@ -333,7 +332,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
             className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 bg-canvas px-1 py-3"
           >
             <ThresholdLine
-              label={`τ${alphaText}`}
+              label={state.alpha === null ? 'the line' : `limit ${formatAlpha(state.alpha)}`}
               description="Threshold line: messages above it are read by people; the summary below is not."
               className="min-w-0 flex-1"
               viewTransition

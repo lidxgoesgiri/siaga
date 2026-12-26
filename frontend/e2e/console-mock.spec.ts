@@ -21,7 +21,7 @@ test('plays a mock replay end to end', async ({ page }) => {
   await showSection(page, 'Queue')
   const above = page.getByRole('list', { name: 'Dispatcher queue' })
   await expect(above.getByRole('listitem').first()).toBeVisible()
-  await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('α 5%')
+  await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('limit 5%')
   await expect(above.getByRole('listitem').first().getByText('Data origin:')).toHaveCount(1)
   await expect(above.getByText('Urgent').first()).toBeVisible()
 
@@ -131,7 +131,7 @@ test('pauses, resumes and keeps actioned cards in place after an alpha change', 
   await page.getByRole('radiogroup', { name: 'Missed-urgent limit α' }).getByRole('radio', { name: '10%' }).click()
 
   await showSection(page, 'Queue')
-  await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('α 10%')
+  await expect(page.getByRole('separator', { name: /Threshold line/ })).toContainText('limit 10%')
   await expect(page.locator(`article[data-card-id="${id}"]`)).toContainText('Acknowledged')
 
   await showSection(page, 'Controls')

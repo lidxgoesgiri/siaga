@@ -146,16 +146,15 @@ describe('LandingPage', () => {
     expect(problem.getAllByRole('cell')[0].textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{2}:00$/)
   }, 10_000)
 
-  it('explains α, τ and P0 where the hero first uses them', async () => {
+  it('uses no symbol or short name on the first screen, and says there what urgent means', async () => {
     stubBrowser(false)
     renderLanding()
-    // Later sections explain α and τ again.
-    const hero = within(screen.getByRole('region', { name: 'The calls for help, found in the flood.' }))
-    for (const name of ['α', 'τ', 'P0']) {
-      const term = await hero.findByRole('button', { name })
-      fireEvent.click(term)
-      expect(term.getAttribute('aria-expanded')).toBe('true')
-    }
+    const hero = screen.getByRole('region', { name: 'The calls for help, found in the flood.' })
+    const term = await within(hero).findByRole('button', { name: 'urgent' })
+    // The guarantee section brings in α and τ, with their meaning.
+    expect(hero.textContent).not.toMatch(/[ατ]|P0/)
+    fireEvent.click(term)
+    expect(term.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('opens the hero with posts already counted, not at zero', async () => {

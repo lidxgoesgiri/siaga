@@ -24,7 +24,8 @@ const STEPS: StickyStep[] = [
     body: (
       <p>
         On calibration posts the model never trained on, the threshold moves down until the upper confidence bound on
-        missed urgent posts is at most α. That fixes where the line sits before a single live post arrives.
+        missed urgent posts is at most the share you picked. That fixes where the line sits before a single live post
+        arrives.
       </p>
     ),
   },
@@ -139,7 +140,7 @@ function StepVisual({ step, messages, still }: { step: number; messages: readonl
   return (
     <div role="img" aria-label={STEPS[step].title} className="flex flex-col gap-2 text-xs">
       <p className="flex justify-between gap-4">
-        <span className="text-ink-dim">gate score, log scale</span>
+        <span className="text-ink-dim">score, log scale</span>
         {gated ? <span className="text-ink">Dispatcher queue</span> : null}
       </p>
       <div className="relative">
@@ -165,7 +166,7 @@ function StepVisual({ step, messages, still }: { step: number; messages: readonl
             transition={still ? { duration: 0 } : { duration: 1.1, ease: EASE.out, delay: step === 1 ? 0.15 : 0 }}
           >
             <div className="absolute inset-x-0 -top-px h-0.5 bg-signal" />
-            <span className="absolute -top-5 left-2 font-mono text-ink">τ</span>
+            <span className="absolute -top-5 left-2 text-ink">the line</span>
           </m.div>
         ) : null}
       </div>

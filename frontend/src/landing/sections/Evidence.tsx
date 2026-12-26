@@ -90,7 +90,7 @@ function LoeoPanel({ source, llm }: { source: Sourced<LoeoResults>; llm: LlmSour
           <legend className="mb-2 text-sm text-ink-dim">Missed posts counted</legend>
           {(
             [
-              ['p0', 'All urgent (P0)'],
+              ['p0', 'All urgent posts'],
               ['requests', 'Requests for help'],
             ] as const
           ).map(([id, label]) => (

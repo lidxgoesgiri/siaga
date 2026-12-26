@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils'
 
 export interface ThresholdLineProps {
-  /** Mono label at the left end, e.g. "τ  α 5%". */
+  /** Mono label at the left end, e.g. "limit 5%". */
   label: ReactNode
   /** Text for screen readers, e.g. "Threshold line: messages above are read by people". */
   description?: string
