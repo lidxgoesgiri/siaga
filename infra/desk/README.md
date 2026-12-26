@@ -28,12 +28,13 @@ At rest the three containers take about 300 MB of memory.
 |---|---|
 | `/console`, `/v1/*`, `/mcp` | People with a sign-in. Whatever shows a message or acts on one is here |
 | `/report/<key>` | Whoever has the link of a run: they can send a report and see nothing else |
+| `/team/<key>` | Whoever has the link of a team: they see what the desk assigns to that team in this run, and answer for the team |
 | `POST /v1/messages` | A program with the `SIAGA_INGEST_TOKEN` of `.env` |
 | `/healthz` and the landing page | Everybody. They hold no data |
 
 - **Add a person, or change a password:** `./setup.sh budi`, then `docker compose restart web`.
 - **Take a person out:** delete their line in `users`, then `docker compose restart web`.
-- **A screen on the wall:** a name that starts with `watch-` can look, but not act.
+- **A screen on the wall:** a name that starts with `watch-` can look, but not act. It does not get the links of the teams either.
 - Everybody else can do everything, ending a run included. There are no finer roles.
 - The browser asks for the password once and forgets it when it is closed. There is no button to sign out.
 - The API itself knows no passwords. It takes the name from the header `X-Siaga-User`, which the web server sets on each request and which nobody can send past it. A desk with a sign-in of its own can put that in front instead: it has to overwrite this header.
@@ -50,6 +51,18 @@ curl https://siaga.example.org/v1/messages \
 ```
 
 A message with the same `source` and `external_id` is stored once, so a program can send it again after an error.
+
+Under "Teams in the field" the controls have a link and a QR code for each team. The team opens it on its phone, without a sign-in, and sees what the desk assigns to it. When it takes a job or is done with it, that shows on the cards and on the draft in the console. Each run has links of its own.
+
+A dispatch system can do the same in place of a phone. It asks for a team's list every few seconds and answers for the team:
+
+```bash
+curl https://siaga.example.org/v1/teams/<key>          # the key at the end of the team's link
+curl https://siaga.example.org/v1/teams/<key>/assignments/<id> \
+  -H 'Content-Type: application/json' -d '{"state": "taken"}'     # or "finished"
+```
+
+An assignment that is no longer in the list has been taken back by the desk. The answer's fields are in [the API description](../../contracts/openapi.yaml). No dispatch system has been connected yet, so each one needs a small program that copies the list over.
 
 ## The model
 

@@ -303,7 +303,10 @@ fn list_events(state: &SharedState) -> Result<Value, AppError> {
 
 async fn get_run(state: &SharedState, run_id: Uuid) -> Result<Value, AppError> {
     let run = run::load(&state.pool, run_id, false).await?;
-    to_value(&run::to_api(state, &run)?)
+    let mut run = run::to_api(state, &run)?;
+    // These tools only read, and whoever has a key can write.
+    (run.report_key, run.team_keys) = (None, None);
+    to_value(&run)
 }
 
 async fn get_guarantee(state: &SharedState, run_id: Uuid) -> Result<Value, AppError> {

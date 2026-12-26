@@ -448,6 +448,19 @@ def inv_draft(doc: dict[str, Any]) -> list[str]:
     return errs
 
 
+def inv_team_board(doc: dict[str, Any]) -> list[str]:
+    errs = []
+    for a in doc["assignments"]:
+        if (a["state"] == "new") != (a["state_at"] is None):
+            errs.append(f"{a['id']}: state_at is set exactly when the team has answered")
+        if a["state_at"] is not None and parse_ts(a["state_at"]) < parse_ts(a["assigned_at"]):
+            errs.append(f"{a['id']}: a team answers after the desk has assigned")
+    times = [parse_ts(a["assigned_at"]) for a in doc["assignments"]]
+    if times != sorted(times, reverse=True):
+        errs.append("assignments are ordered newest first")
+    return errs
+
+
 P0_CLASSES = ("requests_or_urgent_needs", "injured_or_dead_people", "missing_or_found_people")
 
 INVARIANTS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
@@ -469,6 +482,7 @@ INVARIANTS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
     "sse/incident-upserted.schema.json": inv_incident,
     "sse/draft-updated.schema.json": inv_draft,
     "api/draft-list.schema.json": lambda doc: [e for d in doc["drafts"] for e in inv_draft(d)],
+    "api/team-board.schema.json": inv_team_board,
 }
 
 

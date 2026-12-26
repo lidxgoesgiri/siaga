@@ -14,6 +14,7 @@ import { plural } from '../format'
 import { Drafts } from './Drafts'
 import { QueueCard, type OpenMenu } from './QueueCard'
 import { SummaryFold } from './SummaryFold'
+import { canAssign } from './status'
 import type { QueueActions } from './use-actions'
 
 const PAGE = 40
@@ -146,15 +147,14 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
     // The other shortcuts act on a card.
     const current = visible[activeIndex === -1 ? 0 : activeIndex]
     if (!current || offReason) return
-    const open = current.action === null && inQueue(current)
     switch (event.key) {
       case 'a':
-        if (!open) return
+        if (current.action !== null || !inQueue(current)) return
         event.preventDefault()
         act(current, { action: 'acknowledge' })
         return
       case 't':
-        if (!open) return
+        if (!canAssign(current)) return
         event.preventDefault()
         setActiveId(current.id)
         openMenu(current.id, 'assign')
@@ -280,6 +280,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
           drafts={menu?.drafts ?? state.drafts}
           cards={byId}
           recorded={recorded}
+          teamKeys={source.info.teamKeys}
           waiting={actions.waiting}
           errors={actions.errors}
           onDecide={

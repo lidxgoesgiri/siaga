@@ -18,4 +18,9 @@ describe('the status of a card', () => {
     expect(acted({ action: 'assign', role: 'sar', by: 'Dewi' })).toBe(`Assigned: SAR ${time}, by Dewi`)
     expect(acted({ action: 'wrong_class', class: 'not_humanitarian', by: 'Dewi' })).toMatch(/^Wrong class: .+, by Dewi$/)
   })
+
+  it('says what the team made of it', () => {
+    expect(acted({ action: 'take', role: 'sar' })).toBe(`Taken: SAR ${formatClock(at)}`)
+    expect(acted({ action: 'finish', role: 'medical' })).toBe(`Done: Medical ${formatClock(at)}`)
+  })
 })

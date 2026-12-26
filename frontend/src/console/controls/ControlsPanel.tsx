@@ -17,6 +17,7 @@ import { LabelCheck } from '../own/LabelCheck'
 import { OwnMessagesControls } from '../own/OwnMessagesControls'
 import { SpotCheck } from '../own/SpotCheck'
 import { ReportLink } from '../report/ReportLink'
+import { TeamLinks } from '../team/TeamLinks'
 import { CopyButton, CopyRunLink } from './CopyButton'
 import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
@@ -51,6 +52,21 @@ export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsP
       <Metrics state={state} />
       <LlmControls llm={state.llm} source={source} />
       {!own && <TryMessageBox state={state} source={source} onShowCard={onShowCard} />}
+      {!own && source.info.teamKeys && (
+        <section aria-labelledby="teams-title">
+          <Fold
+            summary={
+              <h2 id="teams-title" className="font-display text-xl font-semibold">
+                Teams in the field
+              </h2>
+            }
+          >
+            <div className="mt-2">
+              <TeamLinks teamKeys={source.info.teamKeys} />
+            </div>
+          </Fold>
+        </section>
+      )}
     </div>
   )
 }

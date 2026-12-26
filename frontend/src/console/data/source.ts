@@ -16,6 +16,7 @@ import type {
   SetLlm,
   SseEnvelope,
   SummaryPage,
+  TeamKeys,
 } from '@/contract'
 import { plural } from '../format'
 
@@ -46,6 +47,8 @@ export interface RunInfo {
   autoGuardrail?: boolean
   /** Opens the page where people outside the console report to this run; only a live run has one. */
   reportKey?: string
+  /** Each opens the page where a team sees what is assigned to it; only a live run has them. */
+  teamKeys?: TeamKeys
 }
 
 /** What a run of the visitor's own messages has that a replay has not. */

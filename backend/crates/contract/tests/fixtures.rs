@@ -32,6 +32,7 @@ macro_rules! schema_types {
 
 schema_types! {
     "api/action-request.schema.json" => ActionRequest,
+    "api/assignment-update.schema.json" => AssignmentUpdate,
     "api/draft-decision.schema.json" => DraftDecision,
     "api/draft-list.schema.json" => DraftList,
     "api/error.schema.json" => ApiError,
@@ -51,6 +52,7 @@ schema_types! {
     "api/run-speed.schema.json" => SetSpeed,
     "api/run.schema.json" => Run,
     "api/summary-page.schema.json" => SummaryPage,
+    "api/team-board.schema.json" => TeamBoard,
     "api/try-message-accepted.schema.json" => TryMessageAccepted,
     "api/try-message.schema.json" => TryMessage,
     "data/calibration.schema.json" => Calibration,

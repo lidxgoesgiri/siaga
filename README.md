@@ -39,7 +39,7 @@ Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.
 Open the [live console](https://siaga-three.vercel.app/console). It offers a replay of the Kerala floods (2018) at 300×; any of the 19 disasters can be picked in the same form.
 
 1. **Watch it sort.** Posts arrive in their original rhythm, sped up. Those above the line fill the queue, requests for help on top; the rest fold into the summary, and incidents appear on the map. The line under **Queue** counts how many posts one has to read to meet 90% of the urgent ones so far: from the top, and in the order they came.
-2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read, what it searched for and what was sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
+2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read, what it searched for and what was sent back, press a cited report to see its card, then approve it, send another team or dismiss it. After an approval a link beside the draft opens what that team sees on its phone: take the job there, and the draft and its cards say so.
 3. **Move the limit.** From 10% to 2% the line drops: the queue grows, and people read more.
 4. **Simulate LLM down.** The badge changes and the guarantee panel still holds, because the gate never needed the LLM.
 5. **Try a message.** Type "Bridge collapsed with cars on it, send rescue". Its scores leave it under the line at 5%, and the words "send rescue" bring it to the queue. Under the box stands a QR code: scan it with a phone, send a report, and the console says where it ended up.
@@ -128,6 +128,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | **Searchable summary** | Holds the messages below the line, with counts per class and a search box. |
 | **Webhook** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 | **Report link** | A QR code for people in the field. It opens a page on their phone that sends reports to the run and shows them nothing of it. An SMS gateway can report with the same key, in the form Twilio posts for an incoming SMS or WhatsApp message. |
+| **A page for each team** | A QR code per team, under "Teams in the field". It opens a page on the team's phone that shows what the desk has assigned to it and nothing else of the run. The team takes a job there and says when it is done, and both show on the cards and on the draft. |
 | 🤖 **MCP server** | Lets an agent read a run with eight read-only tools ([below](#-for-agents-the-mcp-server)). |
 
 ## 💼 Putting it to work
@@ -141,10 +142,11 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 | **What they bring** | Past messages with a type each, in a CSV file. The limit holds for messages like the ones it was calibrated on, so each desk sets a line of its own: [one command](ml/README.md#a-model-of-a-desks-own) trains a model on half of the messages and sets the line with the other half. Nothing of HumAID, whose licence is non-commercial, is in the result, and the code is MIT. 72 urgent messages in the file certify a line at α = 10%, 144 at 5% and 366 at 2%, and more of them let the line rise. |
 | **How they check it on their own messages** | Before a disaster, with past messages: a CSV with a column named `urgent`, and the console says which of the marked ones the line would have missed. During one, without labels: someone reads a random part of what was set aside. The console says how many urgent messages there can be among all of it, and an urgent one they find goes to a team from there. |
 | **How messages get in** | A list in the console, a page that people in the field open on their phones, an SMS gateway, or a program that posts to the webhook. The hosted demo takes 300 messages a run and stops a run after an hour; on a server of its own a desk's programs send as many as they want, and a run stays open until somebody ends it, at most 30 days. |
+| **How a job reaches the team** | On a page for its phone, without an account: what to do, where, and the reports behind it. The team answers there that it takes the job and that it is done, so nobody at the desk has to ask. The page looks for news every five seconds while it is open; it does not wake a phone that is locked. |
 | **How they run it** | On one machine with Docker: [`infra/desk`](infra/desk/README.md) starts the site, the API and the database behind a sign-in per person. A name for the screen on the wall can look but not act. A script then checks from outside what is open and what is not; CI runs it on every change there. |
 | **What it costs to run** | The gate makes no paid call. The hosted demo runs on free plans, its server on a tenth of a CPU and 512 MB; half a CPU with the same memory costs [$7 a month at Render](https://render.com/pricing) (December 2026). The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent that writes and two for the one that reviews. |
 | **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
-| **What is still missing** | Finer roles than looking and acting, and a link to a dispatch system. |
+| **What is still missing** | Finer roles than looking and acting, and an adapter for a given dispatch system. One can already [read a team's list and answer for the team over the API](infra/desk/README.md#work-in-it), but nobody has connected any. |
 
 <!-- tables:begin desk -->
 **What 1,000 labels buy.** A model trained and calibrated on 1,000 labelled messages of other disasters, and on nothing else, meets 90% of the urgent messages of a new one after reading 48.2% of all messages, against 31.6% with the published model and 86.9% in order of arrival; its line at α = 10% held in 81 of 90 trials. With the first 1,000 messages of the disaster itself it takes 46.2%, but the line held only in 37 of 55, because later messages differ from the first ones. Exploratory, not pre-registered.
@@ -203,7 +205,7 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 | A visitor's own messages | **Real, not measured** | The same gate, map and drafts, with the final model, trained on the 18 events outside the lockbox. The console counts misses only against marks the list brings; the check of what was set aside rests on the reader's own verdicts. Marks and verdicts stay in the browser. The practice list is 48 made-up messages of a typhoon drill, 21 of them marked as urgent by us. |
 | Running miss rate | **Dataset labels, corrected by dispatchers** | Messages without a dataset label are not measured. In production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
 | LLM fields, promotion and the two agents | **Real on the hosted demo** | `nemotron-SEA-LION-v4.8-120b-a12b`, an open model hosted by Adaption, answers against a JSON schema. The fallback to Gemini, Groq and OpenRouter is tested against a mock provider, not on the hosted demo. The check on the drafts and the rules that write one without a model are plain code. |
-| The three teams | **Simulated** | An approval is stored next to the gate's receipt and is sent to nobody. |
+| The three teams | **Simulated** | An approval is stored next to the gate's receipt and shows on the team's page. Behind that page is whoever opens its link, not a rescue team. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM alone, and LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026. 69 of the messages are urgent and 23 ask for help, so the intervals are wide. |
 | Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on, made before there was a second agent. Nobody decided on its drafts. |
@@ -234,6 +236,7 @@ flowchart LR
   Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
   C -.->|two likely urgent reports| D[Two agents<br/>search and draft,<br/>check in plain code,<br/>review]
   D -.->|a person approves| Q
+  Q <-->|assigned; taken, done| F[A page per team<br/>on its phone]
   PG -->|LISTEN/NOTIFY| E[SSE stream] --> UI[Console<br/>queue, map, α dial,<br/>guarantee panel]
   PG --> M[Guarantee monitor<br/>anytime-valid bounds]
   M -->|alarm| GR[Shift guardrail<br/>lower α one step, audit log]

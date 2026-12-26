@@ -22,7 +22,7 @@ Run them in `frontend/`.
 | `pnpm build:e2e` | Builds `dist-e2e/` with the mock run from the fixtures (`--mode e2e`). Never deploy it. |
 | `pnpm e2e` | Builds `dist-e2e/`, serves it and runs the Playwright tests in `e2e/` at 375, 768 and 1440 px, each with and without reduced motion, with axe. They look at the dark theme; axe checks the colors of the light one too, and `theme.spec.ts` tests the switch. |
 
-`dist/` is a static single-page app. Its host must rewrite unknown paths to `/index.html`, so that `/console` and `/report/<key>` open directly.
+`dist/` is a static single-page app. Its host must rewrite unknown paths to `/index.html`, so that `/console`, `/report/<key>` and `/team/<key>` open directly.
 
 ## Folders
 
@@ -31,7 +31,7 @@ Run them in `frontend/`.
 | `src/app/` | The shell: router, root layout, loading, error and not-found pages, global styles. | `src/main.tsx` |
 | `src/shared/` | Design tokens (`styles/tokens.css`), motion tokens and `useMotionPreference()` (`motion/`), the light and dark theme with `useTheme()` (`theme/`), API config (`api/`), `cn()` (`lib/`). shadcn components go in `ui/`. | landing and console |
 | `src/landing/` | The landing page at `/`, part of the main chunk. | router |
-| `src/console/` | The operations console at `/console`, a chunk of its own, and in `report/` the small page at `/report/<key>` that a run's report link opens on a phone. | router, only through `loadConsolePage()` and `loadReportPage()` |
+| `src/console/` | The operations console at `/console`, a chunk of its own, and for phones, the small pages behind a run's links: `/report/<key>` (`report/`) and `/team/<key>` (`team/`). | router, only through `loadConsolePage()`, `loadReportPage()` and `loadTeamPage()` |
 | `src/contract/` | Contract types. `generated.ts` comes from `contracts/schemas/` (do not edit it by hand); `index.ts` adds the SSE event map and `parseRecording()` for recorded runs. Import from `@/contract`. | landing and console |
 | `build/` | Build-time code: the fixture guard and `html-meta.ts` (font preload, Open Graph tags). | `vite.config.ts` |
 | `scripts/` | `gen-contract.mjs`, the generator behind `pnpm gen:contract`. | `package.json` |

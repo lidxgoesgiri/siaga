@@ -82,6 +82,8 @@ pub fn parse_action(s: &str) -> ActionKind {
     match s {
         "assign" => ActionKind::Assign,
         "wrong_class" => ActionKind::WrongClass,
+        "take" => ActionKind::Take,
+        "finish" => ActionKind::Finish,
         _ => ActionKind::Acknowledge,
     }
 }

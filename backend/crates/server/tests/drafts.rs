@@ -1,5 +1,5 @@
 //! The incident agent end to end against Postgres: what opens a draft, what the agent is asked,
-//! what the trace says and what a person's decision changes.
+//! what the trace says, what a person's decision changes and what the team does with it.
 
 #![allow(clippy::unwrap_used)]
 
@@ -13,8 +13,8 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use common::{Options, Reply, TestApp, count, eventually, get, send};
 use siaga_contract::{
-    DemoRole, Draft, DraftAuthor, DraftFound, DraftList, DraftStatus, DraftStepKind, ExtractionStatus,
-    LlmMode, LlmState, Need, Origin,
+    ActionKind, AssignmentState, DemoRole, Draft, DraftAuthor, DraftFound, DraftList, DraftStatus,
+    DraftStepKind, ExtractionStatus, LlmMode, LlmState, Need, Origin, QueueSnapshot, TeamBoard,
 };
 use siaga_core::agent::{AgentStep, Citation, DraftAnswer, Found, Objection, Review};
 use siaga_core::{AgentReply, AgentTurn, ExtractOutcome, ExtractRequest, Extractor};
@@ -264,6 +264,7 @@ async fn finish_extraction(app: &TestApp) {
 /// A dispatcher assigns this report without a draft.
 async fn assign(app: &TestApp, run: Uuid, text: &str, role: &str) {
     let id = message(app, run, text).await;
+    let key = format!("by-hand:{role}:{id}");
     let mut by_hand = common::json_request(
         "POST",
         &format!("/v1/messages/{id}/actions"),
@@ -271,7 +272,7 @@ async fn assign(app: &TestApp, run: Uuid, text: &str, role: &str) {
     );
     by_hand
         .headers_mut()
-        .insert("idempotency-key", format!("by-hand:{id}").parse().unwrap());
+        .insert("idempotency-key", key.parse().unwrap());
     assert_eq!(send(app.router(), by_hand).await.status, StatusCode::CREATED);
 }
 
@@ -304,6 +305,38 @@ fn approve(role: &str) -> serde_json::Value {
 
 fn dismiss() -> serde_json::Value {
     serde_json::json!({ "decision": "dismiss" })
+}
+
+/// The address of a team's page of the run, as the API serves it.
+async fn team_page(app: &TestApp, run: Uuid, team: &str) -> String {
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+    let key = reply.body["team_keys"][team].as_str().expect("the team's key");
+    format!("/v1/teams/{key}")
+}
+
+async fn board(app: &TestApp, page: &str) -> TeamBoard {
+    let reply = send(app.router(), get(page)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    serde_json::from_value(reply.body).unwrap()
+}
+
+/// The team answers on its page.
+async fn tell(app: &TestApp, page: &str, assignment: Uuid, state: &str) -> StatusCode {
+    let uri = format!("{page}/assignments/{assignment}");
+    let body = serde_json::json!({ "state": state });
+    send(app.router(), common::json_request("POST", &uri, &body))
+        .await
+        .status
+}
+
+/// The last action on the card of this report.
+async fn on_the_card(app: &TestApp, run: Uuid, text: &str) -> (ActionKind, Option<DemoRole>) {
+    let id = message(app, run, text).await;
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}/queue"))).await;
+    let queue: QueueSnapshot = serde_json::from_value(reply.body).unwrap();
+    let card = queue.cards.into_iter().find(|c| c.id == id).unwrap();
+    let action = card.action.unwrap();
+    (action.action, action.role)
 }
 
 fn trace(draft: &Draft) -> Vec<(DraftStepKind, &str)> {
@@ -1322,4 +1355,185 @@ async fn an_approval_leaves_reports_alone_that_somebody_has_assigned() {
         .await
         .unwrap();
     assert_eq!(roles, ["medical"]);
+}
+
+#[tokio::test]
+async fn a_team_takes_what_the_desk_approves_and_the_desk_sees_it() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let sar = team_page(&app, run, "sar").await;
+    let medical = team_page(&app, run, "medical").await;
+    assert_eq!(board(&app, &sar).await.assignments, [], "a draft is no order");
+
+    decide(&app, ready.id, approve("sar")).await;
+    let page = board(&app, &sar).await;
+    assert_eq!((page.team, page.replay, page.open), (DemoRole::Sar, true, true));
+    let [assignment] = page.assignments.as_slice() else {
+        panic!("one draft is one job: {page:#?}")
+    };
+    assert_eq!(
+        (assignment.state, assignment.state_at),
+        (AssignmentState::New, None)
+    );
+    // With the id of the draft one could decide it, and read whose reports it cites.
+    let job = assignment.id;
+    assert_ne!(job, ready.id);
+    assert_eq!(
+        (assignment.instruction.as_deref(), assignment.place.as_deref()),
+        (Some("2 urgent reports from Aluva ask for rescue."), Some("Aluva"))
+    );
+    assert_eq!(assignment.reports, [ROOF, SCHOOL]);
+
+    // Another team neither sees it nor answers for it.
+    assert_eq!(board(&app, &medical).await.assignments, []);
+    assert_eq!(tell(&app, &medical, job, "taken").await, StatusCode::NOT_FOUND);
+
+    // A phone that got no answer sends it again.
+    for _ in 0..2 {
+        assert_eq!(tell(&app, &sar, job, "taken").await, StatusCode::NO_CONTENT);
+    }
+    let taken = drafts(&app, run).await.remove(0);
+    assert_eq!(
+        (taken.status, trace(&taken)[3..].to_vec()),
+        (
+            DraftStatus::Approved,
+            vec![(DraftStepKind::Taken, "The SAR team took it.")]
+        )
+    );
+    assert_eq!(sent(&app, run).await.last(), Some(&taken));
+    for text in [ROOF, SCHOOL] {
+        let last = on_the_card(&app, run, text).await;
+        assert_eq!(last, (ActionKind::Take, Some(DemoRole::Sar)));
+    }
+    let applied = "SELECT count(*) FROM run_events WHERE run_id = $1 AND kind = 'action.applied'";
+    assert_eq!(count(&app.state, applied, run).await, 4);
+
+    // Done, pressed too early, and then again.
+    for state in ["finished", "taken", "finished"] {
+        assert_eq!(tell(&app, &sar, job, state).await, StatusCode::NO_CONTENT);
+    }
+    let page = board(&app, &sar).await;
+    assert_eq!(page.assignments[0].state, AssignmentState::Finished);
+    assert!(page.assignments[0].state_at > Some(page.assignments[0].assigned_at));
+    let done = drafts(&app, run).await.remove(0);
+    assert_eq!(
+        trace(&done)[4..],
+        [
+            (DraftStepKind::Finished, "The SAR team is done."),
+            (DraftStepKind::Taken, "The SAR team took it."),
+            (DraftStepKind::Finished, "The SAR team is done."),
+        ]
+    );
+    let named = "SELECT count(*) FROM audit_log WHERE run_id = $1 AND kind = 'team' AND actor = 'sar'";
+    assert_eq!(count(&app.state, named, run).await, 4);
+}
+
+#[tokio::test]
+async fn a_report_assigned_by_hand_is_on_the_page_of_its_team_until_the_desk_moves_it() {
+    let app = app!(Options::default());
+    let reply = common::create_run(&app, serde_json::json!({ "event": "own_messages" })).await;
+    let run: Uuid = reply.body["id"].as_str().unwrap().parse().unwrap();
+    decided(&app, run, 0, &[(HOSPITAL, 0.9), (CAMP, 0.9)]).await;
+    let logistics = team_page(&app, run, "logistics").await;
+    let medical = team_page(&app, run, "medical").await;
+    for text in [HOSPITAL, CAMP] {
+        assign(&app, run, text, "logistics").await;
+    }
+    let page = board(&app, &logistics).await;
+    assert!(!page.replay, "people wait for help in a run of own messages");
+    let listed: Vec<_> = page.assignments.iter().map(|a| a.reports.join("")).collect();
+    assert_eq!(listed, [CAMP, HOSPITAL], "the newest first");
+    let hospital = &page.assignments[1];
+    assert_eq!((&hospital.instruction, &hospital.place), (&None, &None));
+    // The API shows the report to whoever has its id, with the id of the run.
+    assert_ne!(hospital.id, message(&app, run, HOSPITAL).await);
+    // A team that was already there says so at once.
+    assert_eq!(
+        tell(&app, &logistics, hospital.id, "finished").await,
+        StatusCode::NO_CONTENT
+    );
+    let last = on_the_card(&app, run, HOSPITAL).await;
+    assert_eq!(last, (ActionKind::Finish, Some(DemoRole::Logistics)));
+
+    assign(&app, run, HOSPITAL, "medical").await;
+    // The desk's request can begin before the answer of the other team is stored, and wait for it.
+    sqlx::query(
+        "UPDATE actions SET at = (SELECT max(at) FROM actions WHERE action = 'finish') - interval '1 microsecond'
+          WHERE action = 'assign' AND role = 'medical'",
+    )
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(board(&app, &logistics).await.assignments.len(), 1);
+    assert_eq!(
+        tell(&app, &logistics, hospital.id, "taken").await,
+        StatusCode::NOT_FOUND
+    );
+    let moved = board(&app, &medical).await.assignments;
+    assert_eq!(
+        (moved[0].reports.as_slice(), moved[0].state),
+        ([HOSPITAL.to_owned()].as_slice(), AssignmentState::New),
+        "what the other team said does not count for this one"
+    );
+
+    let camp = message(&app, run, CAMP).await;
+    let mut wrong = common::json_request(
+        "POST",
+        &format!("/v1/messages/{camp}/actions"),
+        &serde_json::json!({ "action": "wrong_class", "class": "not_humanitarian" }),
+    );
+    wrong
+        .headers_mut()
+        .insert("idempotency-key", "wrong".parse().unwrap());
+    assert_eq!(send(app.router(), wrong).await.status, StatusCode::CREATED);
+    assert_eq!(
+        board(&app, &logistics).await.assignments,
+        [],
+        "nobody is sent to a report that the desk takes back"
+    );
+
+    // A team finishes its work after the desk has ended the run.
+    let stop = common::json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({}));
+    send(app.router(), stop).await;
+    assert!(!board(&app, &medical).await.open);
+    assert_eq!(
+        tell(&app, &medical, moved[0].id, "finished").await,
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn only_the_key_of_a_team_opens_its_page() {
+    let app = app!(Options::default());
+    let run = common::new_run(&app, true).await;
+    let known = send(app.router(), get(&format!("/v1/runs/{run}"))).await.body;
+    let keys: Vec<_> = ["sar", "medical", "logistics"]
+        .map(|team| known["team_keys"][team].as_str().unwrap())
+        .into();
+    for key in [
+        run.to_string(),
+        known["report_key"].as_str().unwrap().to_owned(),
+        Uuid::now_v7().to_string(),
+    ] {
+        assert!(!keys.contains(&key.as_str()));
+        let page = send(app.router(), get(&format!("/v1/teams/{key}"))).await;
+        assert_eq!(page.status, StatusCode::NOT_FOUND, "{}", page.body);
+    }
+    let page = send(app.router(), get(&format!("/v1/teams/{}", keys[0]))).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    // The page is no way into the console.
+    assert!(!page.body.to_string().contains(&run.to_string()), "{}", page.body);
+    let sar = format!("/v1/teams/{}", keys[0]);
+    assert_eq!(
+        tell(&app, &sar, Uuid::now_v7(), "new").await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        tell(&app, &sar, Uuid::now_v7(), "taken").await,
+        StatusCode::NOT_FOUND
+    );
 }

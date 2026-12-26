@@ -22,6 +22,12 @@ pub fn current() -> Option<String> {
     PERSON.try_with(Clone::clone).ok().flatten()
 }
 
+/// Whether they may do more than look. The proxy of `infra/desk` refuses every change by a name that
+/// starts with "watch-"; the server keeps from it what would get past that.
+pub fn may_act() -> bool {
+    !current().is_some_and(|name| name.starts_with("watch-"))
+}
+
 /// Reads the name from the request.
 pub async fn named(State(state): State<SharedState>, request: Request, next: Next) -> Response {
     let header = state.config.user_header.as_ref();

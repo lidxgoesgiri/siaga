@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/button'
 import { inQueue } from '../data/store'
 import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
-import { DEMO_ROLES, statusOf } from './status'
+import { DEMO_ROLES, canAssign, statusOf } from './status'
 
 export type OpenMenu = 'assign' | 'wrong_class' | null
 
@@ -57,6 +57,8 @@ export function QueueCard({
   const status = statusOf(card)
   const actioned = card.action !== null
   const queued = inQueue(card)
+  // A team has it already, or had it.
+  const team = card.action?.role ?? null
   const extraction = card.extraction
   const missing = extraction && extraction.status !== 'ok' ? noDetails(extraction.status) : null
   // These hold for nearly every card at once, so they stand in the receipt and not on each face.
@@ -173,20 +175,20 @@ export function QueueCard({
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
         {queued && !actioned && !actionsOff && (
-          <>
-            <Button size="sm" aria-keyshortcuts="a" onClick={() => onAction({ action: 'acknowledge' })}>
-              Acknowledge
-            </Button>
-            <Button
-              size="sm"
-              aria-expanded={menu === 'assign'}
-              aria-keyshortcuts="t"
-              onClick={() => onMenuChange(menu === 'assign' ? null : 'assign')}
-            >
-              Assign
-              <ChevronDown aria-hidden="true" />
-            </Button>
-          </>
+          <Button size="sm" aria-keyshortcuts="a" onClick={() => onAction({ action: 'acknowledge' })}>
+            Acknowledge
+          </Button>
+        )}
+        {canAssign(card) && !actionsOff && (
+          <Button
+            size="sm"
+            aria-expanded={menu === 'assign'}
+            aria-keyshortcuts="t"
+            onClick={() => onMenuChange(menu === 'assign' ? null : 'assign')}
+          >
+            {team ? 'Another team' : 'Assign'}
+            <ChevronDown aria-hidden="true" />
+          </Button>
         )}
         {card.action?.action !== 'wrong_class' && !actionsOff && (
           <Button
@@ -221,11 +223,11 @@ export function QueueCard({
       {menu === 'assign' && (
         <fieldset className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3 border-t border-border pt-3">
           <legend className="float-left mr-1 text-xs text-ink-dim">Assign to (demo roles)</legend>
-          {DEMO_ROLES.map((role) => (
+          {DEMO_ROLES.filter((role) => role !== team).map((role, index) => (
             <Button
               key={role}
               size="sm"
-              autoFocus={role === 'sar'}
+              autoFocus={index === 0}
               // The focus scrolls the roles that wrap below it into view too.
               className="scroll-mb-20"
               onClick={() => {

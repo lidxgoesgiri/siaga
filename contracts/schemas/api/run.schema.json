@@ -29,6 +29,21 @@
     "expires_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
     "auto_guardrail": { "description": "The shift-response guardrail is on: on an alarm of an active guarantee the server moves the run to the next certified alpha below (guardrail.tightened). Absent in recordings made before it existed.", "type": "boolean" },
     "report_key": { "description": "Key of the run's report link: POST /v1/reports/{report_key} adds a report to the run. It opens nothing, while the id of the run opens the whole console. Absent in recordings made before it existed.", "$ref": "../common.schema.json#/$defs/Uuid" },
+    "team_keys": { "description": "Keys of the teams' pages: GET /v1/teams/{team_key} shows a team what stands assigned to it. Absent in recordings made before they existed, and for a person whose sign-in can only look.", "$ref": "#/$defs/TeamKeys" },
     "country": { "description": "Where the towns of an own_messages run are looked up (ISO 3166-1 alpha-2). Absent when it was started without one, and in every other run.", "type": "string", "pattern": "^[A-Z]{2}$" }
+  },
+  "$defs": {
+    "TeamKeys": {
+      "title": "TeamKeys",
+      "description": "One key per team. It opens that team's page of the run and nothing else.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sar", "medical", "logistics"],
+      "properties": {
+        "sar": { "$ref": "../common.schema.json#/$defs/Uuid" },
+        "medical": { "$ref": "../common.schema.json#/$defs/Uuid" },
+        "logistics": { "$ref": "../common.schema.json#/$defs/Uuid" }
+      }
+    }
   }
 }

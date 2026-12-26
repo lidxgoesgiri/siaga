@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT md5(coalesce(d.id, a.message_id)::text)::uuid AS \"id!\",\n                  a.message_id AS \"message_id!\", d.id AS \"draft_id?\", m.text_masked AS text,\n                  d.body ->> 'summary' AS instruction,\n                  coalesce(d.body ->> 'place', nullif(i.place, ''), e.location) AS place,\n                  a.at AS \"at!\", t.action AS \"answer?\", t.at AS \"answer_at?\"\n             FROM (SELECT DISTINCT ON (message_id) message_id, action, role, idempotency_key, at\n                     FROM actions\n                    WHERE run_id = $1 AND action IN ('assign', 'wrong_class')\n                    ORDER BY message_id, at DESC, id DESC) a\n             JOIN messages m ON m.id = a.message_id\n             LEFT JOIN drafts d ON d.run_id = $1\n                                AND a.idempotency_key = 'draft:' || d.id || ':' || a.message_id\n             LEFT JOIN extractions e ON e.message_id = a.message_id\n             LEFT JOIN incident_messages im ON im.message_id = a.message_id\n             LEFT JOIN incidents i ON i.id = im.incident_id\n             LEFT JOIN LATERAL (\n                  SELECT x.action, x.at FROM actions x\n                   WHERE x.message_id = a.message_id AND x.action IN ('take', 'finish') AND x.role = a.role\n                     AND x.at >= a.at\n                   ORDER BY x.at DESC, x.id DESC LIMIT 1) t ON true\n            WHERE a.action = 'assign' AND a.role = $2\n            ORDER BY a.at DESC, d.id, m.t, m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "draft_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "instruction",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "place",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "answer?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "answer_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d22e1b1e6c179b3e69f677f810042acc22bb55076b58166089cd9d6964ada39b"
+}

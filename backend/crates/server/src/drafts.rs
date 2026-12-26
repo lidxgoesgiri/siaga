@@ -515,6 +515,25 @@ fn note(draft: &mut Draft, kind: DraftStepKind, text: impl Into<String>) {
     });
 }
 
+/// Adds what the team said to the trace of an approved draft. Returns the event for the caller to
+/// append with its own.
+pub async fn add_step(
+    conn: &mut PgConnection,
+    id: Uuid,
+    kind: DraftStepKind,
+    text: String,
+) -> AppResult<SseEvent> {
+    let body = sqlx::query_scalar!("SELECT body FROM drafts WHERE id = $1 FOR UPDATE", id)
+        .fetch_one(&mut *conn)
+        .await?;
+    let mut draft = from_json(body)?;
+    note(&mut draft, kind, text);
+    sqlx::query!("UPDATE drafts SET body = $2 WHERE id = $1", id, to_json(&draft)?)
+        .execute(conn)
+        .await?;
+    Ok(SseEvent::DraftUpdated(draft))
+}
+
 /// "1 report", "3 reports".
 fn counted(n: usize) -> String {
     format!("{n} report{}", if n == 1 { "" } else { "s" })
@@ -697,6 +716,7 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
             .fetch_all(&mut *tx)
             .await?;
             for message_id in open {
+                // `teams::assigned` finds the draft by this key.
                 let key = format!("draft:{id}:{message_id}");
                 let request = ActionRequest::Assign { role };
                 if let Some(action) = insert_action(&mut tx, row.run_id, message_id, &key, &request).await? {

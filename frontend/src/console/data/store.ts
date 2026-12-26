@@ -106,8 +106,7 @@ export const citedIds = (draft: Draft): string[] =>
   draft.reports.filter((report) => report.quote !== null).map((report) => report.message_id)
 
 /** A team has it, or it was no urgent message: an approved draft leaves such a report as it is. */
-export const isSettled = (action: ActionApplied | null): boolean =>
-  action?.action === 'assign' || action?.action === 'wrong_class'
+export const isSettled = (action: ActionApplied | null): boolean => action !== null && action.action !== 'acknowledge'
 
 /** More likely a request for help than not. By s0 alone the first cards of a flood are news of its death toll. */
 const asksForHelp = (card: Card): boolean => card.s1 >= LIKELY_URGENT

@@ -8,6 +8,7 @@
 */
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ActionApplied, ActionRequest, Card, Draft, DraftDecision } from '@/contract'
+import { useLatest } from '@/shared/hooks/use-latest'
 import { appliedAction, decidedDraft, type RunSource } from '../data/source'
 import { citedIds, isSettled, type ConsoleState } from '../data/store'
 
@@ -24,8 +25,11 @@ export interface QueueActions {
   errors: Readonly<Record<string, string>>
 }
 
-/** What this dispatcher did, as the screen shows it, by the id of its card or draft. */
-type Given<T> = Record<string, { shown: T; waiting: boolean }>
+/**
+ * What this dispatcher did, as the screen shows it, by the id of its card or draft. `follows` is the id of
+ * the last action that the stream had brought for the card when this one was sent.
+ */
+type Given<T> = Record<string, { shown: T; waiting: boolean; follows?: string }>
 
 /** A decided draft, and what it does to the cards of the reports it cites. */
 type Decided = { draft: Draft; assigned: ActionApplied[] }
@@ -44,6 +48,7 @@ export function useActions(
   const [decided, setDecided] = useState<Given<Decided>>({})
   const [failed, setFailed] = useState<Record<string, string>>({})
   const unsent = useRef(new Map<string, { send: () => Promise<void>; timer: ReturnType<typeof setTimeout> }>())
+  const latest = useLatest(run)
 
   const later = useCallback(
     <T,>(id: string, shown: T, setGiven: Dispatch<SetStateAction<Given<T>>>, save: () => Promise<void>) => {
@@ -52,7 +57,8 @@ export function useActions(
       const send = () => {
         clearTimeout(timer)
         unsent.current.delete(id)
-        setGiven((all) => ({ ...all, [id]: { shown, waiting: false } }))
+        const follows = [...latest.current.cards, ...latest.current.audit].find((card) => card.id === id)?.action?.id
+        setGiven((all) => ({ ...all, [id]: { shown, waiting: false, follows } }))
         return save().catch((error: unknown) => {
           setGiven((all) => (all[id]?.shown === shown ? without(all, id) : all))
           setFailed((all) => ({ ...all, [id]: `Not saved: ${error instanceof Error ? error.message : 'request failed'}` }))
@@ -63,7 +69,7 @@ export function useActions(
       setFailed((all) => without(all, id))
       setGiven((all) => ({ ...all, [id]: { shown, waiting: true } }))
     },
-    [],
+    [latest],
   )
 
   const act = useCallback(
@@ -99,13 +105,14 @@ export function useActions(
 
   const state = useMemo(() => {
     if (Object.keys(acted).length + Object.keys(decided).length === 0) return run
-    // Once the stream brings the same action or decision, its copy counts: it has the server's time.
+    // Once the stream brings an action or decision that follows, that counts: it is the server's copy of
+    // the one sent from here, or what somebody did after it.
     const own = run.drafts.flatMap((draft) => (draft.status === 'ready' ? (decided[draft.id]?.shown ?? []) : []))
     const drafts = new Map(own.map(({ draft }) => [draft.id, draft]))
     const assigned = new Map(own.flatMap((decision) => decision.assigned.map((action) => [action.message_id, action])))
     const show = (card: Card): Card => {
-      const given = acted[card.id]?.shown
-      const last = given && given.action !== card.action?.action ? given : card.action
+      const given = acted[card.id]
+      const last = given && (given.waiting || given.follows === card.action?.id) ? given.shown : card.action
       const action = isSettled(last) ? last : (assigned.get(card.id) ?? last)
       return action === card.action ? card : { ...card, action }
     }

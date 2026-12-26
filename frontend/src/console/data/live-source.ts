@@ -33,6 +33,7 @@ export function createLiveSource(
       speed: run.speed,
       autoGuardrail: run.auto_guardrail,
       reportKey: run.report_key,
+      teamKeys: run.team_keys,
     },
     actionsDisabledReason: null,
     tryMessageDisabledReason: null,

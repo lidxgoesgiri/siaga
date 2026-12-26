@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO actions (id, run_id, message_id, idempotency_key, request_hash, action, role, at)\n         SELECT u.id, $1, u.message_id, 'team:' || u.id, '', $4, $5, clock_timestamp()\n           FROM UNNEST($2::uuid[], $3::uuid[]) AS u(id, message_id)\n         RETURNING id, message_id, at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b53cb2cee1a5529b2046f9fcc320d9da8e1e927fa07402f3320240942eeb8ffc"
+}

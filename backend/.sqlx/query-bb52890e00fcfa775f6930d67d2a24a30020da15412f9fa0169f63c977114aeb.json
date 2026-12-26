@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                  model_version, calibration_version, replay_pos, event_t,\n                  (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                  last_seq, created_at, expires_at, auto_guardrail, report_key, country\n             FROM runs WHERE status <> 'stopped' AND expires_at > now()\n            ORDER BY created_at DESC",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,\n                      logistics_key, country\n                 FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -100,12 +100,29 @@
       },
       {
         "ordinal": 19,
+        "name": "sar_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 20,
+        "name": "medical_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 21,
+        "name": "logistics_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 22,
         "name": "country",
         "type_info": "Text"
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Uuid"
+      ]
     },
     "nullable": [
       false,
@@ -127,8 +144,11 @@
       false,
       false,
       false,
+      false,
+      false,
+      false,
       true
     ]
   },
-  "hash": "3298ba8be6a2d5175792988a6036752335ae0ddd6d3dd184ffac4d4e538482ec"
+  "hash": "bb52890e00fcfa775f6930d67d2a24a30020da15412f9fa0169f63c977114aeb"
 }

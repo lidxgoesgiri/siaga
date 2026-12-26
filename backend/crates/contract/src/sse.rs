@@ -9,14 +9,14 @@ use uuid::Uuid;
 use crate::common::{Alpha, ClassCounts, HumaidClass, Origin, Probability, ScoreName, Timestamp};
 use crate::shared::{Card, Extraction, ExtractionStatus, GuaranteeState, Need, Receipt, Urgency};
 
-/// `action.applied`: an operator acted on a card.
+/// `action.applied`: an operator or a team acted on a card.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActionApplied {
     pub id: Uuid,
     pub message_id: Uuid,
     pub action: ActionKind,
-    /// Set for `assign`, null otherwise.
+    /// The team of `assign`, `take` and `finish`, null otherwise.
     pub role: Option<DemoRole>,
     /// Set for `wrong_class` (the class the operator chose), null otherwise.
     pub class: Option<HumaidClass>,
@@ -32,6 +32,9 @@ pub enum ActionKind {
     Acknowledge,
     Assign,
     WrongClass,
+    /// The team it was assigned to says on its page that it goes, and that it is done.
+    Take,
+    Finish,
 }
 
 /// Demo teams a card can be assigned to.
@@ -346,6 +349,9 @@ pub enum DraftStepKind {
     /// The dispatcher.
     Approved,
     Dismissed,
+    /// The team, on its page.
+    Taken,
+    Finished,
 }
 
 /// `llm.state`: the extraction LLM went up or down.

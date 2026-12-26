@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/sse/action-applied.schema.json",
   "title": "ActionApplied",
-  "description": "Payload of action.applied and the response of POST /v1/messages/{id}/actions: a dispatcher action as stored. role is set for assign; class for wrong_class (stored as an audit label).",
+  "description": "Payload of action.applied and the response of POST /v1/messages/{id}/actions: what a dispatcher or a team did with a card, as stored. role is the team of assign, take and finish; class is set for wrong_class (stored as an audit label).",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "message_id", "action", "role", "class", "at"],
@@ -18,8 +18,9 @@
   "$defs": {
     "ActionKind": {
       "title": "ActionKind",
+      "description": "A dispatcher: acknowledge, assign, wrong_class. The team it is assigned to, on its page: take (it goes), finish (it is done).",
       "type": "string",
-      "enum": ["acknowledge", "assign", "wrong_class"]
+      "enum": ["acknowledge", "assign", "wrong_class", "take", "finish"]
     },
     "DemoRole": {
       "title": "DemoRole",

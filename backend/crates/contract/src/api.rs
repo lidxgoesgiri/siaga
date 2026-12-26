@@ -147,9 +147,22 @@ pub struct Run {
     /// and opens nothing. Absent in recordings made before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report_key: Option<Uuid>,
+    /// Keys of the teams' pages (`GET /v1/teams/{team_key}`). Absent in recordings made before they
+    /// existed, and for a person who can only look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_keys: Option<TeamKeys>,
     /// Where the towns of an `own_messages` run are looked up; absent without a country.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
+}
+
+/// One key per team: it opens that team's page of the run and nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamKeys {
+    pub sar: Uuid,
+    pub medical: Uuid,
+    pub logistics: Uuid,
 }
 
 /// `GET /v1/runs` (`api/run-list`).
@@ -250,6 +263,55 @@ pub enum DraftDecision {
         role: DemoRole,
     },
     Dismiss {},
+}
+
+/// `GET /v1/teams/{team_key}` (`api/team-board`): what the desk has assigned to one team.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeamBoard {
+    pub team: DemoRole,
+    pub event_name: String,
+    /// The run replays a past disaster, so nobody waits for help.
+    pub replay: bool,
+    /// False once the run has stopped. The team can still answer then.
+    pub open: bool,
+    /// Newest first.
+    pub assignments: Vec<Assignment>,
+}
+
+/// One job of a team: an approved draft with its reports, or one report assigned by hand.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Assignment {
+    /// The assignment's own id, for the team's answer. No other route knows it.
+    pub id: Uuid,
+    pub assigned_at: Timestamp,
+    /// The summary of the draft; null for a report assigned by hand.
+    pub instruction: Option<String>,
+    pub place: Option<String>,
+    /// The texts of the reports, in the order they were sent.
+    pub reports: Vec<String>,
+    pub state: AssignmentState,
+    /// When the team said so; null while it is new.
+    pub state_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AssignmentState {
+    /// The team has not answered.
+    New,
+    Taken,
+    Finished,
+}
+
+/// `POST /v1/teams/{team_key}/assignments/{assignment_id}` (`api/assignment-update`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AssignmentUpdate {
+    Taken {},
+    /// `Taken` after it takes this back.
+    Finished {},
 }
 
 /// `GET /v1/messages/{message_id}` (`api/message-detail`).

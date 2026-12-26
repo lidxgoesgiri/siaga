@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/team-board.schema.json",
+  "title": "TeamBoard",
+  "description": "GET /v1/teams/{team_key}: what stands assigned to one team of a run, for the team's own page. Nothing in it opens the run: neither its id nor that of a report or a draft.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["team", "event_name", "replay", "open", "assignments"],
+  "properties": {
+    "team": { "$ref": "../sse/action-applied.schema.json#/$defs/DemoRole" },
+    "event_name": { "type": "string", "minLength": 1 },
+    "replay": { "description": "The run replays a past disaster, so nobody waits for help. False for a run of own messages.", "type": "boolean" },
+    "open": { "description": "False once the run has stopped. The team can still answer then.", "type": "boolean" },
+    "assignments": {
+      "description": "Newest first.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/Assignment" }
+    }
+  },
+  "$defs": {
+    "Assignment": {
+      "title": "Assignment",
+      "description": "One job of a team: an approved draft with the reports it cites, or one report that a dispatcher assigned by hand.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "assigned_at", "instruction", "place", "reports", "state", "state_at"],
+      "properties": {
+        "id": { "description": "The assignment's own id, for the team's answer. No other route knows it.", "$ref": "../common.schema.json#/$defs/Uuid" },
+        "assigned_at": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+        "instruction": { "description": "The summary of the draft; null for a report assigned by hand.", "type": ["string", "null"], "minLength": 1 },
+        "place": { "description": "The place of the draft, else the one the report names; null when neither has one.", "type": ["string", "null"], "minLength": 1 },
+        "reports": {
+          "description": "The texts of the reports, in the order they were sent.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "state": { "$ref": "#/$defs/AssignmentState" },
+        "state_at": { "description": "When the team said so; null while the assignment is new.", "oneOf": [{ "$ref": "../common.schema.json#/$defs/Timestamp" }, { "type": "null" }] }
+      }
+    },
+    "AssignmentState": {
+      "title": "AssignmentState",
+      "description": "new = the team has not answered; taken = it goes; finished = it is done.",
+      "type": "string",
+      "enum": ["new", "taken", "finished"]
+    }
+  }
+}

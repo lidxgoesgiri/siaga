@@ -10,3 +10,8 @@ export function loadConsolePage() {
 export function loadReportPage() {
   return import('./report/ReportPage')
 }
+
+/** Loads the page of a team, in a small chunk too. */
+export function loadTeamPage() {
+  return import('./team/TeamPage')
+}

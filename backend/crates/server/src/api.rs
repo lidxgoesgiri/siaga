@@ -957,11 +957,21 @@ async fn find_action(
     .await
 }
 
-fn action_str(kind: ActionKind) -> &'static str {
+pub fn action_str(kind: ActionKind) -> &'static str {
     match kind {
         ActionKind::Acknowledge => "acknowledge",
         ActionKind::Assign => "assign",
         ActionKind::WrongClass => "wrong_class",
+        ActionKind::Take => "take",
+        ActionKind::Finish => "finish",
+    }
+}
+
+pub fn role_str(role: DemoRole) -> &'static str {
+    match role {
+        DemoRole::Sar => "sar",
+        DemoRole::Medical => "medical",
+        DemoRole::Logistics => "logistics",
     }
 }
 
@@ -991,11 +1001,7 @@ pub async fn insert_action(
         key,
         action_hash(message_id, request)?,
         action_str(request.kind()),
-        role.map(|r| match r {
-            DemoRole::Sar => "sar",
-            DemoRole::Medical => "medical",
-            DemoRole::Logistics => "logistics",
-        }),
+        role.map(role_str),
         class.map(|c| c.as_str()),
         person::current()
     )

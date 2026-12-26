@@ -44,6 +44,8 @@ tags:
     description: Ingest, message detail and dispatcher actions.
   - name: drafts
     description: Assignments the incident agents draft, for a person to approve or dismiss.
+  - name: teams
+    description: The page of a team, with what stands assigned to it.
   - name: stream
     description: Server-sent events of a run.
   - name: mcp
@@ -687,6 +689,72 @@ paths:
         '503': { $ref: '#/components/responses/Unavailable' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /v1/teams/{team_key}:
+    parameters:
+      - $ref: '#/components/parameters/TeamKey'
+    get:
+      tags: [teams]
+      operationId: getTeamBoard
+      summary: What stands assigned to a team
+      description: |
+        For the people in the field, who do not work at the desk: the key opens the page of one team of
+        one run and nothing else. An assignment is an approved draft with its reports, or a report that
+        a dispatcher assigned by hand. It leaves the page when the desk gives its reports to another
+        team or marks them as wrongly classed. The site's page `/team/{team_key}` asks every few
+        seconds.
+      security: []
+      responses:
+        '200':
+          description: The team's page.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/team-board.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/teams/{team_key}/assignments/{assignment_id}:
+    parameters:
+      - $ref: '#/components/parameters/TeamKey'
+      - name: assignment_id
+        in: path
+        required: true
+        description: The `id` of an assignment on the team's page.
+        schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
+    post:
+      tags: [teams]
+      operationId: answerAssignment
+      summary: The team takes an assignment, or is done with it
+      description: |
+        The desk sees it on the run's stream: an action.applied for each report and, for a draft, a
+        draft.updated with one more step. The same answer again changes nothing, so a phone without a
+        good connection can repeat it. Works after the run has stopped too, for a team that is still out.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/assignment-update.schema.json' }
+      responses:
+        '204':
+          description: Stored.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404':
+          description: No page has this key, or the assignment is not, or no longer, on it.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/error.schema.json' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /v1/messages:
     post:
       tags: [messages]
@@ -845,6 +913,12 @@ components:
       name: run_id
       in: path
       required: true
+      schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
+    TeamKey:
+      name: team_key
+      in: path
+      required: true
+      description: One of the `team_keys` of a run.
       schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
     MessageId:
       name: message_id
