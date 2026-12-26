@@ -39,7 +39,7 @@ try {
   await page.goto(`${base}/console`, { waitUntil: 'domcontentloaded' })
   // A sleeping server takes about a minute to wake; the boot screen then offers the replay.
   await page.getByRole('button', { name: 'Start replay' }).click({ timeout: 120_000 })
-  await page.getByRole('list', { name: 'Above the line' }).getByRole('listitem').first().waitFor({ timeout: 60_000 })
+  await page.getByRole('list', { name: 'Dispatcher queue' }).getByRole('listitem').first().waitFor({ timeout: 60_000 })
   await page.waitForTimeout(seconds * 1000)
   await page.getByRole('button', { name: 'Fit to incidents' }).click()
   // The tiles of the fitted view.
