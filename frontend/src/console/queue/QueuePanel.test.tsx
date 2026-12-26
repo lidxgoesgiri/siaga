@@ -430,7 +430,8 @@ describe('drafts of the incident agent', () => {
     const decideDraft = vi.fn(async () => {})
     render(queue(fakeSource({ decideDraft }), null, withDrafts(galveston, beaumont)))
     press('Beaumont', 'Approve')
-    expect(within(draftOf('Beaumont')).getByText(/^Approved/)).toBeDefined()
+    // Their cards can be far down the queue, so the draft itself says what the approval did.
+    expect(within(draftOf('Beaumont')).getByText(/^Approved .+, 2 reports assigned$/)).toBeDefined()
     expect(document.activeElement).toBe(draftOf('Beaumont'))
     for (const id of cited(beaumont)) expect(within(cardOf(id)).getByText(/^Assigned: SAR/)).toBeDefined()
     // It folds up, and the next one opens.

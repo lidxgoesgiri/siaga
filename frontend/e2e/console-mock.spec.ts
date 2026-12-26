@@ -199,6 +199,18 @@ test('lets a person decide what the incident agent drafted, and take it back', a
   await expect(first.getByRole('list', { name: 'Steps' })).toContainText('Sent back: The number 2 is in no cited report.')
   await expectNoSeriousA11yIssues(page, 'drafts')
 
+  // Cards on the move, as when a draft opens and pushes them down, pass under its buttons.
+  const pressed = await first.getByRole('button', { name: 'Approve', exact: true }).evaluate((approve) => {
+    const card = document.querySelector<HTMLElement>('[aria-label="Dispatcher queue"] > *') as HTMLElement
+    approve.scrollIntoView({ block: 'center' })
+    const { left, top, width, height } = approve.getBoundingClientRect()
+    card.style.transform = `translateY(${top - card.getBoundingClientRect().top}px)`
+    const onTop = document.elementFromPoint(left + width / 2, top + height / 2)
+    card.style.transform = 'none'
+    return approve.contains(onTop)
+  })
+  expect(pressed).toBe(true)
+
   // The approval folds the draft and opens the next one, perhaps under the pointer: a double click
   // must not approve that one too.
   const assigned = page.getByRole('list', { name: 'Dispatcher queue' }).getByText(/^Assigned: SAR/)

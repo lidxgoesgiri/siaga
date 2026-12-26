@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/utils'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Button } from '@/shared/ui/button'
+import { citedIds } from '../data/store'
 import { formatClock, plural } from '../format'
 import { UndoButton } from './QueueCard'
 import { DEMO_ROLES, ROLE_LABEL, statusOf } from './status'
@@ -110,7 +111,11 @@ export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onU
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="mb-3 flex flex-col gap-2 border-b border-border pb-3">
+    // Above the cards, which pass under it on their way to a new place.
+    <section
+      aria-labelledby={`${id}-title`}
+      className="relative z-10 mb-3 flex flex-col gap-2 border-b border-border bg-canvas pb-3"
+    >
       <div className="px-1">
         <h3 ref={heading} id={`${id}-title`} tabIndex={-1} className="font-display text-lg font-semibold">
           Drafts to decide ({drafts.filter((d) => d.status === 'ready').length.toLocaleString('en-US')})
@@ -153,8 +158,11 @@ function Chevron({ up }: { up: boolean }) {
   )
 }
 
-/** Said above the title; a draft that waits for a decision needs no word. */
-function draftStatus(draft: Draft): string | null {
+/**
+ * Said above the title; a draft that waits for a decision needs no word. The cards of its reports can
+ * be far down the queue, so an approval says how many of them it assigned.
+ */
+function draftStatus(draft: Draft, cards: ReadonlyMap<string, Card>): string | null {
   switch (draft.status) {
     case 'working':
       return 'Drafting'
@@ -163,7 +171,10 @@ function draftStatus(draft: Draft): string | null {
     case 'approved':
     case 'dismissed': {
       const word = draft.status === 'approved' ? 'Approved' : 'Dismissed'
-      return draft.decided_at ? `${word} ${formatClock(draft.decided_at)}` : word
+      const said = draft.decided_at ? `${word} ${formatClock(draft.decided_at)}` : word
+      if (draft.status === 'dismissed') return said
+      const assigned = citedIds(draft).filter((id) => cards.get(id)?.action?.action === 'assign').length
+      return `${said}, ${plural(assigned, 'report')} assigned`
     }
     case 'nothing':
       return 'Nothing to assign'
@@ -196,7 +207,7 @@ function DraftCard({
 }) {
   const id = useId()
   const article = useRef<HTMLElement>(null)
-  const status = draftStatus(draft)
+  const status = draftStatus(draft, cards)
 
   useLayoutEffect(() => {
     const node = article.current
