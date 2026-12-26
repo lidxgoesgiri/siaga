@@ -10,7 +10,7 @@
     "id": { "$ref": "../common.schema.json#/$defs/Uuid" },
     "text": { "description": "Text with phone numbers replaced by [phone].", "type": "string", "minLength": 1 },
     "t": {
-      "description": "Seconds since the start of the replayed event for replayed messages, or since the run was created for other messages.",
+      "description": "Seconds since the start of the replayed event: when a replayed message was posted, or how far the replay was when any other message came in.",
       "type": "number",
       "minimum": 0
     },

@@ -125,6 +125,26 @@ describe('recording source', () => {
     expect(statuses).toContain('breaker')
   })
 
+  it('answers a draft like the server: an approval assigns what it cites', async () => {
+    const { source, state } = start('mock')
+    vi.advanceTimersByTime(22_000)
+    const draft = state().drafts.find((d) => d.status === 'ready')!
+    const cited = draft.reports.filter((r) => r.quote !== null).map((r) => r.message_id)
+    expect(cited).toHaveLength(2)
+    // Somebody has sent another team to the first one: it keeps that team.
+    await source.applyAction(cited[0]!, { action: 'assign', role: 'logistics' })
+    await source.decideDraft(draft.id, { decision: 'approve', role: 'medical' })
+    const roles = cited.map((id) => state().cards.find((c) => c.id === id)?.action?.role)
+    expect(roles).toEqual(['logistics', 'medical'])
+    const approved = state().drafts.find((d) => d.id === draft.id)!
+    expect(approved).toMatchObject({ status: 'approved', team: 'medical' })
+    expect(approved.decided_at).not.toBeNull()
+    expect(approved.steps.at(-1)).toMatchObject({ kind: 'approved', text: 'Approved: 1 report assigned to the medical team.' })
+    const incident = state().incidents.find((i) => i.id === draft.incident_id)
+    expect(incident?.open_urgent).toBe(0)
+    await expect(source.decideDraft(draft.id, { decision: 'dismiss' })).rejects.toThrow('decided already')
+  })
+
   it('labels a recorded run as fallback and refuses actions', async () => {
     const { source, state } = start('recorded')
     vi.advanceTimersByTime(lastAt)
@@ -133,6 +153,8 @@ describe('recording source', () => {
     expect(source.actionsDisabledReason).not.toBeNull()
     await expect(source.applyAction('x', { action: 'acknowledge' })).rejects.toThrow()
     await expect(source.setAlpha(0.1)).rejects.toThrow()
+    expect(state().drafts.every((d) => d.origin === null || d.origin === 'fallback')).toBe(true)
+    await expect(source.decideDraft(state().drafts[0]!.id, { decision: 'dismiss' })).rejects.toThrow('recorded run')
   })
 
   it('stops delivering after disconnect', () => {

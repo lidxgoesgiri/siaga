@@ -228,6 +228,102 @@ pub struct GuardrailTightened {
     pub at: Timestamp,
 }
 
+/// `draft.updated`: one assignment the incident agent drafts from the reports of one place, for a
+/// person to approve or dismiss. Every event carries the whole draft.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Draft {
+    pub id: Uuid,
+    pub incident_id: Uuid,
+    /// The place of the incident, or a more exact one that a cited report names.
+    pub place: String,
+    pub status: DraftStatus,
+    /// Who wrote the draft; null until there is one.
+    pub author: Option<DraftAuthor>,
+    /// LLM model id of the last answer; null when no model answered.
+    pub model: Option<String>,
+    /// Live when at least one answer was asked for this draft, otherwise cache.
+    pub origin: Option<Origin>,
+    /// The team the draft would send; once approved, the team the dispatcher sent.
+    pub team: Option<DemoRole>,
+    pub summary: Option<String>,
+    pub needs: Vec<Need>,
+    pub people: Option<u64>,
+    /// Every report the agent read; the steps number them by their place in this list, from 1.
+    pub reports: Vec<DraftReport>,
+    pub steps: Vec<DraftStep>,
+    pub created_at: Timestamp,
+    pub decided_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftStatus {
+    /// The agent is still reading.
+    Working,
+    /// Waits for a person.
+    Ready,
+    Approved,
+    Dismissed,
+    /// The reports ask for no team, so there is nothing to decide.
+    Nothing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftAuthor {
+    /// A language model wrote it and plain code checked it.
+    Agent,
+    /// The classifier's urgent reports and a word list.
+    Rules,
+}
+
+/// One report the agent read.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DraftReport {
+    pub message_id: Uuid,
+    pub found: DraftFound,
+    /// The words the draft cites it for; null when the draft does not cite it.
+    pub quote: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftFound {
+    /// The map put it at this place.
+    Incident,
+    /// One of the agent's searches found it.
+    Search,
+}
+
+/// One line of a draft's trace.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DraftStep {
+    pub at: Timestamp,
+    pub kind: DraftStepKind,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftStepKind {
+    /// The agent.
+    Read,
+    Search,
+    Draft,
+    Nothing,
+    /// Plain code: something in the draft does not hold, or there is nothing to send back.
+    SentBack,
+    Checked,
+    /// Drafted without the model.
+    Rules,
+    /// The dispatcher.
+    Approved,
+    Dismissed,
+}
+
 /// `llm.state`: the extraction LLM went up or down.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -285,11 +381,13 @@ pub enum SseEvent {
     ActionApplied(ActionApplied),
     #[serde(rename = "guardrail.tightened")]
     GuardrailTightened(GuardrailTightened),
+    #[serde(rename = "draft.updated")]
+    DraftUpdated(Draft),
 }
 
 impl SseEvent {
     /// Every event name, in the order of `sse/envelope.schema.json`.
-    pub const NAMES: [&'static str; 9] = [
+    pub const NAMES: [&'static str; 10] = [
         "run.state",
         "queue.snapshot",
         "message.decided",
@@ -299,6 +397,7 @@ impl SseEvent {
         "llm.state",
         "action.applied",
         "guardrail.tightened",
+        "draft.updated",
     ];
 
     /// The SSE `event:` field.
@@ -313,6 +412,7 @@ impl SseEvent {
             SseEvent::LlmState(_) => "llm.state",
             SseEvent::ActionApplied(_) => "action.applied",
             SseEvent::GuardrailTightened(_) => "guardrail.tightened",
+            SseEvent::DraftUpdated(_) => "draft.updated",
         }
     }
 
@@ -328,6 +428,7 @@ impl SseEvent {
             SseEvent::LlmState(p) => serde_json::to_string(p),
             SseEvent::ActionApplied(p) => serde_json::to_string(p),
             SseEvent::GuardrailTightened(p) => serde_json::to_string(p),
+            SseEvent::DraftUpdated(p) => serde_json::to_string(p),
         }
     }
 }

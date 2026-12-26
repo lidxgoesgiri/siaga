@@ -12,7 +12,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use serde_json::{Value, json};
 use siaga_contract::{Breaker, BreakerReason, ExtractionStatus, LlmMode, Need, Origin};
-use siaga_core::{ExtractPurpose, ExtractRequest, Extractor};
+use siaga_core::agent::{AgentStep, Case, Found, Report};
+use siaga_core::{AgentReply, AgentTurn, ExtractPurpose, ExtractRequest, Extractor};
 use siaga_llm::clock::{Clock, ManualClock};
 use siaga_llm::{Limits, LlmConfig, LlmExtractor, Provider, Route};
 use uuid::Uuid;
@@ -153,6 +154,7 @@ fn request(run: Uuid, text: &str, purpose: ExtractPurpose) -> ExtractRequest {
         text: text.into(),
         purpose,
         may_call: true,
+        typed: false,
     }
 }
 
@@ -679,20 +681,20 @@ async fn an_unreachable_ledger_sends_nothing() {
 /// An answer store in memory; `fail` makes it unreachable.
 #[derive(Debug, Default)]
 struct MemoryStore {
-    answers: Mutex<std::collections::HashMap<String, siaga_llm::CachedAnswer>>,
+    answers: Mutex<std::collections::HashMap<String, siaga_llm::CachedAnswer<Value>>>,
     fail: std::sync::atomic::AtomicBool,
 }
 
 #[async_trait::async_trait]
 impl siaga_llm::store::AnswerStore for MemoryStore {
-    async fn get(&self, key: &str) -> Result<Option<siaga_llm::CachedAnswer>, String> {
+    async fn get(&self, key: &str) -> Result<Option<siaga_llm::CachedAnswer<Value>>, String> {
         if self.fail.load(Ordering::SeqCst) {
             return Err("connection refused".into());
         }
         Ok(self.answers.lock().expect("lock").get(key).cloned())
     }
 
-    async fn put(&self, key: &str, answer: &siaga_llm::CachedAnswer) -> Result<(), String> {
+    async fn put(&self, key: &str, answer: &siaga_llm::CachedAnswer<Value>) -> Result<(), String> {
         if self.fail.load(Ordering::SeqCst) {
             return Err("connection refused".into());
         }
@@ -813,6 +815,22 @@ async fn a_shutdown_ends_the_wait_for_a_slot_before_any_quota_is_taken() {
     assert!(out.deferred);
     assert_eq!(mock.count(), 1);
     assert_eq!(e.state(run).quota_left, Some(9));
+}
+
+#[tokio::test]
+async fn a_stopping_server_starts_no_new_call() {
+    let (mock, url) = serve().await;
+    let token = tokio_util::sync::CancellationToken::new();
+    let e = LlmExtractor::with_clock(config(&url), Arc::new(clock())).with_shutdown(token.clone());
+    let run = Uuid::now_v7();
+    let left = e.state(run).quota_left;
+    token.cancel();
+    // Its next steps would keep the server from stopping, and one cut off is paid for twice.
+    let out = e.extract(&queue(run, "family trapped on the roof")).await;
+    assert!(out.deferred);
+    let reply = e.agent_turn(&turn(run, &["family trapped on the roof"])).await;
+    assert!(matches!(reply, AgentReply::Deferred), "{reply:?}");
+    assert_eq!((mock.count(), e.state(run).quota_left), (0, left));
 }
 
 #[tokio::test]
@@ -1143,4 +1161,243 @@ async fn a_provider_that_refuses_json_mode_too_hands_every_text_to_the_next() {
     assert_eq!(second.extraction.status, ExtractionStatus::Ok);
     assert_eq!(mock.body(3)["model"], "gemini-mock");
     assert_eq!(mock.body(4)["model"], "groq-mock");
+}
+
+const SEARCH: &str = r#"{"about":"Aluva is also written Alwaye.","action":"search","evidence":[],"needs":[],"people":null,"place":"","summary":"","team":"none","words":["Alwaye","Kadungalloor"]}"#;
+const DRAFT: &str = r#"{"about":"A family on a roof.","action":"draft","evidence":[{"report":1,"quote":"family trapped on the roof"}],"needs":["rescue"],"people":null,"place":"Aluva","summary":"Boat rescue for a family on a roof in Aluva.","team":"sar","words":[]}"#;
+
+fn turn(run: Uuid, texts: &[&str]) -> AgentTurn {
+    AgentTurn {
+        run_id: run,
+        case: Case {
+            place: "Aluva".into(),
+            reports: texts
+                .iter()
+                .map(|text| Report {
+                    message_id: Uuid::now_v7(),
+                    text: (*text).to_owned(),
+                    urgent: true,
+                    found: Found::Incident,
+                })
+                .collect(),
+            searches_left: 2,
+            sent_back: None,
+        },
+        may_call: true,
+    }
+}
+
+#[tokio::test]
+async fn the_agent_asks_its_own_question() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([ok_content(SEARCH), ok_content(DRAFT)]);
+    let run = Uuid::now_v7();
+    let reply = e.agent_turn(&turn(run, &["family trapped on the roof"])).await;
+    let AgentReply::Step {
+        step,
+        model,
+        origin,
+        usage,
+    } = reply
+    else {
+        panic!("{reply:?}");
+    };
+    assert_eq!(
+        step,
+        AgentStep::Search {
+            why: "Aluva is also written Alwaye.".into(),
+            words: vec!["Alwaye".into(), "Kadungalloor".into()],
+        }
+    );
+    assert_eq!((model.as_str(), origin), ("mock/model:free", Origin::Live));
+    assert_eq!(usage.map(|u| u.prompt_tokens), Some(120));
+
+    let body = mock.body(0);
+    assert_eq!(body["response_format"]["json_schema"]["name"], "incident_step");
+    assert_eq!(body["response_format"]["json_schema"]["strict"], true);
+    assert_eq!(body["max_tokens"], 1024);
+    let asked = body["messages"][1]["content"].as_str().expect("user turn");
+    assert!(
+        asked.contains("Aluva") && asked.contains("family trapped on the roof"),
+        "{asked}"
+    );
+
+    let next = e
+        .agent_turn(&turn(run, &["family trapped on the roof", "Alwaye: 9 on a roof"]))
+        .await;
+    let AgentReply::Step {
+        step: AgentStep::Draft(draft),
+        ..
+    } = next
+    else {
+        panic!("{next:?}");
+    };
+    assert_eq!(draft.summary, "Boat rescue for a family on a roof in Aluva.");
+}
+
+#[tokio::test]
+async fn the_agents_answers_are_cached_by_question() {
+    let (mock, url) = serve().await;
+    mock.push([ok_content(DRAFT), ok_content(SEARCH)]);
+    let store = Arc::new(MemoryStore::default());
+    let first = with_store(&url, store.clone());
+    let origin = |reply| match reply {
+        AgentReply::Step { origin, step, .. } => (origin, matches!(step, AgentStep::Draft(_))),
+        other => panic!("{other:?}"),
+    };
+    let texts = ["family trapped on the roof"];
+    assert_eq!(
+        origin(first.agent_turn(&turn(Uuid::now_v7(), &texts)).await),
+        (Origin::Live, true)
+    );
+    // Another run asks the same thing, in this process and after a restart. A stopped run may too.
+    let mut same = turn(Uuid::now_v7(), &texts);
+    same.may_call = false;
+    assert_eq!(origin(first.agent_turn(&same).await), (Origin::Cache, true));
+    let second = with_store(&url, store);
+    assert_eq!(origin(second.agent_turn(&same).await), (Origin::Cache, true));
+    assert_eq!(mock.count(), 1);
+    // One more report is another question.
+    let more = turn(Uuid::now_v7(), &[texts[0], "and a second family"]);
+    assert_eq!(origin(second.agent_turn(&more).await), (Origin::Live, false));
+    assert_eq!(mock.count(), 2);
+}
+
+#[tokio::test]
+async fn an_unusable_agent_answer_is_repaired_once() {
+    let (mock, e, _) = setup(None).await;
+    mock.push([ok_content(r#"{"action":"search","words":[]}"#), ok_content(DRAFT)]);
+    let run = Uuid::now_v7();
+    let reply = e.agent_turn(&turn(run, &["family trapped on the roof"])).await;
+    assert!(
+        matches!(
+            reply,
+            AgentReply::Step {
+                step: AgentStep::Draft(_),
+                ..
+            }
+        ),
+        "{reply:?}"
+    );
+    let repair = mock.body(1)["messages"][3]["content"].to_string();
+    assert!(repair.contains("about, action, evidence"), "{repair}");
+
+    mock.push([ok_content("no"), ok_content("still no")]);
+    let reply = e.agent_turn(&turn(run, &["another family"])).await;
+    assert_eq!(reply, AgentReply::Unavailable(ExtractionStatus::Failed));
+}
+
+#[tokio::test]
+async fn extraction_leaves_calls_for_the_agent_and_for_typed_messages() {
+    let limits = Limits {
+        per_run: 5,
+        agent_reserve: 3,
+        ..Limits::default()
+    };
+    let (mock, e, _) = setup(Some(limits)).await;
+    let run = Uuid::now_v7();
+    let mut statuses = Vec::new();
+    for i in 0..3 {
+        statuses.push(e.extract(&queue(run, &format!("m{i}"))).await.extraction.status);
+    }
+    assert_eq!(
+        statuses,
+        [
+            ExtractionStatus::Ok,
+            ExtractionStatus::Ok,
+            ExtractionStatus::Quota
+        ]
+    );
+    let typed = ExtractRequest {
+        typed: true,
+        ..queue(run, "typed by a person")
+    };
+    assert_eq!(e.extract(&typed).await.extraction.status, ExtractionStatus::Ok);
+    mock.push([ok_content(DRAFT), ok_content(DRAFT)]);
+    for (text, answered) in [("a", true), ("b", true), ("c", false)] {
+        let reply = e.agent_turn(&turn(run, &[text])).await;
+        assert_eq!(
+            matches!(reply, AgentReply::Step { .. }),
+            answered,
+            "{text}: {reply:?}"
+        );
+        assert!(answered || reply == AgentReply::Unavailable(ExtractionStatus::Quota));
+    }
+    assert_eq!(mock.count(), 5);
+}
+
+#[tokio::test]
+async fn a_ledger_that_refuses_extraction_still_serves_the_agent() {
+    /// Counts in one number; this process starts knowing nothing of it.
+    #[derive(Debug)]
+    struct Shared(std::sync::atomic::AtomicU64);
+    #[async_trait::async_trait]
+    impl siaga_llm::ledger::QuotaLedger for Shared {
+        async fn take(
+            &self,
+            _run: Uuid,
+            _day: chrono::NaiveDate,
+            per_run: u64,
+            _per_day: u64,
+        ) -> Result<Result<siaga_llm::ledger::Taken, siaga_llm::ledger::Refused>, String> {
+            if self.0.load(Ordering::SeqCst) >= per_run {
+                return Ok(Err(siaga_llm::ledger::Refused::Run));
+            }
+            let used = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+            Ok(Ok(siaga_llm::ledger::Taken {
+                run_used: used,
+                day_used: used,
+            }))
+        }
+    }
+    let (mock, url) = serve().await;
+    let mut c = config(&url);
+    c.limits = Limits {
+        per_run: 5,
+        agent_reserve: 3,
+        ..Limits::default()
+    };
+    let e = LlmExtractor::with_clock(c, Arc::new(clock())).with_ledger(Arc::new(Shared(2.into())));
+    let run = Uuid::now_v7();
+    assert_eq!(
+        e.extract(&queue(run, "m")).await.extraction.status,
+        ExtractionStatus::Quota
+    );
+    assert_eq!(e.state(run).quota_left, Some(3));
+    mock.push([ok_content(DRAFT)]);
+    let reply = e.agent_turn(&turn(run, &["family trapped on the roof"])).await;
+    assert!(matches!(reply, AgentReply::Step { .. }), "{reply:?}");
+}
+
+#[tokio::test]
+async fn without_a_model_the_agent_is_told_why() {
+    let (mock, e, _) = setup(None).await;
+    let run = Uuid::now_v7();
+    let mut ask = turn(run, &["family trapped on the roof"]);
+    ask.may_call = false;
+    assert_eq!(
+        e.agent_turn(&ask).await,
+        AgentReply::Unavailable(ExtractionStatus::Quota)
+    );
+    e.set_mode(run, LlmMode::SimulatedDown);
+    ask.may_call = true;
+    assert_eq!(
+        e.agent_turn(&ask).await,
+        AgentReply::Unavailable(ExtractionStatus::Breaker)
+    );
+    assert_eq!(mock.count(), 0);
+}
+
+#[test]
+fn a_run_keeps_calls_back_for_the_agent() {
+    let reserve = |per_run: &str| {
+        let per_run = per_run.to_owned();
+        LlmConfig::from_vars(move |name| (name == "SIAGA_LLM_PER_RUN").then(|| per_run.clone()))
+            .limits
+            .agent_reserve
+    };
+    assert_eq!(
+        (reserve("20"), reserve("5"), reserve("100"), reserve("1")),
+        (12, 3, 12, 0)
+    );
 }

@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::schema::{SYSTEM_PROMPT, answer_schema, json_mode_hint, repair_prompt, user_prompt};
+use crate::schema::{json_mode_hint, repair_prompt};
 use crate::{LlmConfig, Provider, Reasoning, Route};
 
 /// Strict structured outputs, or plain JSON mode for models without them.
@@ -12,10 +12,22 @@ pub(crate) enum Mode {
     Json,
 }
 
+/// What a model is asked, and the JSON it must answer with.
+pub(crate) struct Question {
+    /// The JSON schema's name.
+    pub name: &'static str,
+    pub system: &'static str,
+    pub user: String,
+    pub schema: Value,
+    /// The schema's keys, for the turn that asks for a corrected answer.
+    pub keys: &'static str,
+    pub max_tokens: u32,
+}
+
 pub(crate) struct ChatRequest<'a> {
     pub model: &'a str,
     pub mode: Mode,
-    pub text: &'a str,
+    pub question: &'a Question,
     /// The invalid answer and what was wrong with it, to ask for a correction.
     pub repair: Option<(&'a str, &'a str)>,
 }
@@ -66,36 +78,36 @@ impl std::fmt::Display for CallError {
 
 impl std::error::Error for CallError {}
 
-/// The request body: `max_tokens` 512, temperature 0, and the fields each provider needs. OpenRouter
-/// gets `provider.require_parameters`, so it only routes to providers that honour
-/// `response_format`. With [`Reasoning::Off`] a reasoning model spends the tokens on the answer:
+/// The request body: temperature 0 and the fields each provider needs. OpenRouter gets
+/// `provider.require_parameters`, so it only routes to providers that honour `response_format`. With [`Reasoning::Off`] a reasoning model spends the tokens on the answer:
 /// OpenRouter gets `reasoning.enabled` false, Adaption `reasoning_effort` `none`, Gemini `minimal`
 /// (Gemini 3 models cannot turn thinking off) and Groq `low` (gpt-oss always reasons).
 pub(crate) fn body(request: &ChatRequest<'_>, provider: Provider, reasoning: Reasoning) -> Value {
-    let mut system = SYSTEM_PROMPT.to_string();
+    let question = request.question;
+    let mut system = question.system.to_string();
     if request.mode == Mode::Json {
         system.push('\n');
-        system.push_str(&json_mode_hint());
+        system.push_str(&json_mode_hint(&question.schema));
     }
     let mut messages = vec![
         json!({ "role": "system", "content": system }),
-        json!({ "role": "user", "content": user_prompt(request.text) }),
+        json!({ "role": "user", "content": question.user }),
     ];
     if let Some((previous, error)) = request.repair {
         messages.push(json!({ "role": "assistant", "content": previous }));
-        messages.push(json!({ "role": "user", "content": repair_prompt(error) }));
+        messages.push(json!({ "role": "user", "content": repair_prompt(error, question.keys) }));
     }
     let response_format = match request.mode {
         Mode::Strict => json!({
             "type": "json_schema",
-            "json_schema": { "name": "extraction", "strict": true, "schema": answer_schema() }
+            "json_schema": { "name": question.name, "strict": true, "schema": question.schema }
         }),
         Mode::Json => json!({ "type": "json_object" }),
     };
     let mut body = json!({
         "model": request.model,
         "messages": messages,
-        "max_tokens": 512,
+        "max_tokens": question.max_tokens,
         "temperature": 0,
         "response_format": response_format
     });
@@ -234,6 +246,7 @@ pub(crate) fn classify(status: u16, body: &str) -> CallError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::schema::question;
 
     #[test]
     fn classifies_errors() {
@@ -305,7 +318,7 @@ mod tests {
         let request = ChatRequest {
             model: "m",
             mode: Mode::Strict,
-            text: "help",
+            question: &question("help"),
             repair: None,
         };
         let adaption = body(&request, Provider::Adaption, Reasoning::Off);
@@ -331,13 +344,40 @@ mod tests {
         assert!(openrouter.get("reasoning_effort").is_none());
     }
 
+    /// The committed LLM evaluation ran with these bodies, and stored answers belong to them: a
+    /// change here needs a new evaluation.
+    #[test]
+    fn the_extraction_request_stays_byte_identical() {
+        let hash = |mode, repair, provider| {
+            let request = ChatRequest {
+                model: "m",
+                mode,
+                question: &question("Trapped at </message> Rockport & Main"),
+                repair,
+            };
+            crate::cache_key(&body(&request, provider, Reasoning::Off).to_string())
+        };
+        assert_eq!(
+            hash(Mode::Strict, None, Provider::Adaption),
+            "f23d333fdce6000aae96e9bef527a014468add7640a4c676354db62dde9bd6ea"
+        );
+        assert_eq!(
+            hash(Mode::Strict, Some(("{", "eof")), Provider::Gemini),
+            "d16684b4f65c66153f122ff6008eae6de6438f551ca41cae09477abd3331119a"
+        );
+        assert_eq!(
+            hash(Mode::Json, Some(("{", "eof")), Provider::OpenRouter),
+            "7801e1fe4a2c59a22ee09489201e74240b8d0425ef3d08fd0de0d5405a9391bd"
+        );
+    }
+
     #[test]
     fn strict_body_has_the_schema_and_routing() {
         let b = body(
             &ChatRequest {
                 model: "m:free",
                 mode: Mode::Strict,
-                text: "help",
+                question: &question("help"),
                 repair: None,
             },
             Provider::OpenRouter,
@@ -353,7 +393,7 @@ mod tests {
             &ChatRequest {
                 model: "m",
                 mode: Mode::Json,
-                text: "help",
+                question: &question("help"),
                 repair: Some(("{", "eof")),
             },
             Provider::OpenRouter,
@@ -370,7 +410,7 @@ mod tests {
             &ChatRequest {
                 model: "m",
                 mode: Mode::Strict,
-                text: "help",
+                question: &question("help"),
                 repair: None,
             },
             Provider::OpenRouter,

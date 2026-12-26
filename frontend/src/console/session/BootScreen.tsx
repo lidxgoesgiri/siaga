@@ -189,8 +189,8 @@ function Setup({
   return (
     <Frame title="Replay a disaster">
       <p className="text-ink-dim">
-        Real posts from one event are sent to the gate at their original pace, sped up. Each is either queued for a
-        dispatcher or summarised below the threshold line.
+        Real posts from one event are sent to the gate at their original pace, sped up; gaps of more than half an hour
+        in the data are cut short. Each post is either queued for a dispatcher or summarised below the threshold line.
       </p>
       {mock && (
         <p className="rounded-md border border-verify px-3 py-2 text-xs text-verify">

@@ -268,7 +268,7 @@ async fn mcp_speaks_json_rpc() {
     let list = post_mcp(r#"{"jsonrpc":"2.0","id":"a","method":"tools/list"}"#).await;
     assert_eq!(list.body["id"], "a");
     let tools = list.body["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 7);
+    assert_eq!(tools.len(), 8);
     assert!(tools.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
 
     let ping = post_mcp(r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#).await;

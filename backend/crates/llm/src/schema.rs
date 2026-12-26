@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use siaga_contract::{Need, Urgency};
 
+use crate::http::Question;
+
 /// Largest head count accepted; anything above is treated as unknown.
 pub const MAX_PEOPLE: i64 = 100_000;
 
@@ -52,14 +54,26 @@ pub fn answer_schema() -> Value {
 /// `message` tag (opening or closing, any case, spaces around `/`) is defused, so the text cannot
 /// end the data block early or open a new one.
 pub fn user_prompt(text: &str) -> String {
-    format!("<message>\n{}\n</message>", defuse_tags(text))
+    format!("<message>\n{}\n</message>", defuse_tags(text, "message"))
 }
 
-/// Replaces the `<` of every `<message`, `</message`, `< / MESSAGE` and so on with `&lt;`.
-fn defuse_tags(text: &str) -> String {
+pub(crate) fn question(text: &str) -> Question {
+    Question {
+        name: "extraction",
+        system: SYSTEM_PROMPT,
+        user: user_prompt(text),
+        schema: answer_schema(),
+        keys: "needs, location, people, urgency, contact, summary and emergency",
+        max_tokens: 512,
+    }
+}
+
+/// Replaces the `<` of every `<message`, `</message`, `< / MESSAGE` and so on with `&lt;`, for the
+/// given `tag`.
+pub(crate) fn defuse_tags(text: &str, tag: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for (i, c) in text.char_indices() {
-        if c == '<' && starts_message_tag(&text[i + 1..]) {
+        if c == '<' && starts_tag(&text[i + 1..], tag) {
             out.push_str("&lt;");
         } else {
             out.push(c);
@@ -68,27 +82,24 @@ fn defuse_tags(text: &str) -> String {
     out
 }
 
-fn starts_message_tag(rest: &str) -> bool {
+fn starts_tag(rest: &str, tag: &str) -> bool {
     let rest = rest.trim_start();
     let rest = rest.strip_prefix('/').map_or(rest, str::trim_start);
-    rest.get(..7)
-        .is_some_and(|word| word.eq_ignore_ascii_case("message"))
+    rest.get(..tag.len())
+        .is_some_and(|word| word.eq_ignore_ascii_case(tag))
 }
 
 /// The turn that asks for a corrected answer after an invalid one (JSON mode fallback).
-pub fn repair_prompt(error: &str) -> String {
+pub(crate) fn repair_prompt(error: &str, keys: &str) -> String {
     format!(
         "Your answer was not valid: {error}. Reply again with only a JSON object with exactly the keys \
-         needs, location, people, urgency, contact, summary and emergency, as the schema says."
+         {keys}, as the schema says."
     )
 }
 
 /// Instruction added to the system prompt in JSON mode, where the schema is not enforced.
-pub fn json_mode_hint() -> String {
-    format!(
-        "Reply with a JSON object that follows this JSON schema: {}",
-        answer_schema()
-    )
+pub(crate) fn json_mode_hint(schema: &Value) -> String {
+    format!("Reply with a JSON object that follows this JSON schema: {schema}")
 }
 
 /// A checked answer.
@@ -115,40 +126,50 @@ struct Raw {
     emergency: bool,
 }
 
-/// Parses and checks the model's content. Tolerates a fenced code block around the JSON, which
-/// some models add in JSON mode.
-pub fn parse_answer(content: &str) -> Result<Answer, String> {
+/// The JSON in a model's content, without the fenced code block that some models add in JSON mode.
+pub(crate) fn unfence(content: &str) -> &str {
     let trimmed = content.trim();
-    let body = trimmed
+    trimmed
         .strip_prefix("```json")
         .or_else(|| trimmed.strip_prefix("```"))
         .and_then(|s| s.strip_suffix("```"))
         .unwrap_or(trimmed)
-        .trim();
-    let raw: Raw = serde_json::from_str(body).map_err(|e| e.to_string())?;
-    // `uniqueItems` in the extraction schema: drop every repeat, keep the first-seen order.
-    let mut needs: Vec<Need> = Vec::with_capacity(raw.needs.len());
-    for need in raw.needs {
+        .trim()
+}
+
+/// `uniqueItems` in the contract: drops every repeat, keeps the first-seen order.
+pub(crate) fn unique(raw: Vec<Need>) -> Vec<Need> {
+    let mut needs: Vec<Need> = Vec::with_capacity(raw.len());
+    for need in raw {
         if !needs.contains(&need) {
             needs.push(need);
         }
     }
+    needs
+}
+
+pub(crate) fn head_count(people: Option<i64>) -> Option<u64> {
+    people.filter(|p| (0..=MAX_PEOPLE).contains(p)).map(|p| p as u64)
+}
+
+pub(crate) fn cut_summary(summary: &str) -> String {
+    summary.trim().chars().take(280).collect()
+}
+
+/// Parses and checks the model's content.
+pub fn parse_answer(content: &str) -> Result<Answer, String> {
+    let raw: Raw = serde_json::from_str(unfence(content)).map_err(|e| e.to_string())?;
     let location = raw
         .location
         .map(|l| l.trim().to_string())
         .filter(|l| !l.is_empty());
-    let people = raw
-        .people
-        .filter(|p| (0..=MAX_PEOPLE).contains(p))
-        .map(|p| p as u64);
-    let summary = raw.summary.trim().chars().take(280).collect();
     Ok(Answer {
-        needs,
+        needs: unique(raw.needs),
         location,
-        people,
+        people: head_count(raw.people),
         urgency: raw.urgency,
         contact: raw.contact,
-        summary,
+        summary: cut_summary(&raw.summary),
         emergency: raw.emergency,
     })
 }

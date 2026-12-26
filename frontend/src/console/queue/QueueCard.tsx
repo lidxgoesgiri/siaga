@@ -1,21 +1,14 @@
 import { AlertTriangle, Check, ChevronDown, ScanSearch } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import type { ActionRequest, Card, DemoRole, HumaidClass, Receipt } from '@/contract'
+import type { ActionRequest, Card, HumaidClass, Receipt } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { CLASS_LABEL, HUMAID_CLASSES, formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
-import { inQueue, isLikelyUrgent } from '../data/store'
+import { inQueue } from '../data/store'
 import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
-
-const DEMO_ROLES: { role: DemoRole; label: string }[] = [
-  { role: 'sar', label: 'SAR' },
-  { role: 'medical', label: 'Medical' },
-  { role: 'logistics', label: 'Logistics' },
-]
-
-const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
+import { DEMO_ROLES, ROLE_LABEL, statusOf } from './status'
 
 export type OpenMenu = 'assign' | 'wrong_class' | null
 
@@ -35,19 +28,6 @@ export interface QueueCardProps {
   actionsOff: boolean
   onLoadReceipt: (() => void) | null
   ref?: Ref<HTMLElement>
-}
-
-function statusOf(card: Card): { text: string; tone: 'urgent' | 'check' | 'done' | 'audit' } {
-  const action = card.action
-  if (action?.action === 'acknowledge') return { text: `Acknowledged ${formatClock(action.at)}`, tone: 'done' }
-  if (action?.action === 'assign') {
-    return { text: `Assigned: ${action.role ? ROLE_LABEL[action.role] : 'role'} ${formatClock(action.at)}`, tone: 'done' }
-  }
-  if (action?.action === 'wrong_class') {
-    return { text: `Wrong class: ${action.class ? CLASS_LABEL[action.class] : 'relabelled'}`, tone: 'done' }
-  }
-  if (!inQueue(card)) return { text: 'Audit sample', tone: 'audit' }
-  return isLikelyUrgent(card) ? { text: 'Urgent', tone: 'urgent' } : { text: 'To check', tone: 'check' }
 }
 
 const EDGE = { urgent: 'bg-emergency', check: 'bg-ink-dim', done: 'bg-input', audit: 'bg-verify' } as const
@@ -235,7 +215,7 @@ export function QueueCard({
       {menu === 'assign' && (
         <fieldset className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3 border-t border-border pt-3">
           <legend className="float-left mr-1 text-xs text-ink-dim">Assign to (demo roles)</legend>
-          {DEMO_ROLES.map(({ role, label }) => (
+          {DEMO_ROLES.map((role) => (
             <Button
               key={role}
               size="sm"
@@ -247,7 +227,7 @@ export function QueueCard({
                 onMenuChange(null)
               }}
             >
-              {label}
+              {ROLE_LABEL[role]}
             </Button>
           ))}
         </fieldset>
@@ -320,12 +300,12 @@ export function QueueCard({
 }
 
 /** At the far end of the row, away from the button that was just pressed: a double click must not undo. */
-function UndoButton({ onUndo }: { onUndo: () => void }) {
+export function UndoButton({ onUndo }: { onUndo: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const button = ref.current
     return () => {
-      // The time to undo is over, or undone: the card keeps the focus this button had.
+      // The time to undo is over, or undone: the card or draft keeps the focus this button had.
       if (button && button === document.activeElement) button.closest('article')?.focus()
     }
   }, [])

@@ -8,6 +8,7 @@ import type {
   Alpha,
   Card,
   ClassCounts,
+  Draft,
   Extraction,
   ExtractionDone,
   GuaranteeUpdated,
@@ -40,6 +41,8 @@ export interface ConsoleState {
   decided: number
   guarantee: GuaranteeUpdated | null
   incidents: Incident[]
+  /** What the incident agent drafted, newest first. */
+  drafts: Draft[]
   receipts: Record<string, Receipt>
   /** Id of the last envelope applied; the stream resumes after it. */
   lastEventId: number
@@ -75,6 +78,7 @@ export const initialConsoleState = (): ConsoleState => ({
   decided: 0,
   guarantee: null,
   incidents: [],
+  drafts: [],
   receipts: {},
   lastEventId: 0,
   arrivals: 0,
@@ -96,6 +100,14 @@ export const isLikelyUrgent = (card: Card): boolean => priority(card) >= LIKELY_
 /** People read it: it passed the gate, the LLM promoted it, it holds a word of distress, or someone acted on it. */
 export const inQueue = (card: Card): boolean =>
   card.passed || card.promoted || card.distress_word !== undefined || card.action !== null
+
+/** The reports a draft cites: what an approval assigns. */
+export const citedIds = (draft: Draft): string[] =>
+  draft.reports.filter((report) => report.quote !== null).map((report) => report.message_id)
+
+/** A team has it, or it was no urgent message: an approved draft leaves such a report as it is. */
+export const isSettled = (action: ActionApplied | null): boolean =>
+  action?.action === 'assign' || action?.action === 'wrong_class'
 
 /** Queue order: priority from high to low, then oldest first, as the server orders a snapshot. */
 export function compareCards(a: Card, b: Card): number {
@@ -238,6 +250,12 @@ function onIncident(state: ConsoleState, incident: Incident): ConsoleState {
   return { ...state, incidents, cards: link(state.cards), audit: link(state.audit) }
 }
 
+/** Every event carries the whole draft. Ids are UUIDv7, so they sort by time. */
+function onDraft(state: ConsoleState, draft: Draft): ConsoleState {
+  const others = state.drafts.filter((d) => d.id !== draft.id)
+  return { ...state, drafts: [draft, ...others].sort((a, b) => (a.id < b.id ? 1 : -1)) }
+}
+
 function onAction(state: ConsoleState, action: ActionApplied): ConsoleState {
   const apply = (card: Card): Card => ({ ...card, action })
   if (state.cards.some((c) => c.id === action.message_id)) {
@@ -300,6 +318,8 @@ function reduceEvent(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
     case 'guardrail.tightened':
       // The queue.snapshot and guarantee.updated at the new alpha follow on the stream.
       return { ...state, guardrail: [...state.guardrail, envelope.data] }
+    case 'draft.updated':
+      return onDraft(state, envelope.data)
   }
 }
 
@@ -310,6 +330,11 @@ export function applyEnvelopes(state: ConsoleState, envelopes: readonly SseEnvel
 /** The run's incidents from GET /v1/runs/{id}/incidents, applied as if each came as incident.upserted. */
 export function applyIncidents(state: ConsoleState, incidents: readonly Incident[]): ConsoleState {
   return incidents.reduce(onIncident, state)
+}
+
+/** The run's drafts from GET /v1/runs/{id}/drafts, applied as if each came as draft.updated. */
+export function applyDrafts(state: ConsoleState, drafts: readonly Draft[]): ConsoleState {
+  return drafts.reduce(onDraft, state)
 }
 
 /** Case-insensitive search of the below-the-line messages this client holds, newest first. */

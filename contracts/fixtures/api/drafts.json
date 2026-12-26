@@ -1,0 +1,565 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/draft-list.schema.json",
+  "description": "GET /v1/runs/{run_id}/drafts: the mock run's drafts, then one in every other state.",
+  "examples": [
+    {
+      "drafts": [
+        {
+          "id": "01a2456f-213d-7000-8000-00000000138d",
+          "incident_id": "01a2456e-b1dd-7000-8000-00000000008d",
+          "place": "Katy, Texas",
+          "status": "ready",
+          "author": "rules",
+          "model": null,
+          "origin": null,
+          "team": "sar",
+          "summary": "1 urgent report from Katy, Texas asks for a search for missing people.",
+          "needs": ["missing_person"],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-b1c9-7000-8000-00000000008c",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-baed-7000-8000-000000000095",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-cf39-7000-8000-0000000000ab",
+              "found": "incident",
+              "quote": "Missing: 72-year-old woman from Katy, contact [phone]"
+            },
+            {
+              "message_id": "01a2456e-f293-7000-8000-0000000000c7",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-fcb2-7000-8000-0000000000cf",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456f-211f-7000-8000-0000000000ef",
+              "found": "incident",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:43.637Z",
+              "kind": "read",
+              "text": "Read 6 reports from Katy, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:43.637Z",
+              "kind": "rules",
+              "text": "The language model is off, so rules drafted this from the urgent reports."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:40.637Z",
+          "decided_at": null
+        },
+        {
+          "id": "01a2456f-0ea1-7000-8000-00000000138c",
+          "incident_id": "01a2456e-e1e7-7000-8000-0000000000b7",
+          "place": "Conroe",
+          "status": "ready",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "A 72-year-old woman from Conroe is missing.",
+          "needs": ["missing_person"],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-e1d3-7000-8000-0000000000b6",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-f12c-7000-8000-0000000000c4",
+              "found": "incident",
+              "quote": "Missing: 72-year-old woman from Conroe, contact [phone]"
+            },
+            {
+              "message_id": "01a2456f-0df7-7000-8000-0000000000e2",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456f-0e83-7000-8000-0000000000e3",
+              "found": "incident",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:38.873Z",
+              "kind": "read",
+              "text": "Read 4 reports from Conroe, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:41.473Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from report 2."
+            },
+            {
+              "at": "2026-12-05T09:00:41.473Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:35.873Z",
+          "decided_at": null
+        },
+        {
+          "id": "01a2456e-fdba-7000-8000-00000000138b",
+          "incident_id": "01a2456e-cbf3-7000-8000-0000000000a8",
+          "place": "Pine Rd, Victoria",
+          "status": "ready",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "A family of 7 is trapped in an attic near Pine Rd, Victoria.",
+          "needs": ["rescue"],
+          "people": 7,
+          "reports": [
+            {
+              "message_id": "01a2456e-cbdf-7000-8000-0000000000a7",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-fd9c-7000-8000-0000000000d0",
+              "found": "incident",
+              "quote": "Any boats near Pine Rd? Family of 7 trapped in the attic in Victoria"
+            },
+            {
+              "message_id": "01a2456e-8c7a-7000-8000-00000000006f",
+              "found": "search",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-bb0b-7000-8000-000000000096",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:34.546Z",
+              "kind": "read",
+              "text": "Read 2 reports from Victoria, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:35.746Z",
+              "kind": "search",
+              "text": "Searched for “Pine Rd”: 2 more reports. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:37.146Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from report 2."
+            },
+            {
+              "at": "2026-12-05T09:00:37.146Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:31.546Z",
+          "decided_at": null
+        },
+        {
+          "id": "01a2456e-f818-7000-8000-00000000138a",
+          "incident_id": "01a2456e-9842-7000-8000-00000000007d",
+          "place": "Harbor Blvd, Friendswood",
+          "status": "ready",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "5 people, children among them, need rescue from rising water at Harbor Blvd, Friendswood.",
+          "needs": ["rescue"],
+          "people": 5,
+          "reports": [
+            {
+              "message_id": "01a2456e-982e-7000-8000-00000000007c",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-bba5-7000-8000-000000000098",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-f7fa-7000-8000-0000000000cb",
+              "found": "incident",
+              "quote": "Need rescue at Harbor Blvd in Friendswood, water is up to the second floor. 5 people including kids"
+            },
+            {
+              "message_id": "01a2456e-a866-7000-8000-000000000088",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:33.104Z",
+              "kind": "read",
+              "text": "Read 3 reports from Friendswood, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:34.304Z",
+              "kind": "search",
+              "text": "Searched for “Harbor Blvd”: 1 more report. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:35.704Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from report 3."
+            },
+            {
+              "at": "2026-12-05T09:00:35.704Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:30.104Z",
+          "decided_at": null
+        },
+        {
+          "id": "01a2456e-ce00-7000-8000-000000001389",
+          "incident_id": "01a2456e-a062-7000-8000-000000000081",
+          "place": "Main St, Galveston",
+          "status": "ready",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "7 people, children among them, need rescue from rising water at Main St, Galveston.",
+          "needs": ["rescue"],
+          "people": 7,
+          "reports": [
+            {
+              "message_id": "01a2456e-a04e-7000-8000-000000000080",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-c585-7000-8000-0000000000a1",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-cde2-7000-8000-0000000000a9",
+              "found": "incident",
+              "quote": "Need rescue at Main St in Galveston, water is up to the second floor. 7 people including kids"
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:22.328Z",
+              "kind": "read",
+              "text": "Read 3 reports from Galveston, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:23.528Z",
+              "kind": "search",
+              "text": "Searched for “Main St”: nothing new. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:24.928Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from report 3."
+            },
+            {
+              "at": "2026-12-05T09:00:24.928Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:19.328Z",
+          "decided_at": null
+        },
+        {
+          "id": "01a2456e-bd09-7000-8000-000000001388",
+          "incident_id": "01a2456e-bb1f-7000-8000-000000000097",
+          "place": "Pine Rd, Beaumont",
+          "status": "ready",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "An elderly couple is trapped at Pine Rd, Beaumont and needs a boat. A man last seen near Market St, Beaumont is missing.",
+          "needs": ["rescue", "missing_person"],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-bb0b-7000-8000-000000000096",
+              "found": "incident",
+              "quote": "Please send a boat to Pine Rd, Beaumont. Elderly couple trapped, call [phone]"
+            },
+            {
+              "message_id": "01a2456e-bceb-7000-8000-000000000099",
+              "found": "incident",
+              "quote": "Looking for my brother, last seen near Market St in Beaumont. Please share"
+            },
+            {
+              "message_id": "01a2456e-8c7a-7000-8000-00000000006f",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:17.985Z",
+              "kind": "read",
+              "text": "Read 2 reports from Beaumont, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:19.185Z",
+              "kind": "search",
+              "text": "Searched for “Pine Rd”: 1 more report. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "sent_back",
+              "text": "Sent back: The number 2 is in no cited report."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:14.985Z",
+          "decided_at": null
+        }
+      ]
+    },
+    {
+      "drafts": [
+        {
+          "id": "01a2456e-bd09-7000-8000-000000001388",
+          "incident_id": "01a2456e-bb1f-7000-8000-000000000097",
+          "place": "Pine Rd, Beaumont",
+          "status": "working",
+          "author": null,
+          "model": null,
+          "origin": null,
+          "team": null,
+          "summary": null,
+          "needs": [],
+          "people": null,
+          "reports": [],
+          "steps": [],
+          "created_at": "2026-12-05T09:00:14.985Z",
+          "decided_at": null
+        },
+        {
+          "id": "01a2456e-bd09-7000-8000-000000001388",
+          "incident_id": "01a2456e-bb1f-7000-8000-000000000097",
+          "place": "Pine Rd, Beaumont",
+          "status": "approved",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "An elderly couple is trapped at Pine Rd, Beaumont and needs a boat. A man last seen near Market St, Beaumont is missing.",
+          "needs": ["rescue", "missing_person"],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-bb0b-7000-8000-000000000096",
+              "found": "incident",
+              "quote": "Please send a boat to Pine Rd, Beaumont. Elderly couple trapped, call [phone]"
+            },
+            {
+              "message_id": "01a2456e-bceb-7000-8000-000000000099",
+              "found": "incident",
+              "quote": "Looking for my brother, last seen near Market St in Beaumont. Please share"
+            },
+            {
+              "message_id": "01a2456e-8c7a-7000-8000-00000000006f",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:17.985Z",
+              "kind": "read",
+              "text": "Read 2 reports from Beaumont, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:19.185Z",
+              "kind": "search",
+              "text": "Searched for “Pine Rd”: 1 more report. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "sent_back",
+              "text": "Sent back: The number 2 is in no cited report."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:40.000Z",
+              "kind": "approved",
+              "text": "Approved: 2 reports assigned to the SAR team."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:14.985Z",
+          "decided_at": "2026-12-05T09:00:40.000Z"
+        },
+        {
+          "id": "01a2456e-bd09-7000-8000-000000001388",
+          "incident_id": "01a2456e-bb1f-7000-8000-000000000097",
+          "place": "Pine Rd, Beaumont",
+          "status": "dismissed",
+          "author": "agent",
+          "model": "fixture/extractor:free",
+          "origin": "live",
+          "team": "sar",
+          "summary": "An elderly couple is trapped at Pine Rd, Beaumont and needs a boat. A man last seen near Market St, Beaumont is missing.",
+          "needs": ["rescue", "missing_person"],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-bb0b-7000-8000-000000000096",
+              "found": "incident",
+              "quote": "Please send a boat to Pine Rd, Beaumont. Elderly couple trapped, call [phone]"
+            },
+            {
+              "message_id": "01a2456e-bceb-7000-8000-000000000099",
+              "found": "incident",
+              "quote": "Looking for my brother, last seen near Market St in Beaumont. Please share"
+            },
+            {
+              "message_id": "01a2456e-8c7a-7000-8000-00000000006f",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:17.985Z",
+              "kind": "read",
+              "text": "Read 2 reports from Beaumont, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:19.185Z",
+              "kind": "search",
+              "text": "Searched for “Pine Rd”: 1 more report. Others may have reported from the same street."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:20.585Z",
+              "kind": "sent_back",
+              "text": "Sent back: The number 2 is in no cited report."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "draft",
+              "text": "Drafted an assignment for the SAR team from reports 1 and 2."
+            },
+            {
+              "at": "2026-12-05T09:00:21.985Z",
+              "kind": "checked",
+              "text": "Checked: every quote, number, name and place is in the cited reports."
+            },
+            {
+              "at": "2026-12-05T09:00:40.000Z",
+              "kind": "dismissed",
+              "text": "Dismissed."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:14.985Z",
+          "decided_at": "2026-12-05T09:00:40.000Z"
+        },
+        {
+          "id": "01a2456e-bd09-7000-8000-000000001388",
+          "incident_id": "01a2456e-bb1f-7000-8000-000000000097",
+          "place": "Pine Rd, Beaumont",
+          "status": "nothing",
+          "author": null,
+          "model": "fixture/extractor:free",
+          "origin": "cache",
+          "team": null,
+          "summary": null,
+          "needs": [],
+          "people": null,
+          "reports": [
+            {
+              "message_id": "01a2456e-bb0b-7000-8000-000000000096",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-bceb-7000-8000-000000000099",
+              "found": "incident",
+              "quote": null
+            },
+            {
+              "message_id": "01a2456e-8c7a-7000-8000-00000000006f",
+              "found": "search",
+              "quote": null
+            }
+          ],
+          "steps": [
+            {
+              "at": "2026-12-05T09:00:17.985Z",
+              "kind": "read",
+              "text": "Read 2 reports from Beaumont, Texas."
+            },
+            {
+              "at": "2026-12-05T09:00:19.185Z",
+              "kind": "nothing",
+              "text": "Nothing to assign: These reports are news of the death toll."
+            }
+          ],
+          "created_at": "2026-12-05T09:00:14.985Z",
+          "decided_at": null
+        }
+      ]
+    }
+  ]
+}

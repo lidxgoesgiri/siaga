@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/draft-list.schema.json",
+  "title": "DraftList",
+  "description": "GET /v1/runs/{id}/drafts: the drafts of a run, newest first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["drafts"],
+  "properties": {
+    "drafts": {
+      "type": "array",
+      "items": { "$ref": "../sse/draft-updated.schema.json" }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.text_masked, m.sent_at, e.location AS \"location?\",\n                  EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = m.id) AS \"done!\"\n             FROM messages m LEFT JOIN extractions e ON e.message_id = m.id\n            WHERE m.id = $1",
+  "query": "SELECT m.text_masked, m.sent_at,\n                  CASE WHEN m.origin <> 'replay' THEN e.location END AS \"location?\",\n                  EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = m.id) AS \"done!\"\n             FROM messages m LEFT JOIN extractions e ON e.message_id = m.id\n            WHERE m.id = $1",
   "describe": {
     "columns": [
       {
@@ -32,9 +32,9 @@
     "nullable": [
       false,
       false,
-      true,
+      null,
       null
     ]
   },
-  "hash": "c174a3ac9934691d501e91ac8f738c4db96b53633d7582294a3c4485afc2c76a"
+  "hash": "8018694342d2d22fbbaece305c61d7e4281194fe5af475625e231267afe777de"
 }

@@ -25,7 +25,11 @@ static DISTRESS: LazyLock<Regex> = LazyLock::new(|| {
 
 /// The first word or phrase of distress in `text`, in lower case.
 pub fn distress_word(text: &str) -> Option<String> {
-    DISTRESS.find(text).map(|m| m.as_str().to_lowercase())
+    find(text).map(|m| m.as_str().to_lowercase())
+}
+
+pub(crate) fn find(text: &str) -> Option<regex::Match<'_>> {
+    DISTRESS.find(text)
 }
 
 #[cfg(test)]

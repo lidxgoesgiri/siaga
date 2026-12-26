@@ -15,6 +15,7 @@ pub enum JobKind {
     Gate,
     Extract,
     Cluster,
+    Draft,
 }
 
 impl JobKind {
@@ -23,6 +24,7 @@ impl JobKind {
             JobKind::Gate => "gate",
             JobKind::Extract => "extract",
             JobKind::Cluster => "cluster",
+            JobKind::Draft => "draft",
         }
     }
 }

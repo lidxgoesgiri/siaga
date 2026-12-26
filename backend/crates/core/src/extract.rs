@@ -1,8 +1,10 @@
 //! LLM extraction and promotion. Outside the guarantee: the gate never waits on it.
 
 use async_trait::async_trait;
-use siaga_contract::{Extraction, LlmMode, LlmState};
+use siaga_contract::{Extraction, ExtractionStatus, LlmMode, LlmState, Origin};
 use uuid::Uuid;
+
+use crate::agent::{AgentStep, Case};
 
 /// Why a message goes to the LLM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -23,6 +25,33 @@ pub struct ExtractRequest {
     /// Whether a new LLM call may be made. `false` (a stopped run) serves cached answers only and
     /// reports `quota` otherwise, so nobody spends the day's quota on a run nobody watches.
     pub may_call: bool,
+    /// A person typed the message: it may use the calls a run keeps back for the agent.
+    pub typed: bool,
+}
+
+/// One question of the incident agent.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AgentTurn {
+    pub run_id: Uuid,
+    pub case: Case,
+    /// As in [`ExtractRequest::may_call`].
+    pub may_call: bool,
+}
+
+/// What came back for an [`AgentTurn`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum AgentReply {
+    Step {
+        step: AgentStep,
+        model: String,
+        /// `live`, or `cache` when the same question was answered before.
+        origin: Origin,
+        usage: Option<LlmUsage>,
+    },
+    /// No model answered, with the status an extraction would get.
+    Unavailable(ExtractionStatus),
+    /// The server is stopping, as in [`ExtractOutcome::deferred`].
+    Deferred,
 }
 
 /// Tokens and time one LLM call used, for the extractions table.
@@ -53,6 +82,11 @@ pub struct ExtractOutcome {
 #[async_trait]
 pub trait Extractor: Send + Sync {
     async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome;
+
+    /// Asks for the agent's next step in a case. Without a model every case goes to the rules.
+    async fn agent_turn(&self, _turn: &AgentTurn) -> AgentReply {
+        AgentReply::Unavailable(ExtractionStatus::Breaker)
+    }
 
     /// The LLM state a run sees: its mode, the breaker and the quota left.
     fn state(&self, run_id: Uuid) -> LlmState;

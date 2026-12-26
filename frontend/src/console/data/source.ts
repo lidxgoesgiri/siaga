@@ -8,12 +8,15 @@ import type {
   ActionRequest,
   Alpha,
   AlphaOption,
+  Draft,
+  DraftDecision,
   Incident,
   Receipt,
   SetLlm,
   SseEnvelope,
   SummaryPage,
 } from '@/contract'
+import { plural } from '../format'
 
 export type SourceKind = 'live' | 'mock' | 'recorded'
 
@@ -27,6 +30,8 @@ export interface RunSourceListener {
   onResync?: () => void
   /** The run's incidents from GET /incidents, to merge as if each came as incident.upserted. */
   onIncidents?: (incidents: Incident[]) => void
+  /** The run's drafts from GET /drafts, to merge as if each came as draft.updated. */
+  onDrafts?: (drafts: Draft[]) => void
 }
 
 export interface RunInfo {
@@ -58,6 +63,8 @@ export interface RunSource {
   /** Turns the shift-response guardrail on or off; resolves to its new state. Null without a server. */
   setGuardrail: ((auto: boolean) => Promise<boolean>) | null
   applyAction: (messageId: string, action: ActionRequest) => Promise<void>
+  /** Approves a draft of the incident agent, for the team it names or another one, or dismisses it. */
+  decideDraft: (draftId: string, decision: DraftDecision) => Promise<void>
   /** Sends a message to the gate; resolves to its id, which its card on the stream carries. */
   tryMessage: (text: string) => Promise<string>
   /** Server-side search of the summary, a page at a time; null means search the client's own cache. */
@@ -69,8 +76,8 @@ export interface RunSource {
 /** Replay speeds offered in the console, within the API's 1× to 600× range. */
 export const SPEEDS = [1, 10, 60, 150, 300, 600] as const
 
-/** The replay offered first: at 300× its opening minute fills the queue without outrunning the hosted gate. */
-export const FEATURED_EVENT = 'hurricane_maria_2017'
+/** The replay offered first: in its opening half minute at 300×, urgent reports gather at four places for the agent. */
+export const FEATURED_EVENT = 'kerala_floods_2018'
 
 /** A key unique per intended action, for the Idempotency-Key header. */
 export function newIdempotencyKey(): string {
@@ -88,4 +95,16 @@ export function appliedAction(messageId: string, request: ActionRequest): Action
     class: request.action === 'wrong_class' ? request.class : null,
     at: new Date().toISOString(),
   }
+}
+
+/** A draft as the server answers its decision, taken now. An approval says how many reports it assigned. */
+export function decidedDraft(draft: Draft, decision: DraftDecision, assigned: number): Draft {
+  const at = new Date().toISOString()
+  if (decision.decision === 'dismiss') {
+    const steps = [...draft.steps, { at, kind: 'dismissed' as const, text: 'Dismissed.' }]
+    return { ...draft, status: 'dismissed', steps, decided_at: at }
+  }
+  const { role } = decision
+  const text = `Approved: ${plural(assigned, 'report')} assigned to the ${role === 'sar' ? 'SAR' : role} team.`
+  return { ...draft, status: 'approved', team: role, steps: [...draft.steps, { at, kind: 'approved', text }], decided_at: at }
 }

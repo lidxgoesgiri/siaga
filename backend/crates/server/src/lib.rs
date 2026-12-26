@@ -10,6 +10,7 @@ pub mod body;
 pub mod catalog;
 pub mod config;
 pub mod dev;
+pub mod drafts;
 pub mod error;
 pub mod extract_worker;
 pub mod gate_worker;
@@ -61,12 +62,14 @@ pub fn router(state: SharedState) -> Router {
         .route("/runs/{run_id}/queue", get(api::get_queue))
         .route("/runs/{run_id}/summary", get(api::search_summary))
         .route("/runs/{run_id}/incidents", get(api::get_incidents))
+        .route("/runs/{run_id}/drafts", get(api::get_drafts))
         .route("/runs/{run_id}/guarantee", get(api::get_guarantee))
         .route("/runs/{run_id}/stream", get(sse::stream))
         .route("/runs/{run_id}/messages", post(api::try_message))
         .route("/messages", post(api::ingest_messages))
         .route("/messages/{message_id}", get(api::get_message))
         .route("/messages/{message_id}/actions", post(api::apply_action))
+        .route("/drafts/{draft_id}/decision", post(api::decide_draft))
         .layer(middleware::from_fn_with_state(state.clone(), ratelimit::per_ip));
     // The MCP server reads the same models as /v1 and shares its per-IP limit.
     let mcp = Router::new()
@@ -124,6 +127,7 @@ async fn method_not_allowed() -> axum::response::Response {
 pub struct Workers {
     pub gate: usize,
     pub extract: usize,
+    /// The map and, on top of it, the incident agent.
     pub cluster: bool,
     pub replay: bool,
     pub tickers: bool,
@@ -164,11 +168,13 @@ pub fn spawn_workers(state: &SharedState, workers: Workers) -> JoinSet<()> {
         ));
     }
     if workers.cluster && state.geo.is_some() {
-        set.spawn(extract_worker::run(
-            state.clone(),
-            format!("{tag}-cluster-0"),
-            jobs::JobKind::Cluster,
-        ));
+        for kind in [jobs::JobKind::Cluster, jobs::JobKind::Draft] {
+            set.spawn(extract_worker::run(
+                state.clone(),
+                format!("{tag}-{}-0", kind.as_str()),
+                kind,
+            ));
+        }
     }
     if workers.replay {
         set.spawn(replay::run(state.clone()));

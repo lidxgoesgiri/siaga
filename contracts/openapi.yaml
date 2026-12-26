@@ -39,6 +39,8 @@ tags:
     description: Replay runs and their controls.
   - name: messages
     description: Ingest, message detail and dispatcher actions.
+  - name: drafts
+    description: Assignments the incident agent drafts, for a person to approve or dismiss.
   - name: stream
     description: Server-sent events of a run.
   - name: mcp
@@ -397,6 +399,65 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /v1/runs/{run_id}/drafts:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [drafts]
+      operationId: listRunDrafts
+      summary: Assignments the incident agent drafted
+      description: |
+        When two urgent reports of one place are open, the server starts a draft. A language model
+        reads that place's reports, may search the run once for more, and drafts one assignment for
+        one team. Plain code compares every quote, number, name and place of the draft with the
+        reports it cites and sends it back with the reasons when one does not hold. Without a model
+        the server drafts by rules. Every step is in the draft, and on the stream as draft.updated.
+      security: []
+      responses:
+        '200':
+          description: Every draft of the run, newest first.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/api/draft-list.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
+  /v1/drafts/{draft_id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/DraftId'
+    post:
+      tags: [drafts]
+      operationId: decideDraft
+      summary: Approve or dismiss a draft
+      description: |
+        Approving stores an assign action for every cited report that has none yet, for the team in
+        the body, which may differ from the one drafted. Dismissing stores nothing but the decision.
+        Sending the same decision again returns the stored draft (200); another decision, or a draft
+        that is not ready, is a 409. The stream sends draft.updated, and for an approval one
+        action.applied per report and incident.upserted.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/draft-decision.schema.json' }
+      responses:
+        '200':
+          description: The draft after the decision.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: 'schemas/sse/draft-updated.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /v1/runs/{run_id}/guarantee:
     parameters:
       - $ref: '#/components/parameters/RunId'
@@ -427,7 +488,7 @@ paths:
       summary: Server-sent events of a run
       description: |
         `text/event-stream`. Each event has `id` (per-run sequence, +1 per event), `event` (one of the
-        9 names in contracts/asyncapi.yaml) and `data` (one JSON line matching the event's schema).
+        10 names in contracts/asyncapi.yaml) and `data` (one JSON line matching the event's schema).
         A new connection first gets run.state, llm.state, queue.snapshot and guarantee.updated. With
         Last-Event-ID the server replays the missed events from the run log, or sends a fresh
         queue.snapshot when more than 1,000 were missed. The server sends a comment line every 15 s
@@ -595,9 +656,9 @@ paths:
         and 2024-11-05 are accepted too): initialize, ping, tools/list and tools/call, one message
         per POST (no batches), answered as application/json. A notification answers 202 with no
         body. Read-only tools: siaga_list_events, siaga_get_run, siaga_get_guarantee,
-        siaga_get_queue, siaga_get_incidents, siaga_inspect_receipt and siaga_search_summary. They
-        read the same models as the REST routes, share their per-IP rate limit and never change a
-        run or a receipt. A body that is not JSON answers 400 with a JSON-RPC parse error. The tool
+        siaga_get_queue, siaga_get_incidents, siaga_get_drafts, siaga_inspect_receipt and
+        siaga_search_summary. They read the same models as the REST routes, share their per-IP rate
+        limit and never change a run, a draft or a receipt. A body that is not JSON answers 400 with a JSON-RPC parse error. The tool
         schemas are defined by the server (tools/list), not by these contracts.
       security: []
       requestBody:
@@ -646,6 +707,11 @@ components:
       schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
     MessageId:
       name: message_id
+      in: path
+      required: true
+      schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
+    DraftId:
+      name: draft_id
       in: path
       required: true
       schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }

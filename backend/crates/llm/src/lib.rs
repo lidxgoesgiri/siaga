@@ -1,7 +1,8 @@
-//! LLM extraction through OpenAI-compatible chat completions: Adaption, Gemini, Groq and OpenRouter.
+//! The LLM behind OpenAI-compatible chat completions (Adaption, Gemini, Groq and OpenRouter): the
+//! extraction of one message ([`schema`]) and the steps of the incident agent ([`agent`]).
 //!
 //! Requests ask for a strict JSON schema and fall back to JSON mode; at most two retries; limits
-//! per minute, per run, in flight and per day; answers cached by text hash, in memory and in an
+//! per minute, per run, in flight and per day; answers cached by question, in memory and in an
 //! [`AnswerStore`](store::AnswerStore) when one is given. Each provider with a key is a [`Route`],
 //! asked in order: a rate limit or an error hands the request to the next one, and each provider
 //! account has its own circuit breaker, so a spent daily quota, a refused key or an outage keeps
@@ -11,6 +12,7 @@
 //! The extractor never fails and never blocks the gate: every problem comes back as an
 //! extraction status, and a message can only be promoted into the queue, never removed.
 
+pub mod agent;
 pub mod breaker;
 pub mod clock;
 mod http;
@@ -25,19 +27,23 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use siaga_contract::{
     Breaker as BreakerStatus, BreakerReason, Extraction, ExtractionStatus, LlmMode, LlmState, Origin,
 };
-use siaga_core::{ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage};
+use siaga_core::{
+    AgentReply, AgentTurn, ExtractOutcome, ExtractPurpose, ExtractRequest, Extractor, LlmUsage,
+};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::breaker::{Breaker, BreakerConfig, Rejected};
 use crate::clock::{Clock, SystemClock, next_utc_midnight};
-use crate::http::{CallError, ChatRequest, Mode};
+use crate::http::{CallError, ChatRequest, Mode, Question};
 use crate::ledger::{QuotaLedger, Refused, Taken};
 use crate::limits::{DailyQuota, MinuteWindow};
 use crate::schema::{Answer, parse_answer};
@@ -68,12 +74,16 @@ pub const CACHE_CAPACITY: usize = 4096;
 /// Limits the extractor enforces. Values come from configuration, not from this crate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Limits {
-    /// Requests started in any 60 seconds (OpenRouter allows 20 for free models).
+    /// Requests started in any 60 seconds (OpenRouter allows 20 for free models, Adaption 25). One
+    /// replay's share fits into it, so its agent never waits half a minute for the next step.
     pub per_minute: u32,
     /// Requests in flight at once.
     pub concurrent: u32,
     /// Requests per replay run.
     pub per_run: u32,
+    /// Of those, the ones the extraction of replayed messages leaves for the incident agent and for
+    /// messages a person types. A replay would otherwise spend them all in its first minute.
+    pub agent_reserve: u32,
     /// Requests per UTC day (50 for free models, 1,000 after buying credits).
     pub per_day: u32,
     /// Further attempts after the first, across the primary and fallback models.
@@ -83,9 +93,10 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            per_minute: 15,
+            per_minute: 20,
             concurrent: 4,
             per_run: 20,
+            agent_reserve: 0,
             per_day: 50,
             max_retries: 2,
         }
@@ -197,8 +208,8 @@ impl LlmConfig {
     /// with `GEMINI_API_KEY` (`SIAGA_GEMINI_MODEL`, else [`GEMINI_DEFAULT_MODEL`]); Groq with
     /// `GROQ_API_KEY` (`SIAGA_GROQ_MODEL`, else [`GROQ_DEFAULT_MODEL`]); OpenRouter with `OPENROUTER_API_KEY` and
     /// `SIAGA_LLM_MODEL`, then its `SIAGA_LLM_FALLBACK_MODELS` (comma-separated), at
-    /// `SIAGA_LLM_BASE_URL`. Limits: `SIAGA_LLM_PER_DAY`, `SIAGA_LLM_PER_RUN`,
-    /// `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`; also `SIAGA_LLM_REFERER` and
+    /// `SIAGA_LLM_BASE_URL`. Limits: `SIAGA_LLM_PER_DAY`, `SIAGA_LLM_PER_RUN` (three fifths of it,
+    /// at most 12, kept back for the agent), `SIAGA_LLM_PER_MINUTE`, `SIAGA_LLM_CONCURRENT`; also `SIAGA_LLM_REFERER` and
     /// `SIAGA_LLM_REASONING` (`off` or `model`). Unset or unparsable values keep the defaults; an
     /// empty value counts as unset.
     pub fn from_vars(lookup: impl Fn(&str) -> Option<String>) -> Self {
@@ -260,6 +271,7 @@ impl LlmConfig {
         let mut c = Self::new(routes);
         c.limits.per_day = num("SIAGA_LLM_PER_DAY", c.limits.per_day);
         c.limits.per_run = num("SIAGA_LLM_PER_RUN", c.limits.per_run);
+        c.limits.agent_reserve = (c.limits.per_run.saturating_mul(3) / 5).min(12);
         c.limits.per_minute = num("SIAGA_LLM_PER_MINUTE", c.limits.per_minute);
         c.limits.concurrent = num("SIAGA_LLM_CONCURRENT", c.limits.concurrent);
         c.referer = var("SIAGA_LLM_REFERER");
@@ -288,11 +300,30 @@ pub fn cache_key(text: &str) -> String {
         .collect()
 }
 
-/// A cached answer and the model that gave it.
+/// A cached answer and the model that gave it. The caches hold every kind of answer as JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CachedAnswer {
-    pub answer: Answer,
+pub struct CachedAnswer<A = Answer> {
+    pub answer: A,
     pub model: String,
+}
+
+impl CachedAnswer<Value> {
+    /// The answer as the kind that was asked for; `None` when it is of another shape.
+    fn read<A: DeserializeOwned>(self) -> Option<CachedAnswer<A>> {
+        Some(CachedAnswer {
+            answer: serde_json::from_value(self.answer).ok()?,
+            model: self.model,
+        })
+    }
+}
+
+impl<A: Serialize> CachedAnswer<A> {
+    fn to_json(&self) -> CachedAnswer<Value> {
+        CachedAnswer {
+            answer: serde_json::to_value(&self.answer).unwrap_or_default(),
+            model: self.model.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -317,13 +348,13 @@ struct Shared {
     runs: HashMap<Uuid, RunState>,
     /// Routes (by index) that rejected strict structured outputs; they get JSON mode.
     json_mode: HashSet<usize>,
-    cache: HashMap<String, CachedAnswer>,
+    cache: HashMap<String, CachedAnswer<Value>>,
     /// Cache keys, oldest first, so the cache stays within [`CACHE_CAPACITY`].
     cache_order: VecDeque<String>,
 }
 
 impl Shared {
-    fn remember(&mut self, key: String, cached: CachedAnswer) {
+    fn remember(&mut self, key: String, cached: CachedAnswer<Value>) {
         if self.cache.insert(key.clone(), cached).is_none() {
             self.cache_order.push_back(key);
         }
@@ -425,13 +456,31 @@ impl Drop for InLine<'_> {
     }
 }
 
-/// How one extraction ended before a model answered.
+/// How one question ended before a model answered.
 enum Stop {
     Breaker,
     Quota,
     Failed,
-    /// The server is stopping: nothing was asked, the extraction is for after the restart.
+    /// The server is stopping: nothing was asked, the question is for after the restart.
     Shutdown,
+}
+
+impl Stop {
+    fn status(&self) -> ExtractionStatus {
+        match self {
+            Stop::Breaker => ExtractionStatus::Breaker,
+            Stop::Quota => ExtractionStatus::Quota,
+            Stop::Failed | Stop::Shutdown => ExtractionStatus::Failed,
+        }
+    }
+}
+
+/// Whose calls a question spends.
+#[derive(Clone, Copy)]
+struct Budget {
+    run_id: Uuid,
+    /// The question is refused once the run has used this many.
+    per_run: u64,
 }
 
 impl LlmExtractor {
@@ -512,7 +561,7 @@ impl LlmExtractor {
     /// Stores an answer computed earlier (e.g. during the build for the demo events); it is served
     /// with origin `cache`.
     pub fn prime_cache(&self, text: &str, cached: CachedAnswer) {
-        self.shared().remember(cache_key(text), cached);
+        self.shared().remember(cache_key(text), cached.to_json());
     }
 
     /// Answers held in memory.
@@ -522,11 +571,16 @@ impl LlmExtractor {
 
     /// The cached answer for a text, if any.
     pub fn cached(&self, text: &str) -> Option<CachedAnswer> {
-        self.shared().cache.get(&cache_key(text)).cloned()
+        self.recall(&cache_key(text))
+    }
+
+    fn recall<A: DeserializeOwned>(&self, key: &str) -> Option<CachedAnswer<A>> {
+        let found = self.shared().cache.get(key).cloned();
+        found?.read()
     }
 
     /// The answer the store keeps for a key. A store that cannot be read counts as a miss.
-    async fn stored(&self, key: &str) -> Option<CachedAnswer> {
+    async fn stored(&self, key: &str) -> Option<CachedAnswer<Value>> {
         let store = self.store.as_ref()?;
         match store.get(key).await {
             Ok(found) => found,
@@ -538,7 +592,7 @@ impl LlmExtractor {
     }
 
     /// Keeps a live answer in the store. A failure costs the next restart one request, no more.
-    async fn keep(&self, key: &str, cached: &CachedAnswer) {
+    async fn keep(&self, key: &str, cached: &CachedAnswer<Value>) {
         let Some(store) = &self.store else { return };
         if let Err(error) = store.put(key, cached).await {
             tracing::warn!(%error, "LLM answer not kept in the store");
@@ -559,12 +613,12 @@ impl LlmExtractor {
     }
 
     /// Takes the run's quota and the daily quota for one request.
-    async fn admit(&self, run_id: Uuid) -> Result<(), Stop> {
+    async fn admit(&self, budget: Budget) -> Result<(), Stop> {
         let Some(ledger) = self.ledger.clone() else {
-            return self.admit_in_memory(run_id);
+            return self.admit_in_memory(budget);
         };
+        let Budget { run_id, per_run } = budget;
         let now = self.clock.now();
-        let per_run = u64::from(self.config.limits.per_run);
         let per_day = u64::from(self.config.limits.per_day);
         {
             let mut s = self.shared();
@@ -595,8 +649,10 @@ impl LlmExtractor {
                 Ok(())
             }
             Ok(Err(Refused::Run)) => {
+                // At least this many are used; a question with a larger share may still go on.
+                let used = self.run(&s, run_id).used.max(per_run);
                 let day_used = s.daily.used(now);
-                mirror(&mut s, per_run, day_used);
+                mirror(&mut s, used, day_used);
                 Err(Stop::Quota)
             }
             Ok(Err(Refused::Day)) => {
@@ -613,9 +669,8 @@ impl LlmExtractor {
     }
 
     /// [`Self::admit`] with the counts in memory.
-    fn admit_in_memory(&self, run_id: Uuid) -> Result<(), Stop> {
+    fn admit_in_memory(&self, Budget { run_id, per_run }: Budget) -> Result<(), Stop> {
         let now = self.clock.now();
-        let per_run = u64::from(self.config.limits.per_run);
         let mut s = self.shared();
         let run = self.run(&s, run_id);
         if run.mode == LlmMode::SimulatedDown {
@@ -646,14 +701,14 @@ impl LlmExtractor {
     /// outage; or every provider is out. So a refused extraction neither waits a minute nor takes a
     /// slot from one that would be sent, and the extractions behind it go on. The counts are the
     /// in-memory mirror of the ledger; [`Self::admit`] still has the last word.
-    fn line_up(&self, run_id: Uuid) -> Result<InLine<'_>, Stop> {
+    fn line_up(&self, Budget { run_id, per_run }: Budget) -> Result<InLine<'_>, Stop> {
         let now = self.clock.now();
         let mut s = self.shared();
         let run = self.run(&s, run_id);
         if run.mode == LlmMode::SimulatedDown {
             return Err(Stop::Breaker);
         }
-        if run.used + run.waiting >= u64::from(self.config.limits.per_run) {
+        if run.used + run.waiting >= per_run {
             return Err(Stop::Quota);
         }
         let day_left = s.daily.left(now);
@@ -683,9 +738,12 @@ impl LlmExtractor {
     /// The route for the next request, with the quota taken for it: the first route from `from` on
     /// whose account lets a call through, or with `exact` route `from` alone (a repair goes to the
     /// model that answered). Refusals come before the wait for a minute slot.
-    async fn take(&self, run_id: Uuid, from: usize, exact: bool) -> Result<usize, Stop> {
+    async fn take(&self, budget: Budget, from: usize, exact: bool) -> Result<usize, Stop> {
+        if self.shutdown.is_cancelled() {
+            return Err(Stop::Shutdown);
+        }
         // Held until the quota is taken below, so the request is counted all along.
-        let _place = self.line_up(run_id)?;
+        let _place = self.line_up(budget)?;
         self.wait_for_minute_slot().await?;
         let route = {
             let now = self.clock.now();
@@ -699,7 +757,7 @@ impl LlmExtractor {
                 s.take_route(&self.account_of, from, now)
             }
         }?;
-        if let Err(stop) = self.admit(run_id).await {
+        if let Err(stop) = self.admit(budget).await {
             // A probe taken above ends without a verdict.
             self.shared().accounts[self.account_of[route]].record_neutral();
             return Err(stop);
@@ -747,7 +805,13 @@ impl LlmExtractor {
         http::call(&self.http, &self.config, route, request).await
     }
 
-    async fn run_extraction(&self, request: &ExtractRequest) -> Result<(CachedAnswer, LlmUsage), Stop> {
+    /// Asks the routes in turn until one gives an answer that `parse` accepts.
+    async fn ask<A>(
+        &self,
+        budget: Budget,
+        question: &Question,
+        parse: fn(&str) -> Result<A, String>,
+    ) -> Result<(CachedAnswer<A>, LlmUsage), Stop> {
         let routes = &self.config.routes;
         // Where the search for the next route starts; failures move it on.
         let mut from = 0usize;
@@ -761,7 +825,7 @@ impl LlmExtractor {
         };
         let started = Instant::now();
         loop {
-            let i = self.take(request.run_id, from, false).await?;
+            let i = self.take(budget, from, false).await?;
             let route = &routes[i];
             let account = self.account_of[i];
             let (provider, model) = (route.provider.name(), &route.model);
@@ -773,7 +837,7 @@ impl LlmExtractor {
             let chat = ChatRequest {
                 model,
                 mode,
-                text: &request.text,
+                question,
                 repair: None,
             };
             let result = match self.send(route, &chat).await {
@@ -787,7 +851,7 @@ impl LlmExtractor {
             match result {
                 Ok(answer) => {
                     add_usage(&mut usage, &answer);
-                    match parse_answer(&answer.content) {
+                    match parse(&answer.content) {
                         Ok(parsed) => {
                             self.shared().accounts[account].record_success();
                             usage.latency_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -804,11 +868,11 @@ impl LlmExtractor {
                             // itself gets one correction, from the same model, before it counts
                             // as a failure.
                             self.shared().accounts[account].record_neutral();
-                            self.take(request.run_id, i, true).await?;
+                            self.take(budget, i, true).await?;
                             let repair = ChatRequest {
                                 model,
                                 mode,
-                                text: &request.text,
+                                question,
                                 repair: Some((&answer.content, &error)),
                             };
                             let fixed = self.send(route, &repair).await;
@@ -817,7 +881,7 @@ impl LlmExtractor {
                             }
                             match fixed
                                 .ok()
-                                .and_then(|f| parse_answer(&f.content).ok().map(|p| (p, f.model)))
+                                .and_then(|f| parse(&f.content).ok().map(|p| (p, f.model)))
                             {
                                 Some((parsed, model)) => {
                                     self.shared().accounts[account].record_success();
@@ -920,28 +984,69 @@ impl LlmExtractor {
     }
 }
 
+/// An answer, where it came from and what it cost.
+type Answered<A> = (CachedAnswer<A>, Origin, Option<LlmUsage>);
+
 impl LlmExtractor {
-    /// The extraction proper, with this text's turn held: whoever had the turn before may have
+    /// The answer to a question: from memory, from whoever is asking the same thing right now,
+    /// from the store, or from a model when `may_call`.
+    async fn answer<A: Serialize + DeserializeOwned>(
+        &self,
+        key: &str,
+        budget: Budget,
+        may_call: bool,
+        question: &Question,
+        parse: fn(&str) -> Result<A, String>,
+    ) -> Result<Answered<A>, Stop> {
+        if self.run(&self.shared(), budget.run_id).mode == LlmMode::SimulatedDown || !self.config.configured()
+        {
+            return Err(Stop::Breaker);
+        }
+        if let Some(cached) = self.recall(key) {
+            return Ok((cached, Origin::Cache, None));
+        }
+        let flight = {
+            let mut inflight = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
+            inflight.entry(key.to_owned()).or_default().clone()
+        };
+        let answered = {
+            let _turn = flight.lock().await;
+            self.answer_alone(key, budget, may_call, question, parse).await
+        };
+        self.inflight
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(key);
+        answered
+    }
+
+    /// [`Self::answer`] with this question's turn held: whoever had the turn before may have
     /// answered it already.
-    async fn extract_alone(&self, request: &ExtractRequest, key: &str) -> ExtractOutcome {
-        if let Some(cached) = self.cached(&request.text) {
-            return outcome_from(&cached, Origin::Cache, request.purpose, None);
+    async fn answer_alone<A: Serialize + DeserializeOwned>(
+        &self,
+        key: &str,
+        budget: Budget,
+        may_call: bool,
+        question: &Question,
+        parse: fn(&str) -> Result<A, String>,
+    ) -> Result<Answered<A>, Stop> {
+        if let Some(cached) = self.recall(key) {
+            return Ok((cached, Origin::Cache, None));
         }
-        if let Some(cached) = self.stored(key).await {
-            self.shared().remember(key.to_owned(), cached.clone());
-            return outcome_from(&cached, Origin::Cache, request.purpose, None);
+        if let Some(stored) = self.stored(key).await
+            && let Some(cached) = stored.clone().read()
+        {
+            self.shared().remember(key.to_owned(), stored);
+            return Ok((cached, Origin::Cache, None));
         }
-        if !request.may_call {
-            return stopped(Stop::Quota);
+        if !may_call {
+            return Err(Stop::Quota);
         }
-        match self.run_extraction(request).await {
-            Ok((cached, usage)) => {
-                self.keep(key, &cached).await;
-                self.shared().remember(key.to_owned(), cached.clone());
-                outcome_from(&cached, Origin::Live, request.purpose, Some(usage))
-            }
-            Err(stop) => stopped(stop),
-        }
+        let (cached, usage) = self.ask(budget, question, parse).await?;
+        let kept = cached.to_json();
+        self.keep(key, &kept).await;
+        self.shared().remember(key.to_owned(), kept);
+        Ok((cached, Origin::Live, Some(usage)))
     }
 }
 
@@ -998,13 +1103,8 @@ fn outcome_from(
 }
 
 fn stopped(stop: Stop) -> ExtractOutcome {
-    let status = match stop {
-        Stop::Breaker => ExtractionStatus::Breaker,
-        Stop::Quota => ExtractionStatus::Quota,
-        Stop::Failed | Stop::Shutdown => ExtractionStatus::Failed,
-    };
     ExtractOutcome {
-        extraction: empty_extraction(status),
+        extraction: empty_extraction(stop.status()),
         promote: false,
         usage: None,
         deferred: matches!(stop, Stop::Shutdown),
@@ -1014,28 +1114,53 @@ fn stopped(stop: Stop) -> ExtractOutcome {
 #[async_trait]
 impl Extractor for LlmExtractor {
     async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome {
-        if self.run(&self.shared(), request.run_id).mode == LlmMode::SimulatedDown
-            || !self.config.configured()
-        {
-            return stopped(Stop::Breaker);
-        }
-        if let Some(cached) = self.cached(&request.text) {
-            return outcome_from(&cached, Origin::Cache, request.purpose, None);
-        }
+        let Limits {
+            per_run,
+            agent_reserve,
+            ..
+        } = self.config.limits;
+        let budget = Budget {
+            run_id: request.run_id,
+            per_run: u64::from(if request.typed {
+                per_run
+            } else {
+                per_run.saturating_sub(agent_reserve)
+            }),
+        };
         let key = cache_key(&request.text);
-        let flight = {
-            let mut inflight = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
-            inflight.entry(key.clone()).or_default().clone()
+        let question = schema::question(&request.text);
+        match self
+            .answer(&key, budget, request.may_call, &question, parse_answer)
+            .await
+        {
+            Ok((cached, origin, usage)) => outcome_from(&cached, origin, request.purpose, usage),
+            Err(stop) => stopped(stop),
+        }
+    }
+
+    async fn agent_turn(&self, turn: &AgentTurn) -> AgentReply {
+        let budget = Budget {
+            run_id: turn.run_id,
+            per_run: u64::from(self.config.limits.per_run),
         };
-        let outcome = {
-            let _turn = flight.lock().await;
-            self.extract_alone(request, &key).await
-        };
-        self.inflight
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&key);
-        outcome
+        let question = agent::question(&turn.case);
+        // The prompt is part of the key: a reworded one asks everything again.
+        let key = cache_key(&format!("{}\n{}", question.system, question.user));
+        // The cache keeps the model's own words, which are read the same way every time.
+        let parse = |content: &str| agent::parse_step(content).map(|_| content.to_owned());
+        match self.answer(&key, budget, turn.may_call, &question, parse).await {
+            Ok((cached, origin, usage)) => match agent::parse_step(&cached.answer) {
+                Ok(step) => AgentReply::Step {
+                    step,
+                    model: cached.model,
+                    origin,
+                    usage,
+                },
+                Err(_) => AgentReply::Unavailable(ExtractionStatus::Failed),
+            },
+            Err(Stop::Shutdown) => AgentReply::Deferred,
+            Err(stop) => AgentReply::Unavailable(stop.status()),
+        }
     }
 
     fn state(&self, run_id: Uuid) -> LlmState {
@@ -1112,6 +1237,12 @@ mod tests {
         assert_eq!(empty.extraction.summary, None);
         let some = outcome_from(&answer("Roof."), Origin::Cache, ExtractPurpose::Queue, None);
         assert_eq!(some.extraction.summary.as_deref(), Some("Roof."));
+    }
+
+    #[test]
+    fn one_replay_alone_never_waits_for_the_minute() {
+        let limits = Limits::default();
+        assert!(limits.per_minute >= limits.per_run, "{limits:?}");
     }
 
     fn one_route() -> LlmConfig {

@@ -27,8 +27,19 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    extraction reports status `breaker` (reason `auth`) and nothing is sent; the gate is unaffected.
 4. **Incidents.** With `SIAGA_GEONAMES_PATH`, queue cards with a place go through geocoding and
    clustering (`cluster` jobs). The clustering reuses the gate's embedding of the message when it is
-   still in memory, and geocodes the whole text when the LLM's location names no known place.
-5. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
+   still in memory. The place is the LLM's location, or whatever place the whole text names when that
+   one is unknown. A replayed post goes by its text alone: which ones the LLM has read depends on the
+   calls a run has left, and the same replay should make the same incidents.
+5. **Drafts.** The second open, likely urgent report of an incident opens a draft (`draft` job, one
+   open draft per incident). The worker waits until no report sent before it is still on its way to
+   the map, 60 seconds at most, so the same replay asks the same questions. It then asks the LLM for
+   one step at a time: search the run once, draft an assignment, or say there is nothing to assign,
+   in four answers at most. Plain code (`siaga_core::agent`) checks each draft against the reports it
+   cites and sends it back with the reasons. Without an LLM, or when none of its drafts pass, rules
+   write one from the urgent reports. Each step is a `draft.updated` event. Only
+   `POST /v1/drafts/{id}/decision` assigns reports, the way a dispatcher's own action does; every
+   draft that found nothing doubles how many reports the incident needs for the next one.
+6. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
    SSE streams. `GET /v1/runs/{id}/stream` sends the current state first, then the log; with
    `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
    events behind.
@@ -79,7 +90,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `GROQ_API_KEY`, `SIAGA_GROQ_MODEL` | `openai/gpt-oss-20b` | Groq, asked third; skipped without the key |
 | `OPENROUTER_API_KEY`, `SIAGA_LLM_MODEL` | | OpenRouter, asked last; both needed. Without any key the LLM is off |
 | `SIAGA_LLM_FALLBACK_MODELS`, `SIAGA_LLM_BASE_URL`, `SIAGA_LLM_REFERER` | | OpenRouter's comma-separated fallback models, API base and attribution header |
-| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 15 / 20 / 50 / 4 | This server's LLM call limits across providers, read by `siaga_llm::LlmConfig::from_env` |
+| `SIAGA_LLM_PER_MINUTE` / `SIAGA_LLM_PER_RUN` / `SIAGA_LLM_PER_DAY` / `SIAGA_LLM_CONCURRENT` | 20 / 20 / 50 / 4 | This server's LLM call limits across providers, read by `siaga_llm::LlmConfig::from_env` |
 | `SIAGA_LLM_REASONING` | `off` | `off` asks for as little reasoning as each provider allows (OpenRouter `reasoning.enabled: false`, Adaption `reasoning_effort: none`, Gemini `minimal`, Groq `low`): reasoning models otherwise can spend all 512 tokens on it, leaving no answer. `model` sends none of these, for a model without the parameter |
 | `SIAGA_GEONAMES_PATH` | | GeoNames `cities15000.txt`; unset means no incidents |
 | `SIAGA_EMBED_CACHE` | `.fastembed_cache` | fastembed model directory (the image sets `/opt/siaga/models`) |

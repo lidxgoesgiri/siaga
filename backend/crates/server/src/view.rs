@@ -8,9 +8,10 @@
 use std::collections::HashMap;
 
 use siaga_contract::{
-    ActionApplied, ActionKind, Card, ClassCounts, ClassProbabilities, DemoRole, Extraction, ExtractionStatus,
-    GuaranteeState, GuaranteeUpdated, HumaidClass, Incident, IncidentPriority, LabelSource, MessageDetail,
-    Need, Origin, QueueSnapshot, QueueSummary, Receipt, ScoreName, SummaryPage, Timestamp, Urgency,
+    ActionApplied, ActionKind, Card, ClassCounts, ClassProbabilities, DemoRole, Draft, Extraction,
+    ExtractionStatus, GuaranteeState, GuaranteeUpdated, HumaidClass, Incident, IncidentPriority, LabelSource,
+    MessageDetail, Need, Origin, QueueSnapshot, QueueSummary, Receipt, ScoreName, SummaryPage, Timestamp,
+    Urgency,
 };
 use siaga_core::{Gate, LIKELY_URGENT, Scores, Thresholds};
 use sqlx::{PgConnection, PgPool};
@@ -374,7 +375,7 @@ pub async fn guarantee(
 }
 
 /// Escapes `%`, `_` and `\` for ILIKE.
-fn like_pattern(q: &str) -> String {
+pub(crate) fn like_pattern(q: &str) -> String {
     let mut out = String::with_capacity(q.len() + 2);
     out.push('%');
     for c in q.chars() {
@@ -525,6 +526,19 @@ pub async fn incidents(pool: &PgPool, run_id: Uuid) -> sqlx::Result<Vec<Incident
             last_at: r.last_at,
         })
         .collect())
+}
+
+/// The run's drafts, newest first.
+pub async fn drafts(pool: &PgPool, run_id: Uuid) -> AppResult<Vec<Draft>> {
+    sqlx::query_scalar!(
+        "SELECT body FROM drafts WHERE run_id = $1 ORDER BY id DESC",
+        run_id
+    )
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(crate::drafts::from_json)
+    .collect()
 }
 
 /// One incident, as `incident.upserted` sends it.

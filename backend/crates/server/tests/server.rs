@@ -768,6 +768,14 @@ async fn try_message_is_gated_and_limited_per_run() {
         json_request("POST", &uri, &serde_json::json!({ "text": "second" })),
     )
     .await;
+    // The run is paused, and still each message is later than the one before: the incident agent
+    // tells by it which reports are new.
+    let times: Vec<f64> = sqlx::query_scalar("SELECT t FROM messages WHERE run_id = $1 ORDER BY received_at")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert!(times[0] < times[1] && times[1] < 1.0, "{times:?}");
     let third = send(
         app.router(),
         json_request("POST", &uri, &serde_json::json!({ "text": "third" })),
@@ -1183,6 +1191,56 @@ async fn a_restart_does_not_send_the_downtime_at_once() {
 }
 
 #[tokio::test]
+async fn a_long_silence_in_the_data_is_cut_short() {
+    let app = app!(Options {
+        catalog: common::catalog(1.0, |_| {}),
+        ..Options::default()
+    });
+    let run = new_run(&app, false).await;
+    let times = common::corpus_times();
+    let sent = (1..times.len())
+        .max_by(|&a, &b| (times[a] - times[a - 1]).total_cmp(&(times[b] - times[b - 1])))
+        .unwrap();
+    let (last, next) = (times[sent - 1], times[sent]);
+    let played = siaga_server::replay::MAX_SILENCE_S;
+    assert!(
+        next - last > 4.0 * played,
+        "the corpus has a silence of {} s",
+        next - last
+    );
+    // One tick plays a second: at most 1200 s at the highest speed, 60 s here.
+    for (clock, goes_on) in [(last + played - 600.0, false), (last + played - 1.0, true)] {
+        sqlx::query(
+            "UPDATE runs SET speed = 60, replay_pos = $2, event_t = $3, ticked_at = now() - interval '1 second'
+             WHERE id = $1",
+        )
+        .bind(run)
+        .bind(sent as i32)
+        .bind(clock)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+        siaga_server::replay::tick(&app.state, &mut std::collections::HashMap::new())
+            .await
+            .unwrap();
+        let (pos, event_t): (i32, f64) = sqlx::query_as("SELECT replay_pos, event_t FROM runs WHERE id = $1")
+            .bind(run)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+        if goes_on {
+            assert_eq!((pos as usize, event_t), (sent + 1, next));
+        } else {
+            assert_eq!(pos as usize, sent, "nothing is due yet");
+            assert!(
+                event_t > clock && event_t < clock + 121.0,
+                "{event_t} after {clock}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_promotion_or_an_action_does_not_undo_a_miss() {
     let app = app!();
     let run = decided_run(&app, 120).await;
@@ -1346,16 +1404,8 @@ async fn llm_answers_are_kept_in_postgres_and_expire() {
     assert_eq!(store.get(&key).await.unwrap(), None);
 
     let answer = siaga_llm::CachedAnswer {
-        answer: siaga_llm::schema::Answer {
-            needs: vec![siaga_contract::Need::Rescue],
-            location: Some("Main St".into()),
-            people: Some(2),
-            urgency: siaga_contract::Urgency::High,
-            contact: false,
-            summary: "Two people need rescue.".into(),
-            emergency: true,
-        },
-        model: "mock/model:free".into(),
+        answer: serde_json::json!({ "summary": "Two people need rescue.", "people": 2 }),
+        model: "mock/model:free".to_owned(),
     };
     store.put(&key, &answer).await.unwrap();
     // Another process on the same database reads it back unchanged.

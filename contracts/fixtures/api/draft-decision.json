@@ -1,0 +1,16 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/draft-decision.schema.json",
+  "description": "POST /v1/drafts/{draft_id}/decision bodies.",
+  "examples": [
+    {
+      "decision": "approve",
+      "role": "sar"
+    },
+    {
+      "decision": "dismiss"
+    }
+  ]
+}

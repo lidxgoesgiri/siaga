@@ -2,7 +2,7 @@
   The live run: GET /v1/runs/{id}/stream through EventSource, controls through the REST API.
   EventSource reconnects on its own and sends Last-Event-ID, so the server replays what was
   missed (or a fresh queue.snapshot after more than 1,000 events). A snapshot carries no
-  incidents, so every time the stream opens the incidents are loaded from GET /incidents too.
+  incidents and no drafts, so every time the stream opens both are loaded from their lists too.
 */
 import { SSE_EVENT_NAMES, type Run, type SseEnvelope } from '@/contract'
 import { api } from './api'
@@ -26,23 +26,22 @@ export function createLiveSource(run: Run): RunSource {
       let closed = false
       let source: EventSource | null = null
       let retryTimer: ReturnType<typeof setTimeout> | undefined
-      /** Incidents the stream sent while GET /incidents was in flight: the stream's copy is the newer. */
-      let streamed: Set<string> | null = null
+      /** Incidents and drafts the stream sent since it opened: its copy is newer than a list's. */
+      let streamed = new Set<string>()
 
-      const loadIncidents = () => {
+      const loadLists = () => {
         const seen = new Set<string>()
         streamed = seen
-        api.incidents(runId).then(
-          ({ incidents }) => {
-            if (closed || streamed !== seen) return
-            streamed = null
-            listener.onIncidents?.(incidents.filter((incident) => !seen.has(incident.id)))
-          },
-          // The stream still brings every incident that changes from now on.
-          () => {
-            if (streamed === seen) streamed = null
-          },
-        )
+        const load = <T extends { id: string }>(list: Promise<T[]>, deliver?: (items: T[]) => void) =>
+          list.then(
+            (items) => {
+              if (!closed && streamed === seen) deliver?.(items.filter(({ id }) => !seen.has(id)))
+            },
+            // The stream still brings every one that changes from now on.
+            () => undefined,
+          )
+        void load(api.incidents(runId).then((list) => list.incidents), listener.onIncidents)
+        void load(api.drafts(runId).then((list) => list.drafts), listener.onDrafts)
       }
 
       let first = true
@@ -55,7 +54,7 @@ export function createLiveSource(run: Run): RunSource {
         source = new EventSource(api.streamUrl(runId))
         source.onopen = () => {
           listener.onStatus('open')
-          loadIncidents()
+          loadLists()
         }
         source.onerror = () => {
           if (closed || source === null) return
@@ -71,7 +70,9 @@ export function createLiveSource(run: Run): RunSource {
           source.addEventListener(name, (message: MessageEvent<string>) => {
             const id = Number(message.lastEventId)
             const envelope = { id, event: name, data: JSON.parse(message.data) } as SseEnvelope
-            if (envelope.event === 'incident.upserted') streamed?.add(envelope.data.id)
+            if (envelope.event === 'incident.upserted' || envelope.event === 'draft.updated') {
+              streamed.add(envelope.data.id)
+            }
             listener.onEvents([envelope])
           })
         }
@@ -120,6 +121,9 @@ export function createLiveSource(run: Run): RunSource {
     },
     applyAction: async (messageId, action) => {
       await api.applyAction(messageId, action, newIdempotencyKey())
+    },
+    decideDraft: async (draftId, decision) => {
+      await api.decideDraft(draftId, decision)
     },
     tryMessage: async (text) => (await api.tryMessage(runId, text)).id,
     searchSummary: (query, cursor) => api.searchSummary(runId, query, cursor),

@@ -1,7 +1,7 @@
 import { ArrowDown, Check, ListFilter } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { ActionRequest, Card, Receipt } from '@/contract'
+import type { ActionRequest, Card, Draft, Receipt } from '@/contract'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { ThresholdLine } from '@/shared/components/ThresholdLine'
 import { formatAlpha } from '@/shared/lib/labels'
@@ -11,6 +11,7 @@ import { useMotionPreference } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
 import { inQueue, type ConsoleState } from '../data/store'
 import { plural } from '../format'
+import { Drafts } from './Drafts'
 import { QueueCard, type OpenMenu } from './QueueCard'
 import { SummaryFold } from './SummaryFold'
 import type { QueueActions } from './use-actions'
@@ -39,9 +40,9 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
   const { animate } = useMotionPreference()
   const [limit, setLimit] = useState(PAGE)
   const [activeId, setActiveId] = useState<string | null>(null)
-  // While an action menu is open the order holds still, so the card does not move under the
-  // pointer; new cards wait and are counted until the menu closes.
-  const [menu, setMenu] = useState<{ id: string; menu: OpenMenu; order: string[] } | null>(null)
+  // While an action menu is open the order holds still, and so do the drafts above it, so the card
+  // does not move under the pointer; new cards wait and are counted until the menu closes.
+  const [menu, setMenu] = useState<{ id: string; menu: OpenMenu; order: string[]; drafts: Draft[] } | null>(null)
   const [unactionedOnly, setUnactionedOnly] = useState(false)
   const [fetched, setFetched] = useState<Record<string, Receipt>>({})
   const refs = useRef(new Map<string, HTMLElement>())
@@ -49,16 +50,18 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
   const recorded = source.kind === 'recorded'
   const offReason = source.actionsDisabledReason
 
+  /** Puts a card on the list, however far down it is. */
+  const reveal = (id: string) => {
+    setLimit(Math.max(limit, state.cards.findIndex((c) => c.id === id) + 1))
+    setMenu(null)
+    setActiveId(id)
+  }
+
   // A new request from the map puts its card on the list; the effect below then focuses it.
   const [lastRequest, setLastRequest] = useState(focusRequest)
   if (focusRequest !== lastRequest) {
     setLastRequest(focusRequest)
-    if (focusRequest) {
-      const index = state.cards.findIndex((c) => c.id === focusRequest.id)
-      setLimit(Math.max(limit, index + 1))
-      setMenu(null)
-      setActiveId(focusRequest.id)
-    }
+    if (focusRequest) reveal(focusRequest.id)
   }
 
   // With the filter on, a card that can still be undone stays, and so does the active card: it
@@ -76,7 +79,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
     : listed
   const held = menu ? cards.filter((c) => !menu.order.includes(c.id)).length : 0
   const openMenu = (id: string, next: OpenMenu) =>
-    setMenu(next ? { id, menu: next, order: above.map((c) => c.id) } : null)
+    setMenu(next ? { id, menu: next, order: above.map((c) => c.id), drafts: menu?.drafts ?? state.drafts } : null)
   const auditShown = state.audit.slice(0, PAGE)
   const visible = [...above, ...auditShown]
   const activeIndex = visible.findIndex((c) => c.id === activeId)
@@ -257,7 +260,38 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
             : undoable > 0 && `${plural(undoable, 'action')} can still be undone.`}
         </p>
       </header>
-      <div className="min-h-0 flex-1 scroll-pb-20 overflow-y-auto px-3 pt-3" data-testid="queue-scroll">
+      <div
+        className="min-h-0 flex-1 scroll-pb-20 overflow-y-auto px-3 pt-3"
+        data-testid="queue-scroll"
+        onClickCapture={(event) => {
+          // The first click may have moved another button under the pointer: the second one of a
+          // double click must not press that.
+          if (event.detail > 1) event.stopPropagation()
+        }}
+      >
+        <Drafts
+          drafts={menu?.drafts ?? state.drafts}
+          cards={byId}
+          recorded={recorded}
+          waiting={actions.waiting}
+          errors={actions.errors}
+          onDecide={
+            offReason === null
+              ? (draft, decision) => {
+                  setMenu(null)
+                  actions.decide(draft, decision)
+                }
+              : null
+          }
+          onUndo={(id) => {
+            setMenu(null)
+            actions.undo(id)
+          }}
+          onShowCard={(id) => {
+            reveal(id)
+            focusNextFrame(id)
+          }}
+        />
         <div
           role="group"
           aria-label="Queue cards"

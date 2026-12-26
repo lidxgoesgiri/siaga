@@ -6,7 +6,7 @@ so the server, the core logic, the ML pipeline and the two screens can be built 
 | Path | What it is |
 | --- | --- |
 | `openapi.yaml` | HTTP API (OpenAPI 3.1). Bodies are the JSON Schemas below. |
-| `asyncapi.yaml` | The 9 server-sent events of `GET /v1/runs/{run_id}/stream` (AsyncAPI 3.0). |
+| `asyncapi.yaml` | The 10 server-sent events of `GET /v1/runs/{run_id}/stream` (AsyncAPI 3.0). |
 | `schemas/` | JSON Schema 2020-12, one file per type: `common`, `data/`, `shared/`, `sse/`, `api/`. |
 | `schema-map.json` | Which schema every committed data file must satisfy, by path. |
 | `fixtures/` | Synthetic examples of every contract, each marked `"fixture": true`. |
@@ -62,8 +62,9 @@ the calibration, then derives every fixture from that one simulation, so the fil
   stream are drawn from it. Tweet ids encode the message times, as real ids do.
 - `api/events.json` covers every state of the dial: at 2% the earthquake's model certifies only
   the combined guarantee, and the flood's 2% stop is not selectable at all.
-- `sse/mock-run.ndjson` is a recording: a header line, then envelopes with `at_ms`. It covers all 8
-  events, including an LLM promotion, audit samples, three dispatcher actions, "simulate LLM
+- `sse/mock-run.ndjson` is a recording: a header line, then envelopes with `at_ms`. It covers every
+  event but `guardrail.tightened`, including an LLM promotion, audit samples, three dispatcher
+  actions, drafts of the incident agent (one sent back by the check, one by rules), "simulate LLM
   down", an alpha change to 10% and the final stop.
 - `api/*.json` wrap example request and response bodies: `{"schema": ..., "examples": [...]}`.
 - `data/phone-mask-cases.json` is the masking specification shared by Python and Rust.

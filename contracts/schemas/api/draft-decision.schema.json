@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/draft-decision.schema.json",
+  "title": "DraftDecision",
+  "description": "POST /v1/drafts/{id}/decision body. The person names the team, so an approval can send another one than the draft suggests.",
+  "oneOf": [
+    {
+      "title": "ApproveDraft",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "role"],
+      "properties": {
+        "decision": { "type": "string", "const": "approve" },
+        "role": { "$ref": "../sse/action-applied.schema.json#/$defs/DemoRole" }
+      }
+    },
+    {
+      "title": "DismissDraft",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision"],
+      "properties": {
+        "decision": { "type": "string", "const": "dismiss" }
+      }
+    }
+  ]
+}

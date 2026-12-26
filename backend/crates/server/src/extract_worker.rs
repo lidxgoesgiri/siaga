@@ -1,4 +1,5 @@
-//! LLM extraction and incident clustering, after the gate and outside the guarantee.
+//! LLM extraction and incident clustering, after the gate and outside the guarantee. Its worker loop
+//! also runs the incident agent's jobs (`drafts`).
 //!
 //! An extraction can promote a message from below the line into the queue; nothing here can take a
 //! message out of the queue. When the LLM is off, down or out of quota the extractor says so in the
@@ -10,35 +11,36 @@ use tokio::task::JoinHandle;
 use tracing::Instrument;
 
 use siaga_contract::{ExtractionDone, ExtractionStatus, IncidentPriority, SseEvent};
-use siaga_core::{ClusterInput, ExtractPurpose, ExtractRequest, LIKELY_URGENT, Thresholds};
+use siaga_core::{ClusterInput, ExtractPurpose, ExtractRequest, LIKELY_URGENT, LlmUsage, Thresholds};
 use uuid::Uuid;
 
+use crate::drafts;
 use crate::error::AppError;
 use crate::hub;
-use crate::ingest::origin_str;
+use crate::ingest::{CONSOLE, origin_str};
 use crate::jobs::{self, Job, JobKind};
 use crate::run;
 use crate::state::SharedState;
 
-/// How long a worker stays with one extraction. One that needs no LLM call (a cached answer, the
+/// How long a worker stays with one extraction or draft. One that needs no LLM call (a cached answer, the
 /// quota spent, the breaker open) is done well inside this. A new call can wait a minute for its
 /// rate-limit slot: the worker then takes the next job and the call goes on beside it.
 const HAND_OFF: Duration = Duration::from_secs(1);
 
-/// The extractions one worker may have going on beside the job in hand.
+/// The extractions and drafts one worker may have going on beside the job in hand.
 const MAX_BESIDE: usize = 8;
 
-/// An extraction's lease covers the wait for a rate-limit slot and the retries after it, so
-/// another worker does not start the same call a second time.
-const EXTRACT_LEASE: Duration = Duration::from_secs(300);
+/// The lease of a job that calls the LLM covers the wait for a rate-limit slot and the retries after
+/// it, so another worker does not start the same call a second time.
+pub(crate) const EXTRACT_LEASE: Duration = Duration::from_secs(300);
 
-/// Runs one extraction or clustering worker until shutdown. A worker takes one job at a time; an
-/// extraction that is still waiting for the LLM after `HAND_OFF` no longer holds it up. The
+/// Runs one extraction, clustering or draft worker until shutdown. A worker takes one job at a time;
+/// one that is still waiting for the LLM after `HAND_OFF` no longer holds it up. The
 /// extractor's own limits cap the LLM calls in flight.
 pub async fn run(state: SharedState, worker: String, kind: JobKind) {
     tracing::info!(%worker, kind = kind.as_str(), "worker started");
     let lease = match kind {
-        JobKind::Extract => state.config.job_lease.max(EXTRACT_LEASE),
+        JobKind::Extract | JobKind::Draft => state.config.job_lease.max(EXTRACT_LEASE),
         _ => state.config.job_lease,
     };
     let mut beside: Vec<JoinHandle<()>> = Vec::new();
@@ -55,7 +57,7 @@ pub async fn run(state: SharedState, worker: String, kind: JobKind) {
         match jobs::claim(&state.pool, kind, 1, lease, &worker).await {
             Ok(batch) if !batch.is_empty() => {
                 for job in batch {
-                    if kind != JobKind::Extract {
+                    if kind == JobKind::Cluster {
                         handle(&state, &worker, kind, &job).await;
                         continue;
                     }
@@ -89,21 +91,35 @@ async fn handle(state: &SharedState, worker: &str, kind: JobKind, job: &Job) {
         tracing::info_span!("job", kind = kind.as_str(), message_id = %job.message_id, run_id = %job.run_id);
     let result = match kind {
         JobKind::Cluster => cluster(state, job).instrument(span).await,
+        JobKind::Draft => drafts::draft_job(state, job).instrument(span).await,
         _ => extract_job(state, job).instrument(span).await,
     };
     if let Err(error) = result {
         tracing::warn!(%worker, %error, message_id = %job.message_id, "job failed");
-        if let Err(error) = jobs::fail(
-            &state.pool,
-            &[job.id],
-            &error.to_string(),
-            state.config.job_max_attempts,
-        )
-        .await
-        {
+        // A draft job is never parked: closing its draft ends it, and it comes back until that works.
+        let park_after = match kind {
+            JobKind::Draft => i32::MAX,
+            _ => state.config.job_max_attempts,
+        };
+        if let Err(error) = jobs::fail(&state.pool, &[job.id], &error.to_string(), park_after).await {
             tracing::error!(%error, "cannot record job failure; the lease will expire");
         }
+        if kind == JobKind::Draft
+            && job.attempts >= state.config.job_max_attempts
+            && let Err(error) = drafts::give_up(state, job).await
+        {
+            tracing::error!(%error, "cannot close the draft of a failed job");
+        }
     }
+}
+
+/// Counts one LLM call for `/metrics`.
+pub(crate) fn count_call(u: &LlmUsage) {
+    metrics::counter!("siaga_llm_calls_total").increment(1);
+    metrics::counter!("siaga_llm_tokens_total", "kind" => "prompt").increment(u64::from(u.prompt_tokens));
+    metrics::counter!("siaga_llm_tokens_total", "kind" => "completion")
+        .increment(u64::from(u.completion_tokens));
+    metrics::counter!("siaga_llm_cost_microusd_total").increment((u.cost_usd * 1e6).round().max(0.0) as u64);
 }
 
 fn status_str(s: ExtractionStatus) -> &'static str {
@@ -119,7 +135,7 @@ fn status_str(s: ExtractionStatus) -> &'static str {
 /// clustering of a queue card.
 pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let m = sqlx::query!(
-        r#"SELECT m.text_masked, d.passed, d.distress_word IS NOT NULL AS "distress!",
+        r#"SELECT m.text_masked, m.source, d.passed, d.distress_word IS NOT NULL AS "distress!",
                   r.status = 'stopped' AS "stopped!",
                   EXISTS (SELECT 1 FROM extractions e WHERE e.message_id = m.id) AS "done!"
              FROM messages m
@@ -151,6 +167,7 @@ pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError>
         purpose,
         // A stopped run still gets answers the cache holds, but no new call.
         may_call: !m.stopped,
+        typed: m.source == CONSOLE,
     };
     let started = Instant::now();
     let outcome = state.extractor.extract(&request).await;
@@ -167,13 +184,8 @@ pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError>
         && outcome.extraction.status == ExtractionStatus::Ok;
     let x = &outcome.extraction;
     let usage = outcome.usage;
-    if let Some(u) = usage {
-        metrics::counter!("siaga_llm_calls_total").increment(1);
-        metrics::counter!("siaga_llm_tokens_total", "kind" => "prompt").increment(u64::from(u.prompt_tokens));
-        metrics::counter!("siaga_llm_tokens_total", "kind" => "completion")
-            .increment(u64::from(u.completion_tokens));
-        metrics::counter!("siaga_llm_cost_microusd_total")
-            .increment((u.cost_usd * 1e6).round().max(0.0) as u64);
+    if let Some(u) = &usage {
+        count_call(u);
     }
     metrics::counter!("siaga_extractions_total", "status" => status_str(x.status)).increment(1);
 
@@ -244,7 +256,8 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
         return Ok(jobs::complete(&mut conn, &[job.id]).await?);
     };
     let m = sqlx::query!(
-        r#"SELECT m.text_masked, m.sent_at, e.location AS "location?",
+        r#"SELECT m.text_masked, m.sent_at,
+                  CASE WHEN m.origin <> 'replay' THEN e.location END AS "location?",
                   EXISTS (SELECT 1 FROM incident_messages im WHERE im.message_id = m.id) AS "done!"
              FROM messages m LEFT JOIN extractions e ON e.message_id = m.id
             WHERE m.id = $1"#,
@@ -270,7 +283,9 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     let bbox = entry.event.bbox;
     let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
     // The LLM's location first; when that names a building or a street the gazetteer does not
-    // know, the whole text may still name a town.
+    // know, the whole text may still name a town. A replayed post goes by its text alone: which ones
+    // the LLM has read depends on the calls a run has left, and the same replay should make the same
+    // incidents, so that the agent asks the same questions.
     let place = m
         .location
         .as_deref()
@@ -347,12 +362,20 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     .await?;
     refresh_open_urgent(&mut tx, job.run_id, Some(incident.id), &thresholds).await?;
     let stored = stored_incident(&mut tx, job.run_id, incident.id).await?;
-    if let Some(stored) = stored {
-        hub::append(&mut tx, job.run_id, &[SseEvent::IncidentUpserted(stored)]).await?;
-    }
+    let opened = drafts::open_if_due(&mut tx, job.run_id, incident.id).await?;
+    let draft_next = opened.is_some();
+    let events: Vec<SseEvent> = stored
+        .map(SseEvent::IncidentUpserted)
+        .into_iter()
+        .chain(opened)
+        .collect();
+    hub::append(&mut tx, job.run_id, &events).await?;
     jobs::complete(&mut tx, &[job.id]).await?;
     tx.commit().await?;
     state.hub.notify(job.run_id);
+    if draft_next {
+        state.jobs_ready.notify_waiters();
+    }
     Ok(())
 }
 

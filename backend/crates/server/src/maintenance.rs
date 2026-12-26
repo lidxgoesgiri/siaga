@@ -204,7 +204,7 @@ pub async fn drop_idle_clusterers(state: &SharedState) -> sqlx::Result<usize> {
 
 async fn sample_depth(state: &SharedState) -> sqlx::Result<()> {
     let mut gate_queued = 0;
-    for kind in ["gate", "extract", "cluster"] {
+    for kind in ["gate", "extract", "cluster", "draft"] {
         for status in ["queued", "running", "failed"] {
             metrics::gauge!("siaga_jobs", "kind" => kind, "status" => status).set(0.0);
         }

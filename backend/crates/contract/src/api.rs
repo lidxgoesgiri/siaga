@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::common::{Alpha, ClassProbabilities, EventId, EventKind, HumaidClass, Probability, Timestamp};
 use crate::shared::{AlphaOption, Card, Receipt};
-use crate::sse::{ActionApplied, ActionKind, DemoRole, Incident, LlmMode, LlmState, RunStatus};
+use crate::sse::{ActionApplied, ActionKind, DemoRole, Draft, Incident, LlmMode, LlmState, RunStatus};
 
 /// Body of every error response (`api/error`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -219,6 +219,24 @@ pub struct SummaryPage {
 #[serde(deny_unknown_fields)]
 pub struct IncidentList {
     pub incidents: Vec<Incident>,
+}
+
+/// `GET /v1/runs/{run_id}/drafts` (`api/draft-list`), newest first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DraftList {
+    pub drafts: Vec<Draft>,
+}
+
+/// `POST /v1/drafts/{draft_id}/decision` (`api/draft-decision`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "decision", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DraftDecision {
+    /// Assigns every cited report to `role`, which may be another team than the drafted one.
+    Approve {
+        role: DemoRole,
+    },
+    Dismiss {},
 }
 
 /// `GET /v1/messages/{message_id}` (`api/message-detail`).

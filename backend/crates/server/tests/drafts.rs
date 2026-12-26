@@ -1,0 +1,1073 @@
+//! The incident agent end to end against Postgres: what opens a draft, what the agent is asked,
+//! what the trace says and what a person's decision changes.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use axum::http::StatusCode;
+use common::{Options, Reply, TestApp, count, eventually, get, send};
+use siaga_contract::{
+    DemoRole, Draft, DraftAuthor, DraftFound, DraftList, DraftStatus, DraftStepKind, ExtractionStatus,
+    LlmMode, LlmState, Need, Origin,
+};
+use siaga_core::agent::{AgentStep, Citation, DraftAnswer, Found};
+use siaga_core::{AgentReply, AgentTurn, ExtractOutcome, ExtractRequest, Extractor};
+use siaga_server::dev::OffExtractor;
+use siaga_server::jobs::{self, JobKind};
+use siaga_server::{Workers, spawn_workers};
+use tokio::task::JoinSet;
+use uuid::Uuid;
+
+macro_rules! app {
+    ($options:expr) => {
+        match common::app($options).await {
+            Some(app) => app,
+            None => return,
+        }
+    };
+}
+
+/// Finds Aluva in the texts that name it.
+struct NamedTown;
+
+impl siaga_core::Geocoder for NamedTown {
+    fn geocode(&self, text: &str, bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+        text.contains("Aluva")
+            .then(|| common::OneTown.geocode(text, bbox))
+            .flatten()
+    }
+}
+
+/// Answers the agent from a script and keeps every question. Without an answer left, its calls are
+/// used up.
+#[derive(Default)]
+struct Scripted {
+    off: OffExtractor,
+    answers: Mutex<VecDeque<AgentReply>>,
+    asked: Mutex<Vec<AgentTurn>>,
+    /// A test that holds this keeps the agent waiting for its answer.
+    answering: tokio::sync::Mutex<()>,
+}
+
+impl Scripted {
+    fn new(answers: impl IntoIterator<Item = AgentReply>) -> Arc<Self> {
+        Arc::new(Self {
+            answers: Mutex::new(answers.into_iter().collect()),
+            ..Self::default()
+        })
+    }
+
+    fn asked(&self) -> Vec<AgentTurn> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl Extractor for Scripted {
+    async fn extract(&self, request: &ExtractRequest) -> ExtractOutcome {
+        self.off.extract(request).await
+    }
+
+    async fn agent_turn(&self, turn: &AgentTurn) -> AgentReply {
+        self.asked.lock().unwrap().push(turn.clone());
+        let _answering = self.answering.lock().await;
+        let next = self.answers.lock().unwrap().pop_front();
+        next.unwrap_or(AgentReply::Unavailable(ExtractionStatus::Quota))
+    }
+
+    fn state(&self, run_id: Uuid) -> LlmState {
+        self.off.state(run_id)
+    }
+
+    fn set_mode(&self, run_id: Uuid, mode: LlmMode) -> LlmState {
+        self.off.set_mode(run_id, mode)
+    }
+}
+
+fn says(step: AgentStep) -> AgentReply {
+    AgentReply::Step {
+        step,
+        model: "test/model".into(),
+        origin: Origin::Live,
+        usage: None,
+    }
+}
+
+const ROOF: &str = "Family trapped on a roof in Aluva, please send a boat";
+const SCHOOL: &str = "9 people stuck in the school at Aluva since morning";
+const THANKS: &str = "Thank you volunteers of Aluva for the meals";
+/// Another spelling, so the map does not know the place.
+const ALWAYE: &str = "Alwaye: 14 people on the first floor, water rising";
+const CAMP: &str = "No food in the Aluva camp, please send food";
+const HOSPITAL: &str = "Aluva hospital needs food for 40 patients";
+
+/// A boat for the people in `reports`, quoted from their texts.
+fn boat(summary: &str, people: Option<u64>, reports: &[(usize, &str)]) -> AgentStep {
+    AgentStep::Draft(DraftAnswer {
+        team: DemoRole::Sar,
+        summary: summary.into(),
+        needs: vec![Need::Rescue],
+        people,
+        place: "Aluva".into(),
+        evidence: reports
+            .iter()
+            .map(|(report, quote)| Citation {
+                report: *report,
+                quote: (*quote).into(),
+            })
+            .collect(),
+    })
+}
+
+/// The app with this extractor, and one worker for the map and the agent.
+async fn start(extractor: Arc<dyn Extractor>) -> Option<(TestApp, JoinSet<()>)> {
+    let app = common::app(Options {
+        extractor,
+        geo: Some(Arc::new(NamedTown)),
+        ..Options::default()
+    })
+    .await?;
+    let workers = map_and_agent(&app);
+    Some((app, workers))
+}
+
+fn map_and_agent(app: &TestApp) -> JoinSet<()> {
+    spawn_workers(
+        &app.state,
+        Workers {
+            gate: 0,
+            extract: 0,
+            cluster: true,
+            replay: false,
+            tickers: false,
+            listener: false,
+        },
+    )
+}
+
+/// Stores these reports as decided, each at its own score, one minute of the event apart from minute
+/// `first` on, and with no job.
+async fn decided(app: &TestApp, run: Uuid, first: usize, reports: &[(&str, f64)]) {
+    for (i, (text, s0)) in reports.iter().enumerate() {
+        sqlx::query(
+            "WITH m AS (
+                 INSERT INTO messages (id, run_id, source, text_masked, content_hash, sent_at, t, origin)
+                 VALUES ($1, $2, 'test', $3, convert_to($3, 'UTF8'), now(), $4, 'live')
+                 RETURNING id)
+             INSERT INTO decisions (message_id, run_id, s0, s1, probs, class, g, passed, alpha, model_id,
+                                    model_version, calibration_version, audit, audit_rate, audit_seed,
+                                    latency_ms)
+             SELECT m.id, r.id, $5, 0, '{}', 'requests_or_urgent_needs', 1, true, r.alpha, r.model_id,
+                    r.model_version, r.calibration_version, false, 0, 0, 0
+               FROM m, runs r WHERE r.id = $2",
+        )
+        .bind(Uuid::now_v7())
+        .bind(run)
+        .bind(text)
+        .bind(60.0 * (first + i) as f64)
+        .bind(s0)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    }
+}
+
+/// Queues one job of `kind` for each of these reports.
+async fn queue(app: &TestApp, run: Uuid, kind: JobKind, texts: &[&str]) {
+    let mut tx = app.state.pool.begin().await.unwrap();
+    for text in texts {
+        let id = message(app, run, text).await;
+        jobs::enqueue(&mut tx, kind, &[run], &[id], &[None])
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+    app.state.jobs_ready.notify_waiters();
+}
+
+async fn message(app: &TestApp, run: Uuid, text: &str) -> Uuid {
+    sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1 AND text_masked = $2")
+        .bind(run)
+        .bind(text)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap()
+}
+
+/// Stores these reports and sends them to the map in this order.
+async fn report(app: &TestApp, run: Uuid, first: usize, reports: &[(&str, f64)]) {
+    decided(app, run, first, reports).await;
+    let texts: Vec<&str> = reports.iter().map(|(text, _)| *text).collect();
+    queue(app, run, JobKind::Cluster, &texts).await;
+}
+
+/// Runs the extraction that a test has left in the queue.
+async fn finish_extraction(app: &TestApp) {
+    let lease = Duration::from_secs(30);
+    let late = jobs::claim(&app.state.pool, JobKind::Extract, 1, lease, "test")
+        .await
+        .unwrap();
+    siaga_server::extract_worker::extract_job(&app.state, &late[0])
+        .await
+        .unwrap();
+}
+
+/// A dispatcher assigns this report without a draft.
+async fn assign(app: &TestApp, run: Uuid, text: &str, role: &str) {
+    let id = message(app, run, text).await;
+    let mut by_hand = common::json_request(
+        "POST",
+        &format!("/v1/messages/{id}/actions"),
+        &serde_json::json!({ "action": "assign", "role": role }),
+    );
+    by_hand
+        .headers_mut()
+        .insert("idempotency-key", format!("by-hand:{id}").parse().unwrap());
+    assert_eq!(send(app.router(), by_hand).await.status, StatusCode::CREATED);
+}
+
+async fn drafts(app: &TestApp, run: Uuid) -> Vec<Draft> {
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}/drafts"))).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    serde_json::from_value::<DraftList>(reply.body).unwrap().drafts
+}
+
+/// Waits until the run has `n` drafts and the newest one has this status.
+async fn draft(app: &TestApp, run: Uuid, n: usize, status: DraftStatus) -> Draft {
+    let there = eventually(10, || async {
+        let all = drafts(app, run).await;
+        all.len() == n && all[0].status == status
+    })
+    .await;
+    let mut all = drafts(app, run).await;
+    assert!(there, "no draft {n} with status {status:?}: {all:#?}");
+    all.remove(0)
+}
+
+async fn decide(app: &TestApp, id: Uuid, decision: serde_json::Value) -> Reply {
+    let request = common::json_request("POST", &format!("/v1/drafts/{id}/decision"), &decision);
+    send(app.router(), request).await
+}
+
+fn approve(role: &str) -> serde_json::Value {
+    serde_json::json!({ "decision": "approve", "role": role })
+}
+
+fn dismiss() -> serde_json::Value {
+    serde_json::json!({ "decision": "dismiss" })
+}
+
+fn trace(draft: &Draft) -> Vec<(DraftStepKind, &str)> {
+    draft.steps.iter().map(|s| (s.kind, s.text.as_str())).collect()
+}
+
+fn cited(draft: &Draft) -> Vec<Uuid> {
+    draft
+        .reports
+        .iter()
+        .filter(|r| r.quote.is_some())
+        .map(|r| r.message_id)
+        .collect()
+}
+
+/// Every draft the stream sent, oldest first. Each one keeps the promises of the contract
+/// (`contracts/tools/validate.py`, `inv_draft`).
+async fn sent(app: &TestApp, run: Uuid) -> Vec<Draft> {
+    let payloads: Vec<serde_json::Value> = sqlx::query_scalar(
+        "SELECT payload FROM run_events WHERE run_id = $1 AND kind = 'draft.updated' ORDER BY seq",
+    )
+    .bind(run)
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    let all: Vec<Draft> = payloads
+        .into_iter()
+        .map(|p| serde_json::from_value(p).unwrap())
+        .collect();
+    for d in &all {
+        let decided = matches!(d.status, DraftStatus::Approved | DraftStatus::Dismissed);
+        let written = decided || d.status == DraftStatus::Ready;
+        let has = [
+            d.author.is_some(),
+            d.team.is_some(),
+            d.summary.is_some(),
+            !cited(d).is_empty(),
+        ];
+        assert_eq!(has, [written; 4], "{d:#?}");
+        assert_eq!(d.decided_at.is_some(), decided, "{d:#?}");
+        assert_eq!(d.model.is_some(), d.origin.is_some(), "{d:#?}");
+        assert!(
+            d.author != Some(DraftAuthor::Agent) || d.model.is_some(),
+            "{d:#?}"
+        );
+        assert!(d.steps.is_sorted_by_key(|s| s.at), "{d:#?}");
+        assert!(!d.place.is_empty());
+    }
+    all
+}
+
+const ACTIONS: &str = "SELECT count(*) FROM actions WHERE run_id = $1";
+const CLUSTER_JOBS: &str = "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'cluster'";
+
+#[tokio::test]
+async fn two_urgent_reports_from_one_place_open_a_draft_that_the_rules_write_without_a_model() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(THANKS, 0.05), (ROOF, 0.9)]).await;
+    assert!(eventually(10, || async { count(&app.state, CLUSTER_JOBS, run).await == 0 }).await);
+    assert_eq!(
+        drafts(&app, run).await,
+        vec![],
+        "one urgent report is a card, not a case"
+    );
+
+    report(&app, run, 2, &[(SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        trace(&ready),
+        [
+            (DraftStepKind::Read, "Read 3 reports from Aluva."),
+            (
+                DraftStepKind::Rules,
+                "The language model is off, so rules drafted this from the urgent reports."
+            ),
+        ]
+    );
+    assert_eq!(
+        (ready.author, ready.team),
+        (Some(DraftAuthor::Rules), Some(DemoRole::Sar))
+    );
+    assert_eq!((&ready.model, ready.origin, ready.people), (&None, None, None));
+    assert_eq!(
+        ready.summary.as_deref(),
+        Some("2 urgent reports from Aluva ask for rescue.")
+    );
+    assert_eq!(
+        (ready.place.as_str(), &ready.needs),
+        ("Aluva", &vec![Need::Rescue])
+    );
+    let read: Vec<Uuid> = ready.reports.iter().map(|r| r.message_id).collect();
+    let mut texts = Vec::new();
+    for text in [THANKS, ROOF, SCHOOL] {
+        texts.push(message(&app, run, text).await);
+    }
+    assert_eq!(read, texts, "in the order they were sent");
+    assert_eq!(cited(&ready), texts[1..]);
+
+    // The console sees the draft from its first moment, and the list, the stream and the MCP
+    // server tell the same story.
+    let events = sent(&app, run).await;
+    assert_eq!(
+        (events[0].status, events[0].reports.len(), events[0].steps.len()),
+        (DraftStatus::Working, 0, 0)
+    );
+    assert_eq!(events.last(), Some(&ready));
+    let tool = send(
+        app.router(),
+        common::json_request(
+            "POST",
+            "/mcp",
+            &serde_json::json!({
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": { "name": "siaga_get_drafts", "arguments": { "run_id": run } }
+            }),
+        ),
+    )
+    .await;
+    let told = &tool.body["result"]["structuredContent"];
+    assert_eq!(told["drafts"], serde_json::to_value([&ready]).unwrap());
+    assert_eq!(told["waiting"], 1);
+}
+
+#[tokio::test]
+async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team() {
+    let wrong = boat(
+        "Boat for 40 people on roofs in Aluva.",
+        Some(40),
+        &[(1, "trapped on a roof"), (3, "9 people stuck in the school")],
+    );
+    let right = boat(
+        "Boat for a family on a roof, 9 people in a school and 14 on a first floor in Aluva.",
+        None,
+        &[
+            (1, "trapped on a roof"),
+            (3, "9 people stuck in the school"),
+            (4, "14 people on the first floor"),
+        ],
+    );
+    let agent = Scripted::new([
+        says(AgentStep::Search {
+            why: "Alwaye is another spelling of Aluva.".into(),
+            words: vec!["alwaye".into(), "100%".into()],
+        }),
+        says(wrong.clone()),
+        says(right),
+    ]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    // Below 0.5 and on no map: only a search finds it. It does not find what came in after the
+    // case, and a percent sign is only a percent sign.
+    decided(
+        &app,
+        run,
+        1,
+        &[(ALWAYE, 0.1), ("100 volunteers on their way", 0.1)],
+    )
+    .await;
+    decided(&app, run, 9, &[("Alwaye bridge is closed", 0.1)]).await;
+    report(&app, run, 0, &[(ROOF, 0.9)]).await;
+    report(&app, run, 3, &[(THANKS, 0.05), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        trace(&ready),
+        [
+            (DraftStepKind::Read, "Read 3 reports from Aluva."),
+            (
+                DraftStepKind::Search,
+                "Searched for “alwaye” or “100%”: 1 more report. Alwaye is another spelling of Aluva."
+            ),
+            (
+                DraftStepKind::Draft,
+                "Drafted an assignment for the SAR team from reports 1 and 3."
+            ),
+            (
+                DraftStepKind::SentBack,
+                "Sent back: The number 40 is in no cited report."
+            ),
+            (
+                DraftStepKind::Draft,
+                "Drafted an assignment for the SAR team from reports 1, 3 and 4."
+            ),
+            (
+                DraftStepKind::Checked,
+                "Checked: every quote, number, name and place is in the cited reports."
+            ),
+        ]
+    );
+    assert_eq!(
+        (ready.author, ready.team),
+        (Some(DraftAuthor::Agent), Some(DemoRole::Sar))
+    );
+    assert_eq!(
+        (ready.model.as_deref(), ready.origin),
+        (Some("test/model"), Some(Origin::Live))
+    );
+    let found: Vec<DraftFound> = ready.reports.iter().map(|r| r.found).collect();
+    use DraftFound::{Incident, Search};
+    assert_eq!(found, [Incident, Incident, Incident, Search]);
+
+    // Each question holds everything the agent knows by then.
+    let asked = agent.asked();
+    let sizes: Vec<_> = asked
+        .iter()
+        .map(|t| {
+            (
+                t.case.reports.len(),
+                t.case.searches_left,
+                t.case.sent_back.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(sizes, [(3, 1, false), (4, 0, false), (4, 0, true)]);
+    assert!(asked.iter().all(|t| t.may_call && t.case.place == "Aluva"));
+    let known: Vec<_> = asked[1]
+        .case
+        .reports
+        .iter()
+        .map(|r| (r.text.as_str(), r.urgent, r.found))
+        .collect();
+    assert_eq!(
+        known,
+        [
+            (ROOF, true, Found::Incident),
+            (THANKS, false, Found::Incident),
+            (SCHOOL, true, Found::Incident),
+            (ALWAYE, false, Found::Search),
+        ]
+    );
+    let (draft_back, reasons) = asked[2].case.sent_back.clone().unwrap();
+    assert_eq!(AgentStep::Draft(draft_back), wrong);
+    assert_eq!(reasons, ["The number 40 is in no cited report."]);
+
+    // The dispatcher knows better which team it takes.
+    let reply = decide(&app, ready.id, approve("medical")).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let approved: Draft = serde_json::from_value(reply.body).unwrap();
+    assert_eq!(
+        (approved.status, approved.team),
+        (DraftStatus::Approved, Some(DemoRole::Medical))
+    );
+    assert_eq!(
+        trace(&approved).last(),
+        Some(&(
+            DraftStepKind::Approved,
+            "Approved: 3 reports assigned to the medical team."
+        ))
+    );
+    assert_eq!(drafts(&app, run).await, vec![approved.clone()]);
+    assert_eq!(sent(&app, run).await.last(), Some(&approved));
+    let assigned: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT a.message_id, a.action, a.role FROM actions a JOIN messages m ON m.id = a.message_id
+          WHERE a.run_id = $1 ORDER BY m.t",
+    )
+    .bind(run)
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    let mut expected = Vec::new();
+    for text in [ROOF, ALWAYE, SCHOOL] {
+        let id = message(&app, run, text).await;
+        expected.push((id, "assign".to_owned(), "medical".to_owned()));
+    }
+    assert_eq!(assigned, expected);
+    let incident = siaga_server::view::incidents(&app.state.pool, run)
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(incident.open_urgent, 0);
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT kind FROM run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 5")
+            .bind(run)
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        kinds,
+        [
+            "draft.updated",
+            "incident.upserted",
+            "action.applied",
+            "action.applied",
+            "action.applied"
+        ]
+    );
+
+    // The same answer again changes nothing; another one comes too late.
+    let again = decide(&app, ready.id, approve("medical")).await;
+    assert_eq!(again.status, StatusCode::OK);
+    assert_eq!(serde_json::from_value::<Draft>(again.body).unwrap(), approved);
+    for late in [approve("sar"), dismiss()] {
+        assert_eq!(decide(&app, ready.id, late).await.status, StatusCode::CONFLICT);
+    }
+    assert_eq!(count(&app.state, ACTIONS, run).await, 3);
+}
+
+#[tokio::test]
+async fn what_an_approval_leaves_out_comes_back_and_what_a_dismissal_saw_does_not() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (CAMP, 0.9), (HOSPITAL, 0.7)]).await;
+    let first = draft(&app, run, 1, DraftStatus::Ready).await;
+    // The case ends with the second urgent report, whatever came in meanwhile.
+    assert_eq!((first.reports.len(), first.team), (2, Some(DemoRole::Sar)));
+    assert_eq!(
+        decide(&app, first.id, approve("sar")).await.status,
+        StatusCode::OK
+    );
+
+    let second = draft(&app, run, 2, DraftStatus::Ready).await;
+    assert_eq!(
+        second.summary.as_deref(),
+        Some("2 urgent reports from Aluva ask for food.")
+    );
+    assert_eq!(second.team, Some(DemoRole::Logistics));
+    let reply = decide(&app, second.id, dismiss()).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let dismissed: Draft = serde_json::from_value(reply.body).unwrap();
+    assert_eq!(
+        (dismissed.status, dismissed.team, trace(&dismissed).last()),
+        (
+            DraftStatus::Dismissed,
+            Some(DemoRole::Logistics),
+            Some(&(DraftStepKind::Dismissed, "Dismissed."))
+        )
+    );
+    assert_eq!(decide(&app, second.id, dismiss()).await.status, StatusCode::OK);
+    assert_eq!(
+        count(&app.state, ACTIONS, run).await,
+        1,
+        "a dismissal assigns nothing"
+    );
+
+    // One new urgent report is not enough: the two of the dismissed draft are done with.
+    report(&app, run, 3, &[(SCHOOL, 0.8)]).await;
+    assert!(eventually(10, || async { count(&app.state, CLUSTER_JOBS, run).await == 0 }).await);
+    assert_eq!(drafts(&app, run).await.len(), 2);
+    report(&app, run, 4, &[("Aluva market: two kids stuck on a wall", 0.9)]).await;
+    let third = draft(&app, run, 3, DraftStatus::Ready).await;
+    assert_eq!(third.reports.len(), 2);
+    assert_eq!(sent(&app, run).await.last(), Some(&third));
+}
+
+#[tokio::test]
+async fn a_place_with_nothing_to_assign_waits_for_twice_as_many_reports() {
+    let agent = Scripted::new([says(AgentStep::Nothing {
+        why: "Both reports are news of deaths.".into(),
+    })]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(
+        &app,
+        run,
+        0,
+        &[
+            ("Death toll in Aluva rises to 12", 0.9),
+            ("Flood kills 12 in Aluva", 0.8),
+        ],
+    )
+    .await;
+    let nothing = draft(&app, run, 1, DraftStatus::Nothing).await;
+    assert_eq!(
+        trace(&nothing).last(),
+        Some(&(
+            DraftStepKind::Nothing,
+            "Nothing to assign: Both reports are news of deaths."
+        ))
+    );
+    assert_eq!(nothing.model.as_deref(), Some("test/model"));
+    assert_eq!(
+        decide(&app, nothing.id, dismiss()).await.status,
+        StatusCode::CONFLICT
+    );
+
+    report(
+        &app,
+        run,
+        2,
+        &[("Aluva mourns 12 dead", 0.9), ("Funeral in Aluva", 0.6)],
+    )
+    .await;
+    assert!(eventually(10, || async { count(&app.state, CLUSTER_JOBS, run).await == 0 }).await);
+    assert_eq!(drafts(&app, run).await.len(), 1);
+    // Four now, and with the script at its end the rules find nothing to assign either.
+    report(
+        &app,
+        run,
+        4,
+        &[("Aluva counts its dead", 0.9), ("13 dead in Aluva", 0.6)],
+    )
+    .await;
+    let by_rules = draft(&app, run, 2, DraftStatus::Nothing).await;
+    assert_eq!(by_rules.reports.len(), 4);
+    assert_eq!(
+        trace(&by_rules).last(),
+        Some(&(
+            DraftStepKind::Rules,
+            "The language model's calls are used up, and the rules find no urgent report that asks for a team."
+        ))
+    );
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn a_model_that_never_gets_it_right_gives_way_to_the_rules() {
+    let wrong = boat("Boat for people in Aluva.", None, &[(1, "send a helicopter now")]);
+    let agent = Scripted::new(std::iter::repeat_n(says(wrong), 9));
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(agent.asked().len(), 4, "a draft has a budget");
+    assert_eq!(ready.author, Some(DraftAuthor::Rules));
+    let sent_back = ready
+        .steps
+        .iter()
+        .filter(|s| s.kind == DraftStepKind::SentBack)
+        .count();
+    assert_eq!((sent_back, ready.steps.len()), (4, 10));
+    assert_eq!(
+        trace(&ready).last(),
+        Some(&(
+            DraftStepKind::Rules,
+            "The last draft failed the check too, so rules drafted this from the urgent reports."
+        ))
+    );
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn an_agent_that_keeps_searching_gives_way_to_the_rules() {
+    let search = says(AgentStep::Search {
+        why: "Maybe there is more.".into(),
+        words: vec!["nowhere".into()],
+    });
+    let agent = Scripted::new(std::iter::repeat_n(search, 9));
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(agent.asked().len(), 2, "one search, and one it did not have");
+    let steps = trace(&ready);
+    assert_eq!(
+        steps[1],
+        (
+            DraftStepKind::Search,
+            "Searched for “nowhere”: nothing new. Maybe there is more."
+        )
+    );
+    assert_eq!(
+        steps[2],
+        (
+            DraftStepKind::Rules,
+            "The language model gave no usable answer, so rules drafted this from the urgent reports."
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_stopped_run_asks_for_cached_answers_only() {
+    let agent = Scripted::new([says(AgentStep::Search {
+        why: String::new(),
+        words: vec!["nowhere".into()],
+    })]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let answering = agent.answering.lock().await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    assert!(eventually(10, || async { !agent.asked().is_empty() }).await);
+    let stop = common::json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({}));
+    assert_eq!(send(app.router(), stop).await.status, StatusCode::OK);
+    drop(answering);
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let may_call: Vec<bool> = agent.asked().iter().map(|t| t.may_call).collect();
+    assert_eq!(may_call, [true, false]);
+    assert_eq!(
+        trace(&ready).last(),
+        Some(&(
+            DraftStepKind::Rules,
+            "The run has stopped, so rules drafted this from the urgent reports."
+        ))
+    );
+}
+
+#[tokio::test]
+async fn after_a_restart_the_draft_starts_over() {
+    let nowhere = says(AgentStep::Search {
+        why: String::new(),
+        words: vec!["nowhere".into()],
+    });
+    let good = boat(
+        "Boat for a family on a roof in Aluva.",
+        None,
+        &[(1, "trapped on a roof")],
+    );
+    // The server stops in the middle of the first try.
+    let agent = Scripted::new([nowhere.clone(), AgentReply::Deferred, nowhere, says(good)]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let kinds: Vec<DraftStepKind> = ready.steps.iter().map(|s| s.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            DraftStepKind::Read,
+            DraftStepKind::Search,
+            DraftStepKind::Draft,
+            DraftStepKind::Checked
+        ]
+    );
+    assert_eq!(ready.steps[1].text, "Searched for “nowhere”: nothing new.");
+    let asked = agent.asked();
+    assert_eq!(
+        asked[0].case, asked[2].case,
+        "the same question, so the cache can answer it"
+    );
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn a_case_waits_for_the_reports_still_on_their_way() {
+    let app = app!(Options {
+        geo: Some(Arc::new(NamedTown)),
+        ..Options::default()
+    });
+    let run = common::new_run(&app, true).await;
+    decided(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8), (CAMP, 0.9)]).await;
+    // The first report still waits for the language model when the other two are on the map.
+    queue(&app, run, JobKind::Extract, &[ROOF]).await;
+    queue(&app, run, JobKind::Cluster, &[SCHOOL, CAMP]).await;
+    let _workers = map_and_agent(&app);
+    let working = draft(&app, run, 1, DraftStatus::Working).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(drafts(&app, run).await, vec![working.clone()], "nothing read yet");
+    assert_eq!(
+        decide(&app, working.id, approve("sar")).await.status,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        decide(&app, Uuid::now_v7(), approve("sar")).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    finish_extraction(&app).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let read: Vec<Uuid> = ready.reports.iter().map(|r| r.message_id).collect();
+    assert_eq!(
+        read,
+        [message(&app, run, ROOF).await, message(&app, run, SCHOOL).await],
+        "the case is the same as if nobody had waited: up to the second urgent report"
+    );
+}
+
+#[tokio::test]
+async fn a_case_somebody_has_dealt_with_meanwhile_asks_nobody() {
+    let agent = Scripted::new([]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    decided(&app, run, 0, &[(THANKS, 0.05), (ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    // The case waits for the first report, and a dispatcher is faster.
+    queue(&app, run, JobKind::Extract, &[THANKS]).await;
+    queue(&app, run, JobKind::Cluster, &[ROOF, SCHOOL]).await;
+    draft(&app, run, 1, DraftStatus::Working).await;
+    for text in [ROOF, SCHOOL] {
+        assign(&app, run, text, "sar").await;
+    }
+    finish_extraction(&app).await;
+    let closed = draft(&app, run, 1, DraftStatus::Nothing).await;
+    assert_eq!(
+        trace(&closed),
+        [(
+            DraftStepKind::Nothing,
+            "Nothing left to assign: its urgent reports have been dealt with."
+        )]
+    );
+    assert_eq!(agent.asked().len(), 0);
+
+    // It has read nothing, so two more urgent reports are enough for the next draft.
+    report(&app, run, 3, &[(CAMP, 0.9), (HOSPITAL, 0.7)]).await;
+    draft(&app, run, 2, DraftStatus::Ready).await;
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn what_the_model_calls_urgent_is_read_before_likelier_reports() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let news: Vec<String> = (1..=12).map(|n| format!("Aluva in the news, part {n}")).collect();
+    let mut reports: Vec<(&str, f64)> = news.iter().map(|text| (text.as_str(), 0.4)).collect();
+    reports.extend([(ROOF, 0.1), (SCHOOL, 0.1)]);
+    decided(&app, run, 0, &reports).await;
+    sqlx::query(
+        "INSERT INTO extractions (message_id, run_id, status, urgency, origin)
+         SELECT id, run_id, 'ok', 'high', 'live' FROM messages WHERE run_id = $1 AND text_masked = ANY ($2)",
+    )
+    .bind(run)
+    .bind([ROOF, SCHOOL])
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    let texts: Vec<&str> = reports.iter().map(|(text, _)| *text).collect();
+    queue(&app, run, JobKind::Cluster, &texts).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        cited(&ready),
+        [message(&app, run, ROOF).await, message(&app, run, SCHOOL).await]
+    );
+}
+
+#[tokio::test]
+async fn reports_that_join_while_a_draft_comes_to_nothing_open_the_next_one() {
+    let agent = Scripted::new([says(AgentStep::Nothing { why: String::new() })]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let answering = agent.answering.lock().await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    assert!(eventually(10, || async { !agent.asked().is_empty() }).await);
+
+    // The map puts four more reports here, and is not done when the agent finds nothing.
+    let more = [
+        CAMP,
+        HOSPITAL,
+        "Aluva market: two kids stuck on a wall",
+        "Aluva needs boats",
+    ];
+    decided(&app, run, 2, &more.map(|text| (text, 0.9))).await;
+    let mut joining = app.state.pool.begin().await.unwrap();
+    let incident: Uuid =
+        sqlx::query_scalar("UPDATE incidents SET count = count + 4 WHERE run_id = $1 RETURNING id")
+            .bind(run)
+            .fetch_one(&mut *joining)
+            .await
+            .unwrap();
+    sqlx::query(
+        "INSERT INTO incident_messages (incident_id, message_id, run_id)
+         SELECT $1, id, run_id FROM messages WHERE run_id = $2 AND text_masked = ANY ($3)",
+    )
+    .bind(incident)
+    .bind(run)
+    .bind(more)
+    .execute(&mut *joining)
+    .await
+    .unwrap();
+    let opened = siaga_server::drafts::open_if_due(&mut joining, run, incident)
+        .await
+        .unwrap();
+    assert_eq!(opened, None, "the first draft is still open");
+    drop(answering);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    joining.commit().await.unwrap();
+    draft(&app, run, 2, DraftStatus::Ready).await;
+}
+
+/// Which posts of a replay the model has read depends on the calls the run had left. The map goes by
+/// their text alone, so the same replay makes the same cases and the cache knows their answers.
+#[tokio::test]
+async fn the_models_location_is_used_for_new_messages_only() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let replayed = "Alwaye: 9 people on a bus roof";
+    decided(&app, run, 0, &[(ALWAYE, 0.9), (replayed, 0.9)]).await;
+    for (sql, value) in [
+        (
+            "UPDATE messages SET origin = 'replay' WHERE run_id = $1 AND text_masked = $2",
+            replayed,
+        ),
+        (
+            "INSERT INTO extractions (message_id, run_id, status, location, origin)
+             SELECT id, run_id, 'ok', $2, 'live' FROM messages WHERE run_id = $1",
+            "Aluva",
+        ),
+    ] {
+        sqlx::query(sql)
+            .bind(run)
+            .bind(value)
+            .execute(&app.state.pool)
+            .await
+            .unwrap();
+    }
+    queue(&app, run, JobKind::Cluster, &[ALWAYE, replayed]).await;
+    assert!(eventually(10, || async { count(&app.state, CLUSTER_JOBS, run).await == 0 }).await);
+    let on_the_map: Vec<Uuid> = sqlx::query_scalar("SELECT message_id FROM places WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(on_the_map, [message(&app, run, ALWAYE).await]);
+}
+
+#[tokio::test]
+async fn a_draft_that_cannot_be_stored_does_not_stay_in_the_works() {
+    let mut config = common::test_config();
+    config.job_max_attempts = 1;
+    let app = app!(Options {
+        config,
+        geo: Some(Arc::new(NamedTown)),
+        ..Options::default()
+    });
+    // Neither the finished draft nor the first try to close it can be stored.
+    for sql in [
+        "CREATE SEQUENCE closings",
+        "CREATE FUNCTION refuse_ready() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             IF NEW.status = 'ready' THEN RAISE EXCEPTION 'disk full'; END IF;
+             IF NEW.status = 'nothing' THEN
+                 IF nextval('closings') = 1 THEN RAISE EXCEPTION 'disk full'; END IF;
+             END IF;
+             RETURN NULL;
+         END $$",
+        "CREATE TRIGGER refuse_ready AFTER UPDATE ON drafts FOR EACH ROW EXECUTE FUNCTION refuse_ready()",
+    ] {
+        sqlx::query(sql).execute(&app.state.pool).await.unwrap();
+    }
+    let _workers = map_and_agent(&app);
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let given_up = draft(&app, run, 1, DraftStatus::Nothing).await;
+    assert_eq!(
+        trace(&given_up).last(),
+        Some(&(
+            DraftStepKind::Nothing,
+            "This draft could not be finished. Its reports are in the queue."
+        ))
+    );
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn of_two_people_deciding_at_once_one_wins() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let (yes, no) = tokio::join!(
+        decide(&app, ready.id, approve("sar")),
+        decide(&app, ready.id, dismiss())
+    );
+    let approved = yes.status == StatusCode::OK;
+    assert_eq!(
+        (yes.status, no.status),
+        if approved {
+            (StatusCode::OK, StatusCode::CONFLICT)
+        } else {
+            (StatusCode::CONFLICT, StatusCode::OK)
+        }
+    );
+    let status = drafts(&app, run).await[0].status;
+    assert_eq!(
+        (status, count(&app.state, ACTIONS, run).await),
+        if approved {
+            (DraftStatus::Approved, 2)
+        } else {
+            (DraftStatus::Dismissed, 0)
+        }
+    );
+}
+
+/// A report somebody has assigned by hand meanwhile keeps that answer.
+#[tokio::test]
+async fn an_approval_leaves_reports_alone_that_somebody_has_assigned() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assign(&app, run, ROOF, "medical").await;
+    let approved: Draft = serde_json::from_value(decide(&app, ready.id, approve("sar")).await.body).unwrap();
+    assert_eq!(
+        trace(&approved).last(),
+        Some(&(
+            DraftStepKind::Approved,
+            "Approved: 1 report assigned to the SAR team."
+        ))
+    );
+    let roles: Vec<String> = sqlx::query_scalar("SELECT role FROM actions WHERE message_id = $1")
+        .bind(message(&app, run, ROOF).await)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(roles, ["medical"]);
+}
