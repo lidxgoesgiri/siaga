@@ -2,7 +2,7 @@
 
 # Siaga
 
-**Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, and it states how many urgent messages it may miss.**
+**Siaga sorts messages sent during a disaster so that dispatchers read the urgent ones first, states how many urgent messages it may miss, and drafts the next assignment for a person to approve.**
 
 [![backend](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml)
 [![frontend](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml)
@@ -27,9 +27,9 @@ _The console on the hosted demo, about thirty-five seconds into a replay of Hurr
 
 ## TL;DR
 
-- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue, the most likely urgent message on top. The rest goes to a low-priority summary that stays searchable.
+- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue, the most likely urgent message on top. The rest goes to a low-priority summary that stays searchable. When urgent reports gather at one place, an AI agent drafts one assignment from them, plain code checks every claim of the draft against the reports, and a person approves or dismisses it.
 - **Who it is for.** Dispatchers who cannot read every message in time. An operator picks α, the share of urgent messages Siaga is allowed to miss.
-- **Why it is different.** The limit is a statistical guarantee: with 95% confidence, at most α of urgent messages skip the queue, as long as new messages resemble the calibration data. An LLM adds detail and may move a message up, but it never moves one out.
+- **Why it is different.** The limit is a statistical guarantee: with 95% confidence, at most α of urgent messages skip the queue, as long as new messages resemble the calibration data. No LLM decides what is hidden or who is sent: it may move a message up but never out, and its drafts assign nothing until a person approves.
 - **How to check it.** The protocol was pre-registered, the tables on this page are generated from committed result files, and the demo replays real posts through a model trained without that disaster.
 
 Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/) in its build window, December 1–31, 2026. The evaluation and load numbers on this page are generated from result files committed to this repository (see [How the numbers get here](#how-the-numbers-get-here)).
@@ -53,6 +53,11 @@ flowchart LR
   Q -.->|likely urgent| L[LLM]
   S -.->|borderline only| L
   L -.->|fields; promotion up only| Q
+  Q -.->|two urgent reports at one place| A[Incident agent<br/>drafts one assignment]
+  A -.-> K[Check in plain code<br/>every quote, number,<br/>name and place]
+  K -.->|a claim is in no report| A
+  K --> D[A person approves<br/>or dismisses]
+  D -->|assigns the cited reports| Q
 ```
 
 1. **Score.** A sentence embedding (`all-MiniLM-L6-v2`) and one logistic regression give each message two scores: s₀, how likely it is urgent, and s₁, how likely it is a request for help.
@@ -60,8 +65,9 @@ flowchart LR
 3. **Gate.** A message goes to the dispatcher's queue when either score clears its threshold. So does a message with a plain word of distress, such as "trapped" or "send rescue", whatever its score. The rest go to the low-priority summary, and the gate draws a random 3% of them as an audit sample.
 4. **Order.** The queue starts with the message most likely to be urgent. From s₀ = 0.5 a card is labelled *Urgent*, under that *To check*. The line is set low so that little is missed, which is why most cards are there to be ruled out.
 5. **Extract, upward only.** An LLM fills in structured fields for the likely urgent messages and may move a borderline message up into the queue. It never moves one out.
+6. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason. What passes waits for a person, who approves it, sends another team or dismisses it.
 
-The gate decides queue or summary without the LLM. When the LLM is wrong, slow or down, the limit still holds and only the reading load changes.
+The gate decides queue or summary without the LLM. When the LLM is wrong, slow or down, the limit still holds and only the reading load changes; the drafts then come from rules, and say so.
 
 ## 📐 The guarantee, in plain words
 
@@ -98,12 +104,13 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 
 | Feature | What it does |
 |---|---|
-| 🎞️ **Replay** | Plays a real disaster in its original order and rhythm, sped up. Hurricane Maria (2017) at 300× is offered first; any other event or speed can be picked in the same form. |
+| 🎞️ **Replay** | Plays a real disaster in its original order and rhythm, sped up. The Kerala floods (2018) at 300× are offered first; any other event or speed can be picked in the same form. |
 | 🎚️ **The α dial** | Moves the line between 2%, 5% and 10%. An α change re-gates every unactioned message without touching a receipt. α values the calibration data cannot certify are disabled, with the reason. |
 | **Guarantee panel** | Shows each guarantee's α, δ, τ, calibration counts and upper bound, next to the running miss rate with its anytime-valid bounds and how many labels came from dispatcher corrections. When that rate is above α but rests on too few labels to raise the alarm, the panel says so. |
 | **Honest labels** | Cards run from most to least likely urgent. *Urgent* means a score of 0.5 or more, *To check* anything under it. A card that only a word of distress brought in names the word. |
 | 🛡️ **Shift guardrail** | When a guarantee's alarm fires, the server lowers α one certified step by itself, logs the evidence (`actor: guardrail`) and tells the console why. It never raises α. On by default; one switch per run. |
-| 🤖 **MCP server** | `POST /mcp` speaks the Model Context Protocol: seven read-only tools let an agent read events, a run, its guarantees, queue, incidents, receipts and summary. See [For agents](#-for-agents-the-mcp-server). |
+| 🧭 **Incident agent** | Turns the reports of one place into one assignment. Every step is on the screen: what it read, what it searched for, what the check sent back and why. Approving assigns the cited reports; each one leads to its card. |
+| 🤖 **MCP server** | `POST /mcp` speaks the Model Context Protocol: eight read-only tools let an agent read events, a run, its guarantees, queue, incidents, drafts, receipts and summary. See [For agents](#-for-agents-the-mcp-server). |
 | **Receipts** | Every decision has a receipt with its scores, thresholds, model and calibration versions and audit draw. A receipt never changes. |
 | **Simulate LLM down** | Forces the LLM's circuit breaker open, on purpose. The badge changes and the guarantee panel still holds. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each action can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
@@ -124,6 +131,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels; a dispatcher's "wrong class" replaces the label of its message. Messages without a dataset label (webhook, typed) are not measured: in production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |
 | LLM extraction and promotion | **Real on the hosted demo** | `nemotron-SEA-LION-v4.8-120b-a12b`, an open model hosted by Adaption, answers against a JSON schema; each extraction names the model that answered. The daily cap is in the note below. When Adaption cannot answer, the server asks Gemini, Groq and OpenRouter in that order, each only if its key is set. That fallback is tested against a mock provider, not on the hosted demo. |
+| Incident agent | **Real on the hosted demo** | The same model answers one step at a time. The check and the rules that step in without a model are plain code (`backend/crates/core/src/agent.rs`). The three teams are demo roles: an approval is stored next to the gate's receipt and is sent to nobody. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026 with `nemotron-SEA-LION-v4.8-120b-a12b`, hosted by Adaption. Both methods and the gate alone were measured on the same leave-one-event-out messages, drawn with a committed seed; 69 are urgent and 23 ask for help, so the intervals are wide (`eval/results/llm_only.json`, `eval/results/siaga_llm.json`). |
 | Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
@@ -132,7 +140,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | Cost per 1,000 messages | **Measured, at list price** | From the tokens of that run, in Adaption's credits: 0.0214 for the LLM alone, 0.0020 for LLM promotion at α = 5%. Adaption publishes no dollar value for a credit. The classifier path makes no paid API calls. |
 
 > [!NOTE]
-> **The LLM quota.** The server caps itself at 50 requests a day by default (`SIAGA_LLM_PER_DAY`), and one replay may use 20 of them. Answers are kept in Postgres by the hash of the text, so a post the model has answered once costs no request in later replays; those cards say "LLM answer cached". When the quota is spent or the provider fails, the LLM badge says so and cards show no LLM fields.
+> **The LLM quota.** The server caps itself at 50 requests a day by default (`SIAGA_LLM_PER_DAY`). One replay may use 20 of them, 12 of which are kept back for the incident agent and typed messages. Answers are kept in Postgres by the hash of the question, and every replay of an event at the same α asks the same questions, so a post or a case the model has answered once costs no request later; those cards say "LLM answer cached", those drafts "cache". When the quota is spent or the provider fails, the LLM badge says so, cards show no LLM fields and rules write the drafts.
 
 ## 🧪 Evaluation
 
@@ -310,6 +318,8 @@ flowchart LR
   S -.->|borderline only| L
   L -.->|fields; promotion up only| Q
   Q --> C[Geocoding and incidents<br/>GeoNames, clustering]
+  C -.->|two likely urgent reports| D[Incident agent<br/>search, draft,<br/>check in plain code]
+  D -.->|a person approves| Q
   PG -->|LISTEN/NOTIFY| E[SSE stream] --> UI[Console<br/>queue, map, α dial,<br/>guarantee panel]
   PG --> M[Guarantee monitor<br/>anytime-valid bounds]
   M -->|alarm| GR[Shift guardrail<br/>lower α one step, audit log]
@@ -325,6 +335,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | API, workers, SSE | `backend/crates/server` (axum, tokio, sqlx) | One binary. Jobs use `FOR UPDATE SKIP LOCKED` with leases, so a crashed worker's job is claimed again; receipts are immutable and inserted idempotently. `/healthz`, `/readyz`, Prometheus `/metrics`, JSON logs with a trace id per message. |
 | Gate | `backend/crates/core` | fastembed (ONNX Runtime) on one dedicated thread with micro-batches, logistic regression and softmax, Clopper–Pearson bounds (statrs), audit draw recorded per receipt. |
 | LLM | `backend/crates/llm` | Adaption, Gemini, Groq and OpenRouter, asked in that order when their keys are set, with a JSON schema, one repair attempt, a circuit breaker per provider, per-minute, per-run and per-day caps counted in Postgres, answers cached by text hash in memory and in Postgres; the message text is treated as data. |
+| Incident agent | `backend/crates/core/src/agent.rs`, `backend/crates/server/src/drafts.rs` | One job per case: at most four answers of the model and one search, every step saved as it happens, so the console shows it live and a restarted server starts the case over. The check, the rules and the state changes are plain code; two people who decide the same draft at once get one decision and one conflict. |
 | Geocoding and incidents | `backend/crates/geo` | GeoNames `cities15000` in memory, and incident clustering; no external API. |
 | Contract types | `backend/crates/contract` | Serde types for every schema in `contracts/schemas/`; a test round-trips every fixture. |
 | CLI | `backend/crates/cli` | `siaga-cli embed` (embeddings for training, the same code as the server) and `siaga-cli score` (parity check). |
@@ -354,14 +365,15 @@ Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR 
 
 ## 🎮 Demo walkthrough
 
-Open the live URL in a private window. The landing explains the method with the real evaluation data. **Open live console** offers a replay of Hurricane Maria (2017) at 300×, and any other event or speed can be picked in the same form.
+Open the live URL in a private window. The landing explains the method with the real evaluation data. **Open live console** offers a replay of the Kerala floods (2018) at 300×, and any other event or speed can be picked in the same form.
 
 1. **Replay.** Messages arrive at their original pace, sped up. Those above the τ line fill the queue, the most likely urgent on top, the rest fold into the summary, and incidents appear on the map.
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
 4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. "Undo" takes an action back for 5 seconds; after that it is stored next to the gate's receipt, which never changes.
-5. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line. Try "Bridge collapsed with cars on it, send rescue": its scores leave it under the line at α = 5%, and the word brings it to the queue.
-6. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
+5. **Decide a draft.** After a few seconds the first draft stands above the queue. Open its steps to see what the agent read and what the check sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
+6. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line. Try "Bridge collapsed with cars on it, send rescue": its scores leave it under the line at α = 5%, and the word brings it to the queue.
+7. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
 
 ## 🤖 For agents: the MCP server
 
