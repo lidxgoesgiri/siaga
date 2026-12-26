@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { expectNoSeriousA11yIssues, fixtureJson, POINTERS, showSection, stubBasemap, undersized } from './helpers'
+import { expectNoSeriousA11yIssues, fixtureJson, fixtureText, POINTERS, showSection, stubBasemap, undersized } from './helpers'
 
 type Examples<T> = { examples: T[] }
 const eventList = fixtureJson<Examples<unknown>>('api/events.json').examples[0]
 const run = fixtureJson<Examples<{ id: string }>>('api/run.json').examples[0]!
-const belowLine = { items: [], total: 0, next_cursor: null }
+const belowLine = { ...fixtureJson<Examples<{ items: unknown[] }>>('api/summary.json').examples[0]!, next_cursor: null }
+const sorted = fixtureText('sse/mock-run.ndjson').match(/"message\.decided"/g)!.length
 
 /** A server that takes any list; the fake stream then plays the mock run as if it were that list. */
 async function serverUp(page: Page, testInfo: TestInfo) {
@@ -25,6 +26,13 @@ async function serverUp(page: Page, testInfo: TestInfo) {
   })
   await page.route('**/v1/runs/*/summary**', (route) => route.fulfill({ json: belowLine }))
   return sent
+}
+
+/** Waits for the whole mock run, then draws: a message sorted after the draw would ask for a new one. */
+async function drawMessage(page: Page) {
+  await expect(page.getByText(`${sorted} of ${sorted} sorted`)).toBeVisible({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Draw a message' }).click()
+  await expect(page.getByTestId('spot-message')).toBeVisible()
 }
 
 test.beforeEach(async ({ page }) => {
@@ -77,6 +85,31 @@ test("sorts a visitor's own list and gives the result back as a file", async ({ 
   expect(first).toMatch(/^1,/)
 })
 
+test('says how many of the messages it set aside can be urgent', async ({ page }, testInfo) => {
+  await serverUp(page, testInfo)
+  const actions: unknown[] = []
+  await page.route('**/v1/messages/*/actions', (route) => {
+    actions.push(route.request().postDataJSON())
+    return route.fulfill({ json: fixtureJson<Examples<unknown>>('api/action-applied.json').examples[0] })
+  })
+  await page.goto('/console?event=own_messages')
+  await page.getByLabel('Messages, one a line').fill('Trapped on the roof')
+  await page.getByRole('button', { name: 'Sort 1 message' }).click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  await showSection(page, 'Controls')
+  await drawMessage(page)
+  const size = belowLine.items.length
+  await page.getByRole('button', { name: 'Urgent', exact: true }).click()
+  await expect(page.getByTestId('spot-result')).toContainText(`Read 1 of ${size}, 1 urgent. With 95% confidence at most `)
+  await expectNoSeriousA11yIssues(page, 'the check of what was set aside')
+  const found = page.getByRole('list', { name: 'Urgent messages found' })
+  await found.getByRole('button', { name: 'SAR' }).click()
+  await expect(found.getByText('Assigned: SAR')).toBeVisible()
+  expect(actions).toEqual([{ action: 'assign', role: 'sar' }])
+  for (let read = 1; read < size; read++) await page.getByRole('button', { name: 'Not urgent' }).click()
+  await expect(page.getByTestId('spot-result')).toHaveText(`You read all ${size}: 1 is urgent.`)
+})
+
 test('leads from the own list back to the replays', async ({ page }, testInfo) => {
   await serverUp(page, testInfo)
   await page.goto('/console?event=own_messages')
@@ -112,6 +145,8 @@ for (const { pointer, min, use } of POINTERS) {
       await showSection(page, 'Controls')
       await page.getByRole('heading', { name: 'Add messages' }).click()
       await page.getByRole('heading', { name: 'Send them from a program' }).click()
+      await drawMessage(page)
+      await page.getByRole('button', { name: 'Urgent', exact: true }).click()
       expect(await undersized(page, { min }), 'controls').toEqual([])
     })
   })

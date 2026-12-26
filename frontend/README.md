@@ -43,7 +43,7 @@ Run them in `frontend/`.
 
 | Source | When | Labels |
 | --- | --- | --- |
-| Live: `GET /v1/runs/{id}/stream` through `EventSource` | Default. The console checks `/healthz` (every 5 s, up to 90 s while the server wakes), lists `/v1/events` and starts a run on "Start replay". `?event=<id>` preselects the event; `?event=own_messages` opens the form for a visitor's own list (`src/console/own/`). | the card's own origin |
+| Live: `GET /v1/runs/{id}/stream` through `EventSource` | Default. The console checks `/healthz` (every 5 s, up to 90 s while the server wakes), lists `/v1/events` and starts a run on "Start replay". `?event=<id>` preselects the event; `?event=own_messages` opens the form for a visitor's own list (`src/console/own/`, with the check of what was set aside). | the card's own origin |
 | Recorded run: `public/data/recorded-run.ndjson` | "Watch a recorded run" while the server wakes, stays down or has no free slot, or `?source=recorded`. Actions, the dial and the LLM switch are off. | "recorded run" |
 | Mock run: `contracts/fixtures/sse/mock-run.ndjson` | `?source=mock`, in `pnpm dev` and the e2e build only. It also answers the dial, actions and the LLM switch as the server would. `&rate=N` plays it N times faster. | "Mock run from fixtures" |
 
