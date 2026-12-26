@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, status,\n                  event_t + coalesce(extract(epoch FROM now() - paused_at)::float8 / 1000, 0) AS \"t!\"\n             FROM runs WHERE id = ANY($1) AND expires_at > now()",
+  "query": "SELECT id, status,\n                  CASE WHEN duration_s = 0 THEN extract(epoch FROM now() - created_at)::float8\n                       ELSE event_t + coalesce(extract(epoch FROM now() - paused_at)::float8 / 1000, 0)\n                  END AS \"t!\"\n             FROM runs WHERE id = ANY($1) AND expires_at > now()",
   "describe": {
     "columns": [
       {
@@ -30,5 +30,5 @@
       null
     ]
   },
-  "hash": "9f184d5e098c662e5ce53e13438b660f4ea95a5ec24473c49623aeb63ac5e6ec"
+  "hash": "a111d1a636363106c0dfd1f7035f659e087cede2cb392824f87d9309b72f817a"
 }

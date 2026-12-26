@@ -156,6 +156,9 @@ pub struct RunCreate {
     pub alpha: Option<Alpha>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_paused: Option<bool>,
+    /// Where the messages of an `own_messages` run come from (ISO 3166-1 alpha-2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
 }
 
 impl RunCreate {
@@ -308,7 +311,7 @@ pub struct IngestMessage {
     pub sent_at: Timestamp,
 }
 
-/// `202` answer to `POST /v1/messages` (`api/ingest-accepted`).
+/// `202` answer to `POST /v1/messages` and `POST /v1/runs/{run_id}/import` (`api/ingest-accepted`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IngestAccepted {
@@ -323,6 +326,13 @@ pub struct IngestAccepted {
 #[serde(deny_unknown_fields)]
 pub struct TryMessage {
     pub text: String,
+}
+
+/// `POST /v1/runs/{run_id}/import`: a list of the visitor's own messages (`api/run-import`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunImport {
+    pub messages: Vec<String>,
 }
 
 /// `202` answer to `POST /v1/runs/{run_id}/messages` (`api/try-message-accepted`).

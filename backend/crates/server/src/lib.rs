@@ -66,6 +66,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/runs/{run_id}/guarantee", get(api::get_guarantee))
         .route("/runs/{run_id}/stream", get(sse::stream))
         .route("/runs/{run_id}/messages", post(api::try_message))
+        .route("/runs/{run_id}/import", post(api::import_messages))
         .route("/messages", post(api::ingest_messages))
         .route("/messages/{message_id}", get(api::get_message))
         .route("/messages/{message_id}/actions", post(api::apply_action))

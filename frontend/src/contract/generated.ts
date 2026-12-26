@@ -198,7 +198,7 @@ export interface IncidentList {
   incidents: Incident[]
 }
 /**
- * 202 response of POST /v1/messages. ids follow the request order; a duplicate maps to the id of the message already stored.
+ * 202 response of POST /v1/messages and of POST /v1/runs/{id}/import. ids follow the request order; a duplicate maps to the id of the message already stored.
  */
 export interface IngestAccepted {
   /**
@@ -274,19 +274,35 @@ export interface SetAlpha {
   alpha: Alpha
 }
 /**
- * POST /v1/runs body. The run starts playing unless start_paused is true (load tests use that and send their own messages).
+ * POST /v1/runs body. The run starts playing unless start_paused is true (load tests use that and send their own messages). The event own_messages is not in GET /v1/events: it replays nothing and takes the messages of POST /v1/runs/{id}/import, with the language model off until PUT /v1/runs/{id}/llm turns it on.
  */
 export interface RunCreate {
   event: EventId
   speed?: number
   alpha?: Alpha
   start_paused?: boolean
+  /**
+   * Where the messages of an own_messages run come from (ISO 3166-1 alpha-2): towns are looked up there. Without it no message gets a place.
+   */
+  country?: string
 }
 /**
  * PUT /v1/runs/{id}/guardrail body. With auto true, the server moves the run to the next certified alpha below whenever an active guarantee is in alarm (its running miss rate's anytime-valid lower bound is above alpha), and announces it with guardrail.tightened. It never loosens alpha. Written to the audit log.
  */
 export interface SetGuardrail {
   auto: boolean
+}
+/**
+ * POST /v1/runs/{id}/import body: a list of the visitor's own messages, at most 300 per run. Each message is at most 4 KB of UTF-8 and the whole body at most 1 MB (413 otherwise). Repeats within one list are gated once.
+ */
+export interface RunImport {
+  /**
+   * @minItems 1
+   * @maxItems 300
+   *
+   * Items: At most 4096 bytes of UTF-8 (enforced by the server).
+   */
+  messages: string[]
 }
 /**
  * PUT /v1/runs/{id}/llm body: turn the LLM on, or simulate it being down for this run.

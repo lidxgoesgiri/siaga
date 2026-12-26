@@ -8,12 +8,18 @@ use std::sync::Arc;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 use siaga_contract::{
-    Calibration, CatalogEvent, ClassifierModel, EventCatalog, EventSummary, Provenance, ReplayCorpus,
+    BoundingBox, Calibration, CatalogEvent, ClassifierModel, EventCatalog, EventKind, EventSummary,
+    Provenance, ReplayCorpus,
 };
 use siaga_core::{CoreError, Gate};
 
 /// Builds a gate from a model file and its calibration file.
 pub type GateFactory = dyn Fn(ClassifierModel, Calibration) -> Result<Arc<dyn Gate>, CoreError> + Send + Sync;
+
+/// The event that replays nothing: its runs sort the visitor's own messages.
+pub const OWN_MESSAGES: &str = "own_messages";
+/// The model behind it, trained on the 18 events outside the lockbox.
+const OWN_MESSAGES_MODEL: &str = "final";
 
 /// One replayable event.
 #[derive(Clone)]
@@ -59,6 +65,41 @@ impl EventEntry {
         }
     }
 
+    /// The entry of [`OWN_MESSAGES`].
+    pub fn own_messages(calibration: Calibration, calibration_hash: String, gate: Arc<dyn Gate>) -> Self {
+        let event = CatalogEvent {
+            id: OWN_MESSAGES.into(),
+            name: "Your messages".into(),
+            // The table of events asks for a year and a kind. Nobody reads these two.
+            year: 2026,
+            kind: EventKind::Flood,
+            countries: Vec::new(),
+            // No town lies in here: places are looked up in the run's country, if it has one.
+            bbox: BoundingBox {
+                min_lat: 0.0,
+                min_lon: 0.0,
+                max_lat: 0.0,
+                max_lon: 0.0,
+            },
+            lockbox: false,
+        };
+        let corpus = ReplayCorpus {
+            commit: calibration.commit.clone(),
+            generated_at: calibration.generated_at,
+            fixture: calibration.fixture,
+            event: event.id.clone(),
+            event_name: event.name.clone(),
+            model_id: calibration.model_id.clone(),
+            start_at: calibration.generated_at,
+            messages: Vec::new(),
+        };
+        Self::new(event, corpus, calibration, calibration_hash, gate)
+    }
+
+    pub fn is_own_messages(&self) -> bool {
+        self.event.id == OWN_MESSAGES
+    }
+
     pub fn summary(&self) -> EventSummary {
         EventSummary {
             id: self.event.id.clone(),
@@ -74,7 +115,7 @@ impl EventEntry {
     }
 }
 
-/// Every replayable event, by id.
+/// Every replayable event and [`OWN_MESSAGES`], by id.
 #[derive(Debug, Default, Clone)]
 pub struct Catalog {
     pub events: BTreeMap<String, EventEntry>,
@@ -85,6 +126,12 @@ pub struct Catalog {
 impl Catalog {
     pub fn get(&self, id: &str) -> Option<&EventEntry> {
         self.events.get(id)
+    }
+
+    /// The events with posts to replay, for a visitor to choose from.
+    pub fn summaries(&self) -> Vec<EventSummary> {
+        let replayable = self.events.values().filter(|e| !e.is_own_messages());
+        replayable.map(EventEntry::summary).collect()
     }
 
     pub fn from_entries(entries: impl IntoIterator<Item = EventEntry>, fixture: bool) -> Self {
@@ -137,6 +184,16 @@ impl Catalog {
             fixture |= entry.corpus.is_fixture() || entry.calibration.is_fixture();
             entries.push(entry);
         }
+        if !entries.is_empty() {
+            let file = format!("{OWN_MESSAGES_MODEL}.json");
+            let (calibration, hash, gate) = read_gate(
+                OWN_MESSAGES_MODEL,
+                &dir.join("models").join(&file),
+                &dir.join("calibration").join(&file),
+                factory,
+            )?;
+            entries.push(EventEntry::own_messages(calibration, hash, gate));
+        }
         Ok(Self::from_entries(entries, fixture))
     }
 
@@ -156,7 +213,12 @@ impl Catalog {
             &dir.join("calibration.json"),
             factory,
         )?;
-        Ok(Self::from_entries([entry], true))
+        let own = EventEntry::own_messages(
+            entry.calibration.as_ref().clone(),
+            entry.calibration_hash.clone(),
+            entry.gate.clone(),
+        );
+        Ok(Self::from_entries([entry, own], true))
     }
 }
 
@@ -176,15 +238,8 @@ fn build_entry(
     if corpus.messages.windows(2).any(|w| w[1].t < w[0].t) {
         return Err(format!("replay corpus {} is not in event-time order", event.id));
     }
-    let (model, _): (ClassifierModel, _) = read_json(model_path)?;
-    let (calibration, calibration_hash): (Calibration, _) = read_json(calibration_path)?;
-    if model.model_id != corpus.model_id || calibration.model_id != corpus.model_id {
-        return Err(format!(
-            "{}: model and calibration must both be {}",
-            event.id, corpus.model_id
-        ));
-    }
-    let gate = factory(model, calibration.clone()).map_err(|e| format!("{}: {e}", event.id))?;
+    let (calibration, calibration_hash, gate) =
+        read_gate(&corpus.model_id, model_path, calibration_path, factory)?;
     Ok(EventEntry::new(
         event,
         corpus,
@@ -192,6 +247,22 @@ fn build_entry(
         calibration_hash,
         gate,
     ))
+}
+
+/// The gate of `model_id`, with its calibration and the hash of the calibration file.
+fn read_gate(
+    model_id: &str,
+    model_path: &Path,
+    calibration_path: &Path,
+    factory: &GateFactory,
+) -> Result<(Calibration, String, Arc<dyn Gate>), String> {
+    let (model, _): (ClassifierModel, _) = read_json(model_path)?;
+    let (calibration, hash): (Calibration, _) = read_json(calibration_path)?;
+    if model.model_id != model_id || calibration.model_id != model_id {
+        return Err(format!("model and calibration must both be {model_id}"));
+    }
+    let gate = factory(model, calibration.clone()).map_err(|e| format!("{model_id}: {e}"))?;
+    Ok((calibration, hash, gate))
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<(T, String), String> {

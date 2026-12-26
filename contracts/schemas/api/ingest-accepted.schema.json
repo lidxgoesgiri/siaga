@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://siaga.invalid/contracts/schemas/api/ingest-accepted.schema.json",
   "title": "IngestAccepted",
-  "description": "202 response of POST /v1/messages. ids follow the request order; a duplicate maps to the id of the message already stored.",
+  "description": "202 response of POST /v1/messages and of POST /v1/runs/{id}/import. ids follow the request order; a duplicate maps to the id of the message already stored.",
   "type": "object",
   "additionalProperties": false,
   "required": ["accepted", "duplicates", "ids"],

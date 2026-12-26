@@ -1,0 +1,12 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/run-import.schema.json",
+  "description": "POST /v1/runs/{run_id}/import bodies.",
+  "examples": [
+    {
+      "messages": ["Trapped on the roof with my mother near the bridge", "The road to the airport is open"]
+    }
+  ]
+}

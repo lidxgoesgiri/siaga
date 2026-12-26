@@ -844,6 +844,186 @@ async fn a_typed_message_is_decided_ahead_of_the_replayed_posts_in_the_queue() {
     assert_eq!(queued, replayed);
 }
 
+/// The run of a visitor's own messages, as the console starts it.
+async fn own_run(app: &common::TestApp, country: Option<&str>) -> Uuid {
+    let mut body = serde_json::json!({ "event": "own_messages" });
+    if let Some(country) = country {
+        body["country"] = country.into();
+    }
+    let reply = common::create_run(app, body).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    reply.body["id"].as_str().unwrap().parse().unwrap()
+}
+
+async fn import(app: &common::TestApp, run: Uuid, messages: &[&str]) -> common::Reply {
+    let body = serde_json::json!({ "messages": messages });
+    send(
+        app.router(),
+        json_request("POST", &format!("/v1/runs/{run}/import"), &body),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_visitors_own_list_is_sorted_without_a_replay() {
+    let app = app!();
+    let events = send(app.router(), get("/v1/events")).await;
+    let listed: Vec<&str> = events.body["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        listed,
+        [common::event_id()],
+        "nothing to replay, so not on the list"
+    );
+
+    let run = own_run(&app, None).await;
+    // There is no post to play, and still the run does not end.
+    siaga_server::replay::tick(&app.state, &mut std::collections::HashMap::new())
+        .await
+        .unwrap();
+    let state = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+    assert_eq!(state.body["status"], "playing", "{}", state.body);
+    // No text goes to a language model unless the visitor asks for it.
+    assert_eq!(state.body["llm"]["mode"], "simulated_down", "{}", state.body);
+    let stored: String = sqlx::query_scalar("SELECT llm_mode FROM runs WHERE id = $1")
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, "simulated_down", "a restart must not turn it on");
+
+    let list = ["trapped on the roof", "the road is open", "trapped on the roof"];
+    let reply = import(&app, run, &list).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
+    assert_eq!(reply.body["accepted"], 2);
+    assert_eq!(reply.body["duplicates"], 1);
+    assert_eq!(reply.body["ids"][0], reply.body["ids"][2]);
+    decide_all(&app).await;
+    assert_eq!(count(&app.state, DECISIONS, run).await, 2);
+
+    // The messages of one list came together. Those of the next are later: the incident agent
+    // tells by it which reports are new.
+    import(&app, run, &["one more report"]).await;
+    let times: Vec<f64> = sqlx::query_scalar("SELECT t FROM messages WHERE run_id = $1 ORDER BY t")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert!(times[0] == times[1] && times[1] < times[2], "{times:?}");
+}
+
+#[tokio::test]
+async fn an_import_is_checked_and_limited_per_run() {
+    let app = app!();
+    let run = own_run(&app, None).await;
+    let texts: Vec<String> = (0..301).map(|i| format!("report {i}")).collect();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    assert_eq!(import(&app, run, &texts).await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(import(&app, run, &[]).await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        import(&app, run, &["help", " "]).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    let long = "x".repeat(4097);
+    assert_eq!(
+        import(&app, run, &[&long]).await.status,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    assert_eq!(count(&app.state, MESSAGES, run).await, 0);
+
+    assert_eq!(
+        import(&app, run, &texts[..299]).await.status,
+        StatusCode::ACCEPTED
+    );
+    let over = import(&app, run, &texts[299..]).await;
+    assert_eq!(over.status, StatusCode::CONFLICT, "{}", over.body);
+    assert_eq!(count(&app.state, MESSAGES, run).await, 299);
+    // The limit is on what anyone may send. A feed with the server's token goes past it.
+    let feed = common::ingest_body(run, &texts);
+    let fed = send(app.router(), common::ingest_request(&feed)).await;
+    assert_eq!(fed.status, StatusCode::ACCEPTED, "{}", fed.body);
+    assert_eq!(count(&app.state, MESSAGES, run).await, 600);
+
+    let unknown = import(&app, Uuid::now_v7(), &["help"]).await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND, "{}", unknown.body);
+    let stop = json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({}));
+    assert_eq!(send(app.router(), stop).await.status, StatusCode::OK);
+    let stopped = import(&app, run, &["help"]).await;
+    assert_eq!(stopped.status, StatusCode::CONFLICT, "{}", stopped.body);
+}
+
+/// A run of own messages has no end to count down to, so it promises no slot in five seconds.
+#[tokio::test]
+async fn a_run_of_own_messages_does_not_promise_its_slot() {
+    let mut config = common::test_config();
+    config.max_runs = 1;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    own_run(&app, None).await;
+    let full = common::create_run(&app, serde_json::json!({ "event": common::event_id() })).await;
+    assert_eq!(full.status, StatusCode::TOO_MANY_REQUESTS, "{}", full.body);
+    assert_eq!(full.headers["retry-after"], "60");
+}
+
+/// Finds a town in every text, and only when it looks in the Philippines.
+struct Philippines;
+
+impl siaga_core::Geocoder for Philippines {
+    fn geocode(&self, _text: &str, _bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+        None
+    }
+
+    fn geocode_in_country(&self, text: &str, country: &str) -> Option<siaga_core::Place> {
+        (country == "PH")
+            .then(|| common::OneTown.geocode_in_country(text, country))
+            .flatten()
+    }
+}
+
+#[tokio::test]
+async fn towns_of_an_own_list_are_looked_up_in_its_country() {
+    let app = app!(Options {
+        geo: Some(Arc::new(Philippines)),
+        ..Options::default()
+    });
+    for bad in ["ph", "PHL", ""] {
+        let body = serde_json::json!({ "event": "own_messages", "country": bad });
+        let reply = common::create_run(&app, body).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{bad:?}: {}", reply.body);
+    }
+    // The posts of an event are looked up in the event's own area.
+    let body = serde_json::json!({ "event": common::event_id(), "country": "PH" });
+    let reply = common::create_run(&app, body).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+
+    let there = own_run(&app, Some("PH")).await;
+    let nowhere = own_run(&app, None).await;
+    for run in [there, nowhere] {
+        let reply = import(&app, run, &["we are trapped on the roof, please send a boat"]).await;
+        assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.body);
+    }
+    decide_all(&app).await;
+    answer_extractions(&app).await;
+    let mut only_map = only_gate(0);
+    only_map.cluster = true;
+    let mut workers = spawn_workers(&app.state, only_map);
+    let waiting = "SELECT count(*) FROM jobs WHERE run_id = $1 AND kind = 'cluster'";
+    for run in [there, nowhere] {
+        assert!(eventually(20, || async { count(&app.state, waiting, run).await == 0 }).await);
+    }
+    app.state.shutdown.cancel();
+    while workers.join_next().await.is_some() {}
+    let incidents = "SELECT count(*) FROM incidents WHERE run_id = $1";
+    assert_eq!(count(&app.state, incidents, there).await, 1);
+    assert_eq!(count(&app.state, incidents, nowhere).await, 0);
+}
+
 #[tokio::test]
 async fn the_per_ip_limit_answers_429() {
     let mut config = common::test_config();

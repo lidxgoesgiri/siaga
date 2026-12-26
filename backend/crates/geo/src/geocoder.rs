@@ -160,11 +160,161 @@ const STORM_WORDS: &[&str] = &[
     "depression",
 ];
 
+/// Everyday English words of disaster messages that are also a town somewhere. The box of an event
+/// keeps most of them out, a whole country does not, so there they name no place by themselves.
+/// Found by looking up the words of the HumAID replay corpora in every country.
+// shortcut: a town with such a name is not found either ("Mobile"); look at its capital letter
+// once somebody needs one.
+const EVERYDAY_WORDS: &[&str] = &[
+    "acre",
+    "along",
+    "alot",
+    "alter",
+    "angle",
+    "area",
+    "aren",
+    "bake",
+    "banning",
+    "bare",
+    "basic",
+    "bath",
+    "begun",
+    "blast",
+    "bone",
+    "boom",
+    "born",
+    "borne",
+    "bow",
+    "bra",
+    "bust",
+    "buy",
+    "cage",
+    "care",
+    "cars",
+    "chair",
+    "chaparral",
+    "coin",
+    "cone",
+    "date",
+    "deal",
+    "dick",
+    "dig",
+    "dire",
+    "dome",
+    "drama",
+    "earnest",
+    "ever",
+    "fate",
+    "federal",
+    "flushing",
+    "forest",
+    "freshwater",
+    "gale",
+    "gap",
+    "goes",
+    "grants",
+    "grass",
+    "handy",
+    "hire",
+    "hit",
+    "holiday",
+    "human",
+    "lawn",
+    "lend",
+    "lessen",
+    "lil",
+    "loan",
+    "loop",
+    "luck",
+    "makes",
+    "male",
+    "man",
+    "manage",
+    "marks",
+    "media",
+    "medias",
+    "meds",
+    "mile",
+    "mine",
+    "mins",
+    "mission",
+    "mobile",
+    "model",
+    "mosquito",
+    "nails",
+    "name",
+    "never",
+    "normal",
+    "okay",
+    "opportunity",
+    "pace",
+    "pets",
+    "pole",
+    "pop",
+    "proclamation",
+    "punch",
+    "rage",
+    "reading",
+    "rest",
+    "retreat",
+    "rich",
+    "rise",
+    "risen",
+    "sake",
+    "sale",
+    "save",
+    "say",
+    "seaside",
+    "seen",
+    "semi",
+    "shot",
+    "shut",
+    "side",
+    "since",
+    "sing",
+    "siren",
+    "slaughter",
+    "sole",
+    "soul",
+    "sparks",
+    "spike",
+    "split",
+    "spoken",
+    "sue",
+    "sunset",
+    "surprise",
+    "tale",
+    "tall",
+    "tame",
+    "tank",
+    "tape",
+    "tell",
+    "terrace",
+    "ties",
+    "tire",
+    "tone",
+    "torn",
+    "tour",
+    "tours",
+    "trap",
+    "turn",
+    "veto",
+    "warn",
+    "wary",
+    "wave",
+    "wedding",
+    "wil",
+    "worth",
+    "youd",
+];
+
 /// One gazetteer entry.
 #[derive(Debug, Clone)]
 struct Entry {
     geonameid: u32,
     name: String,
+    /// ISO 3166-1 alpha-2.
+    country: String,
     lat: f64,
     lon: f64,
     population: u64,
@@ -268,10 +418,10 @@ impl GeoNamesGeocoder {
             }
         }
     }
-}
 
-impl Geocoder for GeoNamesGeocoder {
-    fn geocode(&self, text: &str, bbox: &BoundingBox) -> Option<Place> {
+    /// The best place `text` names among those `inside` accepts. None of the words in `skip` names
+    /// one by itself.
+    fn best(&self, text: &str, skip: &[&str], inside: impl Fn(&Entry) -> bool) -> Option<Place> {
         let tokens = tokenize(text);
         if tokens.is_empty() {
             return None;
@@ -286,13 +436,16 @@ impl Geocoder for GeoNamesGeocoder {
             }
             for n in 1..=MAX_NGRAM.min(tokens.len() - start) {
                 let key = tokens[start..start + n].join(" ");
+                if skip.contains(&key.as_str()) {
+                    continue;
+                }
                 let Some(candidates) = self.index.get(&key) else {
                     continue;
                 };
                 let len = key.chars().count();
                 for c in candidates {
                     let entry = &self.places[c.place];
-                    if !bbox.contains(entry.lat, entry.lon) {
+                    if !inside(entry) {
                         continue;
                     }
                     let score = (len, entry.population, c.primary, c.place);
@@ -313,6 +466,16 @@ impl Geocoder for GeoNamesGeocoder {
             geonameid: entry.geonameid,
             confidence: confidence(len, text_len, primary),
         })
+    }
+}
+
+impl Geocoder for GeoNamesGeocoder {
+    fn geocode(&self, text: &str, bbox: &BoundingBox) -> Option<Place> {
+        self.best(text, &[], |entry| bbox.contains(entry.lat, entry.lon))
+    }
+
+    fn geocode_in_country(&self, text: &str, country: &str) -> Option<Place> {
+        self.best(text, EVERYDAY_WORDS, |entry| entry.country == country)
     }
 }
 
@@ -373,6 +536,7 @@ fn parse_line(line: &str) -> Option<(Entry, Vec<(String, bool)>)> {
     let entry = Entry {
         geonameid,
         name: name.to_owned(),
+        country: cols[8].trim().to_owned(),
         lat,
         lon,
         population,

@@ -6,8 +6,11 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
 ## How a message flows
 
 1. **In.** The replay driver (every 250 ms, per playing run), `POST /v1/messages` (webhook, bearer
-   token) or `POST /v1/runs/{id}/messages` (console) store the message and a `gate` job in one
-   transaction. Only the text with phone numbers masked is stored. A message whose (run, keyed
+   token), `POST /v1/runs/{id}/import` (a visitor's own list, at most 300 messages a run) or
+   `POST /v1/runs/{id}/messages` (one typed message) store the message and a `gate` job in one
+   transaction. Only the text with phone numbers masked is stored. A run of the event
+   `own_messages` has no posts to replay: it is fed only by the other three, uses the `final` model,
+   starts with its LLM off, and looks its places up in the run's `country`. A message whose (run, keyed
    HMAC-SHA256 of source, text as received and sent_at) or (run, source, external_id) is already
    stored is a duplicate and maps to the stored id.
 2. **Gate.** Gate workers claim jobs with `FOR UPDATE SKIP LOCKED` and a lease, embed the masked

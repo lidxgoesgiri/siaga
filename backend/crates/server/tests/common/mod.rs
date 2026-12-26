@@ -53,8 +53,12 @@ pub fn catalog(compress: f64, edit_calibration: impl FnOnce(&mut Calibration)) -
     edit_calibration(&mut calibration);
     let event = events.events.into_iter().find(|e| e.id == corpus.event).unwrap();
     let gate: Arc<dyn Gate> = Arc::new(siaga_core::ClassifierGate::new(model, calibration.clone()).unwrap());
+    let own = EventEntry::own_messages(calibration.clone(), "test".into(), gate.clone());
     Catalog::from_entries(
-        [EventEntry::new(event, corpus, calibration, "test".into(), gate)],
+        [
+            EventEntry::new(event, corpus, calibration, "test".into(), gate),
+            own,
+        ],
         true,
     )
 }
@@ -101,7 +105,11 @@ pub struct Options {
 pub struct OneTown;
 
 impl siaga_core::Geocoder for OneTown {
-    fn geocode(&self, _text: &str, _bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+    fn geocode(&self, text: &str, _bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+        self.geocode_in_country(text, "IN")
+    }
+
+    fn geocode_in_country(&self, _text: &str, _country: &str) -> Option<siaga_core::Place> {
         Some(siaga_core::Place {
             name: "Aluva".into(),
             lat: 10.1,
@@ -117,6 +125,10 @@ pub struct NoPlace;
 
 impl siaga_core::Geocoder for NoPlace {
     fn geocode(&self, _text: &str, _bbox: &siaga_contract::BoundingBox) -> Option<siaga_core::Place> {
+        None
+    }
+
+    fn geocode_in_country(&self, _text: &str, _country: &str) -> Option<siaga_core::Place> {
         None
     }
 }

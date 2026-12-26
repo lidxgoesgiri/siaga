@@ -19,4 +19,7 @@ pub trait Geocoder: Send + Sync {
     /// The best place named in `text` that lies inside `bbox` (the event's area), or `None`.
     /// `text` is the extracted location when there is one, else the message itself.
     fn geocode(&self, text: &str, bbox: &BoundingBox) -> Option<Place>;
+
+    /// The same for a whole country (ISO 3166-1 alpha-2), when the area is not known closer.
+    fn geocode_in_country(&self, text: &str, country: &str) -> Option<Place>;
 }

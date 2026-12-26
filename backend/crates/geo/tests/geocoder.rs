@@ -68,6 +68,41 @@ fn ambiguous_name_resolves_within_bbox() {
 }
 
 #[test]
+fn a_whole_country_is_searched_by_its_code() {
+    let g = geocoder();
+    let ca = g.geocode_in_country("Victoria", "CA").expect("Victoria, BC");
+    assert_eq!(ca.geonameid, 6174041);
+    let us = g
+        .geocode_in_country("stranded in Victoria", "US")
+        .expect("Victoria, TX");
+    assert_eq!(us.geonameid, 4739157);
+    assert_eq!(g.geocode_in_country("Stranded in Kathmandu", "US"), None);
+}
+
+/// Somewhere in a whole country there is a town called almost anything.
+#[test]
+fn an_everyday_word_is_no_town_in_a_whole_country() {
+    let data = "\
+4076598\tMobile\tMobile\t\t30.69436\t-88.04305\tP\tPPLA2\tUS\t\tAL\t\t\t\t183289\t\t\t\t
+4335045\tNew Orleans\tNew Orleans\t\t29.95465\t-90.07507\tP\tPPLA2\tUS\t\tLA\t\t\t\t389617\t\t\t\t
+";
+    let g = GeoNamesGeocoder::from_reader(Cursor::new(data)).expect("two rows");
+    let clinic = "the mobile clinic is on its way to New Orleans";
+    assert_eq!(
+        g.geocode_in_country(clinic, "US").map(|p| p.name),
+        Some("New Orleans".into())
+    );
+    assert_eq!(g.geocode_in_country("the mobile clinic is open", "US"), None);
+    let gulf_coast = BoundingBox {
+        min_lat: 28.0,
+        min_lon: -92.0,
+        max_lat: 32.0,
+        max_lon: -86.0,
+    };
+    assert!(g.geocode("the mobile clinic is open", &gulf_coast).is_some());
+}
+
+#[test]
 fn place_outside_bbox_is_none() {
     assert_eq!(geocoder().geocode("Stranded in Kathmandu", &TEXAS), None);
 }

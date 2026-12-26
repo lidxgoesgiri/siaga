@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail\n                 FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, country\n                 FROM runs WHERE id = $1 AND expires_at > now()",
   "describe": {
     "columns": [
       {
@@ -92,6 +92,11 @@
         "ordinal": 17,
         "name": "auto_guardrail",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 18,
+        "name": "country",
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -117,8 +122,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "95532d19f9f6f23d1fa21d761400edf5edadc711772f963b4d40d5d0cecbf493"
+  "hash": "39d1e9a06e48ea12f19cbe8e643237d28cea65225e43622d821e857325d1115a"
 }

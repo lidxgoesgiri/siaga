@@ -295,8 +295,7 @@ fn to_value<T: serde::Serialize>(value: &T) -> Result<Value, AppError> {
 }
 
 fn list_events(state: &SharedState) -> Result<Value, AppError> {
-    let events: Vec<_> = state.catalog.events.values().map(|e| e.summary()).collect();
-    Ok(json!({ "events": to_value(&events)? }))
+    Ok(json!({ "events": to_value(&state.catalog.summaries())? }))
 }
 
 async fn get_run(state: &SharedState, run_id: Uuid) -> Result<Value, AppError> {
