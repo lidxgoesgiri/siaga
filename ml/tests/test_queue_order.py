@@ -13,18 +13,26 @@ def row() -> dict:
     return queue_order.event_row(
         "flood",
         s0=np.array([0.20, 0.90, 0.05, 0.60, 0.01]),
+        s1=np.array([0.10, 0.00, 0.05, 0.60, 0.01]),
         g=np.array([2.0, 9.0, 0.5, 6.0, 0.1]),
         urgent=np.array([False, True, True, True, False]),
+        request=np.array([False, False, True, True, False]),
         ms=np.array([1, 5, 3, 4, 2]),
         distress=np.array([False, True, True, False, False]),
-        first=(2,),
+        first=(1, 2),
     )
 
 
 def test_the_first_cards_depend_on_the_order() -> None:
     assert row()["first"] == {
-        "most_likely_urgent_first": {"2": 1.0},  # 0.90 and 0.60
-        "oldest_first": {"2": 0.5},  # the card of time 1 is not urgent, that of time 3 is
+        "requests_first": {"1": 1.0, "2": 1.0},  # 0.60 is likely a request, so it stands before 0.90
+        "most_likely_urgent_first": {"1": 1.0, "2": 1.0},
+        "oldest_first": {"1": 0.0, "2": 0.5},  # the card of time 1 is not urgent, that of time 3 is
+    }
+    assert row()["first_requests"] == {
+        "requests_first": {"1": 1.0, "2": 0.5},
+        "most_likely_urgent_first": {"1": 0.0, "2": 0.5},
+        "oldest_first": {"1": 0.0, "2": 0.5},
     }
 
 
@@ -50,12 +58,14 @@ def test_the_label_and_the_words_are_counted_apart_from_the_gate() -> None:
 def test_the_summary_pools_counts_and_keeps_the_worst_event() -> None:
     worse = row() | {
         "event": "fire",
-        "first": {"most_likely_urgent_first": {"2": 0.5}, "oldest_first": {"2": 0.0}},
+        "first": {"requests_first": {"2": 0.5}, "oldest_first": {"2": 0.0}},
+        "first_requests": {"requests_first": {"2": 0.0}, "oldest_first": {"2": 0.0}},
         "read_for_90": None,
         "arrival_for_90": 0.6,
     }
-    s = queue_order.summary([row(), worse])
-    assert s["first"]["most_likely_urgent_first"]["2"] == {"mean": 0.75, "lowest": 0.5, "lowest_event": "fire"}
+    s = queue_order.summary([worse, row()])
+    assert s["first"]["requests_first"]["2"] == {"mean": 0.75, "lowest": 0.5, "lowest_event": "fire"}
+    assert s["first_requests"]["requests_first"]["2"] == {"mean": 0.25, "lowest": 0.0, "lowest_event": "fire"}
     assert s["label"] == {"precision": 1.0, "recall": pytest.approx(4 / 6), "share": pytest.approx(4 / 10)}
     assert s["words"] == {"n_added": 2, "n_added_urgent": 2, "n_missed_before": 2, "n_missed_after": 0}
     assert s["queue_share"] == pytest.approx(8 / 10)
@@ -71,7 +81,7 @@ def test_the_words_are_the_servers() -> None:
     assert not words.search("Donate to the relief fund today #KeralaSOS")
 
 
-def test_the_table_names_both_orders() -> None:
+def test_the_table_names_every_order_and_both_shares() -> None:
     doc = {
         "commit": "0123abcdef0123",
         "generated_at": "2026-12-26T00:00:00Z",
@@ -81,14 +91,15 @@ def test_the_table_names_both_orders() -> None:
         "per_event": [event_with_100(), event_with_100() | {"event": "fire", "read_for_90": None}],
     }
     text = "\n".join(tables.queue_order_table(doc))
-    assert "| Most likely urgent first | 100.0% (lowest event 100.0%) | 90.0% (lowest event 90.0%) |" in text
-    assert "| Oldest first | 50.0% (lowest event 50.0%) | 40.0% (lowest event 40.0%) |" in text
+    assert "| Requests for help first, as in the console | 40.0% | 70.0% (lowest event 70.0%) | 30.0% | 60.0%" in text
+    assert "| Most likely urgent first | 2.0% | 100.0% (lowest event 100.0%) | 3.0% | 90.0%" in text
+    assert "| Oldest first | 5.0% | 50.0% (lowest event 50.0%) | 6.0% | 40.0% (lowest event 40.0%) |" in text
     assert "The lowest event is `flood`, which has 3 urgent messages in all." in text
     assert "eval/results/queue_order.json" in text
     assert "The queue of `fire` holds fewer than 90% of its urgent messages" in text
     assert "In order of arrival it takes 100.0% in the median event" in text
     line = tables.first_cards_line(doc)
-    assert "100.0% of the first 20 cards are urgent, against 50.0%" in line
+    assert "40.0% of the first 20 cards are requests for help and 70.0% are urgent, against 5.0% and 50.0%" in line
     assert "80.0% of all messages, against 100.0% in order of arrival" in line
     assert line.endswith("(median event; the queue of `fire` holds fewer than 90% of them).")
 
@@ -96,7 +107,13 @@ def test_the_table_names_both_orders() -> None:
 def event_with_100() -> dict:
     return row() | {
         "first": {
+            "requests_first": {"20": 0.7, "100": 0.6},
             "most_likely_urgent_first": {"20": 1.0, "100": 0.9},
             "oldest_first": {"20": 0.5, "100": 0.4},
-        }
+        },
+        "first_requests": {
+            "requests_first": {"20": 0.4, "100": 0.3},
+            "most_likely_urgent_first": {"20": 0.02, "100": 0.03},
+            "oldest_first": {"20": 0.05, "100": 0.06},
+        },
     }

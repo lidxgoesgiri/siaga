@@ -1,8 +1,8 @@
 """What a dispatcher meets first: the order of the queue, its "Urgent" label and the words of
 distress, on the leave-one-event-out events (eval/results/queue_order.json).
 
-Added after the pre-registered runs; the amendment of December 26, 2026 in eval/PREREGISTRATION.md
-says so. It reads the committed models and calibrations and changes no earlier result file.
+Added after the pre-registered runs; the amendments of December 26, 2026 in eval/PREREGISTRATION.md
+say so. It reads the committed models and calibrations and changes no earlier result file.
 """
 
 from __future__ import annotations
@@ -43,16 +43,22 @@ def read_share(order: np.ndarray, urgent: np.ndarray, share: float) -> float | N
 def event_row(
     event: str,
     s0: np.ndarray,
+    s1: np.ndarray,
     g: np.ndarray,
     urgent: np.ndarray,
+    request: np.ndarray,
     ms: np.ndarray,
     distress: np.ndarray,
     first: Sequence[int] = FIRST,
 ) -> dict[str, Any]:
-    """One event once all its messages are in; the arrays have one entry per message."""
+    """One event once all its messages are in; the arrays have one entry per message, `urgent` and
+    `request` as the dataset labels it."""
     passed = g >= 1
     queue = np.flatnonzero(passed | distress)
+    later = s1 < LIKELY_URGENT
     orders = {
+        # The console's order. By s0 alone the first cards of a flood are news of the death toll.
+        "requests_first": queue[np.lexsort((ms[queue], -s0[queue], later[queue]))],
         "most_likely_urgent_first": queue[np.lexsort((ms[queue], -s0[queue]))],
         "oldest_first": queue[np.argsort(ms[queue], kind="stable")],
     }
@@ -65,7 +71,8 @@ def event_row(
         "n_queue": len(queue),
         "n_missed": int((urgent & ~passed).sum()),
         "first": {name: {str(n): float(urgent[o[:n]].mean()) for n in first} for name, o in orders.items()},
-        "read_for_90": read_share(orders["most_likely_urgent_first"], urgent, 0.9),
+        "first_requests": {name: {str(n): float(request[o[:n]].mean()) for n in first} for name, o in orders.items()},
+        "read_for_90": read_share(orders["requests_first"], urgent, 0.9),
         # The desk without Siaga: every message, in the order in which it came in.
         "arrival_for_90": read_share(np.argsort(ms, kind="stable"), urgent, 0.9),
         "label": {"n": int(label.sum()), "n_urgent": int((label & urgent).sum())},
@@ -79,22 +86,26 @@ def summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     def total(*keys: str) -> int:
         return sum(r[keys[0]] if len(keys) == 1 else r[keys[0]][keys[1]] for r in rows)
 
+    def first(key: str) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for name, cards in rows[0][key].items():
+            out[name] = {}
+            for n in cards:
+                shares = {r["event"]: r[key][name][n] for r in rows}
+                worst = min(shares, key=shares.__getitem__)
+                out[name][n] = {
+                    "mean": float(np.mean(list(shares.values()))),
+                    "lowest": shares[worst],
+                    "lowest_event": worst,
+                }
+        return out
+
     reached = [r for r in rows if r["read_for_90"] is not None]
     reads = [r["read_for_90"] for r in reached]
     arrivals = [r["arrival_for_90"] for r in reached]
-    first = {}
-    for name, cards in rows[0]["first"].items():
-        first[name] = {}
-        for n in cards:
-            shares = {r["event"]: r["first"][name][n] for r in rows}
-            worst = min(shares, key=shares.__getitem__)
-            first[name][n] = {
-                "mean": float(np.mean(list(shares.values()))),
-                "lowest": shares[worst],
-                "lowest_event": worst,
-            }
     return {
-        "first": first,
+        "first": first("first"),
+        "first_requests": first("first_requests"),
         "read_for_90": {"median": float(np.median(reads)), "highest": max(reads), "n_events": len(reads)},
         "arrival_for_90": {"median": float(np.median(arrivals)), "lowest": min(arrivals), "n_events": len(arrivals)},
         "queue_share": total("n_queue") / total("n_messages"),
@@ -128,8 +139,10 @@ def run() -> None:
             event_row(
                 event,
                 s0=s0,
+                s1=s1,
                 g=calibrate.gate(s0, s1, *calibrate.thresholds(cal, ALPHA)),
                 urgent=np.array([m.is_p0 for m in msgs]),
+                request=np.array([m.is_request for m in msgs]),
                 ms=np.array([m.ms for m in msgs]),
                 distress=np.array([bool(words.search(m.text)) for m in msgs]),
             )
