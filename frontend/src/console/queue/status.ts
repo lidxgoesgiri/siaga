@@ -1,10 +1,8 @@
-/* What the queue and the drafts say about a card and a team, in one place. */
+/* What the queue and the drafts say about a card, and the roles they offer, in one place. */
 import type { Card, DemoRole } from '@/contract'
-import { CLASS_LABEL } from '@/shared/lib/labels'
+import { CLASS_LABEL, ROLE_LABEL } from '@/shared/lib/labels'
 import { inQueue, isLikelyUrgent } from '../data/store'
 import { formatClock } from '../format'
-
-export const ROLE_LABEL: Record<DemoRole, string> = { sar: 'SAR', medical: 'Medical', logistics: 'Logistics' }
 
 export const DEMO_ROLES = Object.keys(ROLE_LABEL) as DemoRole[]
 

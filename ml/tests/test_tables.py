@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from siaga_ml import cli, paths, tables
+from siaga_ml import calibrate, cli, paths, tables
 
 REPO = paths.REPO_ROOT
 
@@ -16,6 +16,29 @@ REPO = paths.REPO_ROOT
 def test_committed_tables_match_the_result_files() -> None:
     """README.md and eval/results/README_TABLES.md equal what the committed results produce."""
     assert tables.check() == []
+
+
+def test_the_readme_says_how_many_labels_a_desk_needs() -> None:
+    text = (REPO / "README.md").read_text(encoding="utf-8")
+    need = {alpha: calibrate.min_n_zero_misses(alpha, calibrate.DELTA / 2) for alpha in calibrate.ALPHAS}
+    assert (
+        f"{need[0.05]} of its own requests for help certify both guarantees at \N{GREEK SMALL LETTER ALPHA} = 5%, "
+        f"{need[0.02]} at 2% and {need[0.1]} at 10%" in text
+    )
+    final = json.loads((paths.CALIBRATION_DIR / "final.json").read_text(encoding="utf-8"))
+    at = {e["score"]: e for e in final["entries"] if e["alpha"] == 0.05}
+    assert (
+        f"{at['s0']['n']:,} urgent messages, {at['s1']['n']} of them requests for help, and leaves "
+        f"{at['s0']['k']} and {at['s1']['k']} under the line" in text
+    )
+
+
+def test_the_readme_example_of_reading_time_is_the_measured_one() -> None:
+    text = (REPO / "README.md").read_text(encoding="utf-8")
+    order = json.loads((paths.RESULTS_DIR / "queue_order.json").read_text(encoding="utf-8"))
+    maria = next(r for r in order["per_event"] if r["event"] == "hurricane_maria_2017")
+    top, arrival = (maria["n_messages"] * maria[k] * 10 / 3600 for k in ("read_for_90", "arrival_for_90"))
+    assert f"{top:.1f} hours instead of {arrival:.1f} for the {maria['n_messages']:,} messages of Hurricane" in text
 
 
 def test_readme_has_every_block() -> None:

@@ -10,6 +10,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
+use metrics_exporter_prometheus::PrometheusBuilder;
 use serde_json::{Value, json};
 use siaga_contract::{Breaker, BreakerReason, ExtractionStatus, LlmMode, Need, Origin};
 use siaga_core::agent::{AgentStep, Case, Found, Report};
@@ -1285,6 +1286,44 @@ async fn an_unusable_agent_answer_is_repaired_once() {
     mock.push([ok_content("no"), ok_content("still no")]);
     let reply = e.agent_turn(&turn(run, &["another family"])).await;
     assert_eq!(reply, AgentReply::Unavailable(ExtractionStatus::Failed));
+}
+
+#[tokio::test]
+async fn every_call_is_counted_and_every_correction_with_its_reason() {
+    let recorder = PrometheusBuilder::new().build_recorder();
+    let _counting = metrics::set_default_local_recorder(&recorder);
+    let (mock, e, _) = setup(None).await;
+    // An answer that stopped at the token limit of the agent's question.
+    let cut = |content: String| {
+        let mut reply = ok_content(&content);
+        reply.body["usage"]["completion_tokens"] = json!(1024);
+        reply
+    };
+    let run = Uuid::now_v7();
+    for (first, text) in [
+        (ok_content("no"), "a family on a roof"),
+        (
+            cut(format!(r#"{{"about":"{}"#, "because ".repeat(500))),
+            "a second family",
+        ),
+        (
+            cut(format!(r#"{{"about":"Boats."{}"#, " ".repeat(4000))),
+            "a third family",
+        ),
+    ] {
+        mock.push([first, ok_content(DRAFT)]);
+        let reply = e.agent_turn(&turn(run, &[text])).await;
+        assert!(matches!(reply, AgentReply::Step { .. }), "{reply:?}");
+    }
+    let counted = recorder.handle().render();
+    for line in [
+        "siaga_llm_calls_total 6",
+        r#"siaga_llm_corrections_total{why="invalid"} 1"#,
+        r#"siaga_llm_corrections_total{why="cut"} 1"#,
+        r#"siaga_llm_corrections_total{why="blanks"} 1"#,
+    ] {
+        assert!(counted.lines().any(|l| l == line), "{line} is not in\n{counted}");
+    }
 }
 
 #[tokio::test]

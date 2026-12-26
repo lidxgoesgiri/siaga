@@ -5,6 +5,7 @@ import { useHashTarget } from '../hooks/useHashTarget'
 import { whenIdle } from '../hooks/useIdle'
 import { InUseContext } from '../hooks/useIntent'
 import { CONSOLE_HREF } from '../links'
+import { Agent } from './Agent'
 import { Architecture } from './Architecture'
 import { ConsolePreview } from './ConsolePreview'
 import { Evidence } from './Evidence'
@@ -15,7 +16,7 @@ import { Problem } from './Problem'
 import { Protocol } from './Protocol'
 
 /**
- * Sections 2 to 9: the lazy chunk behind the hero. `memo`, because drawing all of them again for
+ * Sections 2 to 10: the lazy chunk behind the hero. `memo`, because drawing all of them again for
  * each state change of the page costs a slow phone a pause.
  */
 export default memo(function Sections({
@@ -33,6 +34,7 @@ export default memo(function Sections({
       <Parts onMount={onMount}>
         {[
           <Problem key="problem" hero={hero} />,
+          <Agent key="agent" />,
           <HowItWorks key="how-it-works" hero={hero} />,
           <Guarantee key="guarantee" hero={hero} />,
           <Evidence key="evidence" />,
@@ -48,7 +50,7 @@ export default memo(function Sections({
 
 /**
  * All parts at once on a page in use. On a page that is only open they come in one at a time while
- * the browser is idle, each as a transition, which React draws in slices: eight sections in one go
+ * the browser is idle, each as a transition, which React draws in slices: nine sections in one go
  * freeze a phone for a moment. The pause lets the results of one section arrive and be drawn before
  * the next. `onMount` runs once the last part is on the page. All of this lives here, below
  * LazyMotion, because LazyMotion draws all its motion elements again each time it renders.

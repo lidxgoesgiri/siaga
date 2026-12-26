@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 
 import numpy as np
 import pytest
@@ -101,12 +102,18 @@ def test_check_calibration_recomputes_tau_exactly(corpus: evaluate.Corpus, tmp_p
     assert (tmp_path / "scores" / "final.json").read_text().count("\n") == 1  # compact
     assert pipeline.check_calibration() == []
     path = tmp_path / "cal" / "final.json"
-    import json
-
     doc = json.loads(path.read_text())
-    doc["entries"][0]["tau"] = 0.123456
-    path.write_text(json.dumps(doc))
-    assert pipeline.check_calibration()
+    entry = next(e for e in doc["entries"] if e["certifiable"])
+    committed = dict(entry)
+
+    def problems_with(**change: float) -> list[str]:
+        entry.update(committed | change)
+        path.write_text(json.dumps(doc))
+        return pipeline.check_calibration()
+
+    assert problems_with(tau=math.nextafter(committed["tau"], 1))
+    assert problems_with(ucb=committed["ucb"] + 1e-9)
+    assert problems_with(ucb=math.nextafter(committed["ucb"], 1)) == []  # as another platform rounds it
 
 
 def test_status_command_writes_the_status_file_alone(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

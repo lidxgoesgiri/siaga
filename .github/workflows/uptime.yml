@@ -4,8 +4,8 @@ name: uptime
 # (UTC+7): to the end of the hackathon's judging (Jan 1 to 8) and the day the winners are
 # announced. Each run records both checks in its summary and a JSON line artifact, and fails
 # when either is down. The schedule asks for every 5 minutes, but GitHub starts scheduled runs late
-# and drops some (two runs in 17 hours on Dec 5), so the run list samples the uptime; an external
-# monitor does the 5-minute pings (.github/DEPLOY.md).
+# and drops some (two runs in 17 hours on Dec 5), so the run list samples the uptime; the server
+# keeps itself awake (.github/DEPLOY.md).
 # URLs: repository variables SIAGA_API_URL and SIAGA_WEB_URL.
 on:
   schedule:
@@ -33,6 +33,8 @@ jobs:
         with:
           sparse-checkout: scripts
       - name: Ping
+        # Names the shell for its pipefail: without it `tee` hides the exit code of the check.
+        shell: bash
         run: scripts/uptime-check.sh --window "2026-12-06T00:00:00+07:00" "2027-01-10T00:00:00+07:00" | tee uptime.jsonl
       - uses: actions/upload-artifact@v4
         if: always()

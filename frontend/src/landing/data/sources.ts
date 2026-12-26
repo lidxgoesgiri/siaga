@@ -1,4 +1,13 @@
-import type { Calibration, EventCatalog, EventStats, HeroSample, LoadtestResult, LoeoResult, LoeoResults } from '@/contract'
+import type {
+  Calibration,
+  Draft,
+  EventCatalog,
+  EventStats,
+  HeroSample,
+  LoadtestResult,
+  LoeoResult,
+  LoeoResults,
+} from '@/contract'
 import { repoPath, type Provenance, type Sourced } from './provenance'
 
 /*
@@ -19,6 +28,32 @@ const statsFiles = import.meta.glob<EventStats>('@data/stats/*.json', { import: 
 const loadtestFiles = import.meta.glob<LoadtestResult>('@loadtest/results/*.json', { import: 'default' })
 const catalogFiles = import.meta.glob<EventCatalog>('@data/events.json', { import: 'default' })
 const promotionFiles = import.meta.glob<Promotion>('@eval/results/siaga_llm.json', { import: 'default' })
+const draftFiles = import.meta.glob<DraftSample>('@data/agent/draft-sample.json', { import: 'default' })
+
+/** One draft of the incident agent, out of the recorded run (scripts/draft_sample.py). */
+export interface DraftSample extends Provenance {
+  event: string
+  event_name: string
+  alpha: number
+  /** Counts over every draft of the run. */
+  run: {
+    messages: number
+    finished: number
+    by_model: number
+    by_rules: number
+    nothing: number
+    sent_back: number
+    /** Posts the model cited, and how many of them the dataset labels urgent. */
+    cited: number
+    cited_urgent: number
+    /** The same two, for the posts the classifier had scored under 0.5, so it did not call them urgent. */
+    cited_low: number
+    cited_low_urgent: number
+  }
+  draft: Draft
+  /** The posts the draft read, in its own order. */
+  reports: { id: string; text: string; t: number; s0: number }[]
+}
 
 type MissRate = Pick<LoeoResult, 'fnr' | 'fnr_ci_low' | 'fnr_ci_high'>
 
@@ -56,6 +91,11 @@ function fixture<T extends Provenance>(data: unknown, file: string): Sourced<T> 
   return { data: data as T, file }
 }
 
+export async function loadDraftSample(): Promise<Sourced<DraftSample> | null> {
+  const [real] = await loadAll(draftFiles)
+  return real ?? null
+}
+
 export async function loadPromotion(): Promise<Sourced<Promotion> | null> {
   const [real] = await loadAll(promotionFiles)
   return real ?? null
@@ -68,6 +108,12 @@ export async function loadLlmSample() {
   // Named fields, so the build leaves the file's 500 single answers out of the download.
   const { commit, generated_at, fixture, summary } = await import('@eval/results/llm_only.json')
   return { promotion, llmOnly: { data: { commit, generated_at, fixture, summary }, file: 'eval/results/llm_only.json' } }
+}
+
+/** What a dispatcher meets first, with the most likely urgent post on top and with the oldest on top. */
+export async function loadQueueOrder() {
+  const { default: data } = await import('@eval/results/queue_order.json')
+  return { data, file: 'eval/results/queue_order.json' }
 }
 
 export async function loadLoeo(): Promise<Sourced<LoeoResults> | null> {

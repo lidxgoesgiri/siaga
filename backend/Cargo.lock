@@ -2820,6 +2820,8 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
+ "metrics",
+ "metrics-exporter-prometheus",
  "reqwest",
  "serde",
  "serde_json",

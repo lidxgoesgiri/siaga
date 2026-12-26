@@ -10,7 +10,8 @@ import type { Plugin } from 'vite'
 export function htmlMeta(siteUrl: string): Plugin {
   const origin = siteUrl.trim().replace(/\/+$/, '')
   const title = 'Siaga'
-  const description = 'Siaga sorts disaster posts as they arrive and bounds how many urgent ones it misses.'
+  const description =
+    'Siaga sorts disaster posts as they arrive, drafts the next assignment for a person to approve, and bounds how many urgent posts it misses.'
   const image = `${origin}/og.png`
   return {
     name: 'siaga:html-meta',

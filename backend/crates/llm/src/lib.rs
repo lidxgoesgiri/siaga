@@ -802,6 +802,7 @@ impl LlmExtractor {
             .acquire()
             .await
             .map_err(|_| CallError::Transport("shutting down".into()))?;
+        metrics::counter!("siaga_llm_calls_total").increment(1);
         http::call(&self.http, &self.config, route, request).await
     }
 
@@ -868,6 +869,9 @@ impl LlmExtractor {
                             // itself gets one correction, from the same model, before it counts
                             // as a failure.
                             self.shared().accounts[account].record_neutral();
+                            let why = unusable(&answer, question.max_tokens);
+                            metrics::counter!("siaga_llm_corrections_total", "why" => why).increment(1);
+                            tracing::warn!(provider, model, why, "LLM answer cannot be read");
                             self.take(budget, i, true).await?;
                             let repair = ChatRequest {
                                 model,
@@ -1047,6 +1051,18 @@ impl LlmExtractor {
         self.keep(key, &kept).await;
         self.shared().remember(key.to_owned(), kept);
         Ok((cached, Origin::Live, Some(usage)))
+    }
+}
+
+/// Why an answer could not be read, without its text, which may be a person's.
+fn unusable(answer: &http::ChatAnswer, max_tokens: u32) -> &'static str {
+    if answer.completion_tokens < max_tokens {
+        "invalid"
+    } else if answer.content.trim_end().len() < max_tokens as usize {
+        // Fewer bytes than tokens: the model wrote blanks until the limit stopped it.
+        "blanks"
+    } else {
+        "cut"
     }
 }
 

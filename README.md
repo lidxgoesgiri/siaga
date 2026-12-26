@@ -19,9 +19,9 @@
 
 No login needed.
 
-![The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
+![The Siaga console during a live replay of the Kerala floods: three drafts of the agent wait for a decision above the dispatcher's queue, next to the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
 
-_The console on the hosted demo, about thirty-five seconds into a replay of Hurricane Maria at 300×._
+_The console on the hosted demo, ninety seconds into a replay of the Kerala floods at 300×._
 
 </div>
 
@@ -94,7 +94,7 @@ To set a threshold, Siaga scans upward from the lowest one and stops at the firs
 - **The limit.** With α = 5%, at most 5% of urgent messages skip the dispatcher's queue, with 95% confidence, as long as new messages resemble the calibration data. On the held-out test split Siaga missed 1.8% [1.3%, 2.5%] of urgent messages and 3.5% [2.1%, 5.5%] of requests for help.
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
 - **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed within 5% on 16 of 18 events (pooled miss rate 1.8% [1.5%, 2.1%]), with people reading 65.3% of messages.
-- **What a dispatcher meets first.** On the same held-out events 94.7% of the first 20 cards are urgent, against 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
+- **What a dispatcher meets first.** On the same held-out events 94.7% of the first 20 cards are urgent, against 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages, against 86.9% in order of arrival (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
 - **The data.** 76,484 labelled tweets from 19 disasters (HumAID): 74,604 in the 18 leave-one-event-out events and 1,880 in the lockbox event.
 
 _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/results/queue_order.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
@@ -122,6 +122,19 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "recorded run". |
 | **Webhook ingest** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 
+## 💼 Putting it to work
+
+Siaga is a research demo; no agency uses it. This is what running it at a desk would take.
+
+| Question | Answer |
+|---|---|
+| **Who runs it** | A desk that gets more messages in a disaster than it can read in time: an emergency operations centre, an aid organisation's hotline, the outage desk of a utility. |
+| **What they gain** | On held-out disasters, 90% of the urgent messages after 31.4% of the reading instead of 86.9% (median event). At ten seconds a message, which is an assumption, that is 6.6 hours instead of 17.7 for the 7,278 messages of Hurricane Maria. Then a draft of who to send where, with the words it relies on. |
+| **What they bring** | Past messages they have labelled. The limit holds for messages like the ones it was calibrated on, so each desk calibrates on its own. 72 of its own requests for help certify both guarantees at α = 5%, 183 at 2% and 36 at 10%, with the line under the lowest of them. More labels let the line rise: the calibration here has 1,041 urgent messages, 259 of them requests for help, and leaves 38 and 6 under the line at 5%. |
+| **What it costs to run** | The gate makes no paid call, and the hosted demo runs on a tenth of a CPU and 512 MB. The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent. |
+| **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
+| **What is still missing** | A model a paying desk may use: HumAID's licence (CC BY-NC-SA 4.0) is non-commercial, so that desk trains on its own labels (the code is MIT; `ml/src/siaga_ml/humaid.py` reads HumAID's files, another source needs a reader like it). A run that is fed only by the webhook, since a run here is always a replay. Sign-in, roles, and a link to a dispatch system. |
+
 ## 🎭 What is real and what is simulated
 
 | Part | Status | Details |
@@ -134,7 +147,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | Incident agent | **Real on the hosted demo** | The same model answers one step at a time. The check and the rules that step in without a model are plain code (`backend/crates/core/src/agent.rs`). The three teams are demo roles: an approval is stored next to the gate's receipt and is sent to nobody. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026 with `nemotron-SEA-LION-v4.8-120b-a12b`, hosted by Adaption. Both methods and the gate alone were measured on the same leave-one-event-out messages, drawn with a committed seed; 69 are urgent and 23 ask for help, so the intervals are wide (`eval/results/llm_only.json`, `eval/results/siaga_llm.json`). |
-| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
+| Recorded run | **Real, recorded** | The first 280 seconds of `kerala_floods_2018` at 300× on the hosted demo with the LLM on, saved to `frontend/public/data/recorded-run.ndjson`. Nobody decided on its drafts. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
 | Cost per 1,000 messages | **Measured, at list price** | From the tokens of that run, in Adaption's credits: 0.0214 for the LLM alone, 0.0020 for LLM promotion at α = 5%. Adaption publishes no dollar value for a credit. The classifier path makes no paid API calls. |
@@ -144,7 +157,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 
 ## 🧪 Evaluation
 
-The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATION.md), committed before any model was trained. It fixes the classes, the α grid, δ, the splits, the baselines and the lockbox event, which was drawn with a committed seed and opened once at the end.
+The protocol is pre-registered in [`eval/PREREGISTRATION.md`](eval/PREREGISTRATION.md), committed before any model was trained. It fixes the classes, the α grid, δ, the splits, the baselines and the lockbox event, which was drawn with a committed seed and opened once at the end. The evaluation refuses to run without that commit. The first run started seven seconds after it (`generated_at` in a result file is the start of its run), and its results were committed 54 minutes later.
 
 | Setting | In plain words |
 |---|---|
@@ -168,7 +181,8 @@ Read together:
 - The calibrated thresholds stay under α and pay for it in reading load, which grows as α shrinks.
 - Two of the 18 held-out disasters went over α = 5%. That is the assumption failing on new data, and it is why the console tracks the running miss rate.
 - An LLM alone makes people read little and misses a lot: 16 of 69 urgent messages (23.2%) on a sample of 500, with 15.6% read. On the same messages Siaga at α = 5% missed 1, with 63.0% read. The LLM's label has no threshold to move, so nothing says in advance how much it will miss.
-- LLM promotion changed little. Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent. What the LLM adds in the demo is the fields on the cards.
+- LLM promotion changed little. Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent. What the LLM adds in the demo is the fields on the cards and the agent's drafts.
+- The agent changes more. In the recorded run its 4 drafts cite 12 posts. The classifier had scored 6 of them under 0.5, so the queue did not mark them urgent, and 5 of those 6 are urgent by the dataset's labels.
 
 <details>
 <summary><b>All evaluation tables</b>: in-distribution, leave-one-event-out, per held-out event, lockbox, the LLM on 500 messages</summary>
@@ -249,11 +263,11 @@ _Source: `eval/results/lockbox.json`, commit `4e0b2e773ab9`, generated 2026-12-0
 
 The lowest event is `canada_wildfires_2016`, which has 20 urgent messages in all.
 
-A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
+A dispatcher who works from the top has met 90% of an event's urgent messages after reading 31.4% of its messages in the median event, 51.1% at most; the whole queue is 65.7%. In order of arrival it takes 86.9% in the median event, 77.6% at least. The queue of `hurricane_dorian_2019` holds fewer than 90% of its urgent messages, so it is not in that median. The label *Urgent* is right on 87.1% of its cards and is on 69.1% of the urgent messages. Words of distress bring 320 more messages into the queue, 9 of them labelled urgent: 183 missed urgent messages become 174.
 
 Added after the pre-registered runs, as an amendment to the pre-registration says.
 
-_Source: `eval/results/queue_order.json`, commit `23042bea7d95`, generated 2026-12-25T23:13:14Z._
+_Source: `eval/results/queue_order.json`, commit `916d067509b3`, generated 2026-12-26T03:19:07Z._
 
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 
@@ -371,7 +385,7 @@ Open the live URL in a private window. The landing explains the method with the 
 2. **The α dial.** Moving α from 10% to 2% lowers the line: the queue grows and the share people read goes up. α values the calibration data cannot certify are disabled, with the reason.
 3. **Simulate LLM down.** The breaker opens, the badge changes, and the guarantee panel still holds, because the gate never needed the LLM.
 4. **Dispatcher actions.** Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong. "Undo" takes an action back for 5 seconds; after that it is stored next to the gate's receipt, which never changes.
-5. **Decide a draft.** After a few seconds the first draft stands above the queue. Open its steps to see what the agent read and what the check sent back, press a cited report to see its card, then approve it, send another team or dismiss it.
+5. **Decide a draft.** After a few seconds the first draft stands above the queue. Open its steps to see what the agent read and what the check sent back, press a cited report to see its card, then approve it, send another team or dismiss it. A line under a report says when the queue had it only as "To check": the classifier had scored it low, and the agent put it forward.
 6. **Try a message.** Type a message of your own under the controls and send it to the gate. It is decided like any other post, with a receipt, and the console says whether it passed the line. Try "Bridge collapsed with cars on it, send rescue": its scores leave it under the line at α = 5%, and the word brings it to the queue.
 7. **The shift guardrail.** Replay Hurricane Dorian (2019) at α = 10%. As its urgent posts slip below the line, the guarantee panel's lower bound climbs past α, the alarm fires, and the guardrail lowers α by itself, step by step, with the evidence in the panel.
 
@@ -518,7 +532,7 @@ Three failures appeared only on the hosted instance. Each was reproduced before 
 ### 3. Extractions stalled for 51 seconds
 
 - **What happened.** With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind.
-- **Cause.** A replay may make 20 LLM calls, and the limiter lets 15 start in a minute. Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
+- **Cause.** A replay may make 20 LLM calls, and the limiter then let 15 start in a minute (now 20). Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
 - **Fix.** A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. A waiting call counts against the replay's 20, so an extraction beyond them is refused at once instead of joining the line. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`).
 - **Measured.** On the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off. Measured again on Dec 6 with the fix deployed, on the same replay: while calls 16 to 19 waited for the next minute, 121 other extractions came out, where before the fix none did. The longest pause between two extractions was 12.6 seconds, in a stretch of the event that has no posts for 82 minutes.
 
@@ -536,9 +550,10 @@ Found while testing the hosted demo. Each fix has a test.
 - **English only.** HumAID is English. Indonesian messages are processed but their accuracy is not evaluated.
 - **The reading load is high at small α.** At α = 2% people read most messages; that is the price of the limit with this classifier.
 - **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
+- **The drafts are checked, not graded.** The check proves that every quote, number, name and place of a draft stands in the reports it cites. It does not prove that a report is true, that the claims of a draft belong together (a number may come from another cited report) or that the team is the right one, and nobody has measured how often a dispatcher would approve. A draft that rules wrote says so.
 - **Replay, not live feeds.** There is no ingest from X, WhatsApp or SMS; the webhook accepts any source.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
-- **Free hosting.** The hosted API runs on a free instance that sleeps when idle and has 0.1 CPU; the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
+- **Free hosting.** The hosted API runs on a free instance with 0.1 CPU that sleeps when idle (until January 10 it asks for its own health page every five minutes, which keeps it awake); the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
 
 ## 📁 Repository layout
 

@@ -2,13 +2,13 @@ import { AlertTriangle, Check, ChevronDown, ScanSearch } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { ActionRequest, Card, HumaidClass, Receipt } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
-import { CLASS_LABEL, HUMAID_CLASSES, formatAlpha, formatPercent } from '@/shared/lib/labels'
+import { CLASS_LABEL, HUMAID_CLASSES, ROLE_LABEL, formatAlpha, formatPercent } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { inQueue } from '../data/store'
 import { formatClock, formatEventTime, formatScore, noDetails } from '../format'
 import { decodeEntities } from '@/shared/lib/entities'
-import { DEMO_ROLES, ROLE_LABEL, statusOf } from './status'
+import { DEMO_ROLES, statusOf } from './status'
 
 export type OpenMenu = 'assign' | 'wrong_class' | null
 

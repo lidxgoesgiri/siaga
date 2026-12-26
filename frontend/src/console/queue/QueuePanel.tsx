@@ -323,11 +323,12 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
             </Button>
           )}
           {/* The line stays at the bottom edge while its place in the list is further down. Its padding
-              keeps the button 12 px from a card's buttons as they scroll under it (WCAG 2.5.8). */}
+              keeps the button 12 px from a card's buttons as they scroll under it (WCAG 2.5.8), and it
+              is wider than the cards to cover the ring of the current one. */}
           <motion.div
             layout={animate ? 'position' : false}
             transition={layoutTransition}
-            className="sticky bottom-0 z-10 flex items-center gap-3 bg-canvas py-3"
+            className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 bg-canvas px-1 py-3"
           >
             <ThresholdLine
               label={`τ${alphaText}`}

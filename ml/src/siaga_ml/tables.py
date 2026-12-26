@@ -160,7 +160,8 @@ def first_cards_line(doc: dict[str, Any]) -> str:
     return (
         f"On the same held-out events {pct(top)} of the first 20 cards are urgent, against {pct(oldest)} when the "
         f"queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after "
-        f"reading {pct(s['read_for_90']['median'])} of all messages (median event{but})."
+        f"reading {pct(s['read_for_90']['median'])} of all messages, against "
+        f"{pct(s['arrival_for_90']['median'])} in order of arrival (median event{but})."
     )
 
 
@@ -193,7 +194,8 @@ def queue_order_table(doc: dict[str, Any]) -> list[str]:
         "",
         f"A dispatcher who works from the top has met 90% of an event's urgent messages after reading "
         f"{pct(reads['median'])} of its messages in the median event, {pct(reads['highest'])} at most; "
-        f"the whole queue is {pct(s['queue_share'])}. "
+        f"the whole queue is {pct(s['queue_share'])}. In order of arrival it takes "
+        f"{pct(s['arrival_for_90']['median'])} in the median event, {pct(s['arrival_for_90']['lowest'])} at least. "
         + (
             f"The queue of {short} holds fewer than 90% of its urgent messages, so it is not in that median. "
             if short

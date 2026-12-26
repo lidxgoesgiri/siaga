@@ -101,16 +101,17 @@ for (const address of ['/', '/#evidence']) {
     await expect.poll(() => topOf(page, '#architecture')).toBe(SECTION_TOP)
 
     // The scroll position and not what is there: a web font that comes too late for one visit is
-    // used on the next (font-display: optional), which moves this section by up to 376px. Text in
-    // system fonts changes width as Chrome leaves the page, which moves the position by up to 34px.
-    const position = () => page.evaluate(() => window.scrollY)
-    const left = await position()
-    const moved = async () => Math.abs((await position()) - left)
+    // used on the next (font-display: optional), which moves this section by up to 376px. Chrome
+    // already puts that font in as it leaves the page, and moves the position along with the text
+    // by up to 125px, so what counts is the position it left with.
+    await page.evaluate(() => addEventListener('pagehide', () => sessionStorage.setItem('left', String(window.scrollY))))
+    const moved = () => page.evaluate(() => Math.abs(window.scrollY - Number(sessionStorage.getItem('left'))))
 
     await page.reload()
     await complete(page)
     await expect.poll(moved).toBeLessThan(50)
 
+    await page.evaluate(() => sessionStorage.setItem('left', String(window.scrollY)))
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Open live console' }).first().click()
     await expect(page).toHaveURL(/\/console$/)
     await page.goBack()
@@ -181,7 +182,10 @@ for (const { pointer, min, use } of POINTERS) {
       await page.goto('/#evidence')
       await expect(page.getByRole('combobox', { name: 'Event' })).toBeVisible()
       await page.waitForLoadState('networkidle')
-      // A section that is still scaling into place measures a pixel short: wait until it rests.
+      // A panel grows to its full size as it scrolls into view, so measure from the end of the page,
+      // with all of them in. Any key ends the jump to the address, which repeats while the page grows.
+      await page.keyboard.press('Shift')
+      await page.getByRole('contentinfo').evaluate((footer) => footer.scrollIntoView({ behavior: 'instant' }))
       await expect.poll(() => undersized(page, { min })).toEqual([])
     })
   })

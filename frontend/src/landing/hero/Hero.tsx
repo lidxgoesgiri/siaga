@@ -25,7 +25,8 @@ export function Hero({ state }: { state: HeroState }) {
             The calls for help, found in the flood.
           </h1>
           <p className="relative max-w-[34rem] text-lg leading-relaxed text-ink-dim sm:text-xl">
-            Siaga sorts disaster posts as they arrive and bounds how many urgent ones it misses:{' '}
+            Siaga sorts disaster posts as they arrive and drafts the next assignment for a person to approve. It bounds
+            how many urgent posts it misses:{' '}
             <strong className="font-medium text-ink">
               at most <TermHint term="α" definition={TERMS.alpha} />, the share you accept, with 95% confidence
             </strong>

@@ -1,0 +1,163 @@
+import { render, screen, within } from '@testing-library/react'
+import { domMax, LazyMotion } from 'motion/react'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Draft } from '@/contract'
+import { loadDraftSample, type DraftSample } from '../data/sources'
+import type { Sourced } from '../data/provenance'
+import { Agent } from './Agent'
+
+vi.mock('../data/sources', () => ({ loadDraftSample: vi.fn() }))
+
+const at = '2026-12-26T02:00:00Z'
+const draft: Draft = {
+  id: 'd1',
+  incident_id: 'i1',
+  place: 'Aluva',
+  status: 'ready',
+  author: 'agent',
+  model: 'some-model',
+  origin: 'live',
+  team: 'sar',
+  summary: 'Evacuate a family of 5 &amp; their neighbour at Aluva.',
+  needs: ['rescue', 'missing_person'],
+  people: 5,
+  reports: [
+    { message_id: 'm1', found: 'incident', quote: null },
+    { message_id: 'm2', found: 'incident', quote: 'family of 5 stuck on a roof' },
+    { message_id: 'm3', found: 'search', quote: 'neighbour is missing too' },
+  ],
+  steps: [
+    { at, kind: 'read', text: 'Read 2 reports from Aluva.' },
+    { at, kind: 'search', text: 'Searched for “Alwaye”: 1 more report.' },
+    { at, kind: 'draft', text: 'Drafted an assignment.' },
+    { at, kind: 'sent_back', text: 'Sent back: The number 50 is in no cited report.' },
+    { at, kind: 'draft', text: 'Drafted an assignment again.' },
+    { at, kind: 'checked', text: 'Checked: every quote is in the cited reports.' },
+  ],
+  created_at: at,
+  decided_at: null,
+}
+const sample: Sourced<DraftSample> = {
+  file: 'data/agent/draft-sample.json',
+  data: {
+    commit: 'a'.repeat(40),
+    generated_at: at,
+    fixture: false,
+    event: 'kerala_floods_2018',
+    event_name: 'Kerala Floods',
+    alpha: 0.05,
+    run: {
+      messages: 1018,
+      finished: 9,
+      by_model: 6,
+      by_rules: 2,
+      nothing: 1,
+      sent_back: 3,
+      cited: 14,
+      cited_urgent: 12,
+      cited_low: 5,
+      cited_low_urgent: 4,
+    },
+    draft,
+    reports: [
+      { id: 'm1', text: 'Thoughts with Aluva', t: 60, s0: 0.1 },
+      { id: 'm2', text: 'URGENT: Family of 5, stuck on a roof. Aluva &amp; nobody comes', t: 120, s0: 0.98 },
+      { id: 'm3', text: 'Alwaye: the neighbour is missing too', t: 180, s0: 0.034 },
+    ],
+  },
+}
+
+beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  })
+})
+
+async function renderAgent(loaded: Sourced<DraftSample> | null) {
+  vi.mocked(loadDraftSample).mockResolvedValue(loaded)
+  render(
+    <MemoryRouter>
+      <LazyMotion features={domMax} strict>
+        <Agent />
+      </LazyMotion>
+    </MemoryRouter>,
+  )
+}
+
+describe('Agent', () => {
+  it('shows each cited post up to the quoted words, which are marked, and leaves out the ones not cited', async () => {
+    await renderAgent(sample)
+    const cited = within(await screen.findByRole('list', { name: 'Posts the draft cites' })).getAllByRole('listitem')
+    expect(cited).toHaveLength(2)
+    expect(cited[0].textContent).toContain('URGENT: Family of 5, stuck on a roof\u00a0…')
+    // Handles and private names stand in what follows a quote.
+    expect(cited[0].textContent).not.toContain('nobody comes')
+    expect(cited[1].textContent).not.toContain('…')
+    expect(cited.map((item) => item.querySelector('mark')?.textContent)).toEqual([
+      'Family of 5, stuck on a roof',
+      'neighbour is missing too',
+    ])
+    // Numbered as the steps number them.
+    expect(cited[0].textContent).toContain('Report 2')
+    expect(cited[1].textContent).toContain('Report 3')
+    expect(cited[1].textContent).toContain('found by its search')
+    // The model put it forward although the classifier had not called it urgent.
+    expect(cited[1].textContent).toContain('scored 0.03 by the classifier')
+    expect(cited[0].textContent).not.toContain('by the classifier')
+    expect(screen.queryByText(/Thoughts with Aluva/)).toBeNull()
+  })
+
+  it('shows the draft and says who took each step', async () => {
+    await renderAgent(sample)
+    expect(await screen.findByRole('heading', { name: 'SAR team to Aluva' })).toBeDefined()
+    expect(screen.getByText('Evacuate a family of 5 & their neighbour at Aluva.')).toBeDefined()
+    expect(screen.getByText('rescue, missing person')).toBeDefined()
+    const steps = within(screen.getByRole('list', { name: 'What happened' })).getAllByRole('listitem')
+    expect(steps.map((step) => step.firstElementChild?.textContent)).toEqual([
+      'Agent',
+      'Agent',
+      'Agent',
+      'Check',
+      'Agent',
+      'Check',
+    ])
+    expect(steps[3].textContent).toContain('The number 50 is in no cited report.')
+  })
+
+  it('leaves the decision to a person, in the live console', async () => {
+    await renderAgent(sample)
+    expect(await screen.findByText(/waits for a person/)).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Decide on one in the live console' }).getAttribute('href')).toBe('/console')
+  })
+
+  it('counts the whole run, not only the draft on show, and leads to it', async () => {
+    await renderAgent(sample)
+    const run = (await screen.findByText('Cases in this run')).closest('dl')!
+    expect(run.textContent).toContain('6 drafted by the model, 2 by rules after its calls were used up, 1 with nothing to assign')
+    expect(run.textContent).toContain('1,018')
+    expect(run.textContent).toContain('12 of 14')
+    // What the model adds: urgent posts that the classifier had scored low.
+    expect(run.textContent).toContain('4 of 5')
+    expect(run.getAttribute('title')).toBe('From data/agent/draft-sample.json, commit aaaaaaa')
+    expect(screen.getByRole('link', { name: 'Watch this run in the console' }).getAttribute('href')).toBe(
+      '/console?source=recorded',
+    )
+  })
+
+  it('reads well when the model drafted everything, nothing went back and no cited post was scored low', async () => {
+    const run = { ...sample.data.run, by_rules: 0, sent_back: 0, cited_low: 0, cited_low_urgent: 0 }
+    await renderAgent({ ...sample, data: { ...sample.data, run } })
+    expect(await screen.findByText('every draft passed at the first try')).toBeDefined()
+    expect(screen.queryByText('0 of 0')).toBeNull()
+    expect(screen.queryByText(/by rules/)).toBeNull()
+  })
+
+  it('says that the draft is missing instead of inventing one', async () => {
+    await renderAgent(null)
+    expect(await screen.findByText(/could not be loaded/)).toBeDefined()
+    expect(screen.queryByRole('list', { name: 'What happened' })).toBeNull()
+  })
+})

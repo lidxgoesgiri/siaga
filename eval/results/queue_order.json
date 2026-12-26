@@ -1,6 +1,6 @@
 {
-  "commit": "23042bea7d9574d5d254d0f44f34d2499abe2660",
-  "generated_at": "2026-12-25T23:13:14Z",
+  "commit": "916d067509b3caeaa83ef5ec67979d1c41c91c06",
+  "generated_at": "2026-12-26T03:19:07Z",
   "fixture": false,
   "preregistration_commit": "42776ee8c6153ce8552213669c352a768ed8a962",
   "note": "Added on December 26, 2026, after the pre-registered runs: what a dispatcher meets first. Each event is scored by the model trained and calibrated without it, once all its messages are in.",
@@ -58,6 +58,11 @@
       "highest": 0.5107816711590296,
       "n_events": 17
     },
+    "arrival_for_90": {
+      "median": 0.8686468646864687,
+      "lowest": 0.7763097949886105,
+      "n_events": 17
+    },
     "queue_share": 0.6574714492520508,
     "label": {
       "precision": 0.8714884179398719,
@@ -89,6 +94,7 @@
         }
       },
       "read_for_90": 0.3240238611713666,
+      "arrival_for_90": 0.8439533622559653,
       "label": {
         "n": 1899,
         "n_urgent": 1778
@@ -115,6 +121,7 @@
         }
       },
       "read_for_90": 0.16547725245316683,
+      "arrival_for_90": 0.8751115075825157,
       "label": {
         "n": 18,
         "n_urgent": 5
@@ -141,6 +148,7 @@
         }
       },
       "read_for_90": 0.3686753114670735,
+      "arrival_for_90": 0.8202390033053648,
       "label": {
         "n": 388,
         "n_urgent": 337
@@ -167,6 +175,7 @@
         }
       },
       "read_for_90": 0.40051183621241204,
+      "arrival_for_90": 0.8694817658349329,
       "label": {
         "n": 607,
         "n_urgent": 571
@@ -193,6 +202,7 @@
         }
       },
       "read_for_90": 0.38547854785478547,
+      "arrival_for_90": 0.8686468646864687,
       "label": {
         "n": 479,
         "n_urgent": 435
@@ -219,6 +229,7 @@
         }
       },
       "read_for_90": null,
+      "arrival_for_90": 0.8993826349665046,
       "label": {
         "n": 128,
         "n_urgent": 63
@@ -245,6 +256,7 @@
         }
       },
       "read_for_90": 0.11749680715197956,
+      "arrival_for_90": 0.8978288633461047,
       "label": {
         "n": 360,
         "n_urgent": 280
@@ -271,6 +283,7 @@
         }
       },
       "read_for_90": 0.19907813871817384,
+      "arrival_for_90": 0.8611720807726075,
       "label": {
         "n": 802,
         "n_urgent": 700
@@ -297,6 +310,7 @@
         }
       },
       "read_for_90": 0.1333120544738802,
+      "arrival_for_90": 0.8215767634854771,
       "label": {
         "n": 961,
         "n_urgent": 828
@@ -323,6 +337,7 @@
         }
       },
       "read_for_90": 0.32646331409727947,
+      "arrival_for_90": 0.8768892552899148,
       "label": {
         "n": 575,
         "n_urgent": 472
@@ -349,6 +364,7 @@
         }
       },
       "read_for_90": 0.19951632406287786,
+      "arrival_for_90": 0.973397823458283,
       "label": {
         "n": 246,
         "n_urgent": 219
@@ -375,6 +391,7 @@
         }
       },
       "read_for_90": 0.20815986677768525,
+      "arrival_for_90": 0.8984179850124896,
       "label": {
         "n": 172,
         "n_urgent": 162
@@ -401,6 +418,7 @@
         }
       },
       "read_for_90": 0.15079726651480638,
+      "arrival_for_90": 0.7763097949886105,
       "label": {
         "n": 116,
         "n_urgent": 95
@@ -427,6 +445,7 @@
         }
       },
       "read_for_90": 0.33792585170340683,
+      "arrival_for_90": 0.8847695390781564,
       "label": {
         "n": 666,
         "n_urgent": 506
@@ -453,6 +472,7 @@
         }
       },
       "read_for_90": 0.5107816711590296,
+      "arrival_for_90": 0.8126684636118598,
       "label": {
         "n": 54,
         "n_urgent": 50
@@ -479,6 +499,7 @@
         }
       },
       "read_for_90": 0.3181818181818182,
+      "arrival_for_90": 0.9096016343207355,
       "label": {
         "n": 313,
         "n_urgent": 288
@@ -505,6 +526,7 @@
         }
       },
       "read_for_90": 0.22779156327543423,
+      "arrival_for_90": 0.830272952853598,
       "label": {
         "n": 285,
         "n_urgent": 243
@@ -531,6 +553,7 @@
         }
       },
       "read_for_90": 0.3142857142857143,
+      "arrival_for_90": 0.85,
       "label": {
         "n": 47,
         "n_urgent": 41

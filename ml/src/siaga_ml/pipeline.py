@@ -7,6 +7,7 @@ commit. Run from a clean tree to get files the production check accepts.
 from __future__ import annotations
 
 import json
+import math
 import random
 import subprocess
 import sys
@@ -336,6 +337,13 @@ def run_lockbox(*, confirm: bool) -> None:
     log(f"lockbox {lockbox} opened; wrote {out}")
 
 
+def same_entry(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Equal, except for the last bits of the bound: they depend on the platform's math library."""
+    bounds = a["ucb"], b["ucb"]
+    close = None not in bounds and math.isclose(*bounds, abs_tol=1e-12)
+    return a == b or (close and a | {"ucb": None} == b | {"ucb": None})
+
+
 def check_calibration() -> list[str]:
     """Recompute every calibration file from its committed scores; return mismatches."""
     problems = []
@@ -355,7 +363,7 @@ def check_calibration() -> list[str]:
             alphas=tuple(cal["alphas"]),
             delta=cal["delta"],
         )
-        if redo["entries"] != cal["entries"]:
+        if len(redo["entries"]) != len(cal["entries"]) or not all(map(same_entry, redo["entries"], cal["entries"])):
             problems.append(f"{cal_path.name}: entries differ when recomputed from {path.name}")
     return problems
 

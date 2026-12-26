@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-// The featured replay on the live server, captured by scripts/capture-console.mjs.
+// The recorded run while the live server played it; scripts/capture-console.mjs takes a new one.
 import screenshot from '../assets/console-preview.webp'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
@@ -14,7 +14,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
             <SectionHeading
               id="console-preview-title"
               title="The console a dispatcher works in."
-              lead="A queue with the most likely urgent post on top, a summary of the rest, the α dial and the guarantee status beside them. The replay runs on real posts from a held-out event."
+              lead="The agent's drafts first, under them a queue with the most likely urgent post on top. Beside them the map, the α dial and the guarantee status. The replay runs on real posts from a held-out event."
             />
             <Link
               to={consoleHref}
@@ -28,7 +28,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
       >
         <img
           src={screenshot}
-          alt="The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the alpha dial and the guarantee panel."
+          alt="The Siaga console during a live replay of the Kerala floods: three drafts of the agent wait for a decision above the dispatcher's queue, next to the incident map, the alpha dial and the guarantee panel."
           width={1440}
           height={900}
           loading="lazy"
