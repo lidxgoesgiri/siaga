@@ -63,7 +63,7 @@ const sample: Sourced<DraftSample> = {
     reports: [
       { id: 'm1', text: 'Thoughts with Aluva', t: 60, s0: 0.1 },
       { id: 'm2', text: 'URGENT: Family of 5, stuck on a roof. Aluva &amp; nobody comes', t: 120, s0: 0.98 },
-      { id: 'm3', text: 'Alwaye: the neighbour is missing too', t: 180, s0: 0.7 },
+      { id: 'm3', text: 'Alwaye: the neighbour is missing too', t: 180, s0: 0.034 },
     ],
   },
 }
@@ -101,6 +101,9 @@ describe('Agent', () => {
     expect(cited[0].textContent).toContain('Report 2')
     expect(cited[1].textContent).toContain('Report 3')
     expect(cited[1].textContent).toContain('found by its search')
+    // The model put it forward although the classifier had not called it urgent.
+    expect(cited[1].textContent).toContain('scored 0.03 by the classifier')
+    expect(cited[0].textContent).not.toContain('by the classifier')
     expect(screen.queryByText(/Thoughts with Aluva/)).toBeNull()
   })
 

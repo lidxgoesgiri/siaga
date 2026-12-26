@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/utils'
 import { Reveal } from '../components/Reveal'
 import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
-import { count } from '../data/format'
+import { count, fixed } from '../data/format'
 import { sourceTitle, type Sourced } from '../data/provenance'
 import { splitAtQuote } from '../data/quote'
 import { loadDraftSample, type DraftSample } from '../data/sources'
@@ -16,6 +16,9 @@ import { CONSOLE_HREF } from '../links'
 
 const LINK =
   'inline-flex min-h-9 w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11'
+
+/** From this score the console calls a post urgent (LIKELY_URGENT on the server). */
+const LIKELY_URGENT = 0.5
 
 /** One draft of the incident agent out of the recorded run, with the posts it cites and every step. */
 export function Agent() {
@@ -47,7 +50,7 @@ export function Agent() {
 
 function Example({ source }: { source: Sourced<DraftSample> }) {
   const { draft, event_name, reports, run } = source.data
-  const texts = new Map(reports.map((report) => [report.id, report.text]))
+  const posts = new Map(reports.map((report) => [report.id, report]))
   const cases = [
     `${count(run.by_model)} drafted by the model`,
     `${count(run.by_rules)} by rules`,
@@ -68,7 +71,8 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
                   key={report.message_id}
                   number={index + 1}
                   found={report.found}
-                  text={decodeEntities(texts.get(report.message_id) ?? '')}
+                  text={decodeEntities(posts.get(report.message_id)?.text ?? '')}
+                  s0={posts.get(report.message_id)?.s0 ?? 1}
                   quote={decodeEntities(report.quote)}
                 />
               ),
@@ -156,13 +160,27 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
 }
 
 /** A cited post in full. The number is the one the steps use. */
-function Cited({ number, found, text, quote }: { number: number; found: DraftReport['found']; text: string; quote: string }) {
+function Cited({
+  number,
+  found,
+  text,
+  s0,
+  quote,
+}: {
+  number: number
+  found: DraftReport['found']
+  text: string
+  /** The classifier's score, named when it was too low for it to call the post urgent. */
+  s0: number
+  quote: string
+}) {
   const [before, quoted, after] = splitAtQuote(text, quote) ?? [text, '', '']
   return (
     <li className="border-l-2 border-input pl-4">
       <p className="text-xs text-ink-dim">
         <span className="font-semibold">Report {number}</span>
         {found === 'search' ? ', found by its search' : null}
+        {s0 < LIKELY_URGENT ? `, scored ${fixed(s0, 2)} by the classifier` : null}
       </p>
       <blockquote className="mt-1 leading-relaxed break-words text-ink-dim">
         {before}

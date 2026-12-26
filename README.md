@@ -181,7 +181,7 @@ Read together:
 - The calibrated thresholds stay under α and pay for it in reading load, which grows as α shrinks.
 - Two of the 18 held-out disasters went over α = 5%. That is the assumption failing on new data, and it is why the console tracks the running miss rate.
 - An LLM alone makes people read little and misses a lot: 16 of 69 urgent messages (23.2%) on a sample of 500, with 15.6% read. On the same messages Siaga at α = 5% missed 1, with 63.0% read. The LLM's label has no threshold to move, so nothing says in advance how much it will miss.
-- LLM promotion changed little. Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent. What the LLM adds in the demo is the fields on the cards.
+- LLM promotion changed little. Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent. What the LLM adds in the demo is the fields on the cards and the agent's drafts.
 
 <details>
 <summary><b>All evaluation tables</b>: in-distribution, leave-one-event-out, per held-out event, lockbox, the LLM on 500 messages</summary>
