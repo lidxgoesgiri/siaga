@@ -88,11 +88,14 @@ async function renderAgent(loaded: Sourced<DraftSample> | null) {
 }
 
 describe('Agent', () => {
-  it('shows each cited post in full with the quoted words marked, and leaves out the ones not cited', async () => {
+  it('shows each cited post up to the quoted words, which are marked, and leaves out the ones not cited', async () => {
     await renderAgent(sample)
     const cited = within(await screen.findByRole('list', { name: 'Posts the draft cites' })).getAllByRole('listitem')
     expect(cited).toHaveLength(2)
-    expect(cited[0].textContent).toContain('URGENT: Family of 5, stuck on a roof. Aluva & nobody comes')
+    expect(cited[0].textContent).toContain('URGENT: Family of 5, stuck on a roof\u00a0…')
+    // Handles and private names stand in what follows a quote.
+    expect(cited[0].textContent).not.toContain('nobody comes')
+    expect(cited[1].textContent).not.toContain('…')
     expect(cited.map((item) => item.querySelector('mark')?.textContent)).toEqual([
       'Family of 5, stuck on a roof',
       'neighbour is missing too',
@@ -133,7 +136,7 @@ describe('Agent', () => {
   it('counts the whole run, not only the draft on show, and leads to it', async () => {
     await renderAgent(sample)
     const run = (await screen.findByText('Cases in this run')).closest('dl')!
-    expect(run.textContent).toContain('6 drafted by the model, 2 by rules, 1 with nothing to assign')
+    expect(run.textContent).toContain('6 drafted by the model, 2 by rules after its calls were used up, 1 with nothing to assign')
     expect(run.textContent).toContain('1,018')
     expect(run.textContent).toContain('12 of 14')
     // What the model adds: urgent posts that the classifier had scored low.
@@ -144,11 +147,12 @@ describe('Agent', () => {
     )
   })
 
-  it('reads well when nothing went back and the model cited no post that the classifier scored low', async () => {
-    const run = { ...sample.data.run, sent_back: 0, cited_low: 0, cited_low_urgent: 0 }
+  it('reads well when the model drafted everything, nothing went back and no cited post was scored low', async () => {
+    const run = { ...sample.data.run, by_rules: 0, sent_back: 0, cited_low: 0, cited_low_urgent: 0 }
     await renderAgent({ ...sample, data: { ...sample.data, run } })
     expect(await screen.findByText('every draft passed at the first try')).toBeDefined()
     expect(screen.queryByText('0 of 0')).toBeNull()
+    expect(screen.queryByText(/by rules/)).toBeNull()
   })
 
   it('says that the draft is missing instead of inventing one', async () => {

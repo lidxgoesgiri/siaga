@@ -53,7 +53,8 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
   const posts = new Map(reports.map((report) => [report.id, report]))
   const cases = [
     `${count(run.by_model)} drafted by the model`,
-    `${count(run.by_rules)} by rules`,
+    // A test holds this reason against the recording.
+    ...(run.by_rules > 0 ? [`${count(run.by_rules)} by rules after its calls were used up`] : []),
     ...(run.nothing > 0 ? [`${count(run.nothing)} with nothing to assign`] : []),
   ]
   return (
@@ -62,7 +63,7 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
         <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
           <h3 className="font-display text-2xl leading-tight font-semibold">What people posted</h3>
           <p className="mt-1 text-sm text-ink-dim">
-            Real posts from the {event_name}. Underlined are the words the draft relies on.
+            Real posts from the {event_name}. Underlined are the words the draft relies on; what follows them is cut.
           </p>
           <ul aria-label="Posts the draft cites" className="mt-5 flex flex-col gap-5">
             {draft.reports.map((report, index) =>
@@ -159,7 +160,10 @@ function Example({ source }: { source: Sourced<DraftSample> }) {
   )
 }
 
-/** A cited post in full. The number is the one the steps use. */
+/**
+ * A cited post up to the end of its quoted words: hashtags, handles and private names stand after them.
+ * The number is the one the steps use.
+ */
 function Cited({
   number,
   found,
@@ -187,7 +191,7 @@ function Cited({
         {quoted ? (
           <mark className="bg-transparent text-ink underline decoration-verify decoration-2 underline-offset-4">{quoted}</mark>
         ) : null}
-        {after}
+        {after ? '\u00a0…' : null}
       </blockquote>
     </li>
   )
