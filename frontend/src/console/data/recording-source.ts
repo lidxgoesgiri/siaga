@@ -13,7 +13,6 @@ import type {
   Alpha,
   AlphaOption,
   Card,
-  Draft,
   DraftDecision,
   GuaranteeUpdated,
   LlmState,
@@ -24,9 +23,8 @@ import type {
   SseEventMap,
   SseEventName,
 } from '@/contract'
-import { plural } from '../format'
 import { applyEnvelope, citedIds, initialConsoleState, inQueue, isLikelyUrgent, isSettled, type ConsoleState } from './store'
-import { appliedAction, type RunInfo, type RunSource, type RunSourceListener } from './source'
+import { appliedAction, decidedDraft, type RunInfo, type RunSource, type RunSourceListener } from './source'
 
 export interface RecordingSourceOptions {
   kind: 'mock' | 'recorded'
@@ -338,18 +336,12 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       requireInteractive('Deciding a draft')
       const draft = shadow.drafts.find((d) => d.id === draftId)
       if (draft?.status !== 'ready') throw new Error('the draft has been decided already')
-      const decided = (status: 'approved' | 'dismissed', text: string, team: Draft['team']) => {
-        const at = new Date().toISOString()
-        const steps = [...draft.steps, { at, kind: status, text }]
-        emit([envelope('draft.updated', { ...draft, status, team, steps, decided_at: at })])
-      }
-      if (decision.decision === 'dismiss') return decided('dismissed', 'Dismissed.', draft.team)
-      const { role } = decision
       const known = new Map([...shadow.cards, ...shadow.audit, ...shadow.below].map((c) => [c.id, c]))
       const open = citedIds(draft).filter((id) => known.has(id) && !isSettled(known.get(id)!.action))
-      for (const id of open) await source.applyAction(id, { action: 'assign', role })
-      const team = role === 'sar' ? 'SAR' : role
-      decided('approved', `Approved: ${plural(open.length, 'report')} assigned to the ${team} team.`, role)
+      if (decision.decision === 'approve') {
+        for (const id of open) await source.applyAction(id, { action: 'assign', role: decision.role })
+      }
+      emit([envelope('draft.updated', decidedDraft(draft, decision, open.length))])
     },
     async tryMessage() {
       throw new Error(source.tryMessageDisabledReason ?? 'Not available.')

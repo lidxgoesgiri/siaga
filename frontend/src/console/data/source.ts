@@ -16,6 +16,7 @@ import type {
   SseEnvelope,
   SummaryPage,
 } from '@/contract'
+import { plural } from '../format'
 
 export type SourceKind = 'live' | 'mock' | 'recorded'
 
@@ -94,4 +95,16 @@ export function appliedAction(messageId: string, request: ActionRequest): Action
     class: request.action === 'wrong_class' ? request.class : null,
     at: new Date().toISOString(),
   }
+}
+
+/** A draft as the server answers its decision, taken now. An approval says how many reports it assigned. */
+export function decidedDraft(draft: Draft, decision: DraftDecision, assigned: number): Draft {
+  const at = new Date().toISOString()
+  if (decision.decision === 'dismiss') {
+    const steps = [...draft.steps, { at, kind: 'dismissed' as const, text: 'Dismissed.' }]
+    return { ...draft, status: 'dismissed', steps, decided_at: at }
+  }
+  const { role } = decision
+  const text = `Approved: ${plural(assigned, 'report')} assigned to the ${role === 'sar' ? 'SAR' : role} team.`
+  return { ...draft, status: 'approved', team: role, steps: [...draft.steps, { at, kind: 'approved', text }], decided_at: at }
 }

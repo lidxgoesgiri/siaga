@@ -398,8 +398,12 @@ describe('drafts of the incident agent', () => {
     const many = Array.from({ length: 5 }, (_, i) => ({ ...beaumont, id: `${beaumont.id}-${i}`, place: `Street ${i}` }))
     render(queue(fakeSource(), null, withDrafts(...many)))
     expect(within(section()).getAllByRole('article')).toHaveLength(3)
-    fireEvent.click(within(section()).getByRole('button', { name: 'Show 2 more drafts' }))
+    const more = within(section()).getByRole('button', { name: 'Show 2 more drafts' })
+    more.focus()
+    fireEvent.click(more)
     expect(within(section()).getAllByRole('article')).toHaveLength(5)
+    // The button is gone, so the focus goes to the first draft that it brought.
+    expect(document.activeElement).toBe(draftOf('Street 1'))
   })
 
   it('say who took each step: the agent, the check in code or a person', () => {
@@ -492,6 +496,22 @@ describe('drafts of the incident agent', () => {
     for (const id of cited(beaumont)) expect(within(cardOf(id)).queryByText(/^Assigned/)).toBeNull()
   })
 
+  it('have nothing left to choose, and no reason to show, once somebody else has decided them', async () => {
+    const decideDraft = vi.fn(async () => {
+      throw new Error('the draft has been decided already')
+    })
+    const source = fakeSource({ decideDraft })
+    const { rerender } = render(queue(source, null, withDrafts(beaumont)))
+    press('Beaumont', 'Dismiss')
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_MS))
+    expect(screen.getByText(/1 action was not saved/)).toBeDefined()
+    press('Beaumont', 'Another team')
+    rerender(queue(source, null, withDrafts(approved(beaumont, '2026-12-05T09:01:00.000Z'))))
+    expect(within(draftOf('Beaumont')).queryByRole('button', { name: 'Medical' })).toBeNull()
+    expect(within(draftOf('Beaumont')).queryByText(/^Not saved/)).toBeNull()
+    expect(screen.queryByText(/not saved/)).toBeNull()
+  })
+
   it('lead from a report they cite to its card, and say when somebody has answered it', () => {
     const [first] = cited(beaumont) as [string]
     render(queue(fakeSource(), null, withDrafts(beaumont)))
@@ -504,10 +524,11 @@ describe('drafts of the incident agent', () => {
     fireEvent.keyDown(cardOf(first), { key: 't' })
     fireEvent.click(within(cardOf(first)).getByRole('button', { name: 'Logistics' }))
     expect(within(row()).getByText(/^Assigned: Logistics/)).toBeDefined()
-    // The approval leaves that report with its team.
+    // The approval leaves that report with its team, and does not count it.
     press('Beaumont', 'Approve')
     expect(within(cardOf(first)).getByText(/^Assigned: Logistics/)).toBeDefined()
     expect(within(cardOf(cited(beaumont)[1] as string)).getByText(/^Assigned: SAR/)).toBeDefined()
+    expect(within(draftOf('Beaumont')).getByText(/^Approved .+, 1 report assigned$/)).toBeDefined()
   })
 
   it('hold still while the menu of a card is open', () => {

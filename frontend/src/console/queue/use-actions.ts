@@ -8,7 +8,7 @@
 */
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ActionApplied, ActionRequest, Card, Draft, DraftDecision } from '@/contract'
-import { appliedAction, type RunSource } from '../data/source'
+import { appliedAction, decidedDraft, type RunSource } from '../data/source'
 import { citedIds, isSettled, type ConsoleState } from '../data/store'
 
 export const UNDO_MS = 5_000
@@ -42,7 +42,7 @@ export function useActions(
 ): { state: ConsoleState; actions: QueueActions; sendAll: () => Promise<unknown> } {
   const [acted, setActed] = useState<Given<ActionApplied>>({})
   const [decided, setDecided] = useState<Given<Decided>>({})
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failed, setFailed] = useState<Record<string, string>>({})
   const unsent = useRef(new Map<string, { send: () => Promise<void>; timer: ReturnType<typeof setTimeout> }>())
 
   const later = useCallback(
@@ -55,12 +55,12 @@ export function useActions(
         setGiven((all) => ({ ...all, [id]: { shown, waiting: false } }))
         return save().catch((error: unknown) => {
           setGiven((all) => (all[id]?.shown === shown ? without(all, id) : all))
-          setErrors((all) => ({ ...all, [id]: `Not saved: ${error instanceof Error ? error.message : 'request failed'}` }))
+          setFailed((all) => ({ ...all, [id]: `Not saved: ${error instanceof Error ? error.message : 'request failed'}` }))
         })
       }
       const timer = setTimeout(send, UNDO_MS)
       unsent.current.set(id, { send, timer })
-      setErrors((all) => without(all, id))
+      setFailed((all) => without(all, id))
       setGiven((all) => ({ ...all, [id]: { shown, waiting: true } }))
     },
     [],
@@ -70,20 +70,6 @@ export function useActions(
     ({ id }: Card, request: ActionRequest) => {
       if (source.actionsDisabledReason) return
       later(id, appliedAction(id, request), setActed, () => source.applyAction(id, request))
-    },
-    [source, later],
-  )
-
-  const decide = useCallback(
-    (draft: Draft, decision: DraftDecision) => {
-      if (source.actionsDisabledReason) return
-      const role = decision.decision === 'approve' ? decision.role : null
-      const status = role ? 'approved' : 'dismissed'
-      const shown: Decided = {
-        draft: { ...draft, status, team: role ?? draft.team, decided_at: new Date().toISOString() },
-        assigned: role ? citedIds(draft).map((id) => appliedAction(id, { action: 'assign', role })) : [],
-      }
-      later(draft.id, shown, setDecided, () => source.decideDraft(draft.id, decision))
     },
     [source, later],
   )
@@ -130,6 +116,26 @@ export function useActions(
       drafts: run.drafts.map((draft) => drafts.get(draft.id) ?? draft),
     }
   }, [run, acted, decided])
+
+  const decide = useCallback(
+    (draft: Draft, decision: DraftDecision) => {
+      if (source.actionsDisabledReason) return
+      const settled = new Set([...state.cards, ...state.audit].filter((card) => isSettled(card.action)).map((card) => card.id))
+      const open = decision.decision === 'approve' ? citedIds(draft).filter((id) => !settled.has(id)) : []
+      const shown: Decided = {
+        draft: decidedDraft(draft, decision, open.length),
+        assigned: decision.decision === 'approve' ? open.map((id) => appliedAction(id, { action: 'assign', role: decision.role })) : [],
+      }
+      later(draft.id, shown, setDecided, () => source.decideDraft(draft.id, decision))
+    },
+    [source, state, later],
+  )
+
+  // Once a draft has its answer, from whoever it came, there is nothing left to save.
+  const errors = useMemo(() => {
+    const answered = new Set(run.drafts.filter((draft) => draft.status !== 'ready').map((draft) => draft.id))
+    return Object.fromEntries(Object.entries(failed).filter(([id]) => !answered.has(id)))
+  }, [run.drafts, failed])
 
   const waiting = useMemo(() => {
     const given: Given<unknown> = { ...acted, ...decided }

@@ -1,6 +1,7 @@
 import { ChevronDown, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Card, Draft, DraftDecision, DraftReport, DraftStepKind } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { decodeEntities } from '@/shared/lib/entities'
@@ -8,7 +9,6 @@ import { cn } from '@/shared/lib/utils'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Button } from '@/shared/ui/button'
-import { citedIds } from '../data/store'
 import { formatClock, plural } from '../format'
 import { UndoButton } from './QueueCard'
 import { DEMO_ROLES, ROLE_LABEL, statusOf } from './status'
@@ -61,6 +61,12 @@ export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onU
   const earlier = ended.filter((d) => d !== last && !waiting.has(d.id))
   const outOfSight = new Set([...earlier, ...(showAll ? [] : open.slice(LISTED))])
   const more = showAll ? 0 : Math.max(0, open.length - LISTED)
+  const showMore = () => {
+    const first = open[LISTED]?.id
+    flushSync(() => setShowAll(true))
+    // The button that was just pressed is gone; the first draft that it brought takes its focus.
+    document.querySelector<HTMLElement>(`[data-draft-id="${first}"]`)?.focus({ preventScroll: true })
+  }
   const decided = earlier.filter((d) => d.decided_at !== null).length
   const earlierText = [
     decided > 0 && `${decided.toLocaleString('en-US')} decided`,
@@ -127,7 +133,7 @@ export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onU
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>
       {more > 0 && (
-        <Button size="sm" className="self-start" onClick={() => setShowAll(true)}>
+        <Button size="sm" className="self-start" onClick={showMore}>
           Show {plural(more, 'more draft')}
         </Button>
       )}
@@ -158,11 +164,8 @@ function Chevron({ up }: { up: boolean }) {
   )
 }
 
-/**
- * Said above the title; a draft that waits for a decision needs no word. The cards of its reports can
- * be far down the queue, so an approval says how many of them it assigned.
- */
-function draftStatus(draft: Draft, cards: ReadonlyMap<string, Card>): string | null {
+/** Said above the title; a draft that waits for a decision needs no word. */
+function draftStatus(draft: Draft): string | null {
   switch (draft.status) {
     case 'working':
       return 'Drafting'
@@ -172,9 +175,10 @@ function draftStatus(draft: Draft, cards: ReadonlyMap<string, Card>): string | n
     case 'dismissed': {
       const word = draft.status === 'approved' ? 'Approved' : 'Dismissed'
       const said = draft.decided_at ? `${word} ${formatClock(draft.decided_at)}` : word
-      if (draft.status === 'dismissed') return said
-      const assigned = citedIds(draft).filter((id) => cards.get(id)?.action?.action === 'assign').length
-      return `${said}, ${plural(assigned, 'report')} assigned`
+      // The cards of its reports can be far down the queue, so an approval says how many it assigned.
+      // shortcut: read from the words of its last step, give drafts a field for it when another place needs the number
+      const assigned = draft.steps.at(-1)?.text.match(/[\d,]+ reports? assigned/)?.[0]
+      return assigned ? `${said}, ${assigned}` : said
     }
     case 'nothing':
       return 'Nothing to assign'
@@ -207,7 +211,7 @@ function DraftCard({
 }) {
   const id = useId()
   const article = useRef<HTMLElement>(null)
-  const status = draftStatus(draft, cards)
+  const status = draftStatus(draft)
 
   useLayoutEffect(() => {
     const node = article.current
@@ -220,6 +224,7 @@ function DraftCard({
     <article
       ref={article}
       tabIndex={-1}
+      data-draft-id={draft.id}
       aria-labelledby={status ? `${id}-status ${id}-title` : `${id}-title`}
       className="relative overflow-hidden rounded-lg border border-border bg-surface text-sm text-ink"
     >
@@ -313,6 +318,8 @@ function DraftBody({
   // Until there is a draft to read, its steps are what there is to see.
   const showSteps = stepsShown ?? author === null
   const checked = draft.steps.some((step) => step.kind === 'checked')
+  // Somebody else may decide it while its teams are open to choose from.
+  const decide = draft.status === 'ready' ? onDecide : null
 
   return (
     <div id={id} className="pr-4 pb-3 pl-5">
@@ -389,21 +396,21 @@ function DraftBody({
         </ol>
       )}
 
-      {onDecide && team && draft.status === 'ready' && (
+      {decide && team && (
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
-          <Button size="sm" onClick={() => onDecide({ decision: 'approve', role: team })}>
+          <Button size="sm" onClick={() => decide({ decision: 'approve', role: team })}>
             Approve
           </Button>
           <Button size="sm" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
             Another team
             <ChevronDown aria-hidden="true" />
           </Button>
-          <Button size="sm" onClick={() => onDecide({ decision: 'dismiss' })}>
+          <Button size="sm" onClick={() => decide({ decision: 'dismiss' })}>
             Dismiss
           </Button>
         </div>
       )}
-      {onDecide && team && choosing && (
+      {decide && team && choosing && (
         <fieldset className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3 border-t border-border pt-3">
           <legend className="float-left mr-1 text-xs text-ink-dim">Approve for (demo roles)</legend>
           {DEMO_ROLES.filter((role) => role !== team).map((role, index) => (
@@ -412,7 +419,7 @@ function DraftBody({
               size="sm"
               autoFocus={index === 0}
               className="scroll-mb-20"
-              onClick={() => onDecide({ decision: 'approve', role })}
+              onClick={() => decide({ decision: 'approve', role })}
             >
               {ROLE_LABEL[role]}
             </Button>
