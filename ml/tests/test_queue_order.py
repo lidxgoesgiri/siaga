@@ -35,6 +35,11 @@ def test_reading_from_the_top_stops_when_the_share_is_reached() -> None:
     assert queue_order.read_share(order, urgent, 0.9) is None  # one urgent message is not in the queue
 
 
+def test_in_order_of_arrival_every_message_is_read() -> None:
+    # Arrival: 0, 4, 2, 3, 1. The last urgent message is the fifth, and one that nobody queued counts too.
+    assert row()["arrival_for_90"] == pytest.approx(5 / 5)
+
+
 def test_the_label_and_the_words_are_counted_apart_from_the_gate() -> None:
     r = row()
     assert (r["n_messages"], r["n_urgent"], r["n_queue"], r["n_missed"]) == (5, 3, 4, 1)
@@ -47,6 +52,7 @@ def test_the_summary_pools_counts_and_keeps_the_worst_event() -> None:
         "event": "fire",
         "first": {"most_likely_urgent_first": {"2": 0.5}, "oldest_first": {"2": 0.0}},
         "read_for_90": None,
+        "arrival_for_90": 0.6,
     }
     s = queue_order.summary([row(), worse])
     assert s["first"]["most_likely_urgent_first"]["2"] == {"mean": 0.75, "lowest": 0.5, "lowest_event": "fire"}
@@ -54,6 +60,8 @@ def test_the_summary_pools_counts_and_keeps_the_worst_event() -> None:
     assert s["words"] == {"n_added": 2, "n_added_urgent": 2, "n_missed_before": 2, "n_missed_after": 0}
     assert s["queue_share"] == pytest.approx(8 / 10)
     assert s["read_for_90"] == {"median": pytest.approx(0.8), "highest": pytest.approx(0.8), "n_events": 1}
+    # Of the same events, so the two medians can stand side by side.
+    assert s["arrival_for_90"] == {"median": pytest.approx(1.0), "lowest": pytest.approx(1.0), "n_events": 1}
 
 
 def test_the_words_are_the_servers() -> None:
@@ -78,8 +86,10 @@ def test_the_table_names_both_orders() -> None:
     assert "The lowest event is `flood`, which has 3 urgent messages in all." in text
     assert "eval/results/queue_order.json" in text
     assert "The queue of `fire` holds fewer than 90% of its urgent messages" in text
+    assert "In order of arrival it takes 100.0% in the median event" in text
     line = tables.first_cards_line(doc)
     assert "100.0% of the first 20 cards are urgent, against 50.0%" in line
+    assert "80.0% of all messages, against 100.0% in order of arrival" in line
     assert line.endswith("(median event; the queue of `fire` holds fewer than 90% of them).")
 
 

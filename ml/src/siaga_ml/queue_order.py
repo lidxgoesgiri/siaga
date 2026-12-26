@@ -66,6 +66,8 @@ def event_row(
         "n_missed": int((urgent & ~passed).sum()),
         "first": {name: {str(n): float(urgent[o[:n]].mean()) for n in first} for name, o in orders.items()},
         "read_for_90": read_share(orders["most_likely_urgent_first"], urgent, 0.9),
+        # The desk without Siaga: every message, in the order in which it came in.
+        "arrival_for_90": read_share(np.argsort(ms, kind="stable"), urgent, 0.9),
         "label": {"n": int(label.sum()), "n_urgent": int((label & urgent).sum())},
         "words": {"n_added": int(added.sum()), "n_added_urgent": int((added & urgent).sum())},
     }
@@ -77,7 +79,9 @@ def summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     def total(*keys: str) -> int:
         return sum(r[keys[0]] if len(keys) == 1 else r[keys[0]][keys[1]] for r in rows)
 
-    reads = [r["read_for_90"] for r in rows if r["read_for_90"] is not None]
+    reached = [r for r in rows if r["read_for_90"] is not None]
+    reads = [r["read_for_90"] for r in reached]
+    arrivals = [r["arrival_for_90"] for r in reached]
     first = {}
     for name, cards in rows[0]["first"].items():
         first[name] = {}
@@ -92,6 +96,7 @@ def summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return {
         "first": first,
         "read_for_90": {"median": float(np.median(reads)), "highest": max(reads), "n_events": len(reads)},
+        "arrival_for_90": {"median": float(np.median(arrivals)), "lowest": min(arrivals), "n_events": len(arrivals)},
         "queue_share": total("n_queue") / total("n_messages"),
         "label": {
             "precision": total("label", "n_urgent") / total("label", "n"),

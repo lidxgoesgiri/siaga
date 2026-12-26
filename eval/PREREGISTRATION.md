@@ -162,4 +162,5 @@ main results.
   `siaga-eval queue-order` writes `eval/results/queue_order.json`: with the committed leave-one-event-out
   models and calibrations at alpha 5%, once all messages of an event are in, the urgent share of the
   first 20 and 100 cards in this order and oldest first, how much is read from the top until 90% of the
-  urgent messages are met, how often the label is right, and what the words add.
+  urgent messages are met, and how much when every message is read in order of arrival, how often the
+  label is right, and what the words add.
