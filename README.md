@@ -122,6 +122,19 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 📼 **Recorded-run fallback** | While the server wakes up or is busy, the console plays a real recorded run and labels every card "recorded run". |
 | **Webhook ingest** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
 
+## 💼 Putting it to work
+
+Siaga is a research demo; no agency uses it. This is what running it at a desk would take.
+
+| Question | Answer |
+|---|---|
+| **Who runs it** | A desk that gets more messages in a disaster than it can read in time: an emergency operations centre, an aid organisation's hotline, the outage desk of a utility. |
+| **What they gain** | On held-out disasters, 90% of the urgent messages after 31.4% of the reading instead of 86.9% (median event). At ten seconds a message, which is an assumption, that is 6.6 hours instead of 17.7 for the 7,278 messages of Hurricane Maria. Then a draft of who to send where, with the words it relies on. |
+| **What they bring** | Past messages they have labelled. The limit holds for messages like the ones it was calibrated on, so each desk calibrates on its own. 72 of its own requests for help certify both guarantees at α = 5%, 183 at 2% and 36 at 10%, with the line under the lowest of them. More labels let the line rise: the calibration here has 1,041 urgent messages, 259 of them requests for help, and leaves 38 and 6 under the line at 5%. |
+| **What it costs to run** | The gate makes no paid call, and the hosted demo runs on a tenth of a CPU and 512 MB. The LLM is optional: 0.0020 Adaption credits per 1,000 messages for promotion at α = 5%, and at most four answers per case for the agent. |
+| **What a price could rest on** | A fee per desk and the calibration on its messages. A message costs next to nothing, so a disaster that multiplies the volume does not multiply the bill. |
+| **What is still missing** | A model a paying desk may use: HumAID's licence (CC BY-NC-SA 4.0) is non-commercial, so that desk trains on its own labels (the code is MIT; `ml/src/siaga_ml/humaid.py` reads HumAID's files, another source needs a reader like it). A run that is fed only by the webhook, since a run here is always a replay. Sign-in, roles, and a link to a dispatch system. |
+
 ## 🎭 What is real and what is simulated
 
 | Part | Status | Details |
@@ -518,7 +531,7 @@ Three failures appeared only on the hosted instance. Each was reproduced before 
 ### 3. Extractions stalled for 51 seconds
 
 - **What happened.** With the LLM on, a replay's extractions and map incidents stopped ten seconds in, for 51 seconds. Then 134 queued extractions came out within 15 seconds and decisions fell 8 seconds behind.
-- **Cause.** A replay may make 20 LLM calls, and the limiter lets 15 start in a minute. Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
+- **Cause.** A replay may make 20 LLM calls, and the limiter then let 15 start in a minute (now 20). Calls 16 to 19 waited for the next minute, each holding one of the four extraction workers, so every job behind them waited too, including those that needed no call.
 - **Fix.** A worker stays with an extraction for one second. A call still waiting then goes on beside the worker, which takes the next job. A waiting call counts against the replay's 20, so an extraction beyond them is refused at once instead of joining the line. An extraction's lease is five minutes, so no other worker starts a waiting call a second time (`backend/crates/server`).
 - **Measured.** On the hosted instance, on Hurricane Maria at 300×, against the same replay with the LLM off. Measured again on Dec 6 with the fix deployed, on the same replay: while calls 16 to 19 waited for the next minute, 121 other extractions came out, where before the fix none did. The longest pause between two extractions was 12.6 seconds, in a stretch of the event that has no posts for 82 minutes.
 
@@ -536,9 +549,10 @@ Found while testing the hosted demo. Each fix has a test.
 - **English only.** HumAID is English. Indonesian messages are processed but their accuracy is not evaluated.
 - **The reading load is high at small α.** At α = 2% people read most messages; that is the price of the limit with this classifier.
 - **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
+- **The drafts are checked, not graded.** The check proves that every quote, number, name and place of a draft stands in the reports it cites. It does not prove that a report is true, that the claims of a draft belong together (a number may come from another cited report) or that the team is the right one, and nobody has measured how often a dispatcher would approve. A draft that rules wrote says so.
 - **Replay, not live feeds.** There is no ingest from X, WhatsApp or SMS; the webhook accepts any source.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
-- **Free hosting.** The hosted API runs on a free instance that sleeps when idle and has 0.1 CPU; the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
+- **Free hosting.** The hosted API runs on a free instance with 0.1 CPU that sleeps when idle (until January 10 it asks for its own health page every five minutes, which keeps it awake); the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
 
 ## 📁 Repository layout
 
