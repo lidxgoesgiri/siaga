@@ -874,7 +874,7 @@ async fn expired_runs_are_deleted_with_everything_in_them() {
         send(app.router(), get(&format!("/v1/runs/{run}"))).await.status,
         StatusCode::NOT_FOUND
     );
-    maintenance::expire(&app.state).await.unwrap();
+    maintenance::expire(&app.state, &[]).await.unwrap();
     assert_eq!(
         count(&app.state, "SELECT count(*) FROM runs WHERE id = $1", run).await,
         0
@@ -1146,13 +1146,53 @@ async fn a_run_playing_too_long_is_stopped() {
         .execute(&app.state.pool)
         .await
         .unwrap();
-    maintenance::expire(&app.state).await.unwrap();
+    maintenance::expire(&app.state, &[]).await.unwrap();
     let status: String = sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
         .bind(run)
         .fetch_one(&app.state.pool)
         .await
         .unwrap();
     assert_eq!(status, "stopped");
+}
+
+#[tokio::test]
+async fn a_run_that_its_viewers_left_is_stopped() {
+    let app = app!();
+    let (left, watched, never_watched) = (
+        new_run(&app, false).await,
+        new_run(&app, false).await,
+        new_run(&app, false).await,
+    );
+    let open = async |run: Uuid| {
+        let reply = app
+            .router()
+            .oneshot(get(&format!("/v1/runs/{run}/stream")))
+            .await
+            .unwrap();
+        assert_eq!(reply.status(), StatusCode::OK);
+        reply
+    };
+    let _viewer = open(watched).await;
+    drop(open(left).await);
+
+    // A stream that comes back soon finds its run as it was.
+    assert!(app.state.hub.prune(Duration::from_secs(60)).is_empty());
+    drop(open(left).await);
+
+    let gone = app.state.hub.prune(Duration::ZERO);
+    assert_eq!(gone, [left]);
+    maintenance::expire(&app.state, &gone).await.unwrap();
+    let status = async |run: Uuid| -> String {
+        sqlx::query_scalar("SELECT status FROM runs WHERE id = $1")
+            .bind(run)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(status(left).await, "stopped");
+    assert_eq!(status(watched).await, "playing");
+    // An agent may follow a run over the API alone.
+    assert_eq!(status(never_watched).await, "playing");
 }
 
 #[tokio::test]
@@ -1438,7 +1478,7 @@ async fn llm_answers_are_kept_in_postgres_and_expire() {
         .execute(&app.state.pool)
         .await
         .unwrap();
-    maintenance::expire(&app.state).await.unwrap();
+    maintenance::expire(&app.state, &[]).await.unwrap();
     assert_eq!(store.get(&key).await.unwrap(), None);
 }
 

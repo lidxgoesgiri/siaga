@@ -144,7 +144,7 @@ test('counts down when all run slots are busy', async ({ page }) => {
   )
   await page.goto('/console?event=synthetic_hurricane_2017')
   await page.getByRole('button', { name: 'Start replay' }).click()
-  await expect(page.getByRole('heading', { name: 'All five replay slots are in use' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No replay slot is free' })).toBeVisible()
   await expect(page.getByRole('timer')).toContainText(/\b(29|30) s/)
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveAttribute('aria-disabled', 'true')
   await expect(page.getByRole('button', { name: 'Watch a recorded run' })).toBeVisible()

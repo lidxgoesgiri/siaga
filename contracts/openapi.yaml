@@ -20,7 +20,8 @@ info:
     - Timestamps are RFC 3339 in UTC. Ids minted by the server are UUIDv7.
     - CORS allows the static-site origin only (configured on the server); same-origin use needs none.
     - Runs isolate visitors: each replay gets its own dial, queue and actions. At most 5 runs exist at
-      once and a run is deleted 24 hours after it was created.
+      once and a run is deleted 24 hours after it was created. A run whose viewers have all closed its
+      stream is stopped a few minutes later; one that nobody has streamed plays on, for an hour at most.
 servers:
   - url: http://localhost:8080
     description: Local development (make api)

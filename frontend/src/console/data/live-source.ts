@@ -78,9 +78,10 @@ export function createLiveSource(run: Run): RunSource {
         }
       }
       open()
-      // A reload or a closed tab would otherwise leave the run playing for up to an hour, holding
-      // one of the client's two run slots and one of the five shared ones. A page kept in the
-      // back/forward cache (a quick app switch on a phone) may come back, so its run plays on.
+      // A reload or a closed tab would otherwise leave the run holding one of the client's two run
+      // slots and one of the five shared ones until the server stops it, some minutes later. A page
+      // kept in the back/forward cache (a quick app switch on a phone) may come back, so its run
+      // plays on until then.
       const stopOnLeave = (event: PageTransitionEvent) => {
         if (!event.persisted) api.stopOnLeave(runId)
       }
