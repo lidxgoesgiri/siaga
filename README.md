@@ -58,6 +58,13 @@ A keyword list or a classifier with a fixed threshold cuts the reading, but neit
 ## 🛟 How Siaga works
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 180
+    rankSpacing: 25
+    nodeSpacing: 30
+---
 flowchart TB
   M[Message] -->|"trapped, send rescue, …"| Q[Dispatcher queue<br/>requests for help first]
   M --> C[Classifier<br/>urgent? asks for help?]
@@ -216,6 +223,13 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 ## 🏗️ Architecture
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 180
+    rankSpacing: 25
+    nodeSpacing: 30
+---
 flowchart TB
   subgraph Sources
     R[Replay of a HumAID event]
