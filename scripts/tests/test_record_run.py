@@ -24,6 +24,10 @@ SERVED = "0123456789abcdef0123456789abcdef01234567"
 class Server(BaseHTTPRequestHandler):
     stopped: threading.Event
     commit: str | None
+    drafts: tuple[dict, ...] = ()
+    # A stream breaks off after this many events, except for a client that says where to go on.
+    breaks_after: int | None = None
+    resumes = True
 
     def reply(self, body: dict) -> None:
         self.send_response(200)
@@ -35,8 +39,14 @@ class Server(BaseHTTPRequestHandler):
             return self.reply({"status": "ok", "commit": self.commit})
         self.send_response(200)
         self.end_headers()
-        seq = 0
+        after = self.headers.get("Last-Event-ID")
+        seq = int(after or 0)
+        for draft in self.drafts if after is None else ():
+            seq += 1
+            self.send(seq, "draft.updated", draft)
         while not self.stopped.is_set() and seq < 200:
+            if seq == self.breaks_after and not (after and self.resumes):
+                return
             seq += 1
             self.send(seq, "message.ingested", {"n": seq})
             time.sleep(0.05)
@@ -55,8 +65,10 @@ class Server(BaseHTTPRequestHandler):
         pass
 
 
-def record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, commit: str | None, *extra: str) -> list[dict]:
-    handler = type("Handler", (Server,), {"stopped": threading.Event(), "commit": commit})
+def record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, commit: str | None, *extra: str, code: int = 0, **server_is: object
+) -> list[dict]:
+    handler = type("Handler", (Server,), {"stopped": threading.Event(), "commit": commit, **server_is})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     out = tmp_path / "run.ndjson"
@@ -65,7 +77,7 @@ def record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, commit: str | None, 
         sys, "argv", ["record_run.py", "--api", api, "--event", "e", "--out", str(out), "--note", "n", *extra]
     )
     try:
-        assert record_run.main() == 0
+        assert record_run.main() == code
     finally:
         server.shutdown()
     return [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
@@ -95,3 +107,30 @@ def test_names_the_run_while_it_records(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(record_run, "events", listen)
     record(tmp_path, monkeypatch, SERVED, "--seconds", "0.1")
     assert said == ["recording run r1\n"]
+
+
+def test_leaves_out_a_draft_that_was_still_in_the_works(tmp_path, monkeypatch) -> None:
+    # Playback ends with the run, so such a draft would never get finished.
+    drafts = (
+        {"id": "a", "status": "working"},
+        {"id": "b", "status": "working"},
+        {"id": "a", "status": "ready"},
+    )
+    lines = record(tmp_path, monkeypatch, SERVED, "--seconds", "0.1", drafts=drafts)
+    kept = [line["data"] for line in lines if line["event"] == "draft.updated"]
+    assert kept == [drafts[0], drafts[2]]
+
+
+def test_goes_on_where_a_broken_stream_ended(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(record_run, "PAUSE_S", 0)
+    lines = record(tmp_path, monkeypatch, SERVED, "--seconds", "0.5", breaks_after=3)
+    assert [line["id"] for line in lines[1:]] == list(range(1, len(lines)))
+    assert len(lines) > 6
+    assert lines[-1]["data"] == {"status": "stopped"}
+
+
+def test_says_when_the_end_of_the_run_is_missing(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(record_run, "PAUSE_S", 0)
+    lines = record(tmp_path, monkeypatch, SERVED, code=1, breaks_after=3, resumes=False)
+    assert [line["id"] for line in lines[1:]] == [1, 2, 3]
+    assert "the end of the run is missing" in capsys.readouterr().err
