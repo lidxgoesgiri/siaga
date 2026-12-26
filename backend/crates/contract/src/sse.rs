@@ -107,6 +107,15 @@ pub struct MessageDecided {
     pub distress_word: Option<String>,
 }
 
+/// `message.answered`: the person who sent a report said where they are. The answer stands on the card.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessageAnswered {
+    pub id: Uuid,
+    /// The whole text: the report, and each answer on a line of its own.
+    pub text: String,
+}
+
 /// `extraction.done`: the LLM extraction for a message finished (or failed).
 ///
 /// The schema repeats the [`Extraction`] fields next to `id` and `promoted`;
@@ -413,11 +422,13 @@ pub enum SseEvent {
     GuardrailTightened(GuardrailTightened),
     #[serde(rename = "draft.updated")]
     DraftUpdated(Draft),
+    #[serde(rename = "message.answered")]
+    MessageAnswered(MessageAnswered),
 }
 
 impl SseEvent {
     /// Every event name, in the order of `sse/envelope.schema.json`.
-    pub const NAMES: [&'static str; 10] = [
+    pub const NAMES: [&'static str; 11] = [
         "run.state",
         "queue.snapshot",
         "message.decided",
@@ -428,6 +439,7 @@ impl SseEvent {
         "action.applied",
         "guardrail.tightened",
         "draft.updated",
+        "message.answered",
     ];
 
     /// The SSE `event:` field.
@@ -443,6 +455,7 @@ impl SseEvent {
             SseEvent::ActionApplied(_) => "action.applied",
             SseEvent::GuardrailTightened(_) => "guardrail.tightened",
             SseEvent::DraftUpdated(_) => "draft.updated",
+            SseEvent::MessageAnswered(_) => "message.answered",
         }
     }
 
@@ -459,6 +472,7 @@ impl SseEvent {
             SseEvent::ActionApplied(p) => serde_json::to_string(p),
             SseEvent::GuardrailTightened(p) => serde_json::to_string(p),
             SseEvent::DraftUpdated(p) => serde_json::to_string(p),
+            SseEvent::MessageAnswered(p) => serde_json::to_string(p),
         }
     }
 }

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, text_masked FROM messages\n          WHERE run_id = $1 AND sender = $2 AND received_at > now() - interval '30 minutes'\n          ORDER BY received_at DESC, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "text_masked",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "cda5ed9b874ba0b803451ff9d521bef8293ab2f767f4c5093446d310ce868c27"
+}

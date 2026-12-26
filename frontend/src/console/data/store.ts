@@ -326,6 +326,11 @@ function reduceEvent(state: ConsoleState, envelope: SseEnvelope): ConsoleState {
       return { ...state, guardrail: [...state.guardrail, envelope.data] }
     case 'draft.updated':
       return onDraft(state, envelope.data)
+    case 'message.answered': {
+      // Only a card of the queue takes an answer. It keeps its place there.
+      const { id, text } = envelope.data
+      return { ...state, cards: updateIn(state.cards, id, (card) => ({ ...card, text })) }
+    }
   }
 }
 

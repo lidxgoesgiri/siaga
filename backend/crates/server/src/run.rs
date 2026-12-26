@@ -1,14 +1,14 @@
 //! A run as stored, and its conversion to the API's `Run`.
 
 use siaga_contract::{Alpha, LlmMode, Run, RunState, RunStatus, TeamKeys, Timestamp};
-use siaga_core::{Gate, Thresholds};
+use siaga_core::{Gate, Place, Thresholds};
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
 use crate::catalog::EventEntry;
 use crate::error::{AppError, AppResult};
 use crate::person;
-use crate::state::AppState;
+use crate::state::{AppState, Geo};
 
 #[derive(Debug, Clone)]
 pub struct RunRow {
@@ -157,6 +157,14 @@ pub fn entry<'a>(state: &'a AppState, run: &RunRow) -> AppResult<&'a EventEntry>
         .catalog
         .get(&run.event_id)
         .ok_or_else(|| AppError::internal(format!("run {} replays unknown event {}", run.id, run.event_id)))
+}
+
+/// The place that `text` names in the run's country, or else in the area of its event.
+pub fn find_place(geo: &Geo, run: &RunRow, entry: &EventEntry, text: &str) -> Option<Place> {
+    match &run.country {
+        Some(country) => geo.geocoder.geocode_in_country(text, country),
+        None => geo.geocoder.geocode(text, &entry.event.bbox),
+    }
 }
 
 /// Thresholds at the run's alpha; none certifiable means nothing passes.

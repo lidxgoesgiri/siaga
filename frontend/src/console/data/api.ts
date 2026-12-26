@@ -14,6 +14,7 @@ import type {
   IngestAccepted,
   LlmState,
   MessageDetail,
+  ReportReceipt,
   Run,
   RunCreate,
   RunList,
@@ -89,8 +90,11 @@ export const api = {
   setGuardrail: (runId: string, auto: boolean) => put<Run>(`/v1/runs/${runId}/guardrail`, { auto }),
   tryMessage: (runId: string, text: string) =>
     post<TryMessageAccepted>(`/v1/runs/${runId}/messages`, { text }),
-  /** Adds a report to the run behind the key; the answer tells nothing about that run. */
-  sendReport: (reportKey: string, text: string) => post<void>(`/v1/reports/${reportKey}`, { text }),
+  /** Adds a report to the run behind the key. Tells where the map puts it, and nothing else of the run. */
+  sendReport: (reportKey: string, text: string) => post<ReportReceipt | undefined>(`/v1/reports/${reportKey}`, { text }),
+  /** Says where the sender of that report is. */
+  answerReport: (reportKey: string, report: string, text: string) =>
+    post<ReportReceipt | undefined>(`/v1/reports/${reportKey}/${report}`, { text }),
   /** What the team behind the key has to do. */
   teamBoard: (teamKey: string, signal?: AbortSignal) => request<TeamBoard>(`/v1/teams/${teamKey}`, {}, signal),
   answerAssignment: (teamKey: string, assignmentId: string, update: AssignmentUpdate) =>

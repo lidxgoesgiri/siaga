@@ -22,7 +22,8 @@
     { "properties": { "event": { "const": "llm.state" }, "data": { "$ref": "llm-state.schema.json" } } },
     { "properties": { "event": { "const": "action.applied" }, "data": { "$ref": "action-applied.schema.json" } } },
     { "properties": { "event": { "const": "guardrail.tightened" }, "data": { "$ref": "guardrail-tightened.schema.json" } } },
-    { "properties": { "event": { "const": "draft.updated" }, "data": { "$ref": "draft-updated.schema.json" } } }
+    { "properties": { "event": { "const": "draft.updated" }, "data": { "$ref": "draft-updated.schema.json" } } },
+    { "properties": { "event": { "const": "message.answered" }, "data": { "$ref": "message-answered.schema.json" } } }
   ],
   "$defs": {
     "SseEventName": {
@@ -38,7 +39,8 @@
         "llm.state",
         "action.applied",
         "guardrail.tightened",
-        "draft.updated"
+        "draft.updated",
+        "message.answered"
       ]
     }
   }

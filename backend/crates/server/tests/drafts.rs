@@ -1544,6 +1544,239 @@ async fn a_report_assigned_by_hand_is_on_the_page_of_its_team_until_the_desk_mov
     );
 }
 
+/// Opens the report link of the run.
+async fn report_link(app: &TestApp, run: Uuid) -> String {
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+    format!("/v1/reports/{}", reply.body["report_key"].as_str().unwrap())
+}
+
+async fn write_in(app: &TestApp, uri: &str, text: &str) -> Reply {
+    let body = serde_json::json!({ "text": text });
+    send(app.router(), common::json_request("POST", uri, &body)).await
+}
+
+async fn texts(app: &TestApp, run: Uuid) -> Vec<String> {
+    sqlx::query_scalar("SELECT text_masked FROM messages WHERE run_id = $1 ORDER BY received_at, id")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap()
+}
+
+/// Waits until the run has decided this many messages.
+async fn all_decided(app: &TestApp, run: Uuid, n: i64) {
+    let decisions = "SELECT count(*) FROM decisions WHERE run_id = $1";
+    assert!(eventually(10, || async { count(&app.state, decisions, run).await == n }).await);
+}
+
+#[tokio::test]
+async fn a_report_that_names_no_town_is_asked_where_and_the_answer_brings_it_to_the_agents() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9)]).await;
+    let link = report_link(&app, run).await;
+
+    let first = write_in(&app, &link, "Six people trapped in a school, water rising").await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert_eq!(first.body["place"], serde_json::Value::Null);
+    all_decided(&app, run, 2).await;
+    let id = message(&app, run, "Six people trapped in a school, water rising").await;
+    // The id of the message would lead to that of the run.
+    let asked = first.body["report"].as_str().unwrap().to_owned();
+    assert_ne!(asked, id.to_string());
+
+    let answer = write_in(
+        &app,
+        &format!("{link}/{asked}"),
+        "Aluva, by the bridge. Call 0812-3456-7890",
+    )
+    .await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert_eq!(
+        answer.body,
+        serde_json::json!({ "report": asked, "place": "Aluva" })
+    );
+    // The answer stands on the card that lacked it, and is no card of its own.
+    let whole = "Six people trapped in a school, water rising\nWhere: Aluva, by the bridge. Call [phone]";
+    assert_eq!(texts(&app, run).await, [ROOF, whole]);
+    let event: serde_json::Value =
+        sqlx::query_scalar("SELECT payload FROM run_events WHERE run_id = $1 AND kind = 'message.answered'")
+            .bind(run)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(event, serde_json::json!({ "id": id, "text": whole }));
+    let logged =
+        "SELECT count(*) FROM audit_log WHERE run_id = $1 AND actor = 'reporter' AND kind = 'answer'";
+    assert_eq!(count(&app.state, logged, run).await, 1);
+
+    // Now the map holds two reports from one town, so the agents have a case, and the team reads the answer.
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(ready.reports.len(), 2);
+    decide(&app, ready.id, approve("sar")).await;
+    let sar = team_page(&app, run, "sar").await;
+    assert_eq!(board(&app, &sar).await.assignments[0].reports, [ROOF, whole]);
+}
+
+/// The address that takes the answer to a report with this score.
+async fn asked_about(app: &TestApp, run: Uuid, text: &str, s0: f64) -> String {
+    decided(app, run, 0, &[(text, s0)]).await;
+    let report: Uuid = sqlx::query_scalar(
+        "UPDATE messages SET source = 'report' WHERE id = $1 RETURNING md5(id::text)::uuid",
+    )
+    .bind(message(app, run, text).await)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    format!("{}/{report}", report_link(app, run).await)
+}
+
+#[tokio::test]
+async fn an_answer_to_a_report_below_the_line_is_read_as_a_report_of_its_own() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let uri = asked_about(&app, run, "Hello, is anyone there", 0.0).await;
+
+    // Nobody reads the first one, so nobody would read an answer on it.
+    let answer = write_in(&app, &uri, "Aluva, by the bridge").await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert_eq!(answer.body["place"], "Aluva");
+    let whole = "Hello, is anyone there\nWhere: Aluva, by the bridge";
+    assert_eq!(texts(&app, run).await, ["Hello, is anyone there", whole]);
+    all_decided(&app, run, 2).await;
+    // A second answer goes to the report that the first one became.
+    assert!(!uri.ends_with(answer.body["report"].as_str().unwrap()));
+}
+
+#[tokio::test]
+async fn a_cry_for_help_in_an_answer_does_not_stay_on_a_calm_card() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let uri = asked_about(&app, run, "We could use some help", 0.3).await;
+    // A place alone goes onto the card.
+    write_in(&app, &uri, "near the old mosque").await;
+    let calm = "We could use some help\nWhere: near the old mosque";
+    assert_eq!(texts(&app, run).await, [calm]);
+
+    let answer = write_in(&app, &uri, "Aluva, my mother is trapped").await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    let urgent = format!("{calm}\nWhere: Aluva, my mother is trapped");
+    assert_eq!(texts(&app, run).await, [calm, urgent.as_str()]);
+    all_decided(&app, run, 2).await;
+    let queue = send(app.router(), get(&format!("/v1/runs/{run}/queue"))).await;
+    assert_eq!(queue.body["cards"][0]["text"], urgent.as_str(), "{}", queue.body);
+}
+
+#[tokio::test]
+async fn an_answer_needs_the_link_and_the_report_it_belongs_to() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let link = report_link(&app, run).await;
+    let first = write_in(&app, &link, "Six people trapped in a school").await;
+    let asked = first.body["report"].as_str().unwrap().to_owned();
+    all_decided(&app, run, 1).await;
+
+    let other = report_link(&app, common::new_run(&app, true).await).await;
+    for (uri, text, status) in [
+        (format!("{other}/{asked}"), "Aluva", StatusCode::NOT_FOUND),
+        (
+            format!("{link}/{}", Uuid::now_v7()),
+            "Aluva",
+            StatusCode::NOT_FOUND,
+        ),
+        (format!("{link}/{asked}"), " ", StatusCode::BAD_REQUEST),
+    ] {
+        let reply = write_in(&app, &uri, text).await;
+        assert_eq!(reply.status, status, "{uri}: {}", reply.body);
+    }
+    // An answer that does not fit on the card is not lost.
+    let long = write_in(&app, &format!("{link}/{asked}"), &"Aluva ".repeat(680)).await;
+    assert_eq!(long.status, StatusCode::OK, "{}", long.body);
+    assert_eq!(texts(&app, run).await.len(), 2);
+
+    let stop = common::json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({}));
+    send(app.router(), stop).await;
+    let late = write_in(&app, &format!("{link}/{asked}"), "Aluva").await;
+    assert_eq!(late.status, StatusCode::CONFLICT, "{}", late.body);
+    assert!(!late.body.to_string().contains(&run.to_string()), "{}", late.body);
+}
+
+/// What the gateway sends back to the person: nothing, or a question.
+async fn sms(app: &TestApp, uri: &str, from: &str, text: &str) -> String {
+    let form = format!("From={from}&Body={}", text.replace(' ', "+"));
+    let request = axum::http::Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from(form))
+        .unwrap();
+    let reply = send(app.router(), request).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    reply.body.as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn an_sms_that_names_no_town_is_answered_with_the_question_and_the_next_one_is_the_answer() {
+    let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let link = report_link(&app, run).await;
+    let (ann, ben) = ("%2B6281234567890", "%2B6289876543210");
+
+    let asked = sms(&app, &link, ann, "Six people trapped in a school").await;
+    assert!(asked.contains("Where are you?"), "{asked}");
+    all_decided(&app, run, 1).await;
+    // Somebody else's message in between is a report of its own, and needs no question.
+    assert_eq!(
+        sms(&app, &link, ben, "Boat trapped at Aluva").await,
+        "<Response/>"
+    );
+    all_decided(&app, run, 2).await;
+    // A place the map does not know: asked once more.
+    let again = sms(&app, &link, ann, "near the old mosque").await;
+    assert!(again.contains("<Message>") && again != asked, "{again}");
+    assert_eq!(sms(&app, &link, ann, "Aluva").await, "<Response/>");
+    // The second report of someone whose first one named a town gets the question as anyone's first does.
+    assert_eq!(sms(&app, &link, ben, "Now two are trapped").await, asked);
+    assert_eq!(
+        texts(&app, run).await,
+        [
+            "Six people trapped in a school\nWhere: near the old mosque\nWhere: Aluva",
+            "Boat trapped at Aluva",
+            "Now two are trapped"
+        ]
+    );
+    // The next one is a new report. A sender who has been asked twice is left alone for a while, so that
+    // two machines do not talk to each other.
+    assert_eq!(
+        sms(&app, &link, ann, "We are trapped and need water").await,
+        "<Response/>"
+    );
+    all_decided(&app, run, 4).await;
+
+    // The number is kept only as a keyed hash.
+    let kept: Vec<Vec<u8>> = sqlx::query_scalar("SELECT DISTINCT sender FROM messages WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(kept.len(), 2);
+    for sender in kept {
+        use sha2::Digest;
+        assert_eq!(sender.len(), 32);
+        assert_ne!(sender, sha2::Sha256::digest(b"+6281234567890").to_vec());
+    }
+}
+
 #[tokio::test]
 async fn only_the_key_of_a_team_opens_its_page() {
     let app = app!(Options::default());

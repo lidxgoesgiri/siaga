@@ -48,6 +48,14 @@ describe('console store', () => {
     expect(state.cards.every(inQueue)).toBe(true)
   })
 
+  it('puts what the sender of a report answers onto its card, where it stands', () => {
+    const state = foldUntil((e) => e.event === 'action.applied')
+    const [first, second] = state.cards as [Card, Card]
+    const data = { id: second.id, text: `${second.text}\nWhere: Dickinson` }
+    const { cards } = applyEnvelope(state, { id: state.lastEventId + 1, event: 'message.answered', data })
+    expect(cards.slice(0, 2)).toEqual([first, { ...second, text: data.text }])
+  })
+
   const card = (id: string, more: Partial<Card>): Card => ({
     ...(foldUntil((e) => e.event === 'action.applied').cards[0] as Card),
     extraction: null,

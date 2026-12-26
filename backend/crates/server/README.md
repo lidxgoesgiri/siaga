@@ -9,13 +9,21 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    token), `POST /v1/runs/{id}/import` (a visitor's own list, at most 300 messages a run),
    `POST /v1/runs/{id}/messages` (one typed message) or `POST /v1/reports/{report_key}` (one report
    from a phone or an SMS gateway) store the message and a `gate` job in one
-   transaction. Only the text with phone numbers masked is stored. The report key of a run is not its
-   id: it adds a message and opens nothing, and the answer to a report names neither the message nor
-   the run. A run of the event
+   transaction. Only the text with phone numbers masked is stored. A run of the event
    `own_messages` has no posts to replay: it is fed only by the other four, uses the `final` model,
    starts with its LLM off, and looks its places up in the run's `country`. A message whose (run, keyed
    HMAC-SHA256 of source, text as received and sent_at) or (run, source, external_id) is already
    stored is a duplicate and maps to the stored id.
+
+   The report key of a run is not its id: it adds a message and opens nothing, and the response to a
+   report names neither the message nor the run, only the place the map finds in the text. When it
+   finds none, the page asks for it and sends the answer to `POST /v1/reports/{report_key}/{report}`;
+   by SMS the reply asks, and the sender's next message within half an hour is the answer, for at most
+   two questions. Of the sender's number only an HMAC-SHA256 with the run in it is kept. The answer is
+   added to the text of the report, a `cluster` job looks the place up again, and `message.answered`
+   tells the console. When the report is below the line, when its text has no room left, or when the
+   answer holds a word of distress and the card is not urgent, the two come in as a report of their
+   own and go through the gate together (`src/reports.rs`).
 2. **Gate.** Gate workers claim jobs with `FOR UPDATE SKIP LOCKED` and a lease, embed the masked
    texts (what the classifier was trained and calibrated on),
    score them with the run's model, decide at the run's alpha, draw the audit sample (deterministic

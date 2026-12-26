@@ -20,10 +20,10 @@ describe('parseRecording', () => {
     expect(header.kind).toBe('recording')
     expect(header.fixture).toBe(true)
     expect(events.length).toBe(mockRun.trim().split('\n').length - 1)
-    // Every event but the guardrail's: the synthetic run never drifts from its calibration, so no
-    // alarm moves its line (the event has its own fixture, api/guardrail-tightened.json).
+    // Every event but two, which have fixtures of their own in api/: the synthetic run never drifts
+    // from its calibration, so no alarm moves its line, and nobody reports to a replay.
     expect(new Set(events.map((e) => e.event))).toEqual(
-      new Set(SSE_EVENT_NAMES.filter((name) => name !== 'guardrail.tightened')),
+      new Set(SSE_EVENT_NAMES.filter((name) => name !== 'guardrail.tightened' && name !== 'message.answered')),
     )
   })
 

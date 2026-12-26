@@ -26,6 +26,7 @@ pub mod mcp;
 pub mod person;
 pub mod ratelimit;
 pub mod replay;
+pub mod reports;
 pub mod run;
 pub mod sse;
 pub mod state;
@@ -70,7 +71,8 @@ pub fn router(state: SharedState) -> Router {
         .route("/runs/{run_id}/stream", get(sse::stream))
         .route("/runs/{run_id}/messages", post(api::try_message))
         .route("/runs/{run_id}/import", post(api::import_messages))
-        .route("/reports/{report_key}", post(api::report))
+        .route("/reports/{report_key}", post(reports::send))
+        .route("/reports/{report_key}/{report}", post(reports::answer))
         .route("/teams/{team_key}", get(teams::board))
         .route(
             "/teams/{team_key}/assignments/{assignment_id}",

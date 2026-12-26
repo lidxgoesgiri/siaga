@@ -280,10 +280,7 @@ async fn cluster(state: &SharedState, job: &Job) -> Result<(), AppError> {
     };
     let entry = run::entry(state, &run)?;
     let thresholds = run::thresholds(entry.gate.as_ref(), run.alpha());
-    let find = |text: &str| match &run.country {
-        Some(country) => geo.geocoder.geocode_in_country(text, country),
-        None => geo.geocoder.geocode(text, &entry.event.bbox),
-    };
+    let find = |text: &str| run::find_place(geo, &run, entry, text);
     // The LLM's location first; when that names a building or a street the gazetteer does not
     // know, the whole text may still name a town. A replayed post goes by its text alone: which ones
     // the LLM has read depends on the calls a run has left, and the same replay should make the same

@@ -305,6 +305,16 @@ pub enum AssignmentState {
     Finished,
 }
 
+/// `POST /v1/reports/{report_key}` and the answer to its question (`api/report-receipt`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReportReceipt {
+    /// Names the report in an answer; the id of no message.
+    pub report: Uuid,
+    /// The town the map puts it at, null when the text names none.
+    pub place: Option<String>,
+}
+
 /// `POST /v1/teams/{team_key}/assignments/{assignment_id}` (`api/assignment-update`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]

@@ -52,6 +52,7 @@ channels:
       actionApplied: { $ref: '#/components/messages/actionApplied' }
       guardrailTightened: { $ref: '#/components/messages/guardrailTightened' }
       draftUpdated: { $ref: '#/components/messages/draftUpdated' }
+      messageAnswered: { $ref: '#/components/messages/messageAnswered' }
 
 operations:
   sendRunState:
@@ -114,6 +115,12 @@ operations:
     summary: An incident agent took a step, or a dispatcher decided a draft.
     messages:
       - $ref: '#/channels/runStream/messages/draftUpdated'
+  sendMessageAnswered:
+    action: send
+    channel: { $ref: '#/channels/runStream' }
+    summary: The sender of a report said where they are.
+    messages:
+      - $ref: '#/channels/runStream/messages/messageAnswered'
 
 components:
   schemas:
@@ -260,3 +267,17 @@ components:
           id: { $ref: '#/components/schemas/EventSequence' }
           event: { const: draft.updated }
       payload: { $ref: 'schemas/sse/draft-updated.schema.json' }
+
+    messageAnswered:
+      name: message.answered
+      title: Message answered
+      summary: >-
+        A report named no town the map knows, so its sender was asked where they are. The answer
+        stands on the report's card; when it names a town, incident.upserted follows.
+      headers:
+        type: object
+        required: [id, event]
+        properties:
+          id: { $ref: '#/components/schemas/EventSequence' }
+          event: { const: message.answered }
+      payload: { $ref: 'schemas/sse/message-answered.schema.json' }

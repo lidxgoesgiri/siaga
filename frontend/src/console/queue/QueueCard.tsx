@@ -132,7 +132,7 @@ export function QueueCard({
         <OriginLabel origin={card.origin} recorded={recorded} />
       </div>
 
-      <p id={`${id}-text`} className="mt-2 leading-[1.45] break-words">
+      <p id={`${id}-text`} className="mt-2 leading-[1.45] break-words whitespace-pre-line">
         {decodeEntities(card.text)}
       </p>
 

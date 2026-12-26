@@ -1,0 +1,13 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "sse/message-answered.schema.json",
+  "description": "message.answered: the sender of a report without a town said where they are.",
+  "examples": [
+    {
+      "id": "01a2456e-8285-7000-8000-00000000232a",
+      "text": "Trapped on the second floor, 2 kids with me\nWhere: Dickinson, Bayou Dr"
+    }
+  ]
+}

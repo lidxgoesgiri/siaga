@@ -2001,6 +2001,7 @@ def api_files(
         "sent_at": iso(RECORDED_AT),
     }
     ingest_ids = [uuid7(int(RECORDED_AT.timestamp() * 1000) + 5, 9000 + i) for i in range(3)]
+    report = uuid7(int(RECORDED_AT.timestamp() * 1000) + 5, 9003)
 
     def err(code: str, message: str, retry: int | None = None) -> dict[str, Any]:
         return {"code": code, "message": message, "request_id": f"req-fixture-{code}", "retry_after_s": retry}
@@ -2166,6 +2167,16 @@ def api_files(
             "api/try-message.schema.json",
             "POST /v1/runs/{run_id}/messages bodies.",
             [{"text": "Trapped on the second floor at Bayou Dr, Dickinson, 2 kids with me"}],
+        ),
+        "report-receipt": collection(
+            "api/report-receipt.schema.json",
+            "POST /v1/reports/{report_key} responses: the map finds no town in the text, then one in the answer.",
+            [{"report": report, "place": None}, {"report": report, "place": "Dickinson"}],
+        ),
+        "message-answered": collection(
+            "sse/message-answered.schema.json",
+            "message.answered: the sender of a report without a town said where they are.",
+            [{"id": ingest_ids[2], "text": "Trapped on the second floor, 2 kids with me\nWhere: Dickinson, Bayou Dr"}],
         ),
         "run-import": collection(
             "api/run-import.schema.json",

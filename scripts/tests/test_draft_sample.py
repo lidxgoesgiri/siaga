@@ -125,3 +125,12 @@ def test_the_readme_says_what_the_agent_added_with_the_counts_of_the_sample() ->
         f" under 0.5, so the queue did not mark them urgent, and {run['cited_low_urgent']} of those {run['cited_low']}"
         " are urgent by the dataset's labels."
     ) in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_readme_says_how_many_requests_name_no_town() -> None:
+    events = draft_sample.read(ROOT / draft_sample.RECORDING)[1:]
+    placed = {i for e in events if e["event"] == "incident.upserted" for i in e["data"]["message_ids"]}
+    asks = {e["data"]["id"] for e in events if e["event"] == "message.decided" and e["data"]["s1"] >= 0.5}
+    assert f"{len(asks - placed)} of the {len(asks)} likely urgent requests for help name no town" in (
+        ROOT / "README.md"
+    ).read_text(encoding="utf-8")

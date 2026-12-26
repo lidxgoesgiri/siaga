@@ -293,6 +293,19 @@ export interface Ready {
   }
 }
 /**
+ * What POST /v1/reports/{report_key} and an answer to it say to the sender when the run has a map: the place it finds in the text. Without one the page asks where they are.
+ */
+export interface ReportReceipt {
+  /**
+   * Names the report in the path of an answer. Not the id of its message, which would lead to the run.
+   */
+  report: Uuid
+  /**
+   * The town, as the map knows it; null when the text names none.
+   */
+  place: string | null
+}
+/**
  * PUT /v1/runs/{id}/alpha body. Takes effect within a second, is written to the audit log, and is followed by a queue.snapshot. An alpha whose option is not selectable is refused with 422.
  */
 export interface SetAlpha {
@@ -1466,6 +1479,16 @@ export interface LlmState {
    * When the daily quota resets (00:00 UTC); null when not limited.
    */
   resets_at: Timestamp | null
+}
+/**
+ * Payload of message.answered: the person who sent a report was asked where they are and answered. The answer stands on the report's card.
+ */
+export interface MessageAnswered {
+  id: Uuid
+  /**
+   * The whole text with phone numbers replaced by [phone]: the report, then each answer on a line of its own that starts with "Where: ".
+   */
+  text: string
 }
 /**
  * Payload of message.decided, sent once for every message the gate decides. A client that keeps only the queue counts the messages outside it into the summary by class.

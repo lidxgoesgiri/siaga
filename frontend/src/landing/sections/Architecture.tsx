@@ -104,7 +104,7 @@ const NEEDS = [
   ],
   [
     'One API',
-    'Messages come in from a list, a page on a phone, an SMS gateway or a webhook. The queue, the drafts and a receipt for every decision go out over the same API, and a dispatch system can take a team’s jobs from it and answer.',
+    'Messages come in from a list, a page on a phone, an SMS gateway or a webhook. Whoever reports from a phone without naming a town is asked where they are. The queue, the drafts and a receipt for every decision go out over the same API, and a dispatch system can take a team’s jobs from it and answer.',
   ],
   [
     'One machine',

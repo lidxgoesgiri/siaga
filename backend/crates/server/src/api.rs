@@ -1,9 +1,9 @@
 //! HTTP handlers for everything in `contracts/openapi.yaml` except the stream (see `sse`).
 
-use axum::extract::{FromRequest, Path, Query, Request, State};
+use axum::Json;
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::{Form, Json};
 use chrono::Utc;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -597,7 +597,7 @@ pub async fn get_message(
     Ok(Json(view::message_detail(&state, id).await?))
 }
 
-fn check_text(text: &str) -> AppResult<()> {
+pub(crate) fn check_text(text: &str) -> AppResult<()> {
     if text.trim().is_empty() {
         return Err(AppError::bad_request("text is empty"));
     }
@@ -764,9 +764,7 @@ pub async fn import_messages(
     for text in &messages {
         check_text(text)?;
     }
-    state
-        .limits
-        .check_try(id, client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0))?;
+    state.limits.check_try(id, ip(client))?;
     backpressure(&state, messages.len())?;
     let runs = live_runs(&state, &[id]).await?;
     // One time for the whole list: a text that stands in it twice is one message.
@@ -821,71 +819,27 @@ pub async fn try_message(
     }
     let body: TryMessage = serde_json::from_value(body)
         .map_err(|e| AppError::bad_request(format!("body does not match its schema: {e}")))?;
-    let id = add_one(state, id, client, body.text, ingest::CONSOLE).await?;
+    let id = add_one(state, id, client, body.text, ingest::CONSOLE, None).await?;
     Ok((StatusCode::ACCEPTED, Json(TryMessageAccepted { id })).into_response())
 }
 
-/// What an SMS gateway posts for an incoming message, in the form Twilio gave it: the text is in
-/// `Body`. The sender's number, in `From`, is not read.
-#[derive(Debug, serde::Deserialize)]
-struct IncomingSms {
-    #[serde(rename = "Body")]
-    text: String,
+/// The address that the limits of one person count by.
+pub(crate) fn ip(client: Option<axum::Extension<crate::ratelimit::ClientIp>>) -> std::net::IpAddr {
+    client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0)
 }
 
-/// A report through a run's report link, as JSON from the page behind it or as a gateway's form. The
-/// answer says nothing: the id of the message would lead to the id of the run, which opens the console.
-pub async fn report(
-    State(state): State<SharedState>,
-    Path(key): Path<Uuid>,
-    client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
-    request: Request,
-) -> AppResult<Response> {
-    let form = request
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .is_some_and(|t| t.as_bytes().starts_with(b"application/x-www-form-urlencoded"));
-    let text = if form {
-        let Form(sms) = Form::<IncomingSms>::from_request(request, &state)
-            .await
-            .map_err(|e| AppError::bad_request(e.body_text()))?;
-        sms.text
-    } else {
-        let JsonBody(body) = JsonBody::<TryMessage>::from_request(request, &state).await?;
-        body.text
-    };
-    let run = sqlx::query_scalar!("SELECT id FROM runs WHERE report_key = $1", key)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or_else(|| AppError::not_found("report link"))?;
-    match add_one(state, run, client, text, ingest::REPORT).await {
-        // The usual words name the run.
-        Err(AppError::Api {
-            code: ErrorCode::Conflict,
-            ..
-        }) => Err(AppError::conflict(
-            "the run has ended, its link takes no more reports",
-        )),
-        Err(error) => Err(error),
-        // A gateway takes the answer for a reply to the sender: an empty one sends none.
-        Ok(_) if form => Ok(([(header::CONTENT_TYPE, "text/xml")], "<Response/>").into_response()),
-        Ok(_) => Ok(StatusCode::NO_CONTENT.into_response()),
-    }
-}
-
-/// Adds the message that one person sent to a run and has it decided at once.
-async fn add_one(
+/// Adds the message that one person sent to a run and has it decided at once. `sender` is who sent it by
+/// SMS, hashed.
+pub(crate) async fn add_one(
     state: SharedState,
     run_id: Uuid,
     client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
     text: String,
     source: &str,
+    sender: Option<Vec<u8>>,
 ) -> AppResult<Uuid> {
     check_text(&text)?;
-    state.limits.check_try(
-        run_id,
-        client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0),
-    )?;
+    state.limits.check_try(run_id, ip(client))?;
     backpressure(&state, 1)?;
     let runs = live_runs(&state, &[run_id]).await?;
     let message = NewMessage {
@@ -901,9 +855,14 @@ async fn add_one(
     };
     let mut tx = state.pool.begin().await?;
     let stored = ingest::store(&mut tx, &state.dedup_key, std::slice::from_ref(&message)).await?;
+    let id = stored.ids.first().copied().unwrap_or(message.id);
+    if let Some(sender) = sender {
+        sqlx::query!("UPDATE messages SET sender = $2 WHERE id = $1", id, sender)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     state.jobs_ready.notify_waiters();
-    let id = stored.ids.first().copied().unwrap_or(message.id);
     // Someone is waiting for this decision.
     tokio::spawn(crate::gate_worker::decide_now(state, id));
     Ok(id)

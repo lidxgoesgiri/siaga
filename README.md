@@ -86,7 +86,8 @@ flowchart TB
 3. **Gate.** A message goes to the queue when either score clears its threshold, and so does one with a plain word of distress, such as "trapped" or "send rescue". The rest go to the summary, and a random 3% of them to an audit sample.
 4. **Order.** Likely requests for help lead the queue, then come all other cards, in both parts the most likely urgent first. From s₀ = 0.5 a card is labelled *Urgent*, under that *To check*. A plain word of distress makes a message that a person sends *Urgent* at any score; in a replayed post such a word is mostly news, so there it only brings the post to the queue. The line is set low so that little is missed, which is why most cards are there to be ruled out.
 5. **Extract, upward only.** An LLM fills in structured fields for the requests for help and may move a borderline message up into the queue. It never moves one out, and a summary with a number that the message does not give is left off the card.
-6. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason: in the recorded run one had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out. A second agent then reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it. A person approves the draft, sends another team or dismisses it.
+6. **Ask where.** No team can go to a report without a place, and most cries for help name none: in the recorded run 85 of the 127 likely urgent requests for help name no town that the map knows. The people behind old posts cannot be asked, but whoever reports to Siaga gets the question at once, on the phone page or as the reply to the SMS: where are you? The answer goes onto the card, and with it the report reaches the map and the agents. A rule asks, so it works without an LLM.
+7. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason: in the recorded run one had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out. A second agent then reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it. A person approves the draft, sends another team or dismisses it.
 
 When the LLM is wrong, slow or down, the limit still holds and only the reading load changes; the drafts then come from rules, and say so.
 
@@ -133,7 +134,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 🗺️ **Incident map** | Clusters queued messages that name a place. Places resolve offline against GeoNames `cities15000`; red marks a likely urgent card that nobody has acted on. |
 | **Searchable summary** | Holds the messages below the line, with counts per class and a search box. |
 | **Webhook** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |
-| **Report link** | A QR code for people in the field. It opens a page on their phone that sends reports to the run and shows them nothing of it. An SMS gateway can report with the same key, in the form Twilio posts for an incoming SMS or WhatsApp message. |
+| **Report link** | A QR code for people in the field. It opens a page on their phone that sends reports to the run and shows them nothing of it. A report that names no town gets a question back: where is it? An SMS gateway can report with the same key, in the form Twilio posts for an incoming SMS or WhatsApp message, and sends the question to the person as a reply. |
 | **A page for each team** | A QR code per team, under "Teams in the field". It opens a page on the team's phone that shows what the desk has assigned to it and nothing else of the run. The team takes a job there and says when it is done, and both show on the cards and on the draft. |
 | 🤖 **MCP server** | Lets an agent read a run with eight read-only tools ([below](#-for-agents-the-mcp-server)). |
 
@@ -235,7 +236,7 @@ flowchart TB
     R[Replay of a HumAID event]
     W[Webhook<br/>POST /v1/messages]
     T[Console:<br/>try a message]
-    P[Report link:<br/>phone or SMS gateway]
+    P[Report link:<br/>phone or SMS gateway,<br/>asks where]
   end
   R & W & T & P --> I[Ingest<br/>dedup, size and rate limits]
   I -->|message + gate job,<br/>one transaction| PG[(Postgres<br/>messages, job queue,<br/>receipts, run log)]
@@ -269,12 +270,14 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | The language model can raise a card, never lower one | [`the_most_urgent_card_comes_first_and_the_llm_can_only_raise_one`](backend/crates/server/src/view.rs) |
 | When none of the agent's drafts passes the check, rules write the draft, and it says so | [`a_model_that_never_gets_it_right_gives_way_to_the_rules`](backend/crates/server/tests/drafts.rs) |
 | When the two agents do not agree, the person sees the draft and the objection | [`when_writer_and_reviewer_do_not_agree_a_person_sees_draft_and_objection`](backend/crates/server/tests/drafts.rs) |
+| Who reports without a town is asked for one, and the answer brings the report to the agents | [`a_report_that_names_no_town_is_asked_where_and_the_answer_brings_it_to_the_agents`](backend/crates/server/tests/drafts.rs) |
 | A draft is no order: a team sees the job after a person approved it | [`a_team_takes_what_the_desk_approves_and_the_desk_sees_it`](backend/crates/server/tests/drafts.rs) |
 | Of two people who decide one draft at once, one wins and the other gets a conflict | [`of_two_people_deciding_at_once_one_wins`](backend/crates/server/tests/drafts.rs) |
 | A worker killed in the middle of its work loses no message | [`a_worker_killed_mid_run_loses_no_message`](backend/crates/server/tests/server.rs) |
 | The guardrail lowers α one step on an alarm, and only then | [`the_guardrail_lowers_alpha_on_an_alarm_and_only_then`](backend/crates/server/tests/server.rs) |
 | The caps on model calls hold when 40 requests come at once | [`llm_quota_counts_hold_under_concurrency_and_across_days`](backend/crates/server/tests/server.rs) |
 | The text of a message cannot end its place in the prompt | [`the_text_cannot_close_the_data_block`](backend/crates/llm/src/schema.rs) |
+| By SMS a sender gets at most two questions in half an hour, and their number is kept only as a keyed hash | [`an_sms_that_names_no_town_is_answered_with_the_question_and_the_next_one_is_the_answer`](backend/crates/server/tests/drafts.rs) |
 | A phone number in a message is masked before anything is stored | [`a_phone_number_never_reaches_the_database`](backend/crates/server/tests/server.rs) |
 
 The parts one by one are in [DEVELOPMENT.md](DEVELOPMENT.md#the-parts), the server's flow in [its README](backend/crates/server/README.md).
@@ -319,7 +322,7 @@ Three failures appeared only there. Each was reproduced before it was fixed, and
 - **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
 - **The drafts are checked, not graded.** The check proves that every quote, number, name and place of a draft stands in the reports it cites. It does not prove that a report is true, that the claims of a draft belong together (a number may come from another cited report) or that the team is the right one, and nobody has measured how often a dispatcher would approve. When the reports of a draft name no place in common, the console asks the person to check that one team can serve them; the draft still passes. A draft that rules wrote says so.
 - **The second agent is not measured yet.** It is a language model too, so it can agree with a bad draft or object to a good one, and nobody has counted how often it does. The drafts for that count, 23 with a known flaw and 10 without, are in [`review_cases.json`](backend/crates/cli/review_cases.json), and `siaga-cli review-drafts` asks about each of them once.
-- **No number and no feed of its own.** Messages come from a replay, a list in the console, the report page on a phone or a program that posts them. The address for an SMS gateway is tested with the form Twilio documents, not with a real number, and nothing reads X or another network.
+- **No number and no feed of its own.** Messages come from a replay, a list in the console, the report page on a phone or a program that posts them. The address for an SMS gateway is tested with the form Twilio documents, not with a real number, and nothing reads X or another network. After a question by SMS the sender's next message counts as the answer, whatever it says, so someone who reports for several people does better on the page.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
 - **Free hosting.** The hosted API runs on a free instance with 0.1 CPU that sleeps when idle (until January 10 it asks for its own health page every five minutes, which keeps it awake); the load test numbers above come from a larger machine. On it, a dense event at a high speed plays slower than the speed chosen, because the replay waits for the gate.
 
