@@ -97,19 +97,18 @@ config:
     nodeSpacing: 30
 ---
 flowchart TB
-  M[Message] -->|"trapped, send rescue, …"| Q[Dispatcher queue<br/>requests for help first]
-  M --> C[Classifier<br/>urgent? asks for help?]
-  C -->|"either score above its line"| Q
+  M[Message] --> C[Gate<br/>urgent? asks for help?]
   C -->|otherwise| S[Low-priority summary<br/>searchable]
-  Q -->|two urgent reports at one place| A
-  subgraph case [One case]
-    A[Writer agent<br/>reads, searches for more,<br/>drafts one assignment] --> K[Check in plain code<br/>every quote, number,<br/>name and place]
-    K -->|in no report| A
-    K --> V[Reviewer agent<br/>two jobs? wrong team?<br/>an item nobody asked for?]
-    V -->|objects| A
-  end
-  V --> D[A person approves,<br/>sends another team<br/>or dismisses]
-  D --> T[The team<br/>gets the job on its phone]
+  C -->|"either score above its line,<br/>or a word of distress"| Q[Dispatcher queue<br/>requests for help first]
+  Q -->|"two urgent reports<br/>at one place"| A[Writer agent<br/>reads, searches,<br/>drafts one assignment]
+  A --> K[Check in plain code<br/>every quote, number,<br/>name and place]
+  K -->|in no report| A
+  K --> V[Reviewer agent<br/>two jobs? wrong team?<br/>an item nobody<br/>asked for?]
+  V -->|objects| A
+  V --> D[A person<br/>approves, sends another<br/>team or dismisses]
+  D --> T[The team<br/>gets the job<br/>on its phone]
+  classDef agent stroke-width:3px
+  class A,V agent
 ```
 
 **Which message first**
