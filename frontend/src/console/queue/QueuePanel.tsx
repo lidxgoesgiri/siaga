@@ -241,7 +241,8 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
         </div>
         <p className="text-xs text-ink-dim">
           <span className="font-mono text-ink tabular-nums">{counts.urgent.toLocaleString('en-US')}</span> urgent to act on ·{' '}
-          <span className="font-mono text-ink tabular-nums">{counts.queued.toLocaleString('en-US')}</span> in the queue
+          <span className="font-mono text-ink tabular-nums">{counts.queued.toLocaleString('en-US')}</span> in the queue,
+          requests for help first
         </p>
         {offReason === null ? (
           <p id="queue-shortcuts" className="text-xs text-ink-dim pointer-coarse:hidden">

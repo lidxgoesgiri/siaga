@@ -14,7 +14,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
             <SectionHeading
               id="console-preview-title"
               title="The console a dispatcher works in."
-              lead="The agent's drafts first, under them a queue with the most likely urgent post on top. Beside them the map, the α dial and the guarantee status. The replay runs on real posts from a held-out event."
+              lead="The agent's drafts first, under them a queue with the requests for help on top. Beside them the map, the α dial and the guarantee status. The replay runs on real posts from a held-out event."
             />
             <Link
               to={consoleHref}

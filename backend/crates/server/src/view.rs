@@ -22,10 +22,8 @@ use crate::run::{self, RunRow};
 use crate::state::AppState;
 use siaga_core::stats::MissMonitor;
 
-/// Where a card stands in the queue: the model's probability that it is urgent (s0), and for a
-/// card the LLM promoted or called highly urgent at least [`LIKELY_URGENT`]. The LLM can only move
-/// a card up. The console orders cards the same way (`frontend/src/console/data/store.ts`,
-/// `priority`).
+/// How urgent a card is: the model's probability (s0), and for a card the LLM promoted or called
+/// highly urgent at least [`LIKELY_URGENT`]. The LLM can only move a card up.
 ///
 /// Not g: g takes the larger of two ratios, and the requests threshold lies so low that a post the
 /// model finds 10% urgent can stand above one it finds 90% urgent.
@@ -38,10 +36,14 @@ fn priority(card: &Card) -> f64 {
     }
 }
 
-/// Most urgent first, then oldest first.
+/// Likely requests for help (s1) first, then most urgent first, then oldest first. By s0 alone the
+/// first cards of a flood are news of its death toll: the model is surest of those. The console
+/// orders cards the same way (`frontend/src/console/data/store.ts`, `compareCards`).
 fn compare_cards(a: &Card, b: &Card) -> std::cmp::Ordering {
-    priority(b)
-        .total_cmp(&priority(a))
+    let asks = |card: &Card| card.s1 >= LIKELY_URGENT;
+    asks(b)
+        .cmp(&asks(a))
+        .then(priority(b).total_cmp(&priority(a)))
         .then(a.received_at.cmp(&b.received_at))
 }
 
@@ -674,5 +676,22 @@ mod tests {
         let order: Vec<i64> = cards.iter().map(|c| c.received_at.timestamp()).collect();
         // The promoted card and the one called highly urgent stand at 0.5: the oldest goes first.
         assert_eq!(order, vec![2, 0, 3, 4, 1]);
+    }
+
+    #[test]
+    fn a_request_for_help_comes_before_news_of_the_death_toll() {
+        let request = |s0, second| Card {
+            s1: LIKELY_URGENT,
+            ..card(s0, second, None)
+        };
+        let mut cards = [
+            card(1.0, 0, None),
+            request(0.6, 1),
+            card(0.2, 2, None),
+            request(0.9, 3),
+        ];
+        cards.sort_by(compare_cards);
+        let order: Vec<i64> = cards.iter().map(|c| c.received_at.timestamp()).collect();
+        assert_eq!(order, vec![3, 1, 0, 2]);
     }
 }

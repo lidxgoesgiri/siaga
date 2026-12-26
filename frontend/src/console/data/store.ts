@@ -109,9 +109,12 @@ export const citedIds = (draft: Draft): string[] =>
 export const isSettled = (action: ActionApplied | null): boolean =>
   action?.action === 'assign' || action?.action === 'wrong_class'
 
-/** Queue order: priority from high to low, then oldest first, as the server orders a snapshot. */
+/** More likely a request for help than not. By s0 alone the first cards of a flood are news of its death toll. */
+const asksForHelp = (card: Card): boolean => card.s1 >= LIKELY_URGENT
+
+/** Queue order: requests for help, then priority from high to low, then oldest first, as the server orders a snapshot. */
 export function compareCards(a: Card, b: Card): number {
-  const byKey = priority(b) - priority(a)
+  const byKey = Number(asksForHelp(b)) - Number(asksForHelp(a)) || priority(b) - priority(a)
   if (byKey !== 0) return byKey
   return a.received_at < b.received_at ? -1 : a.received_at > b.received_at ? 1 : 0
 }

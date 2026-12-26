@@ -75,14 +75,14 @@ const STEPS = [
   ['Audit sample', 'takes 3% of the posts under the line at random for labeling, so misses can be counted live.'],
   [
     'LLM extraction',
-    'reads the likely urgent posts for needs, places and head counts through Adaption. Gemini, Groq and OpenRouter stand in when it cannot answer, each behind its own circuit breaker. The LLM can promote a post, never demote one.',
+    'pulls needs, places and head counts out of the requests for help, through Adaption. Gemini, Groq and OpenRouter stand in when it cannot answer, each behind its own circuit breaker. The LLM can promote a post, never demote one.',
   ],
   [
     'Incident agent',
     'opens a case when two likely urgent posts name the same place, may search the run once, and drafts one assignment. Plain code looks up every quote, number, name and place in the cited posts and sends the draft back when one is missing. Without an LLM, rules write the draft.',
   ],
   ['SSE stream', 'pushes every decision, every step of a draft and the guarantee status to the browser.'],
-  ['Console', 'shows the queue, most likely urgent first, the drafts that wait for a person, and the summary below the line.'],
+  ['Console', 'shows the queue, requests for help first, the drafts that wait for a person, and the summary below the line.'],
 ] as const
 
 /** The fewest labelled requests for help that prove both limits at α when none is missed: (1 - α)^n ≤ δ / 2. */

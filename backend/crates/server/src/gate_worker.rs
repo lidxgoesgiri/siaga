@@ -296,9 +296,9 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
 
     // Audit lane: an audited replay message brings its dataset label.
     let (mut al_runs, mut al_msgs, mut al_class, mut al_p0) = (vec![], vec![], vec![], vec![]);
-    // The LLM reads what is likely urgent, what the gate nearly passed, and what someone typed and
-    // waits for. Every other queue card goes straight to the map: a run has few LLM calls, and in
-    // order of arrival they would be gone before the first urgent card.
+    // The LLM reads likely requests for help, which lead the queue, what the gate nearly passed, and
+    // what someone typed and waits for. Every other queue card goes straight to the map: a run has
+    // few LLM calls, and news of the death toll would use them up before the first request.
     let (mut x_runs, mut x_msgs, mut x_purpose) = (vec![], vec![], vec![]);
     let (mut map_runs, mut map_msgs) = (vec![], vec![]);
     let mut events: HashMap<Uuid, Vec<SseEvent>> = HashMap::new();
@@ -314,7 +314,7 @@ pub async fn process(state: &SharedState, batch: &[Job]) -> Result<(), AppError>
         }
         let typed = m.source == ingest::CONSOLE;
         let purpose = if r.decided.passed {
-            (typed || r.decided.s0 >= LIKELY_URGENT).then_some("queue")
+            (typed || r.decided.s1 >= LIKELY_URGENT).then_some("queue")
         } else {
             (typed || r.decided.g >= state.config.doubt_band).then_some("promotion")
         };

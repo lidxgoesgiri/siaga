@@ -71,7 +71,7 @@ LLM_MODEL = "fixture/extractor:free"
 HERO_EVENT = "synthetic_hurricane_2017"
 HERO_MODEL = f"loeo-{HERO_EVENT}"
 DOUBT_BAND = 0.6  # below-line messages with g at or above this are checked by the LLM
-LIKELY_URGENT = 0.5  # cards from this priority on are called urgent and read by the LLM
+LIKELY_URGENT = 0.5  # cards from this priority on are called urgent; from this s1 on they lead the queue
 # The team that handles a need (backend/crates/core/src/agent.rs, team_for).
 TEAMS = {
     "sar": ("rescue", "evacuation", "missing_person"),
@@ -1409,7 +1409,7 @@ class CardState:
 
     @property
     def priority(self) -> float:
-        """Where the card stands in the queue: s0, raised to 0.5 by the LLM's word."""
+        """How urgent the card is: s0, raised to 0.5 by the LLM's word."""
         called_high = self.extraction is not None and self.extraction["urgency"] == "high"
         return max(self.msg.s0, LIKELY_URGENT if self.promoted or called_high else 0.0)
 
@@ -1514,7 +1514,7 @@ class MockRun:
 
     def snapshot(self) -> dict[str, Any]:
         queue = [c for c in self.cards if c.in_queue]
-        queue.sort(key=lambda c: (-c.priority, c.received_ms))
+        queue.sort(key=lambda c: (c.msg.s1 < LIKELY_URGENT, -c.priority, c.received_ms))
         audit = sorted((c for c in self.cards if c.audit and c not in queue), key=lambda c: -c.received_ms)
         below = [c for c in self.cards if c not in queue]
         by_class = {k: 0 for k in CLASSES}
@@ -1759,8 +1759,9 @@ class MockRun:
             )
             if m.city in CITY_COORDS and (m.street is not None or m.is_p0):
                 self.touch_incident(at + 20, c)
-            if (c.in_queue and m.s0 >= LIKELY_URGENT) or (not passed and g >= DOUBT_BAND):
-                # Simulated LLM: in the doubt band it promotes P0 messages and other urgent ones.
+            if (c.in_queue and m.s1 >= LIKELY_URGENT) or (not passed and g >= DOUBT_BAND):
+                # Simulated LLM: it reads requests for help, and promotes P0 messages and other urgent
+                # ones of the doubt band.
                 urgent = m.is_p0 or m.template.urgency != "low"
                 promoted = not passed and urgent and not self.llm_down
                 ex = self.extraction(c, promoted)

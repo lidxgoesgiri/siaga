@@ -36,7 +36,7 @@ export function FailSafe() {
       <SectionHeading
         id="fail-safe-title"
         title="LLM down? The guarantee still holds."
-        lead="The LLM reads the likely urgent posts for needs, places and head counts, and writes the agent's drafts. It can move a post up into the queue, never down, so the classifier gate keeps its bound when the LLM is slow, wrong or off. Rules then write the drafts from the urgent posts."
+        lead="The LLM pulls needs, places and head counts out of the requests for help, and writes the agent's drafts. It can move a post up into the queue, never down, so the classifier gate keeps its bound when the LLM is slow, wrong or off. Rules then write the drafts from the urgent posts."
       />
       <div className="mt-12 flex flex-col gap-4">
         {loeo.status === 'loading' ? null : source && gate ? (
