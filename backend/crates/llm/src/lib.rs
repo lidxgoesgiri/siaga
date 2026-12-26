@@ -74,7 +74,8 @@ pub const CACHE_CAPACITY: usize = 4096;
 /// Limits the extractor enforces. Values come from configuration, not from this crate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Limits {
-    /// Requests started in any 60 seconds (OpenRouter allows 20 for free models).
+    /// Requests started in any 60 seconds (OpenRouter allows 20 for free models, Adaption 25). One
+    /// replay's share fits into it, so its agent never waits half a minute for the next step.
     pub per_minute: u32,
     /// Requests in flight at once.
     pub concurrent: u32,
@@ -92,7 +93,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            per_minute: 15,
+            per_minute: 20,
             concurrent: 4,
             per_run: 20,
             agent_reserve: 0,
@@ -1233,6 +1234,12 @@ mod tests {
         assert_eq!(empty.extraction.summary, None);
         let some = outcome_from(&answer("Roof."), Origin::Cache, ExtractPurpose::Queue, None);
         assert_eq!(some.extraction.summary.as_deref(), Some("Roof."));
+    }
+
+    #[test]
+    fn one_replay_alone_never_waits_for_the_minute() {
+        let limits = Limits::default();
+        assert!(limits.per_minute >= limits.per_run, "{limits:?}");
     }
 
     fn one_route() -> LlmConfig {
