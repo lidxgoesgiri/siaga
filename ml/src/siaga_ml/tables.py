@@ -220,6 +220,48 @@ def queue_order_table(doc: dict[str, Any]) -> list[str]:
     ]
 
 
+# The kinds of backend/crates/cli/src/planted.rs.
+PLANTED = {
+    "number": "A wrong number, one more or a zero more",
+    "name": "A name out of another draft",
+    "place": "The place of another draft",
+    "quote": "A quote with one word left out",
+    "source": "A quote credited to another report",
+    "team": "Another team",
+    "item": "An item that no report names",
+}
+
+
+def agent_check_line(doc: dict[str, Any]) -> str:
+    """The README's claim about the check between the agent and the dispatcher."""
+    planted, sent_back = (sum(e[key] for e in doc["errors"]) for key in ("planted", "sent_back"))
+    item = next(e for e in doc["errors"] if e["error"] == "item")
+    return (
+        f"We planted {planted:,} errors in the {doc['drafts']} drafts the model wrote in the recorded run, one "
+        f"at a time, and the check in plain code sent back {sent_back:,} of them. An item that nobody asked for "
+        f"gets past it ({item['sent_back']} of {item['planted']}), which is one reason why a person decides."
+    )
+
+
+def agent_check_table(doc: dict[str, Any]) -> list[str]:
+    """What the check on the agent's drafts catches, by kind of planted error."""
+    team = next(e for e in doc["errors"] if e["error"] == "team")
+    return [
+        f"### What the check on the agent catches ({doc['drafts']} drafts of the recorded run)",
+        "",
+        "| Error | Planted | Sent back |",
+        "|---|---|---|",
+        *(f"| {PLANTED[e['error']]} | {e['planted']} | {e['sent_back']} |" for e in doc["errors"]),
+        "",
+        f"The check sent back {doc['untouched_sent_back']} of the drafts as the model wrote them. The "
+        f"{team['planted'] - team['sent_back']} wrong teams it let through also handle one of the draft's needs. It "
+        "looks up quotes, numbers, names and the place in the reports and does not read sense, so an item that "
+        "nobody asked for gets past it. `siaga-cli planted-errors` counts this, without a language model.",
+        "",
+        source(doc, "agent_check.json"),
+    ]
+
+
 INTRO = (
     "Missed = share of positives the gate sends to the low-priority summary (false negative rate), "
     "with 95% Clopper-Pearson intervals. Read by people = share of all messages sent to the queue. "
@@ -287,6 +329,9 @@ def eval_parts() -> list[list[str]]:
     order = load("queue_order.json")
     if order:
         parts.append(queue_order_table(order))
+    agent = load("agent_check.json")
+    if agent:
+        parts.append(agent_check_table(agent))
     b2, promotion = load("llm_only.json"), load("siaga_llm.json")
     if b2 or promotion:
         parts.append(llm_sample_table(b2, promotion))
@@ -327,7 +372,7 @@ def headline() -> str | None:
         return None
     within = l_p0["n_events"] - l_p0["violations"]
     lock = load("lockbox.json")
-    order = load("queue_order.json")
+    order, agent = load("queue_order.json"), load("agent_check.json")
     lock_n = lock["results"][0]["n_messages"] if lock else 0
     total = l_p0["n_messages"] + lock_n
     n_events = l_p0["n_events"] + (1 if lock else 0)
@@ -343,12 +388,14 @@ def headline() -> str | None:
             f"within {a:.0%} on {within} of {l_p0['n_events']} events (pooled miss rate {ci(l_p0)}), "
             f"with people reading {pct(l_p0['read_share'])} of messages.",
             *([f"- **What a dispatcher meets first.** {first_cards_line(order)}"] if order else []),
+            *([f"- **What the check on the agent catches.** {agent_check_line(agent)}"] if agent else []),
             f"- **The data.** {total:,} labelled tweets from {n_events} disasters (HumAID): "
             f"{l_p0['n_messages']:,} in the {l_p0['n_events']} leave-one-event-out events and "
             f"{lock_n:,} in the lockbox event.",
             "",
             "_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`"
             + (", `eval/results/queue_order.json`" if order else "")
+            + (", `eval/results/agent_check.json`" if agent else "")
             + " and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._",
         ]
     )

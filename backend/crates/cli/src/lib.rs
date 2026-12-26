@@ -1,6 +1,7 @@
 //! The work behind `siaga-cli`: reading inputs, embedding and scoring, shared with the tests.
 
 pub mod incidents;
+pub mod planted;
 
 use std::io::{BufRead, Write};
 use std::path::Path;

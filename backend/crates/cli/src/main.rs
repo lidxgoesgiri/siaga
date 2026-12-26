@@ -96,6 +96,15 @@ enum Command {
         #[arg(long, env = "SIAGA_EMBED_CACHE", default_value = ".fastembed_cache")]
         cache_dir: PathBuf,
     },
+    /// Plant errors in the drafts the language model wrote in a recorded run, one at a time, and
+    /// count how many of those drafts the agent's check sends back.
+    PlantedErrors {
+        #[arg(long, default_value = "../frontend/public/data/recorded-run.ndjson")]
+        recording: PathBuf,
+        /// Where to write the counts (JSON); standard output when absent.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 fn parse_alpha(s: &str) -> Result<Alpha, String> {
@@ -265,6 +274,15 @@ async fn run(command: Command) -> Result<(), CliError> {
                 }
             }
             Ok(())
+        }
+        Command::PlantedErrors { recording, output } => {
+            let text = std::fs::read_to_string(&recording).map_err(|source| CliError::Io {
+                path: recording.display().to_string(),
+                source,
+            })?;
+            let counts = serde_json::to_string_pretty(&siaga_cli::planted::plant(&text)?)
+                .map_err(|e| write_err(e.into()))?;
+            writeln!(writer(output.as_deref())?, "{counts}").map_err(write_err)
         }
     }
 }

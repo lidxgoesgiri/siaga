@@ -41,6 +41,30 @@ def test_the_readme_example_of_reading_time_is_the_measured_one() -> None:
     assert f"{top:.1f} hours instead of {arrival:.1f} for the {maria['n_messages']:,} messages of Hurricane" in text
 
 
+def test_the_check_on_the_agent_is_shown_with_what_gets_past_it() -> None:
+    doc = {
+        "commit": "0123abcdef0123",
+        "generated_at": "2026-12-26T00:00:00Z",
+        "drafts": 3,
+        "untouched_sent_back": 0,
+        "errors": [
+            {"error": "number", "planted": 5, "sent_back": 5},
+            {"error": "team", "planted": 6, "sent_back": 4},
+            {"error": "item", "planted": 7, "sent_back": 0},
+        ],
+    }
+    text = "\n".join(tables.agent_check_table(doc))
+    assert "(3 drafts of the recorded run)" in text
+    assert "| A wrong number, one more or a zero more | 5 | 5 |" in text
+    assert "| An item that no report names | 7 | 0 |" in text
+    assert "The 2 wrong teams it let through also handle one of the draft's needs." in text
+    assert "eval/results/agent_check.json" in text
+    line = tables.agent_check_line(doc)
+    assert "planted 18 errors in the 3 drafts" in line
+    assert "sent back 9 of them" in line
+    assert "(0 of 7)" in line
+
+
 def test_readme_has_every_block() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
     names = {m.group(2) for m in tables.BLOCK.finditer(text)}

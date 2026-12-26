@@ -95,9 +95,10 @@ To set a threshold, Siaga scans upward from the lowest one and stops at the firs
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
 - **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed within 5% on 16 of 18 events (pooled miss rate 1.8% [1.5%, 2.1%]), with people reading 65.3% of messages.
 - **What a dispatcher meets first.** On the same held-out events 47.8% of the first 20 cards are requests for help and 67.5% are urgent, against 2.8% and 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages, against 86.9% in order of arrival (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
+- **What the check on the agent catches.** We planted 349 errors in the 4 drafts the model wrote in the recorded run, one at a time, and the check in plain code sent back 336 of them. An item that nobody asked for gets past it (0 of 11), which is one reason why a person decides.
 - **The data.** 76,484 labelled tweets from 19 disasters (HumAID): 74,604 in the 18 leave-one-event-out events and 1,880 in the lockbox event.
 
-_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/results/queue_order.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
+_Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/results/queue_order.json`, `eval/results/agent_check.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
 <!-- tables:end headline -->
 
 ## ✨ Features
@@ -270,6 +271,22 @@ Added after the pre-registered runs, as an amendment to the pre-registration say
 
 _Source: `eval/results/queue_order.json`, commit `52e7a80ce58b`, generated 2026-12-26T10:45:36Z._
 
+### What the check on the agent catches (4 drafts of the recorded run)
+
+| Error | Planted | Sent back |
+|---|---|---|
+| A wrong number, one more or a zero more | 18 | 18 |
+| A name out of another draft | 36 | 36 |
+| The place of another draft | 12 | 12 |
+| A quote with one word left out | 199 | 199 |
+| A quote credited to another report | 65 | 65 |
+| Another team | 8 | 6 |
+| An item that no report names | 11 | 0 |
+
+The check sent back 0 of the drafts as the model wrote them. The 2 wrong teams it let through also handle one of the draft's needs. It looks up quotes, numbers, names and the place in the reports and does not read sense, so an item that nobody asked for gets past it. `siaga-cli planted-errors` counts this, without a language model.
+
+_Source: `eval/results/agent_check.json`, commit `6019793a2713`, generated 2026-12-26T09:46:18.776Z._
+
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 
 | Method | Missed P0 (95% CI) | Missed requests (95% CI) | Read by people | Messages sent to the LLM per 1,000 | Tokens per 1,000 | Cost per 1,000 |
@@ -353,7 +370,7 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | Incident agent | `backend/crates/core/src/agent.rs`, `backend/crates/server/src/drafts.rs` | One job per case: at most four answers of the model and one search, every step saved as it happens, so the console shows it live and a restarted server starts the case over. The check, the rules and the state changes are plain code; two people who decide the same draft at once get one decision and one conflict. |
 | Geocoding and incidents | `backend/crates/geo` | GeoNames `cities15000` in memory, and incident clustering; no external API. |
 | Contract types | `backend/crates/contract` | Serde types for every schema in `contracts/schemas/`; a test round-trips every fixture. |
-| CLI | `backend/crates/cli` | `siaga-cli embed` (embeddings for training, the same code as the server) and `siaga-cli score` (parity check). |
+| CLI | `backend/crates/cli` | `siaga-cli embed` (embeddings for training, the same code as the server), `siaga-cli score` (parity check) and `siaga-cli planted-errors` (what the check on the agent catches). |
 | Training and evaluation | `ml/` (Python, uv) | scikit-learn, Clopper–Pearson thresholds, leave-one-event-out, baselines, the README tables. |
 | Protocol and results | `eval/` | The pre-registration and the result files the tables are generated from. |
 | Console and landing | `frontend/` (React, Vite, MapLibre GL) | A static site; the console streams one run over SSE. |
