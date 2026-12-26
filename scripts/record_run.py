@@ -5,10 +5,11 @@ Usage, from the repo root, with the server running:
     python3 scripts/record_run.py --api http://localhost:8080 --event <event id> \
         --out frontend/public/data/recorded-run.ndjson --note "..."
 
-It starts a run, reads its SSE stream until the run stops, and writes the header line
-(contracts/schemas/data/recording-header.schema.json) followed by one envelope per event with
-`at_ms`, the time since the stream opened. Standard library only. Pass --fixture for a recording
-of fixture data: production builds refuse it.
+It starts a run, reads its SSE stream until the run stops, by itself or after --seconds, and writes
+the header line (contracts/schemas/data/recording-header.schema.json) followed by one envelope per
+event with `at_ms`, the time since the stream opened. The header names the commit that the server
+runs. Standard library only. Pass --fixture for a recording of fixture data: production builds
+refuse it.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import argparse
 import json
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from datetime import UTC, datetime
@@ -43,6 +45,11 @@ def post(api: str, path: str, body: dict) -> dict:
         return json.load(response)
 
 
+def served_commit(api: str) -> str | None:
+    with urllib.request.urlopen(f"{api}/healthz", timeout=30) as response:
+        return json.load(response).get("commit")
+
+
 def events(api: str, run_id: str):
     """Yields (id, event, data) for each SSE event; comments and retry lines are skipped."""
     request = urllib.request.Request(f"{api}/v1/runs/{run_id}/stream", headers={"Accept": "text/event-stream"})
@@ -66,6 +73,7 @@ def main() -> int:
     parser.add_argument("--event", required=True)
     parser.add_argument("--speed", type=float, default=600)
     parser.add_argument("--alpha", type=float, default=0.05)
+    parser.add_argument("--seconds", type=float, help="stop the run after this many seconds")
     parser.add_argument("--out", required=True)
     parser.add_argument("--note", required=True)
     parser.add_argument("--fixture", action="store_true")
@@ -74,7 +82,7 @@ def main() -> int:
     run = post(args.api, "/v1/runs", {"event": args.event, "speed": args.speed, "alpha": args.alpha})
     header = {
         "kind": "recording",
-        "commit": commit(),
+        "commit": served_commit(args.api) or commit(),
         "generated_at": now_iso(),
         "fixture": args.fixture,
         "event": args.event,
@@ -85,6 +93,10 @@ def main() -> int:
         "note": args.note,
     }
     lines = [header]
+    if args.seconds:
+        stop = threading.Timer(args.seconds, post, (args.api, f"/v1/runs/{run['id']}/stop", {}))
+        stop.daemon = True
+        stop.start()
     started = time.monotonic()
     for seq, name, data in events(args.api, run["id"]):
         lines.append({"id": seq, "event": name, "data": data, "at_ms": round((time.monotonic() - started) * 1000)})
