@@ -126,7 +126,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 
 | Part | Status | Details |
 |---|---|---|
-| Messages | **Real** | 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://huggingface.co/datasets/QCRI/HumAID-events)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Nothing is read live from social media. |
+| Messages | **Real** | 76,484 labelled tweets from 19 disasters of 2016–2019 ([HumAID](https://huggingface.co/datasets/QCRI/HumAID-events)). The demo replays them in their original order and rhythm (send times come from the tweet ids), sped up. Some events have holes of hours or days in which nothing was collected; a gap of more than half an hour is played as half an hour. Nothing is read live from social media. |
 | Classifier and thresholds | **Real** | Trained and calibrated offline on HumAID. The replay of an event uses the model trained without that event, so what the demo shows is out of sample. |
 | Embeddings | **Real** | `all-MiniLM-L6-v2` (ONNX) inside the Rust server, the same model the training used. Scores match Python within 1e-5 on 2,000 messages (`data/parity/final.json`, checked in CI). |
 | Running miss rate in the console | **Dataset labels, corrected by dispatchers** | Computed from the dataset's labels; a dispatcher's "wrong class" replaces the label of its message. Messages without a dataset label (webhook, typed) are not measured: in production a random audit sample with a verdict on every card would be needed, and the guardrail does not act without one. |

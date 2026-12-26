@@ -1183,6 +1183,56 @@ async fn a_restart_does_not_send_the_downtime_at_once() {
 }
 
 #[tokio::test]
+async fn a_long_silence_in_the_data_is_cut_short() {
+    let app = app!(Options {
+        catalog: common::catalog(1.0, |_| {}),
+        ..Options::default()
+    });
+    let run = new_run(&app, false).await;
+    let times = common::corpus_times();
+    let sent = (1..times.len())
+        .max_by(|&a, &b| (times[a] - times[a - 1]).total_cmp(&(times[b] - times[b - 1])))
+        .unwrap();
+    let (last, next) = (times[sent - 1], times[sent]);
+    let played = siaga_server::replay::MAX_SILENCE_S;
+    assert!(
+        next - last > 4.0 * played,
+        "the corpus has a silence of {} s",
+        next - last
+    );
+    // One tick plays a second: at most 1200 s at the highest speed, 60 s here.
+    for (clock, goes_on) in [(last + played - 600.0, false), (last + played - 1.0, true)] {
+        sqlx::query(
+            "UPDATE runs SET speed = 60, replay_pos = $2, event_t = $3, ticked_at = now() - interval '1 second'
+             WHERE id = $1",
+        )
+        .bind(run)
+        .bind(sent as i32)
+        .bind(clock)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+        siaga_server::replay::tick(&app.state, &mut std::collections::HashMap::new())
+            .await
+            .unwrap();
+        let (pos, event_t): (i32, f64) = sqlx::query_as("SELECT replay_pos, event_t FROM runs WHERE id = $1")
+            .bind(run)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+        if goes_on {
+            assert_eq!((pos as usize, event_t), (sent + 1, next));
+        } else {
+            assert_eq!(pos as usize, sent, "nothing is due yet");
+            assert!(
+                event_t > clock && event_t < clock + 121.0,
+                "{event_t} after {clock}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_promotion_or_an_action_does_not_undo_a_miss() {
     let app = app!();
     let run = decided_run(&app, 120).await;

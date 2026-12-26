@@ -1,4 +1,5 @@
-//! Replay: sends each playing run's corpus messages at their original pace, sped up.
+//! Replay: sends each playing run's corpus messages at their original pace, sped up. Only a silence
+//! longer than [`MAX_SILENCE_S`] is cut short.
 //!
 //! Every tick advances the run's event time by the wall time since the last tick times its speed,
 //! and stores the messages whose time has come together with the new position, in one
@@ -29,6 +30,11 @@ const MAX_PER_TICK: usize = 1000;
 /// server was down or stalled) is not made up: the run goes on from where it stopped. Without
 /// this, a 120x run back after 3 minutes down would store 6 hours of posts at once.
 pub const MAX_TICK_GAP_S: f64 = 2.0;
+
+/// Longest silence, in seconds of event time, that a replay plays. The datasets have holes of up to
+/// two days in which nothing was collected: at 300x one of 20 hours would stand still for four
+/// minutes. After this time the run goes on with the next message.
+pub const MAX_SILENCE_S: f64 = 1800.0;
 
 /// Gate batches that may be queued before replays wait. Above that a run sends faster than the
 /// gate decides: decisions would arrive ever later and the backlog would grow without bound.
@@ -104,6 +110,12 @@ async fn advance(
     let total = corpus.messages.len();
     let mut pos = usize::try_from(run.replay_pos).unwrap_or(0).min(total);
     let mut event_t = (run.event_t + elapsed * run.speed).min(entry.duration_s.max(run.event_t));
+    if let Some(next) = corpus.messages.get(pos) {
+        let last = pos.checked_sub(1).map_or(0.0, |p| corpus.messages[p].t);
+        if event_t - last > MAX_SILENCE_S {
+            event_t = event_t.max(next.t);
+        }
+    }
     let mut batch = Vec::new();
     while pos < total && corpus.messages[pos].t <= event_t && batch.len() < MAX_PER_TICK {
         let m = &corpus.messages[pos];
