@@ -60,6 +60,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
   const interactive = kind === 'mock'
   const recordedSpeed = recording.header.speed
   const events = recording.events
+  const length = events.at(-1)?.at_ms ?? 0
 
   let listener: RunSourceListener | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -90,9 +91,13 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
     return { id: seq, event, data } as SseEnvelope
   }
 
+  /** A recorded run is played to its own end, which may be only the start of its event. */
+  function progressOf(event: number): number {
+    return kind === 'recorded' && length > 0 ? Math.min(1, currentPosition() / length) : event
+  }
+
   function runState(status: 'playing' | 'paused' | 'stopped'): SseEnvelope {
-    const progress = shadow.run?.progress ?? 0
-    return envelope('run.state', { status, speed, progress })
+    return envelope('run.state', { status, speed, progress: progressOf(shadow.run?.progress ?? 0) })
   }
 
   /** Rewrites a recorded envelope for this playback. Returns null to drop it. */
@@ -105,7 +110,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
           stopped = true
           playing = false
         }
-        return envelope('run.state', { ...original.data, speed })
+        return envelope('run.state', { ...original.data, speed, progress: progressOf(original.data.progress) })
       case 'message.decided': {
         let data: MessageDecided = original.data
         if (kind === 'recorded') data = { ...data, origin: 'fallback' }

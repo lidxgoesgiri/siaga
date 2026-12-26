@@ -96,7 +96,7 @@ function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'o
             style={{ transform: `scaleX(${progress})` }}
           />
         </div>
-        <span className="font-mono tabular-nums">{formatPercent(progress, 0)}</span>
+        <span className="font-mono tabular-nums">{formatPercent(progress)}</span>
       </div>
       <div className="flex flex-wrap items-end gap-2">
         {status === 'stopped' ? (
