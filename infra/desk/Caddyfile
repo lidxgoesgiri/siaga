@@ -1,0 +1,78 @@
+# One address for the site and the API of a desk's own server, with a sign-in per person.
+# ./setup.sh writes the people to `users`.
+
+(site) {
+	root /srv
+	encode
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header ?Cache-Control no-cache
+	try_files {path} /index.html
+	file_server
+}
+
+{$SIAGA_SITE:localhost} {
+	# As on the hosted demo (vercel.json), without its API's address and its video.
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-r0RnUBzbCUbimaePHobGU29BfIM1kdOD6/7/SK1gUW8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	redir / /console
+
+	# Open, because each brings a secret of its own and is answered with nothing about the run: a
+	# report from the field (the key in its link), messages of another program (SIAGA_INGEST_TOKEN).
+	@incoming {
+		method POST
+		path /v1/reports/* /v1/messages
+	}
+	handle @incoming {
+		reverse_proxy api:8080 {
+			header_up -X-Siaga-User
+		}
+	}
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+
+	# All that shows a message or acts on one. A new route of the API lands here too.
+	@desk path /console* /v1/* /mcp
+	handle @desk {
+		route {
+			basic_auth bcrypt Siaga {
+				import users
+			}
+
+			# A name that starts with "watch-" can look and not act.
+			@watcher {
+				path /v1/*
+				not method GET
+				expression `{http.auth.user.id}.startsWith("watch-")`
+			}
+			handle @watcher {
+				header Content-Type application/json
+				respond `{"code":"unauthorized","message":"This sign-in can look, but not act.","request_id":"sign-in","retry_after_s":null}` 403
+			}
+
+			# Another website cannot act with the sign-in that a browser remembers.
+			@elsewhere {
+				path /v1/* /mcp
+				header Sec-Fetch-Site cross-site
+			}
+			respond @elsewhere 403
+
+			handle /console* {
+				import site
+			}
+			reverse_proxy api:8080 {
+				header_up X-Siaga-User {http.auth.user.id}
+			}
+		}
+	}
+
+	# The rest is the site's own files, which hold no data, and the page behind a report link.
+	handle {
+		import site
+	}
+}

@@ -86,12 +86,13 @@ make load                                # three scenarios, about 13 minutes; wr
 | Contracts | `contracts/` | JSON Schemas, OpenAPI and AsyncAPI; every committed data file is validated against them in CI. |
 | Load tests | `loadtest/` | The `oha` scenarios, their runner and the committed results. |
 | Local database | `infra/` | Docker Compose for a local Postgres. |
+| A desk's own server | [`infra/desk/`](infra/desk/README.md) | Docker Compose for the site, the API and the database behind one sign-in, and a script that checks them from outside. |
 
 Deployment: the API image is built and tested in GitHub Actions, pushed to GHCR and deployed to Render, with its Postgres on Neon. The landing and console are a static site on Vercel. Steps are in [`.github/DEPLOY.md`](.github/DEPLOY.md).
 
 ## CI/CD
 
-Ten GitHub Actions workflows. "Changes" means a pull request or a push to `main` that touches those paths.
+Eleven GitHub Actions workflows. "Changes" means a pull request or a push to `main` that touches those paths.
 
 | Workflow | Runs on | What it checks |
 |---|---|---|
@@ -102,6 +103,7 @@ Ten GitHub Actions workflows. "Changes" means a pull request or a push to `main`
 | `regression` | Every pull request and push to `main` | Rust scores match Python's on the golden message set (tolerance 1e-5), and τ recomputed from the committed calibration scores equals `data/calibration/` |
 | `lighthouse` | Changes to `frontend/` or the data it shows; by hand | Lighthouse CI on the production build of the landing, median of 5 runs: performance ≥ 0.8 on mobile and ≥ 0.9 on desktop, accessibility ≥ 0.95, CLS ≤ 0.1, and on mobile LCP ≤ 2.5 s and TBT ≤ 200 ms |
 | `ops` | Changes to `.github/`, `scripts/`, `loadtest/`, `render.yaml`, `Makefile` or `contracts/schemas/` | actionlint, shellcheck, ruff, a parse of `render.yaml`, and the tests of `loadtest/` and `scripts/` |
+| `desk` | Changes to `infra/desk/`; by hand | shellcheck, then the setup of a desk's own server as its README says, with the published API image, and `check.sh` against it: what asks for a sign-in, what is open, whose name an action carries |
 | `image` | Changes to `backend/` or `data/`; by hand | Builds the API image, starts it against Postgres 16 and checks `/healthz`. On `main` it pushes the image to GHCR and calls the Render deploy hook with that exact digest |
 | `smoke` | After `image` succeeds on `main`; every 6 hours; by hand | Playwright in a fresh browser context against the live deployment: `/healthz`, the landing without console errors, `/console` opening directly |
 | `uptime` | A 5-minute schedule, Dec 6 to Jan 9 (WIB); by hand | Pings `/healthz` and the landing. GitHub starts scheduled runs far less often, so each run is one sample of the uptime |

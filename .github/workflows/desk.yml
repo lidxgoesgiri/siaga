@@ -1,0 +1,42 @@
+name: desk
+
+# A desk's own server (infra/desk): sets it up as its README says, with the published API image, and
+# checks it from outside.
+on:
+  push:
+    branches: [main]
+    paths: ["infra/desk/**", ".github/workflows/desk.yml"]
+  pull_request:
+    paths: ["infra/desk/**", ".github/workflows/desk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: infra/desk
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - name: shellcheck
+        run: uvx --from shellcheck-py==0.11.0.1 shellcheck setup.sh check.sh
+      - name: set up, start and check
+        env:
+          SIAGA_SITE: http://localhost
+        run: |
+          SIAGA_PASSWORD=$(openssl rand -hex 16)
+          SIAGA_WATCH_PASSWORD=$(openssl rand -hex 16)
+          export SIAGA_PASSWORD SIAGA_WATCH_PASSWORD
+          ./setup.sh dewi <<< "$SIAGA_PASSWORD"
+          ./setup.sh watch-wall <<< "$SIAGA_WATCH_PASSWORD"
+          docker compose up -d --build
+          curl -sS --retry 60 --retry-delay 2 --retry-all-errors --fail -o /dev/null http://localhost/healthz
+          ./check.sh http://localhost dewi
+      - name: logs
+        if: failure()
+        run: docker compose logs --tail 200
