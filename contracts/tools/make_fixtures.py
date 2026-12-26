@@ -76,7 +76,7 @@ LIKELY_URGENT = 0.5  # cards from this priority on are called urgent and read by
 TEAMS = {
     "sar": ("rescue", "evacuation", "missing_person"),
     "medical": ("medical",),
-    "logistics": ("food", "water", "shelter", "power", "transport"),
+    "logistics": ("food", "water", "shelter", "power", "transport", "other"),
 }
 
 # The server's word net, read from its source so there is one pattern.

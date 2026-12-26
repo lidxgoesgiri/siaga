@@ -83,6 +83,9 @@ pub enum AgentStep {
 /// The fewest words a quote may have, unless the report itself is shorter.
 const MIN_QUOTE_WORDS: usize = 3;
 
+/// The longest summary, in characters: some room above the 45 words the model is asked for.
+const MAX_SUMMARY: usize = 400;
+
 /// The words the rules quote from a report.
 const PASSAGE_WORDS: usize = 12;
 
@@ -134,8 +137,10 @@ pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
         .iter()
         .fold(case.place.clone(), |all, r| all + "\n" + &r.text);
     let known_numbers: Vec<String> = numbers(&known).into_iter().map(|(n, _)| n).collect();
-    if draft.summary.trim().is_empty() {
-        wrong.push("The summary is empty.".to_owned());
+    match draft.summary.trim().chars().count() {
+        0 => wrong.push("The summary is empty.".to_owned()),
+        1..=MAX_SUMMARY => {}
+        _ => wrong.push("The summary is too long: say it in at most 45 words.".to_owned()),
     }
     let mut claimed: Vec<String> = numbers(&draft.summary)
         .into_iter()
@@ -160,7 +165,7 @@ pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
             wrong.push(format!("“{name}” is in no cited report."));
         }
     }
-    if !draft.needs.iter().any(|n| team_for(*n) == Some(draft.team)) {
+    if !draft.needs.iter().any(|n| team_for(*n) == draft.team) {
         wrong.push(format!(
             "None of the needs is one the {} team handles.",
             team_name(draft.team)
@@ -203,7 +208,7 @@ pub fn rules_draft(case: &Case) -> Option<DraftAnswer> {
         asked
             .iter()
             .filter_map(move |(n, text, needs)| {
-                let needs: Vec<_> = needs.iter().filter(|(n, _)| team_for(*n) == Some(team)).collect();
+                let needs: Vec<_> = needs.iter().filter(|(n, _)| team_for(*n) == team).collect();
                 let at = needs.iter().map(|(_, at)| *at).min()?;
                 Some((*n, passage(text, at), needs))
             })
@@ -253,13 +258,14 @@ pub fn rules_draft(case: &Case) -> Option<DraftAnswer> {
     })
 }
 
-/// The team that handles a need; none for `other`.
-pub fn team_for(need: Need) -> Option<DemoRole> {
+/// The team that handles a need. `other` is mostly goods, such as clothes and sanitary pads.
+pub fn team_for(need: Need) -> DemoRole {
     match need {
-        Need::Rescue | Need::Evacuation | Need::MissingPerson => Some(DemoRole::Sar),
-        Need::Medical => Some(DemoRole::Medical),
-        Need::Food | Need::Water | Need::Shelter | Need::Power | Need::Transport => Some(DemoRole::Logistics),
-        Need::Other => None,
+        Need::Rescue | Need::Evacuation | Need::MissingPerson => DemoRole::Sar,
+        Need::Medical => DemoRole::Medical,
+        Need::Food | Need::Water | Need::Shelter | Need::Power | Need::Transport | Need::Other => {
+            DemoRole::Logistics
+        }
     }
 }
 
@@ -324,16 +330,18 @@ fn spelled(text: &str) -> String {
         .replace(" st ", " street ")
 }
 
+/// Words written as one: a tag, or a capital inside a word.
 #[allow(clippy::expect_used)]
-static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[#@]\w+").expect("valid pattern"));
+static GLUED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[#@]\w+|\w*\p{Ll}\p{Lu}\w*").expect("valid pattern"));
 
-/// Whether `text` names this: in words of its own, or inside a tag that glues words together, as
-/// #KeralaFloods does.
+/// Whether `text` names this: in words of its own, or inside words written as one, as #KeralaFloods
+/// and StJohn are.
 fn holds(text: &str, name: &str) -> bool {
     let name = spelled(name);
     let glued = name.replace(' ', "");
     spelled(text).contains(&name)
-        || TAG
+        || GLUED
             .find_iter(text)
             .any(|tag| spelled(tag.as_str()).replace(' ', "").contains(&glued))
 }
@@ -695,6 +703,10 @@ mod tests {
             ),
             (reasons(|d| d.summary = " ".into()), "The summary is empty."),
             (
+                reasons(|d| d.summary = "Send a boat to the family in Aluva. ".repeat(12)),
+                "The summary is too long: say it in at most 45 words.",
+            ),
+            (
                 reasons(|d| d.people = Some(40)),
                 "The number 40 is in no cited report.",
             ),
@@ -725,6 +737,21 @@ mod tests {
         ] {
             assert_eq!(reasons, vec![expected.to_owned()]);
         }
+    }
+
+    #[test]
+    fn supplies_without_a_name_of_their_own_are_for_logistics() {
+        let refused = |team| {
+            reasons(|d| {
+                d.needs = vec![Need::Other];
+                d.team = team;
+            })
+        };
+        assert_eq!(refused(DemoRole::Logistics), Vec::<String>::new());
+        assert_eq!(
+            refused(DemoRole::Sar),
+            vec!["None of the needs is one the SAR team handles.".to_owned()]
+        );
     }
 
     #[test]
@@ -821,6 +848,7 @@ mod tests {
             ("Stuck in Penuelas", "Rescue people in Peñuelas."),
             ("Stuck at Temple Rd", "Rescue people at Temple Road."),
             ("Stuck near St. Xavier", "Rescue people near St. Xavier."),
+            ("Stuck in StJohn school", "Rescue people at the St John school."),
             (
                 "We are stuck in Aluva",
                 "Send the SAR Team, then the Medical team.",
