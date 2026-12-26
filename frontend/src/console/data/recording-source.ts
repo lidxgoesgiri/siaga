@@ -13,6 +13,8 @@ import type {
   Alpha,
   AlphaOption,
   Card,
+  Draft,
+  DraftDecision,
   GuaranteeUpdated,
   LlmState,
   MessageDecided,
@@ -22,7 +24,8 @@ import type {
   SseEventMap,
   SseEventName,
 } from '@/contract'
-import { applyEnvelope, initialConsoleState, inQueue, isLikelyUrgent, type ConsoleState } from './store'
+import { plural } from '../format'
+import { applyEnvelope, citedIds, initialConsoleState, inQueue, isLikelyUrgent, isSettled, type ConsoleState } from './store'
 import { appliedAction, type RunInfo, type RunSource, type RunSourceListener } from './source'
 
 export interface RecordingSourceOptions {
@@ -147,6 +150,10 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       case 'llm.state':
         if (interactive) llmDown = original.data.mode === 'simulated_down'
         return envelope('llm.state', original.data)
+      case 'draft.updated': {
+        const { data } = original
+        return envelope('draft.updated', kind === 'recorded' && data.origin ? { ...data, origin: 'fallback' } : data)
+      }
       default:
         return envelope(original.event, original.data as never)
     }
@@ -316,7 +323,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
     },
     async applyAction(messageId: string, action: ActionRequest) {
       requireInteractive('Dispatcher actions')
-      const card = [...shadow.cards, ...shadow.audit].find((c) => c.id === messageId)
+      const card = [...shadow.cards, ...shadow.audit, ...shadow.below].find((c) => c.id === messageId)
       if (!card) throw new Error('This card is no longer in the queue.')
       const batch: SseEnvelope[] = [envelope('action.applied', appliedAction(messageId, action))]
       const incident = shadow.incidents.find((i) => i.message_ids.includes(messageId))
@@ -326,6 +333,23 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
         batch.push(envelope('incident.upserted', { ...incident, open_urgent }))
       }
       emit(batch)
+    },
+    async decideDraft(draftId: string, decision: DraftDecision) {
+      requireInteractive('Deciding a draft')
+      const draft = shadow.drafts.find((d) => d.id === draftId)
+      if (draft?.status !== 'ready') throw new Error('the draft has been decided already')
+      const decided = (status: 'approved' | 'dismissed', text: string, team: Draft['team']) => {
+        const at = new Date().toISOString()
+        const steps = [...draft.steps, { at, kind: status, text }]
+        emit([envelope('draft.updated', { ...draft, status, team, steps, decided_at: at })])
+      }
+      if (decision.decision === 'dismiss') return decided('dismissed', 'Dismissed.', draft.team)
+      const { role } = decision
+      const known = new Map([...shadow.cards, ...shadow.audit, ...shadow.below].map((c) => [c.id, c]))
+      const open = citedIds(draft).filter((id) => known.has(id) && !isSettled(known.get(id)!.action))
+      for (const id of open) await source.applyAction(id, { action: 'assign', role })
+      const team = role === 'sar' ? 'SAR' : role
+      decided('approved', `Approved: ${plural(open.length, 'report')} assigned to the ${team} team.`, role)
     },
     async tryMessage() {
       throw new Error(source.tryMessageDisabledReason ?? 'Not available.')

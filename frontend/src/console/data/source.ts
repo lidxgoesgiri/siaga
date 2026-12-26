@@ -8,6 +8,8 @@ import type {
   ActionRequest,
   Alpha,
   AlphaOption,
+  Draft,
+  DraftDecision,
   Incident,
   Receipt,
   SetLlm,
@@ -27,6 +29,8 @@ export interface RunSourceListener {
   onResync?: () => void
   /** The run's incidents from GET /incidents, to merge as if each came as incident.upserted. */
   onIncidents?: (incidents: Incident[]) => void
+  /** The run's drafts from GET /drafts, to merge as if each came as draft.updated. */
+  onDrafts?: (drafts: Draft[]) => void
 }
 
 export interface RunInfo {
@@ -58,6 +62,8 @@ export interface RunSource {
   /** Turns the shift-response guardrail on or off; resolves to its new state. Null without a server. */
   setGuardrail: ((auto: boolean) => Promise<boolean>) | null
   applyAction: (messageId: string, action: ActionRequest) => Promise<void>
+  /** Approves a draft of the incident agent, for the team it names or another one, or dismisses it. */
+  decideDraft: (draftId: string, decision: DraftDecision) => Promise<void>
   /** Sends a message to the gate; resolves to its id, which its card on the stream carries. */
   tryMessage: (text: string) => Promise<string>
   /** Server-side search of the summary, a page at a time; null means search the client's own cache. */

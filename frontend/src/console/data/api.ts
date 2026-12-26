@@ -4,6 +4,9 @@ import type {
   ActionRequest,
   Alpha,
   ApiError,
+  Draft,
+  DraftDecision,
+  DraftList,
   EventList,
   IncidentList,
   LlmState,
@@ -83,11 +86,19 @@ export const api = {
       headers: { 'Idempotency-Key': idempotencyKey },
       keepalive: true,
     }),
+  /** keepalive for the same reason. */
+  decideDraft: (draftId: string, decision: DraftDecision) =>
+    request<Draft>(`/v1/drafts/${draftId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify(decision),
+      keepalive: true,
+    }),
   /** One page of matches below the line; `cursor` is the previous page's next_cursor. */
   searchSummary: (runId: string, q: string, cursor?: string) =>
     request<SummaryPage>(
       `/v1/runs/${runId}/summary?${new URLSearchParams({ q, limit: '20', ...(cursor ? { cursor } : {}) })}`,
     ),
   incidents: (runId: string) => request<IncidentList>(`/v1/runs/${runId}/incidents`),
+  drafts: (runId: string) => request<DraftList>(`/v1/runs/${runId}/drafts`),
   streamUrl: (runId: string) => apiUrl(`/v1/runs/${runId}/stream`),
 }

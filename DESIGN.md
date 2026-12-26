@@ -178,13 +178,24 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink-dim}"
     edgeColor: "{colors.control-border}"
-  queue-card-promoted:
+  queue-card-check:
     backgroundColor: "{colors.surface-1}"
     edgeColor: "{colors.ink-dim}"
   queue-card-audit:
     backgroundColor: "{colors.surface-1}"
     borderColor: "{colors.verify}"
     edgeColor: "{colors.verify}"
+  draft-card:
+    backgroundColor: "{colors.surface-1}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    edgeColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.lg}"
+    padding: 8px 16px 12px 20px
+  draft-card-ended:
+    backgroundColor: "{colors.surface-1}"
+    edgeColor: "{colors.control-border}"
   class-chip:
     backgroundColor: "{colors.surface-2}"
     textColor: "{colors.ink}"
@@ -297,7 +308,7 @@ The canvas `{colors.canvas}` is the desk. Cards and panels sit one or two steps 
 
 Siaga has one motif: the threshold line τ, a horizontal line that separates the messages people read from the summary. It appears in the hero, the α dial, the result charts and the console queue.
 
-In every visual that plots messages, the vertical axis is the gate score g = max(s₀/τ₀, s₁/τ₁) for the selected α; a guarantee that is inactive at that α is left out. The line sits at g = 1, so "above the line" is exactly the gate rule (s₀ ≥ τ₀ or s₁ ≥ τ₁). LLM promotion does not change g: a promoted card is shown above the line with an "LLM" badge. On the landing page a dot's color is its dataset label (red = P0) and its position is the gate decision, so a red dot below the line is a missed P0. In the console, red means the message passed the gate.
+In every visual that plots messages, the vertical axis is the gate score g = max(s₀/τ₀, s₁/τ₁) for the selected α; a guarantee that is inactive at that α is left out. The line sits at g = 1, so "above the line" is exactly the gate rule (s₀ ≥ τ₀ or s₁ ≥ τ₁). LLM promotion does not change g: a promoted card is shown above the line with an "LLM" badge. On the landing page a dot's color is its dataset label (red = P0) and its position is the gate decision, so a red dot below the line is a missed P0. In the console, red means the message is likely urgent.
 
 **Key Characteristics:**
 - A near-black or cool gray canvas, a two-step surface ladder and hairline edges; no shadows, no glow.
@@ -415,23 +426,33 @@ The τ line is a solid 2px rule with square ends, always horizontal. Buttons are
 - **`button-secondary-disabled`**: `{colors.canvas}`, `{colors.ink-dim}` text, `{colors.hairline}` edge, `aria-disabled` and linked by `aria-describedby` to the reason in text nearby. Used where the button explains itself, such as "Try again" during a countdown or "Stop" after the end. The buttons on the cards of a recorded run are left out, not disabled.
 
 ### Queue Card
-**`queue-card`**: `{colors.surface-1}`, 1px `{colors.hairline}`, `{rounded.lg}`, message text in `{typography.body-sm}`. The first row holds the status, with the `llm-badge`, g and the time at the right in mono; the second a `class-chip`, an `llm-urgency-chip` when there is one and an `origin-label`. Opening a card shows its decision receipt, numbers in mono. Above the line, cards are ordered by g from high to low; an LLM urgency of "high" can only move a card up. `edgeColor` is a 3px left edge.
-- **New urgent** (`queue-card-urgent`): passed the gate, not yet actioned. A `{colors.emergency}` edge and "Urgent" in red with an alert icon.
+**`queue-card`**: `{colors.surface-1}`, 1px `{colors.hairline}`, `{rounded.lg}`, message text in `{typography.body-sm}`. The first row holds the status, with the `llm-badge`, the score and the time at the right in mono; the second a `class-chip`, an `llm-urgency-chip` when there is one, the word of distress that alone keeps a card in the queue, and an `origin-label`. Opening a card shows its decision receipt, numbers in mono. The score is s₀, how likely the message is urgent, and the cards are ordered by it from high to low, then oldest first; the LLM can only move a card up, to 0.5. `edgeColor` is a 3px left edge.
+- **Urgent** (`queue-card-urgent`): likely urgent, from a score of 0.5, and not yet actioned. A `{colors.emergency}` edge and "Urgent" in red with an alert icon.
+- **To check** (`queue-card-check`): in the queue because the guarantee asks for it, but below 0.5. An `{colors.ink-dim}` edge and "To check" in ink, without an icon.
 - **Actioned** (`queue-card-actioned`): after Acknowledge or Assign the card drops to `{colors.canvas}`, its edge turns `{colors.control-border}`, its text `{colors.ink-dim}`, and the status reads "Acknowledged" or "Assigned: SAR" with a check icon and the time. It keeps its place in the queue.
-- **LLM-promoted** (`queue-card-promoted`): above the line with the `llm-badge` beside its g, which stays below 1 because promotion does not change g. Red means "passed the gate", so its edge is `{colors.ink-dim}`; "Urgent", the badge and the urgency chip say why it is there.
+- **LLM-promoted**: urgent like any other, with the `llm-badge` beside its score. The badge and the urgency chip say why it is there; its score and its g stay as they were.
 - **Audit sample** (`queue-card-audit`): below the line, part of the 3% audit sample: 1px `{colors.verify}` border and edge, "Audit sample" in cyan with an icon.
 
 Actions: "Acknowledge"; "Assign" to one of three demo roles from config (SAR, Medical, Logistics), labelled "demo roles"; "Wrong class" opens the 10 HumAID classes and saves the choice as an audit label. "Undo" stands at the end of the row for 5 seconds after an action, and only then does the action go to the server. Leaving the page, switching to another tab or changing α sends it at once. An action that could not be saved leaves the card, which says why. A recorded run takes no actions: its cards keep "Receipt" only, and the queue header says so once.
 
 The queue header counts the cards to act on and the cards above the line; on a phone the Queue tab repeats the first number. "Unactioned only" hides the actioned cards, except one that can still be undone and the one that has the focus.
 
+### Draft
+**`draft-card`**: one assignment the incident agent drafted, for a person to approve or dismiss. The drafts stand above the queue under the heading "Drafts to decide (2)", oldest first, so a new one moves none of those above it. The next one to decide is open; the others are one line with their title, "SAR team to Pine Rd, Beaumont". At most three undecided ones show, then "Show 2 more drafts". An ink edge marks a draft that waits for a decision; every other one takes `draft-card-ended`.
+- **Open**: the `llm-badge` or "Written by rules", the `origin-label`, one or two sentences, needs and people as on a queue card, and the words it cites from each report. A cited report leads to its card and shows what somebody has done with it.
+- **Steps**: folded behind one line, "Checked in code" in `{colors.verify}` with a shield icon beside "6 steps, sent back once". Each step names who took it: Agent, Check, Rules or Person. While the agent works its steps are open and the status reads "Drafting"; nothing moves in between.
+- **Actions**: "Approve", "Another team" with the other two demo roles, and "Dismiss", all `button-secondary`. An approval shows at once on the cards it assigns. The draft folds to a line with "Approved", the time and "Undo" for the same 5 seconds as a card, and the next draft opens.
+- **Ended**: the last one to end keeps its place; the earlier ones fold into "3 decided, 1 with nothing to assign".
+
+The second click of a double click does nothing in the queue panel, because the first one may have moved another button under the pointer. A recorded run shows the drafts without buttons.
+
 ### Chips and Badges
 - **`class-chip`**: `{colors.surface-2}`, ink `{typography.label}`, `{rounded.sm}`. One of the three urgent classes: request for help, casualties, missing people. Other classes appear only in the summary.
-- **`llm-urgency-chip`**: canvas fill, `{colors.control-border}` edge, ink text, e.g. "LLM urgency: high". Never red: extraction can only raise a card, it does not change g.
-- **`llm-badge`**: "LLM" in `{typography.label}`, canvas text on an `{colors.ink}` fill. The only inverted label in the system, so a promoted card reads at a glance.
+- **`llm-urgency-chip`**: canvas fill, `{colors.control-border}` edge, ink text, e.g. "LLM urgency: high". Never red: extraction can only raise a card, it changes neither its score nor its g.
+- **`llm-badge`**: "LLM" in `{typography.label}`, canvas text on an `{colors.ink}` fill. The only inverted label in the system, so a promoted card and a draft the LLM wrote read at a glance.
 
 ### Threshold Line
-**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, cards that passed the gate or were promoted. The label is ink, never yellow: only the rule itself carries the signal color. While its place in the list is further down, the line stays at the bottom edge of the queue on `{colors.canvas}`, and a button at its right end, e.g. "Summary (309) · Audit (52) ↓", goes to what is below it. The bar keeps 12px above and below the button, so it never crowds a card's buttons that scroll under it. Below the line, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
+**`threshold-line`**: a 2px `{colors.signal}` rule across the queue with a mono label at its left end: "τ" and the selected α. Above it, the messages people read: passed by the gate, promoted, holding a word of distress, or already acted on. The label is ink, never yellow: only the rule itself carries the signal color. While its place in the list is further down, the line stays at the bottom edge of the queue on `{colors.canvas}`, and a button at its right end, e.g. "Summary (309) · Audit (52) ↓", goes to what is below it. The bar keeps 12px above and below the button, so it never crowds a card's buttons that scroll under it. Below the line, the folded summary (counts per class in mono and a "Search the summary" `text-input`), then the cyan audit cards. When α changes the server recomputes g for unactioned messages and sends `queue.snapshot`; the client never computes the gate, it only animates the cards that cross the line. With View Transitions the hero's τ line becomes this separator (`view-transition-name: threshold`); without support the page simply switches.
 
 ### α Dial
 **`alpha-option`**, **`alpha-option-selected`**, **`alpha-option-unavailable`**: one component for the landing page and the console. A `role="radiogroup"` with one radio per α in the calibration file, values in `{typography.numeral}`. Tab enters at the selected option; arrow keys move and select. Selected: `{colors.surface-2}`, ink text and a 2px signal edge along the bottom, the τ line in miniature. Unselected: `{colors.surface-1}`, ink-dim text, control border. Unavailable (not certifiable): `aria-disabled="true"`, not `disabled`, so it stays focusable in the arrow-key order. It shows a lock icon, focusing it leaves the selection unchanged, and the calibration file's `reason` appears under the dial, linked with `aria-describedby`. A recorded run shows every α of the dial, locked at the one it was recorded with.
@@ -505,6 +526,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 | Event | Motion | Duration | Reduced motion |
 |---|---|---|---|
 | New P0 card | Enters from the top; other cards shift by layout animation | 240 ms | Appears without shifting; still announced via ARIA live |
+| New draft | Fades in at the end of the drafts; the cards below shift by layout animation | 220 ms | Appears at once; still announced via ARIA live |
 | α changed | τ line moves, queue re-sorts, numbers count | 360 ms | Jumps to the new state |
 | New incident | Marker scales from 60% to 100% while fading in | 200 ms | Appears at once |
 | Report joins an incident | Report count counts up | 300 ms | Number swaps |
@@ -522,7 +544,7 @@ Exit takes 70% of enter (84, 154 and 252 ms). Console springs use `bounce: 0`. S
 ### Do
 - Keep `{colors.canvas}` as the anchor and lift with the surface ladder and hairlines.
 - Spend yellow on three jobs only: the τ line, one primary action per view, the focus ring.
-- Spend red only on P0 messages (in the console, cards that passed the gate) and the guarantee alarm; cyan only on audit samples, guarantee status and data-origin labels.
+- Spend red only on P0 messages (in the console, cards that are likely urgent) and the guarantee alarm; cyan only on evidence: audit samples, guarantee status, data-origin labels and the check of a draft.
 - Pair every color with text or an icon.
 - Set headings in Barlow Condensed 600, sentence case, and every number in JetBrains Mono with tabular figures.
 - Import every number at build time from committed files (`eval/results/`, the calibration files, `loadtest/results/`, `data/stats/`); the file and commit behind a result show in its hover text, and the footer links the repository. Fixtures carry `"fixture": true` and fail a production build.
@@ -583,7 +605,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - **Shortcuts**: `j` and `k` move between cards, `a` acknowledges, `t` assigns, `x` marks the wrong class, `u` undoes an action within its 5 seconds, only while the queue has focus (WCAG 2.1.4).
 - **Skip links**: the first Tab shows "Skip to content" on the landing page and "Skip to console" in the console.
 - **α dial**: a radiogroup driven by arrow keys; unavailable options stay focusable and announce their reason.
-- **Announcements**: new urgent cards go to a polite live region, batched; the reconnect banner is `role="status"`; the guarantee alarm is announced once with `role="alert"`.
+- **Announcements**: new urgent cards and new drafts go to one polite live region, batched; the reconnect banner is `role="status"`; the guarantee alarm is announced once with `role="alert"`.
 - **Canvas and charts**: the hero canvas is `aria-hidden`, with a text summary carrying the same numbers; every chart has a "View as table" button.
 - **Motion**: follows `prefers-reduced-motion`, with no pause buttons (see Motion); Playwright runs every landing section with `prefers-reduced-motion: reduce` emulated.
 
@@ -592,7 +614,6 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - The Siaga UI specification fixes the palette, families, weights and motion tokens. The type scale, spacing, radii, breakpoints, column widths and the two derived border colors are set in this document.
 - The specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and marks key phrases with ink at weight 500, with no line.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
-- Open: promoted cards carry no red edge here because red in the console means "passed the gate"; the map marker still counts them as urgent, as the specification says.
 - The console preview, which is also the README's first image, is the dark console in both themes. `frontend/src/landing/scripts/capture-console.mjs` takes it and needs the live server; `--theme=light` takes a light one, which the landing does not show yet.
 - Not covered yet: form error states.
 

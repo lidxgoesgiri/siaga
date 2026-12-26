@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording, type Card, type Receipt } from '@/contract'
+import { parseRecording, type Card, type Draft, type Receipt } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
@@ -28,6 +28,7 @@ function fakeSource(overrides: Partial<RunSource> = {}): RunSource {
     setLlm: vi.fn(),
     setGuardrail: null,
     applyAction: vi.fn(async () => {}),
+    decideDraft: vi.fn(async () => {}),
     tryMessage: vi.fn(),
     searchSummary: null,
     fetchReceipt: null,
@@ -326,6 +327,232 @@ describe('dispatcher actions', () => {
     expect(within(first).getByText('Urgent')).toBeDefined()
     expect(within(first).getByText('Not saved: The run has expired.')).toBeDefined()
     expect(screen.getByText(/^1 action was not saved/).getAttribute('role')).toBe('status')
+  })
+})
+
+describe('drafts of the incident agent', () => {
+  const asked = (place: string) => state.drafts.find((d) => d.place === place) as Draft
+  const beaumont = asked('Pine Rd, Beaumont')
+  const galveston = asked('Main St, Galveston')
+  const working: Draft = {
+    ...beaumont,
+    status: 'working',
+    author: null,
+    team: null,
+    summary: null,
+    needs: [],
+    reports: beaumont.reports.map((report) => ({ ...report, quote: null })),
+    steps: beaumont.steps.slice(0, 4),
+  }
+  const nothing: Draft = {
+    ...working,
+    id: '01a2456e-0000-7000-8000-000000001111',
+    status: 'nothing',
+    place: 'Alvin, Texas',
+    steps: [
+      { at: working.created_at, kind: 'read', text: 'Read 2 reports from Alvin, Texas.' },
+      { at: working.created_at, kind: 'nothing', text: 'Nothing to assign: Both reports are news of a death toll.' },
+    ],
+  }
+  const approved = (draft: Draft, decided_at: string): Draft => ({ ...draft, status: 'approved', decided_at })
+  /** Newest first, as the state keeps them. */
+  const withDrafts = (...drafts: Draft[]): ConsoleState => ({ ...state, drafts })
+  const section = () => screen.getByRole('region', { name: /^Drafts to decide/ })
+  const draftOf = (place: string) =>
+    within(section())
+      .getAllByRole('article')
+      .find((node) => node.textContent?.includes(place)) as HTMLElement
+  const press = (place: string, name: string | RegExp, options?: MouseEventInit) =>
+    fireEvent.click(within(draftOf(place)).getByRole('button', { name }), options)
+  const cardOf = (id: string) => document.querySelector(`article[data-card-id="${id}"]`) as HTMLElement
+  const cited = (draft: Draft) => draft.reports.filter((r) => r.quote !== null).map((r) => r.message_id)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('stand above the queue, the oldest in full and the others as one line', () => {
+    render(queue(fakeSource(), null, withDrafts(galveston, beaumont)))
+    expect(section().compareDocumentPosition(screen.getByRole('list', { name: 'Dispatcher queue' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(within(section()).getByRole('heading', { name: 'Drafts to decide (2)' })).toBeDefined()
+    const [first, second] = within(section()).getAllByRole('article') as [HTMLElement, HTMLElement]
+    expect(within(first).getByRole('button', { name: /SAR team to Pine Rd, Beaumont/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(within(first).getByText(beaumont.summary as string)).toBeDefined()
+    expect(within(first).getByText(/Please send a boat to Pine Rd, Beaumont/)).toBeDefined()
+    expect(within(first).getByRole('button', { name: 'Approve' })).toBeDefined()
+
+    const other = within(second).getByRole('button', { name: /SAR team to Main St, Galveston/ })
+    expect(other.getAttribute('aria-expanded')).toBe('false')
+    expect(within(second).queryByRole('button', { name: 'Approve' })).toBeNull()
+    fireEvent.click(other)
+    expect(within(second).getByText(galveston.summary as string)).toBeDefined()
+    expect(within(second).getByRole('button', { name: 'Approve' })).toBeDefined()
+  })
+
+  it('leave room for the queue: three of them show at first', () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ ...beaumont, id: `${beaumont.id}-${i}`, place: `Street ${i}` }))
+    render(queue(fakeSource(), null, withDrafts(...many)))
+    expect(within(section()).getAllByRole('article')).toHaveLength(3)
+    fireEvent.click(within(section()).getByRole('button', { name: 'Show 2 more drafts' }))
+    expect(within(section()).getAllByRole('article')).toHaveLength(5)
+  })
+
+  it('say who took each step: the agent, the check in code or a person', () => {
+    render(queue(fakeSource(), null, withDrafts(beaumont)))
+    expect(within(draftOf('Beaumont')).queryByRole('list', { name: 'Steps' })).toBeNull()
+    press('Beaumont', /6 steps, sent back once/)
+    const trace = within(draftOf('Beaumont')).getByRole('list', { name: 'Steps' })
+    expect(within(trace).getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+      'AgentRead 2 reports from Beaumont, Texas.',
+      'AgentSearched for “Pine Rd”: 1 more report. Others may have reported from the same street.',
+      'AgentDrafted an assignment for the SAR team from reports 1 and 2.',
+      'CheckSent back: The number 2 is in no cited report.',
+      'AgentDrafted an assignment for the SAR team from reports 1 and 2.',
+      'CheckChecked: every quote, number, name and place is in the cited reports.',
+    ])
+  })
+
+  it('show the steps of a draft in the works, and nothing to decide yet', () => {
+    render(queue(fakeSource(), null, withDrafts(working)))
+    const article = draftOf('Beaumont')
+    expect(within(article).getByText('Drafting')).toBeDefined()
+    expect(within(article).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(article).queryByRole('button', { name: 'Approve' })).toBeNull()
+    expect(within(article).queryByRole('button', { name: 'Dismiss' })).toBeNull()
+  })
+
+  it('assign their reports at once, and send the approval when the time to undo is over', () => {
+    const decideDraft = vi.fn(async () => {})
+    render(queue(fakeSource({ decideDraft }), null, withDrafts(galveston, beaumont)))
+    press('Beaumont', 'Approve')
+    expect(within(draftOf('Beaumont')).getByText(/^Approved/)).toBeDefined()
+    expect(document.activeElement).toBe(draftOf('Beaumont'))
+    for (const id of cited(beaumont)) expect(within(cardOf(id)).getByText(/^Assigned: SAR/)).toBeDefined()
+    // It folds up, and the next one opens.
+    expect(within(draftOf('Beaumont')).queryByText(beaumont.summary as string)).toBeNull()
+    expect(within(draftOf('Galveston')).getByRole('button', { name: 'Approve' })).toBeDefined()
+
+    act(() => vi.advanceTimersByTime(UNDO_MS - 1))
+    expect(decideDraft).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(decideDraft).toHaveBeenCalledExactlyOnceWith(beaumont.id, { decision: 'approve', role: 'sar' })
+    // The last decision stays in sight, so nothing moves now.
+    expect(within(draftOf('Beaumont')).getByText(/^Approved/)).toBeDefined()
+    expect(document.activeElement).toBe(draftOf('Beaumont'))
+  })
+
+  it('take one decision from a double click, not the next draft too', () => {
+    render(queue(fakeSource(), null, withDrafts(galveston, beaumont)))
+    press('Beaumont', 'Approve', { detail: 1 })
+    press('Galveston', 'Approve', { detail: 2 })
+    expect(within(draftOf('Galveston')).queryByText(/^Approved/)).toBeNull()
+  })
+
+  it('can be taken back while they wait', () => {
+    const decideDraft = vi.fn(async () => {})
+    render(queue(fakeSource({ decideDraft }), null, withDrafts(beaumont)))
+    press('Beaumont', 'Approve')
+    press('Beaumont', 'Undo')
+    expect(within(draftOf('Beaumont')).getByRole('button', { name: 'Approve' })).toBeDefined()
+    for (const id of cited(beaumont)) expect(within(cardOf(id)).queryByText(/^Assigned/)).toBeNull()
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(decideDraft).not.toHaveBeenCalled()
+  })
+
+  it('can send another team, or be dismissed', () => {
+    const decideDraft = vi.fn(async () => {})
+    render(queue(fakeSource({ decideDraft }), null, withDrafts(galveston, beaumont)))
+    press('Beaumont', 'Another team')
+    press('Beaumont', 'Medical')
+    expect(within(draftOf('Beaumont')).getByRole('button', { name: /Medical team to Pine Rd, Beaumont/ })).toBeDefined()
+    press('Galveston', 'Dismiss')
+    expect(within(draftOf('Galveston')).getByText(/^Dismissed/)).toBeDefined()
+    act(() => vi.advanceTimersByTime(UNDO_MS))
+    expect(decideDraft.mock.calls).toEqual([
+      [beaumont.id, { decision: 'approve', role: 'medical' }],
+      [galveston.id, { decision: 'dismiss' }],
+    ])
+  })
+
+  it('come back with the reason when the decision was not saved', async () => {
+    const decideDraft = vi.fn(async () => {
+      throw new Error('the draft has been decided already')
+    })
+    render(queue(fakeSource({ decideDraft }), null, withDrafts(beaumont)))
+    press('Beaumont', 'Approve')
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_MS))
+    expect(within(draftOf('Beaumont')).getByText('Not saved: the draft has been decided already')).toBeDefined()
+    expect(within(draftOf('Beaumont')).getByRole('button', { name: 'Approve' })).toBeDefined()
+    for (const id of cited(beaumont)) expect(within(cardOf(id)).queryByText(/^Assigned/)).toBeNull()
+  })
+
+  it('lead from a report they cite to its card, and say when somebody has answered it', () => {
+    const [first] = cited(beaumont) as [string]
+    render(queue(fakeSource(), null, withDrafts(beaumont)))
+    const row = () => within(draftOf('Beaumont')).getByText(/Please send a boat/).closest('li') as HTMLElement
+    expect(within(row()).queryByText(/Assigned/)).toBeNull()
+    fireEvent.click(within(row()).getByRole('button', { name: /^Report 1/ }))
+    act(() => vi.advanceTimersByTime(20))
+    expect(document.activeElement).toBe(cardOf(first))
+
+    fireEvent.keyDown(cardOf(first), { key: 't' })
+    fireEvent.click(within(cardOf(first)).getByRole('button', { name: 'Logistics' }))
+    expect(within(row()).getByText(/^Assigned: Logistics/)).toBeDefined()
+    // The approval leaves that report with its team.
+    press('Beaumont', 'Approve')
+    expect(within(cardOf(first)).getByText(/^Assigned: Logistics/)).toBeDefined()
+    expect(within(cardOf(cited(beaumont)[1] as string)).getByText(/^Assigned: SAR/)).toBeDefined()
+  })
+
+  it('hold still while the menu of a card is open', () => {
+    const source = fakeSource()
+    const { rerender } = render(queue(source, null, withDrafts(beaumont)))
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Queue cards' }), { key: 't' })
+    rerender(queue(source, null, withDrafts(galveston, beaumont)))
+    expect(within(section()).getAllByRole('article')).toHaveLength(1)
+    // A decision closes the menu: it must show at once.
+    press('Beaumont', 'Approve')
+    expect(within(draftOf('Beaumont')).getByText(/^Approved/)).toBeDefined()
+    expect(within(section()).getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('with nothing to assign take one line, with the reason inside', () => {
+    render(queue(fakeSource(), null, withDrafts(nothing)))
+    expect(within(draftOf('Alvin')).getByText('Nothing to assign')).toBeDefined()
+    press('Alvin', /Alvin, Texas/)
+    expect(within(draftOf('Alvin')).getByText('Nothing to assign: Both reports are news of a death toll.')).toBeDefined()
+    expect(within(section()).queryByRole('button', { name: 'Approve' })).toBeNull()
+  })
+
+  it('that ended before the last one fold away, and the focus stays in the section', () => {
+    const source = fakeSource()
+    const earlier = approved(beaumont, '2026-12-05T09:01:00.000Z')
+    const { rerender } = render(queue(source, null, withDrafts(galveston, earlier, nothing)))
+    expect(within(section()).getByText('1 with nothing to assign')).toBeDefined()
+    draftOf('Beaumont').focus()
+    rerender(queue(source, null, withDrafts(approved(galveston, '2026-12-05T09:02:00.000Z'), earlier, nothing)))
+    expect(document.activeElement).toBe(within(section()).getByRole('heading', { name: 'Drafts to decide (0)' }))
+    expect(within(section()).getAllByRole('article')).toHaveLength(1)
+    fireEvent.click(within(section()).getByRole('button', { name: '1 decided, 1 with nothing to assign' }))
+    expect(within(section()).getAllByRole('article')).toHaveLength(3)
+  })
+
+  it('have no buttons in a recorded run', () => {
+    render(queue(fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON }), null, withDrafts(beaumont)))
+    expect(within(draftOf('Beaumont')).getByText(beaumont.summary as string)).toBeDefined()
+    for (const name of ['Approve', 'Another team', 'Dismiss']) {
+      expect(within(section()).queryByRole('button', { name })).toBeNull()
+    }
+  })
+
+  it('are not there without a draft', () => {
+    render(queue(fakeSource(), null, withDrafts()))
+    expect(screen.queryByRole('region', { name: /Drafts/ })).toBeNull()
   })
 })
 

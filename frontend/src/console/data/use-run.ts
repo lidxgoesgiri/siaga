@@ -3,9 +3,9 @@
   so a burst of SSE events causes one render.
 */
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { Incident, SseEnvelope } from '@/contract'
+import type { Draft, Incident, SseEnvelope } from '@/contract'
 import type { ConnectionStatus, RunSource } from './source'
-import { applyEnvelopes, applyIncidents, initialConsoleState, type ConsoleState } from './store'
+import { applyDrafts, applyEnvelopes, applyIncidents, initialConsoleState, type ConsoleState } from './store'
 
 export interface RunSnapshot {
   state: ConsoleState
@@ -57,6 +57,12 @@ export class RunStore {
     this.set({ ...this.snapshot, state: applyIncidents(this.snapshot.state, incidents) })
   }
 
+  mergeDrafts = (drafts: Draft[]) => {
+    if (drafts.length === 0) return
+    this.flush()
+    this.set({ ...this.snapshot, state: applyDrafts(this.snapshot.state, drafts) })
+  }
+
   /** Applies what is pending now. A source may reconnect to the same store (React StrictMode). */
   dispose = () => {
     if (this.frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.frame)
@@ -79,6 +85,7 @@ export function useRun(source: RunSource): RunSnapshot {
       onStatus: store.setConnection,
       onResync: store.resync,
       onIncidents: store.mergeIncidents,
+      onDrafts: store.mergeDrafts,
     })
     return () => {
       disconnect()

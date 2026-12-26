@@ -1,25 +1,34 @@
 /*
-  Dispatcher actions with a way back. The API cannot take an action back, so "Undo" works before
-  the request leaves: an action shows on its card at once, waits UNDO_MS and is then sent.
+  Dispatcher actions with a way back, on cards and on the agent's drafts. The API cannot take an
+  action back, so "Undo" works before the request leaves: an action shows at once, waits UNDO_MS
+  and is then sent.
   Leaving the run or the page sends what still waits, and so does another tab or app coming to
   the front: from there the browser can close the page without another event. A change of α sends
   it first: the server keeps a card in the queue at any α, but only once it has the card's action.
 */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ActionApplied, ActionRequest, Card } from '@/contract'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import type { ActionApplied, ActionRequest, Card, Draft, DraftDecision } from '@/contract'
 import { appliedAction, type RunSource } from '../data/source'
-import type { ConsoleState } from '../data/store'
+import { citedIds, isSettled, type ConsoleState } from '../data/store'
 
 export const UNDO_MS = 5_000
 
 export interface QueueActions {
   act: (card: Card, request: ActionRequest) => void
+  /** Approves or dismisses a draft. An approval shows on the cards it assigns too. */
+  decide: (draft: Draft, decision: DraftDecision) => void
   undo: (id: string) => void
-  /** Cards whose last action can still be undone. */
+  /** Cards and drafts whose last action can still be undone, by id. */
   waiting: ReadonlySet<string>
-  /** Why a card's action was not saved, by card id. */
+  /** Why an action was not saved, by the id of its card or draft. */
   errors: Readonly<Record<string, string>>
 }
+
+/** What this dispatcher did, as the screen shows it, by the id of its card or draft. */
+type Given<T> = Record<string, { shown: T; waiting: boolean }>
+
+/** A decided draft, and what it does to the cards of the reports it cites. */
+type Decided = { draft: Draft; assigned: ActionApplied[] }
 
 const without = <T,>(record: Record<string, T>, id: string): Record<string, T> => {
   const { [id]: _dropped, ...rest } = record
@@ -31,38 +40,59 @@ export function useActions(
   run: ConsoleState,
   source: RunSource,
 ): { state: ConsoleState; actions: QueueActions; sendAll: () => Promise<unknown> } {
-  const [given, setGiven] = useState<Record<string, { action: ActionApplied; waiting: boolean }>>({})
+  const [acted, setActed] = useState<Given<ActionApplied>>({})
+  const [decided, setDecided] = useState<Given<Decided>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const unsent = useRef(new Map<string, { send: () => Promise<void>; timer: ReturnType<typeof setTimeout> }>())
 
-  const act = useCallback(
-    (card: Card, request: ActionRequest) => {
-      if (source.actionsDisabledReason) return
-      const { id } = card
+  const later = useCallback(
+    <T,>(id: string, shown: T, setGiven: Dispatch<SetStateAction<Given<T>>>, save: () => Promise<void>) => {
       // A second action settles the first one.
       void unsent.current.get(id)?.send()
-      const action = appliedAction(id, request)
       const send = () => {
         clearTimeout(timer)
         unsent.current.delete(id)
-        setGiven((all) => ({ ...all, [id]: { action, waiting: false } }))
-        return source.applyAction(id, request).catch((error: unknown) => {
-          setGiven((all) => (all[id]?.action === action ? without(all, id) : all))
+        setGiven((all) => ({ ...all, [id]: { shown, waiting: false } }))
+        return save().catch((error: unknown) => {
+          setGiven((all) => (all[id]?.shown === shown ? without(all, id) : all))
           setErrors((all) => ({ ...all, [id]: `Not saved: ${error instanceof Error ? error.message : 'request failed'}` }))
         })
       }
       const timer = setTimeout(send, UNDO_MS)
       unsent.current.set(id, { send, timer })
       setErrors((all) => without(all, id))
-      setGiven((all) => ({ ...all, [id]: { action, waiting: true } }))
+      setGiven((all) => ({ ...all, [id]: { shown, waiting: true } }))
     },
-    [source],
+    [],
+  )
+
+  const act = useCallback(
+    ({ id }: Card, request: ActionRequest) => {
+      if (source.actionsDisabledReason) return
+      later(id, appliedAction(id, request), setActed, () => source.applyAction(id, request))
+    },
+    [source, later],
+  )
+
+  const decide = useCallback(
+    (draft: Draft, decision: DraftDecision) => {
+      if (source.actionsDisabledReason) return
+      const role = decision.decision === 'approve' ? decision.role : null
+      const status = role ? 'approved' : 'dismissed'
+      const shown: Decided = {
+        draft: { ...draft, status, team: role ?? draft.team, decided_at: new Date().toISOString() },
+        assigned: role ? citedIds(draft).map((id) => appliedAction(id, { action: 'assign', role })) : [],
+      }
+      later(draft.id, shown, setDecided, () => source.decideDraft(draft.id, decision))
+    },
+    [source, later],
   )
 
   const undo = useCallback((id: string) => {
     clearTimeout(unsent.current.get(id)?.timer)
     unsent.current.delete(id)
-    setGiven((all) => without(all, id))
+    setActed((all) => without(all, id))
+    setDecided((all) => without(all, id))
   }, [])
 
   /** Sends what still waits. Resolves when the server has answered. */
@@ -82,15 +112,28 @@ export function useActions(
   }, [sendAll])
 
   const state = useMemo(() => {
-    if (Object.keys(given).length === 0) return run
+    if (Object.keys(acted).length + Object.keys(decided).length === 0) return run
+    // Once the stream brings the same action or decision, its copy counts: it has the server's time.
+    const own = run.drafts.flatMap((draft) => (draft.status === 'ready' ? (decided[draft.id]?.shown ?? []) : []))
+    const drafts = new Map(own.map(({ draft }) => [draft.id, draft]))
+    const assigned = new Map(own.flatMap((decision) => decision.assigned.map((action) => [action.message_id, action])))
     const show = (card: Card): Card => {
-      const own = given[card.id]?.action
-      // Once the stream brings the same action, its copy counts: it has the server's time.
-      return own && own.action !== card.action?.action ? { ...card, action: own } : card
+      const given = acted[card.id]?.shown
+      const last = given && given.action !== card.action?.action ? given : card.action
+      const action = isSettled(last) ? last : (assigned.get(card.id) ?? last)
+      return action === card.action ? card : { ...card, action }
     }
-    return { ...run, cards: run.cards.map(show), audit: run.audit.map(show) }
-  }, [run, given])
+    return {
+      ...run,
+      cards: run.cards.map(show),
+      audit: run.audit.map(show),
+      drafts: run.drafts.map((draft) => drafts.get(draft.id) ?? draft),
+    }
+  }, [run, acted, decided])
 
-  const waiting = useMemo(() => new Set(Object.keys(given).filter((id) => given[id]?.waiting)), [given])
-  return { state, actions: { act, undo, waiting, errors }, sendAll }
+  const waiting = useMemo(() => {
+    const given: Given<unknown> = { ...acted, ...decided }
+    return new Set(Object.keys(given).filter((id) => given[id]?.waiting))
+  }, [acted, decided])
+  return { state, actions: { act, decide, undo, waiting, errors }, sendAll }
 }

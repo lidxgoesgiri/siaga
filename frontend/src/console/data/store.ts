@@ -101,6 +101,14 @@ export const isLikelyUrgent = (card: Card): boolean => priority(card) >= LIKELY_
 export const inQueue = (card: Card): boolean =>
   card.passed || card.promoted || card.distress_word !== undefined || card.action !== null
 
+/** The reports a draft cites: what an approval assigns. */
+export const citedIds = (draft: Draft): string[] =>
+  draft.reports.filter((report) => report.quote !== null).map((report) => report.message_id)
+
+/** A team has it, or it was no urgent message: an approved draft leaves such a report as it is. */
+export const isSettled = (action: ActionApplied | null): boolean =>
+  action?.action === 'assign' || action?.action === 'wrong_class'
+
 /** Queue order: priority from high to low, then oldest first, as the server orders a snapshot. */
 export function compareCards(a: Card, b: Card): number {
   const byKey = priority(b) - priority(a)
@@ -322,6 +330,11 @@ export function applyEnvelopes(state: ConsoleState, envelopes: readonly SseEnvel
 /** The run's incidents from GET /v1/runs/{id}/incidents, applied as if each came as incident.upserted. */
 export function applyIncidents(state: ConsoleState, incidents: readonly Incident[]): ConsoleState {
   return incidents.reduce(onIncident, state)
+}
+
+/** The run's drafts from GET /v1/runs/{id}/drafts, applied as if each came as draft.updated. */
+export function applyDrafts(state: ConsoleState, drafts: readonly Draft[]): ConsoleState {
+  return drafts.reduce(onDraft, state)
 }
 
 /** Case-insensitive search of the below-the-line messages this client holds, newest first. */

@@ -4,6 +4,7 @@ import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
 import { parseRecording, type ActionApplied, type Card, type DraftList, type Incident, type SseEnvelope } from '@/contract'
 import {
   applyEnvelope,
+  applyDrafts,
   applyEnvelopes,
   applyIncidents,
   compareCards,
@@ -179,6 +180,9 @@ describe('console store', () => {
     const state = applyEnvelopes(initialConsoleState(), recording.events)
     expect(state.drafts).toEqual((draftsFixture.examples[0] as DraftList).drafts)
     expect(recording.events.filter((e) => e.event === 'draft.updated').length).toBeGreaterThan(state.drafts.length)
+    // The same list from GET /drafts, in any order, changes nothing.
+    expect(applyDrafts(state, [...state.drafts].reverse()).drafts).toEqual(state.drafts)
+    expect(applyDrafts(initialConsoleState(), [...state.drafts].reverse()).drafts).toEqual(state.drafts)
   })
 
   it('searches the messages below the line', () => {

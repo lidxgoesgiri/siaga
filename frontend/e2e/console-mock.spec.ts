@@ -184,6 +184,39 @@ test('shows the whole card that the map or a shortcut is about', async ({ page }
   await expect(focused).toBeInViewport({ ratio: 1 })
 })
 
+test('lets a person decide what the incident agent drafted, and take it back', async ({ page }) => {
+  await page.goto(MOCK_URL)
+  await page.getByRole('button', { name: 'Start replay' }).click()
+  await expect(page.getByRole('list', { name: 'Dispatcher queue' }).getByRole('listitem').first()).toBeVisible()
+  await showSection(page, 'Controls')
+  await expect(page.getByRole('button', { name: 'New replay' })).toBeVisible({ timeout: 20_000 })
+  await showSection(page, 'Queue')
+  const drafts = page.getByRole('region', { name: /^Drafts to decide/ })
+  const first = drafts.getByRole('article').first()
+
+  // Its steps say who did what, and why the check in code sent it back.
+  await first.getByRole('button', { name: /sent back once/ }).click()
+  await expect(first.getByRole('list', { name: 'Steps' })).toContainText('Sent back: The number 2 is in no cited report.')
+  await expectNoSeriousA11yIssues(page, 'drafts')
+
+  // The approval folds the draft and opens the next one, perhaps under the pointer: a double click
+  // must not approve that one too.
+  const assigned = page.getByRole('list', { name: 'Dispatcher queue' }).getByText(/^Assigned: SAR/)
+  const before = await assigned.count()
+  await first.getByRole('button', { name: 'Approve', exact: true }).dblclick()
+  await expect(drafts.getByText(/^Approved/)).toHaveCount(1)
+  await expect(assigned).toHaveCount(before + 2)
+  await expect(drafts.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(1)
+  await first.getByRole('button', { name: 'Undo' }).click()
+  await expect(assigned).toHaveCount(before)
+
+  // Left alone, it is sent when the time to undo is over.
+  await first.getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect(first.getByRole('button', { name: 'Undo' })).toHaveCount(0, { timeout: 10_000 })
+  await expect(first).toContainText('Approved')
+  await expect(assigned).toHaveCount(before + 2)
+})
+
 test('finds the cards in place when the Queue tab is opened again at once', async ({ page, viewport }) => {
   test.skip((viewport?.width ?? 0) >= 768, 'The sections are tabs on phones only.')
   await page.goto(MOCK_URL)

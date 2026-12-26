@@ -84,7 +84,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <ReconnectBanner connection={connection} />
-      <LiveAnnouncer arrivals={state.arrivals} />
+      <LiveAnnouncer arrivals={state.arrivals} drafts={state.drafts.filter((d) => d.author !== null).length} />
       {!wide && (
         <div role="tablist" aria-label="Console sections" className="grid grid-cols-3 border-b border-border">
           {TABS.map((t, index) => (

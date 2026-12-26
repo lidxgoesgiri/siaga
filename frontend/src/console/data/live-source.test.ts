@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import runFixture from '@fixtures/api/run.json'
+import draftsFixture from '@fixtures/api/drafts.json'
 import incidentsFixture from '@fixtures/api/incidents.json'
-import type { Incident, IncidentList, Run } from '@/contract'
+import type { Draft, DraftList, Incident, IncidentList, Run } from '@/contract'
 import { api } from './api'
 import { createLiveSource } from './live-source'
 import type { RunSourceListener } from './source'
 
 const run = runFixture.examples[0] as Run
 const [first, second] = (incidentsFixture.examples[0] as IncidentList).incidents as [Incident, Incident]
+const [newest, older] = (draftsFixture.examples[0] as DraftList).drafts as [Draft, Draft]
 
 /** EventSource as a test drives it: it opens, sends an event, or is closed the way a browser does. */
 class FakeEventSource {
@@ -47,6 +49,7 @@ function connect() {
     onStatus: vi.fn(),
     onResync: vi.fn(),
     onIncidents: vi.fn(),
+    onDrafts: vi.fn(),
   } satisfies RunSourceListener
   disconnects.push(createLiveSource(run).connect(listener))
   return listener
@@ -56,6 +59,7 @@ beforeEach(() => {
   FakeEventSource.all = []
   vi.stubGlobal('EventSource', FakeEventSource)
   vi.spyOn(api, 'incidents').mockResolvedValue({ incidents: [] })
+  vi.spyOn(api, 'drafts').mockResolvedValue({ drafts: [] })
   vi.spyOn(api, 'stopOnLeave').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -96,6 +100,19 @@ describe('live source', () => {
     answer({ incidents: [first, second] })
     await vi.waitFor(() => expect(listener.onIncidents).toHaveBeenCalledWith([second]))
     expect(listener.onEvents).toHaveBeenCalledWith([{ id: 7, event: 'incident.upserted', data: newer }])
+  })
+
+  it("loads the drafts each time the stream opens, and keeps the stream's copy of a newer one", async () => {
+    let answer: (list: DraftList) => void = () => {}
+    const drafts = vi.mocked(api.drafts).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    // The incidents came first; a draft that changes after that is still the newer copy.
+    const listener = connect()
+    latest().open()
+    await vi.waitFor(() => expect(listener.onIncidents).toHaveBeenCalledTimes(1))
+    latest().send('draft.updated', 7, { ...older, status: 'dismissed' })
+    answer({ drafts: [newest, older] })
+    await vi.waitFor(() => expect(listener.onDrafts).toHaveBeenCalledWith([newest]))
+    expect(drafts).toHaveBeenCalledWith(run.id)
   })
 
   it('returns the id the API gave a tried message, and pages the summary by cursor', async () => {
