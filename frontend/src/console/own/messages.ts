@@ -114,7 +114,7 @@ export function resultsCsv(queue: readonly Card[], below: readonly Card[], incid
     order,
     status,
     formatScore(card.s0),
-    CLASS_LABEL[card.class],
+    CLASS_LABEL[card.action?.class ?? card.class],
     card.distress_word ?? '',
     (card.incident_id && places.get(card.incident_id)) ?? '',
     decodeEntities(card.text),
