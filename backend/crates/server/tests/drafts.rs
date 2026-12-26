@@ -16,7 +16,7 @@ use siaga_contract::{
     DemoRole, Draft, DraftAuthor, DraftFound, DraftList, DraftStatus, DraftStepKind, ExtractionStatus,
     LlmMode, LlmState, Need, Origin,
 };
-use siaga_core::agent::{AgentStep, Citation, DraftAnswer, Found};
+use siaga_core::agent::{AgentStep, Citation, DraftAnswer, Found, Objection, Review};
 use siaga_core::{AgentReply, AgentTurn, ExtractOutcome, ExtractRequest, Extractor};
 use siaga_server::dev::OffExtractor;
 use siaga_server::jobs::{self, JobKind};
@@ -49,12 +49,14 @@ impl siaga_core::Geocoder for NamedTown {
 }
 
 /// Answers the agent from a script and keeps every question. Without an answer left, its calls are
-/// used up.
+/// used up. The reviewer has a script of its own and agrees at its end.
 #[derive(Default)]
 struct Scripted {
     off: OffExtractor,
     answers: Mutex<VecDeque<AgentReply>>,
     asked: Mutex<Vec<AgentTurn>>,
+    reviews: Mutex<VecDeque<AgentReply<Review>>>,
+    reviewed: Mutex<Vec<DraftAnswer>>,
     /// A test that holds this keeps the agent waiting for its answer.
     answering: tokio::sync::Mutex<()>,
 }
@@ -67,8 +69,23 @@ impl Scripted {
         })
     }
 
+    fn reviewed_by(
+        answers: impl IntoIterator<Item = AgentReply>,
+        reviews: impl IntoIterator<Item = AgentReply<Review>>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            answers: Mutex::new(answers.into_iter().collect()),
+            reviews: Mutex::new(reviews.into_iter().collect()),
+            ..Self::default()
+        })
+    }
+
     fn asked(&self) -> Vec<AgentTurn> {
         self.asked.lock().unwrap().clone()
+    }
+
+    fn reviewed(&self) -> Vec<DraftAnswer> {
+        self.reviewed.lock().unwrap().clone()
     }
 }
 
@@ -85,6 +102,12 @@ impl Extractor for Scripted {
         next.unwrap_or(AgentReply::Unavailable(ExtractionStatus::Quota))
     }
 
+    async fn review(&self, _turn: &AgentTurn, draft: &DraftAnswer) -> AgentReply<Review> {
+        self.reviewed.lock().unwrap().push(draft.clone());
+        let next = self.reviews.lock().unwrap().pop_front();
+        next.unwrap_or_else(|| says(agrees("One boat for one place.")))
+    }
+
     fn state(&self, run_id: Uuid) -> LlmState {
         self.off.state(run_id)
     }
@@ -94,7 +117,7 @@ impl Extractor for Scripted {
     }
 }
 
-fn says(step: AgentStep) -> AgentReply {
+fn says<T>(step: T) -> AgentReply<T> {
     AgentReply::Step {
         step,
         model: "test/model".into(),
@@ -102,6 +125,22 @@ fn says(step: AgentStep) -> AgentReply {
         usage: None,
     }
 }
+
+fn agrees(why: &str) -> Review {
+    Review {
+        objection: None,
+        why: why.into(),
+    }
+}
+
+fn objects(why: &str) -> Review {
+    Review {
+        objection: Some(Objection::TwoJobs),
+        why: why.into(),
+    }
+}
+
+const CHECKED: &str = "Checked: every quote, number, name and place is in the cited reports.";
 
 const ROOF: &str = "Family trapped on a roof in Aluva, please send a boat";
 const SCHOOL: &str = "9 people stuck in the school at Aluva since morning";
@@ -310,6 +349,10 @@ async fn sent(app: &TestApp, run: Uuid) -> Vec<Draft> {
             d.author != Some(DraftAuthor::Agent) || d.model.is_some(),
             "{d:#?}"
         );
+        assert!(
+            d.objection.is_none() || d.author == Some(DraftAuthor::Agent),
+            "{d:#?}"
+        );
         assert!(d.steps.is_sorted_by_key(|s| s.at), "{d:#?}");
         assert!(!d.place.is_empty());
     }
@@ -452,10 +495,8 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
                 DraftStepKind::Draft,
                 "Drafted an assignment for the SAR team from reports 1, 3 and 4."
             ),
-            (
-                DraftStepKind::Checked,
-                "Checked: every quote, number, name and place is in the cited reports."
-            ),
+            (DraftStepKind::Checked, CHECKED),
+            (DraftStepKind::Agreed, "Agrees: One boat for one place."),
         ]
     );
     assert_eq!(
@@ -706,6 +747,168 @@ async fn a_model_that_never_gets_it_right_gives_way_to_the_rules() {
 }
 
 #[tokio::test]
+async fn a_reviewer_sends_a_checked_draft_back_until_it_is_one_job() {
+    let both = boat(
+        "Boat for a family on a roof, and food for the Aluva camp.",
+        None,
+        &[(1, "trapped on a roof"), (2, "No food in the Aluva camp")],
+    );
+    let roof = boat(
+        "Boat for a family on a roof in Aluva.",
+        None,
+        &[(1, "trapped on a roof")],
+    );
+    let why = "Report 2 asks for food at a camp: leave it to another team.";
+    let agent = Scripted::reviewed_by(
+        [says(both.clone()), says(roof.clone())],
+        [says(objects(why)), says(agrees("One boat, one roof."))],
+    );
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (CAMP, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        trace(&ready),
+        [
+            (DraftStepKind::Read, "Read 2 reports from Aluva."),
+            (
+                DraftStepKind::Draft,
+                "Drafted an assignment for the SAR team from reports 1 and 2."
+            ),
+            (DraftStepKind::Checked, CHECKED),
+            (
+                DraftStepKind::Objected,
+                "Objects: Report 2 asks for food at a camp: leave it to another team."
+            ),
+            (
+                DraftStepKind::Draft,
+                "Drafted an assignment for the SAR team from report 1."
+            ),
+            (DraftStepKind::Checked, CHECKED),
+            (DraftStepKind::Agreed, "Agrees: One boat, one roof."),
+        ]
+    );
+    assert_eq!(
+        (ready.author, &ready.objection),
+        (Some(DraftAuthor::Agent), &None)
+    );
+    assert_eq!(cited(&ready), [message(&app, run, ROOF).await]);
+
+    // The writer sees its draft again with the reviewer's reason, as it does after the check.
+    let asked = agent.asked();
+    assert_eq!(asked.len(), 2);
+    let (back, reasons) = asked[1].case.sent_back.clone().unwrap();
+    assert_eq!(
+        (AgentStep::Draft(back), reasons),
+        (both.clone(), vec![why.to_owned()])
+    );
+    let reviewed: Vec<AgentStep> = agent.reviewed().into_iter().map(AgentStep::Draft).collect();
+    assert_eq!(reviewed, [both, roof]);
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn when_writer_and_reviewer_do_not_agree_a_person_sees_draft_and_objection() {
+    let both = boat(
+        "Boat for a family on a roof, and food for the Aluva camp.",
+        None,
+        &[(1, "trapped on a roof"), (2, "No food in the Aluva camp")],
+    );
+    let agent = Scripted::reviewed_by(
+        std::iter::repeat_n(says(both), 9),
+        std::iter::repeat_n(says(objects("Two jobs: a boat and food.")), 9),
+    );
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (CAMP, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        (agent.asked().len(), agent.reviewed().len()),
+        (2, 2),
+        "one correction, then a person decides"
+    );
+    assert_eq!(ready.author, Some(DraftAuthor::Agent));
+    assert_eq!(cited(&ready).len(), 2);
+    assert_eq!(ready.objection.as_deref(), Some("Two jobs: a boat and food."));
+    assert_eq!(
+        trace(&ready).last(),
+        Some(&(DraftStepKind::Objected, "Objects: Two jobs: a boat and food."))
+    );
+
+    // The person may still approve it, and the objection stays on record.
+    let reply = decide(&app, ready.id, approve("sar")).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let approved: Draft = serde_json::from_value(reply.body).unwrap();
+    assert_eq!(approved.objection, ready.objection);
+    sent(&app, run).await;
+}
+
+#[tokio::test]
+async fn a_draft_the_reviewer_objects_to_is_better_than_the_rules() {
+    let both = boat(
+        "Boat for a family on a roof, and food for the Aluva camp.",
+        None,
+        &[(1, "trapped on a roof"), (2, "No food in the Aluva camp")],
+    );
+    let wrong = boat("Boat for 40 people.", Some(40), &[(1, "trapped on a roof")]);
+    // The writer's calls are used up after the objection, or none of its corrections holds.
+    for after in [
+        vec![],
+        vec![says(wrong.clone()), says(wrong.clone()), says(wrong)],
+    ] {
+        let mut answers = vec![says(both.clone())];
+        answers.extend(after);
+        let agent = Scripted::reviewed_by(answers, [says(objects("Two jobs: a boat and food."))]);
+        let Some((app, _workers)) = start(agent.clone()).await else {
+            return;
+        };
+        let run = common::new_run(&app, true).await;
+        report(&app, run, 0, &[(ROOF, 0.9), (CAMP, 0.8)]).await;
+        let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+        assert_eq!(ready.author, Some(DraftAuthor::Agent));
+        assert_eq!(
+            ready.summary.as_deref(),
+            Some("Boat for a family on a roof, and food for the Aluva camp.")
+        );
+        assert_eq!(ready.objection.as_deref(), Some("Two jobs: a boat and food."));
+        assert_eq!(agent.reviewed().len(), 1);
+        sent(&app, run).await;
+    }
+}
+
+#[tokio::test]
+async fn a_checked_draft_that_nobody_can_review_says_so() {
+    let roof = boat(
+        "Boat for a family on a roof in Aluva.",
+        None,
+        &[(1, "trapped on a roof")],
+    );
+    let agent = Scripted::reviewed_by([says(roof)], [AgentReply::Unavailable(ExtractionStatus::Quota)]);
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    assert_eq!(
+        (ready.author, &ready.objection),
+        (Some(DraftAuthor::Agent), &None)
+    );
+    assert_eq!(
+        trace(&ready).last(),
+        Some(&(
+            DraftStepKind::Checked,
+            "The language model's calls are used up, so no second agent has reviewed it."
+        ))
+    );
+    sent(&app, run).await;
+}
+
+#[tokio::test]
 async fn an_agent_that_keeps_searching_gives_way_to_the_rules() {
     let search = says(AgentStep::Search {
         why: "Maybe there is more.".into(),
@@ -775,8 +978,18 @@ async fn after_a_restart_the_draft_starts_over() {
         None,
         &[(1, "trapped on a roof")],
     );
-    // The server stops in the middle of the first try.
-    let agent = Scripted::new([nowhere.clone(), AgentReply::Deferred, nowhere, says(good)]);
+    // The server stops in the middle of the first try, and again during the review of the second.
+    let agent = Scripted::reviewed_by(
+        [
+            nowhere.clone(),
+            AgentReply::Deferred,
+            nowhere.clone(),
+            says(good.clone()),
+            nowhere,
+            says(good),
+        ],
+        [AgentReply::Deferred],
+    );
     let Some((app, _workers)) = start(agent.clone()).await else {
         return;
     };
@@ -790,7 +1003,8 @@ async fn after_a_restart_the_draft_starts_over() {
             DraftStepKind::Read,
             DraftStepKind::Search,
             DraftStepKind::Draft,
-            DraftStepKind::Checked
+            DraftStepKind::Checked,
+            DraftStepKind::Agreed
         ]
     );
     assert_eq!(ready.steps[1].text, "Searched for “nowhere”: nothing new.");

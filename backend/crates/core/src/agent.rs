@@ -5,7 +5,8 @@
 //! Nothing it writes about the reports is taken on trust. [`check`] compares a draft with the
 //! reports it cites, in plain code, and a draft that fails goes back with the reasons. Without a
 //! model, or after its last failed draft, [`rules_draft`] drafts from the classifier's urgent
-//! reports and a word list. A person approves or dismisses every draft.
+//! reports and a word list. A draft that passes goes to a second agent, the reviewer, which looks for
+//! what code cannot see ([`Objection`]). A person approves or dismisses every draft.
 
 use std::sync::LazyLock;
 
@@ -78,6 +79,49 @@ pub enum AgentStep {
     Nothing {
         why: String,
     },
+}
+
+/// What [`check`] cannot see in a draft, in the order the reviewer looks for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Objection {
+    /// Its reports ask for no help any more.
+    Over,
+    /// It brings or does something no cited report asks for.
+    NotAsked,
+    /// No team can do it on one trip.
+    TwoJobs,
+    WrongTeam,
+    /// It brings supplies while a report it does not cite asks to save people.
+    LeftOut,
+}
+
+impl Objection {
+    pub const ALL: [Self; 5] = [
+        Self::Over,
+        Self::NotAsked,
+        Self::TwoJobs,
+        Self::WrongTeam,
+        Self::LeftOut,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Over => "over",
+            Self::NotAsked => "not_asked",
+            Self::TwoJobs => "two_jobs",
+            Self::WrongTeam => "wrong_team",
+            Self::LeftOut => "left_out",
+        }
+    }
+}
+
+/// What the reviewer says to a draft that has passed [`check`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Review {
+    /// `None`: the team can go.
+    pub objection: Option<Objection>,
+    /// One sentence: what the writer should change, or why the team can go.
+    pub why: String,
 }
 
 /// The fewest words a quote may have, unless the report itself is shorter.

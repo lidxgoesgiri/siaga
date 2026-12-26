@@ -41,7 +41,7 @@ tags:
   - name: messages
     description: Ingest, message detail and dispatcher actions.
   - name: drafts
-    description: Assignments the incident agent drafts, for a person to approve or dismiss.
+    description: Assignments the incident agents draft, for a person to approve or dismiss.
   - name: stream
     description: Server-sent events of a run.
   - name: mcp
@@ -408,13 +408,15 @@ paths:
     get:
       tags: [drafts]
       operationId: listRunDrafts
-      summary: Assignments the incident agent drafted
+      summary: Assignments the incident agents drafted
       description: |
         When two urgent reports of one place are open, the server starts a draft. A language model
         reads that place's reports, may search the run once for more, and drafts one assignment for
         one team. Plain code compares every quote, number, name and place of the draft with the
-        reports it cites and sends it back with the reasons when one does not hold. Without a model
-        the server drafts by rules. Every step is in the draft, and on the stream as draft.updated.
+        reports it cites and sends it back with the reasons when one does not hold. A second agent
+        reviews what passes: when it objects, the first one writes again, and an objection that is
+        still open stands in the draft. Without a model the server drafts by rules. Every step is in
+        the draft, and on the stream as draft.updated.
       security: []
       responses:
         '200':

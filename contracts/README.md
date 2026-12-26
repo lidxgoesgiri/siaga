@@ -64,8 +64,9 @@ the calibration, then derives every fixture from that one simulation, so the fil
   the combined guarantee, and the flood's 2% stop is not selectable at all.
 - `sse/mock-run.ndjson` is a recording: a header line, then envelopes with `at_ms`. It covers every
   event but `guardrail.tightened`, including an LLM promotion, audit samples, three dispatcher
-  actions, drafts of the incident agent (one sent back by the check, one by rules), "simulate LLM
-  down", an alpha change to 10% and the final stop.
+  actions, drafts of the incident agents (one sent back by the check, one by rules), "simulate LLM
+  down", an alpha change to 10% and the final stop. `api/drafts.json` also has a draft that the
+  reviewer still objects to.
 - `api/*.json` wrap example request and response bodies: `{"schema": ..., "examples": [...]}`.
 - `data/phone-mask-cases.json` is the masking specification shared by Python and Rust.
 

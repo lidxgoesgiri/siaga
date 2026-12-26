@@ -38,8 +38,9 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    the map, 60 seconds at most, so the same replay asks the same questions. It then asks the LLM for
    one step at a time: search the run once, draft an assignment, or say there is nothing to assign,
    in four answers at most. Plain code (`siaga_core::agent`) checks each draft against the reports it
-   cites and sends it back with the reasons. Without an LLM, or when none of its drafts pass, rules
-   write one from the urgent reports. Each step is a `draft.updated` event. Only
+   cites and sends it back with the reasons. A second prompt then reviews what passed: its first
+   objection sends the draft back too, its second one stays on the draft for the person who decides.
+   Without an LLM, or when none of its drafts pass, rules write one from the urgent reports. Each step is a `draft.updated` event. Only
    `POST /v1/drafts/{id}/decision` assigns reports, the way a dispatcher's own action does; every
    draft that found nothing doubles how many reports the incident needs for the next one.
 6. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
@@ -68,7 +69,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
 | `siaga_get_queue` | The top cards of the queue, requests for help first, with the LLM's fields |
 | `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
-| `siaga_get_drafts` | The incident agent's drafts: the reports it read, the words it cites, every step, and what a person decided |
+| `siaga_get_drafts` | The incident agents' drafts: the reports read, the words cited, every step, what the reviewer objects to and what a person decided |
 | `siaga_inspect_receipt` | The immutable receipt of one decision |
 | `siaga_search_summary` | Messages below the line, searchable and paged |
 

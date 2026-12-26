@@ -1629,7 +1629,8 @@ class MockRun:
 
     def draft(self, at_ms: int, inc: dict[str, Any]) -> None:
         """Simulated incident agent: reads the reports of one place, searches once, drafts one
-        assignment and corrects a number no report gives. Without the LLM the rules draft."""
+        assignment, corrects a number no report gives and has it reviewed. Without the LLM the rules
+        draft."""
         cards: list[CardState] = list(inc["cards"])
         urgent = [c for c in cards if c.open_urgent]
         by_team = {t: [c for c in urgent if set(needs) & set(c.msg.template.needs)] for t, needs in TEAMS.items()}
@@ -1700,10 +1701,11 @@ class MockRun:
         given = people is None or any(str(people) in c.msg.text for c in cited)
         if not given:
             step(5600, drafted, ("sent_back", f"Sent back: The number {people} is in no cited report."))
+        done = 5600 if given else 7000
+        step(done, drafted, ("checked", "Checked: every quote, number, name and place is in the cited reports."))
         step(
-            5600 if given else 7000,
-            drafted,
-            ("checked", "Checked: every quote, number, name and place is in the cited reports."),
+            done + 1200,
+            ("agreed", "Agrees: One team can do this on one trip."),
             status="ready",
             author="agent",
             model=LLM_MODEL,
@@ -1942,11 +1944,14 @@ def api_files(
         step = {"at": decided_at, "kind": status, "text": text}
         return first | {"status": status, "steps": first["steps"] + [step], "decided_at": decided_at}
 
+    objection = "The reports name two streets far apart: send a team to each of them."
+    objected = {"at": first["steps"][-1]["at"], "kind": "objected", "text": f"Objects: {objection}"}
     unread = {"author": None, "team": None, "summary": None, "needs": [], "people": None}
     seen = [r | {"quote": None} for r in first["reports"]]
     news = "Nothing to assign: These reports are news of the death toll."
     other_drafts = [
         first | unread | {"status": "working", "model": None, "origin": None, "reports": [], "steps": []},
+        first | {"objection": objection, "steps": [*first["steps"][:-1], objected]},
         decided("approved", f"Approved: {n_cited} reports assigned to the SAR team."),
         decided("dismissed", "Dismissed."),
         first

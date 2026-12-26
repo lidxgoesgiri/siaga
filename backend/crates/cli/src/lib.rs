@@ -2,6 +2,7 @@
 
 pub mod incidents;
 pub mod planted;
+pub mod reviews;
 
 use std::io::{BufRead, Write};
 use std::path::Path;

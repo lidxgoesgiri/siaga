@@ -110,7 +110,7 @@ operations:
   sendDraftUpdated:
     action: send
     channel: { $ref: '#/channels/runStream' }
-    summary: The incident agent took a step, or a dispatcher decided its draft.
+    summary: An incident agent took a step, or a dispatcher decided a draft.
     messages:
       - $ref: '#/channels/runStream/messages/draftUpdated'
 
@@ -249,9 +249,9 @@ components:
       name: draft.updated
       title: Draft updated
       summary: >-
-        The whole draft after a step of the incident agent (read, search, draft, sent back,
-        checked) or after a dispatcher approved or dismissed it. An approval also sends one
-        action.applied per cited report, and incident.upserted.
+        The whole draft after a step of the incident agents (read, search, draft, sent back,
+        checked, objected, agreed) or after a dispatcher approved or dismissed it. An approval also
+        sends one action.applied per cited report, and incident.upserted.
       headers:
         type: object
         required: [id, event]

@@ -127,7 +127,7 @@ describe('recording source', () => {
 
   it('answers a draft like the server: an approval assigns what it cites', async () => {
     const { source, state } = start('mock')
-    vi.advanceTimersByTime(22_000)
+    vi.advanceTimersByTime(24_000)
     const draft = state().drafts.find((d) => d.status === 'ready')!
     const cited = draft.reports.filter((r) => r.quote !== null).map((r) => r.message_id)
     expect(cited).toHaveLength(2)

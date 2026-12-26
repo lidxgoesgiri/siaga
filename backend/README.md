@@ -5,11 +5,11 @@ Rust 1.97 (pinned in `rust-toolchain.toml`), one Cargo workspace. The server is 
 | Crate | Contents |
 |---|---|
 | `crates/contract` | Serde types for every schema in `contracts/schemas/`. `tests/fixtures.rs` round-trips every file in `contracts/fixtures/` |
-| `crates/core` | Embedding, classifier scores, the certified gate and Clopper–Pearson bounds; the check of the incident agent's drafts and the rules that write one without a model (`agent.rs`); the traits `Gate`, `Embedder`, `Extractor`, `Geocoder` and `Clusterer` |
+| `crates/core` | Embedding, classifier scores, the certified gate and Clopper–Pearson bounds; the check of the incident agents' drafts and the rules that write one without a model (`agent.rs`); the traits `Gate`, `Embedder`, `Extractor`, `Geocoder` and `Clusterer` |
 | `crates/server` | HTTP API, SSE stream and workers (`siaga-server` binary) |
-| `crates/llm` | LLM extraction, doubt-band promotion and the steps of the incident agent, through Adaption, Gemini, Groq or OpenRouter |
+| `crates/llm` | LLM extraction, doubt-band promotion and the steps of the incident agents (one writes, one reviews), through Adaption, Gemini, Groq or OpenRouter |
 | `crates/geo` | Offline geocoding with GeoNames and incident clustering |
-| `crates/cli` | `siaga-cli embed`, `siaga-cli score` and `siaga-cli planted-errors`, with the same code as the server |
+| `crates/cli` | `siaga-cli embed`, `siaga-cli score`, `siaga-cli planted-errors` and `siaga-cli review-drafts`, with the same code as the server |
 
 The gate decides from the classifier alone. `crates/core` must not depend on `crates/llm`, and an `Extractor` can only promote a message into the queue, never remove one. The agent only drafts: a report gets a team when a person decides.
 

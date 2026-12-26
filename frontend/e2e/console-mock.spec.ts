@@ -196,7 +196,9 @@ test('lets a person decide what the incident agent drafted, and take it back', a
 
   // Its steps say who did what, and why the check in code sent it back.
   await first.getByRole('button', { name: /sent back once/ }).click()
-  await expect(first.getByRole('list', { name: 'Steps' })).toContainText('Sent back: The number 2 is in no cited report.')
+  const steps = first.getByRole('list', { name: 'Steps' })
+  await expect(steps).toContainText('Sent back: The number 2 is in no cited report.')
+  await expect(steps).toContainText('Agrees: One team can do this on one trip.')
   await expectNoSeriousA11yIssues(page, 'drafts')
 
   // Cards on the move, as when a draft opens and pushes them down, pass under its buttons.

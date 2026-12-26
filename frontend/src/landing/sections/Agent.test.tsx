@@ -125,11 +125,11 @@ describe('Agent', () => {
     expect(screen.getByText('rescue, missing person')).toBeDefined()
     const steps = within(screen.getByRole('list', { name: 'What happened' })).getAllByRole('listitem')
     expect(steps.map((step) => step.firstElementChild?.textContent)).toEqual([
-      'Agent',
-      'Agent',
-      'Agent',
+      'Writer',
+      'Writer',
+      'Writer',
       'Check',
-      'Agent',
+      'Writer',
       'Check',
     ])
     expect(steps[3].textContent).toContain('The number 50 is in no cited report.')
@@ -138,7 +138,7 @@ describe('Agent', () => {
   it('shows what happened to another draft, which the check sent back', async () => {
     await renderAgent(sample)
     const steps = within(await screen.findByRole('list', { name: 'Sent back, then corrected' })).getAllByRole('listitem')
-    expect(steps.map((step) => step.firstElementChild?.textContent)).toEqual(['Agent', 'Check', 'Agent', 'Check'])
+    expect(steps.map((step) => step.firstElementChild?.textContent)).toEqual(['Writer', 'Check', 'Writer', 'Check'])
     expect(steps[1].textContent).toContain('The number 4042 is in no cited report.')
   })
 
