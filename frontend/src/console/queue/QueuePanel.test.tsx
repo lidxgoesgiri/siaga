@@ -517,6 +517,17 @@ describe('drafts of the incident agent', () => {
     expect(within(draftOf('Beaumont')).queryByText(/The reviewer objects/)).toBeNull()
   })
 
+  it('claim no second agent for a recorded run without one', () => {
+    const unread: Draft = { ...beaumont, steps: beaumont.steps.filter((step) => step.kind !== 'agreed') }
+    const recorded = fakeSource({ kind: 'recorded', actionsDisabledReason: RECORDED_REASON })
+    const { rerender } = render(queue(recorded, null, withDrafts(unread)))
+    expect(section().textContent).toContain('On the live server a second agent reviews them too.')
+    rerender(queue(recorded, null, withDrafts(beaumont, unread)))
+    expect(section().textContent).toContain('against the reports and a second agent reviews them.')
+    rerender(queue(fakeSource(), null, withDrafts(unread)))
+    expect(section().textContent).toContain('against the reports and a second agent reviews them.')
+  })
+
   it('say which cited report the queue had not marked as urgent', () => {
     const [id] = cited(beaumont)
     const scored = (s0: number): ConsoleState => ({
