@@ -25,7 +25,7 @@ use uuid::Uuid;
 
 use crate::api::insert_action;
 use crate::error::{AppError, AppResult};
-use crate::extract_worker::{EXTRACT_LEASE, count_call, refresh_open_urgent, stored_incident};
+use crate::extract_worker::{EXTRACT_LEASE, count_usage, refresh_open_urgent, stored_incident};
 use crate::hub;
 use crate::jobs::{self, Job, JobKind};
 use crate::replay::audit;
@@ -233,7 +233,7 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
                 usage,
             } => {
                 if let Some(usage) = usage {
-                    count_call(&usage);
+                    count_usage(&usage);
                 }
                 draft.model = Some(model);
                 if draft.origin != Some(Origin::Live) {

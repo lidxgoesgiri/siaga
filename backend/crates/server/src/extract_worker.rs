@@ -113,9 +113,8 @@ async fn handle(state: &SharedState, worker: &str, kind: JobKind, job: &Job) {
     }
 }
 
-/// Counts one LLM call for `/metrics`.
-pub(crate) fn count_call(u: &LlmUsage) {
-    metrics::counter!("siaga_llm_calls_total").increment(1);
+/// Counts the tokens and the cost of one question for `/metrics`; the client counts its calls.
+pub(crate) fn count_usage(u: &LlmUsage) {
     metrics::counter!("siaga_llm_tokens_total", "kind" => "prompt").increment(u64::from(u.prompt_tokens));
     metrics::counter!("siaga_llm_tokens_total", "kind" => "completion")
         .increment(u64::from(u.completion_tokens));
@@ -185,7 +184,7 @@ pub async fn extract_job(state: &SharedState, job: &Job) -> Result<(), AppError>
     let x = &outcome.extraction;
     let usage = outcome.usage;
     if let Some(u) = &usage {
-        count_call(u);
+        count_usage(u);
     }
     metrics::counter!("siaga_extractions_total", "status" => status_str(x.status)).increment(1);
 
