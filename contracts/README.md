@@ -37,7 +37,7 @@ npx --yes @asyncapi/cli@6.3.1 validate contracts/asyncapi.yaml
 
 - Field names are `snake_case`. Every object sets `additionalProperties: false`.
 - Nullable fields are required and hold `null`; optional fields exist only in request bodies, and for
-  what older recordings lack (`corrections`, `distress_word`, `reading`).
+  what older recordings lack (`corrections`, `distress_word`, `reading`, `report_key`).
 - Ids minted by the server are UUIDv7 strings. Tweet ids are decimal strings, never numbers.
 - Times are RFC 3339 in UTC. `t` fields are seconds since the event's first message.
 - Every data or result file starts with `commit`, `generated_at` and `fixture`. A `-dirty` commit

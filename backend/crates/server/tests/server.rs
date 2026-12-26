@@ -794,6 +794,138 @@ async fn try_message_is_gated_and_limited_per_run() {
     assert_eq!(empty.status, StatusCode::BAD_REQUEST);
 }
 
+/// A form, as an SMS gateway posts an incoming message.
+fn form_request(uri: &str, form: &str) -> Request<Body> {
+    Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(form.to_owned()))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_report_link_adds_to_its_run_and_opens_nothing() {
+    let app = app!();
+    let run = own_run(&app, None).await;
+    let state = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+    let key = state.body["report_key"].as_str().expect("report_key").to_owned();
+    let uri = format!("/v1/reports/{key}");
+
+    // From the page behind the link.
+    let sent = send(
+        app.router(),
+        json_request(
+            "POST",
+            &uri,
+            &serde_json::json!({ "text": "Trapped on the roof, call +62 812 3456 7890" }),
+        ),
+    )
+    .await;
+    assert_eq!(sent.status, StatusCode::NO_CONTENT, "{}", sent.body);
+    // From an SMS gateway, whose form also says who sent it. The number is not kept.
+    let form =
+        "MessageSid=SM123&From=%2B6281234567890&To=%2B12025550123&Body=Boat+needed+at+the+school+%26+food";
+    let sms = send(app.router(), form_request(&uri, form)).await;
+    // The gateway reads the answer as a reply to the sender: an empty one sends none.
+    assert_eq!(
+        (sms.status, sms.body.as_str()),
+        (StatusCode::OK, Some("<Response/>"))
+    );
+    assert_eq!(sms.headers["content-type"], "text/xml");
+
+    let stored: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT text_masked, source, external_id FROM messages WHERE run_id = $1 ORDER BY received_at",
+    )
+    .bind(run)
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    let report = |text: &str| (text.to_owned(), "report".to_owned(), None);
+    assert_eq!(
+        stored,
+        [
+            report("Trapped on the roof, call [phone]"),
+            report("Boat needed at the school & food")
+        ]
+    );
+    // Someone at the desk waits for them: they are decided without a worker.
+    assert!(eventually(10, || async { count(&app.state, DECISIONS, run).await == 2 }).await);
+
+    // The key is no run id, and a run id is no key.
+    assert_eq!(
+        send(app.router(), get(&format!("/v1/runs/{key}"))).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let body = serde_json::json!({ "text": "help" });
+    let by_run_id = send(
+        app.router(),
+        json_request("POST", &format!("/v1/reports/{run}"), &body),
+    )
+    .await;
+    assert_eq!(by_run_id.status, StatusCode::NOT_FOUND, "{}", by_run_id.body);
+
+    for (bad, status) in [
+        (
+            json_request("POST", &uri, &serde_json::json!({ "text": " " })),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            form_request(&uri, "From=%2B6281234567890"),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            form_request(&uri, &format!("Body={}", "a".repeat(5000))),
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ),
+    ] {
+        let reply = send(app.router(), bad).await;
+        assert_eq!(reply.status, status, "{}", reply.body);
+        assert!(reply.body["code"].is_string(), "{}", reply.body);
+    }
+
+    send(
+        app.router(),
+        json_request("POST", &format!("/v1/runs/{run}/stop"), &serde_json::json!({})),
+    )
+    .await;
+    let late = send(app.router(), json_request("POST", &uri, &body)).await;
+    assert_eq!(late.status, StatusCode::CONFLICT, "{}", late.body);
+    // The run can still be read, so its id stays out of the answer.
+    assert!(!late.body.to_string().contains(&run.to_string()), "{}", late.body);
+    assert_eq!(count(&app.state, MESSAGES, run).await, 2);
+}
+
+#[tokio::test]
+async fn reports_and_typed_messages_share_one_limit() {
+    let mut config = common::test_config();
+    config.try_per_run = 2;
+    let app = app!(Options {
+        config,
+        ..Options::default()
+    });
+    let run = own_run(&app, None).await;
+    let state = send(app.router(), get(&format!("/v1/runs/{run}"))).await;
+    let key = state.body["report_key"].as_str().expect("report_key").to_owned();
+    let mut statuses = Vec::new();
+    for (uri, text) in [
+        (format!("/v1/runs/{run}/messages"), "one"),
+        (format!("/v1/reports/{key}"), "two"),
+        (format!("/v1/reports/{key}"), "three"),
+    ] {
+        let request = json_request("POST", &uri, &serde_json::json!({ "text": text }));
+        statuses.push(send(app.router(), request).await.status);
+    }
+    assert_eq!(
+        statuses,
+        [
+            StatusCode::ACCEPTED,
+            StatusCode::NO_CONTENT,
+            StatusCode::TOO_MANY_REQUESTS
+        ]
+    );
+}
+
 /// A replay can have batches of posts queued for the gate. A message typed into the console does
 /// not wait behind them: it is decided out of turn, and the posts stay queued for the workers.
 #[tokio::test]

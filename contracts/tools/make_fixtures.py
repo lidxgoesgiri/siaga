@@ -1885,6 +1885,7 @@ def api_files(
         "created_at": iso(created),
         "expires_at": iso(created + timedelta(hours=24)),
         "auto_guardrail": True,
+        "report_key": uuid7(run.start_ms - 50, 2),
     }
     run_later = run_obj | {"status": "stopped", "progress": r6(run.final_progress), "alpha": 0.1, "llm": llm_down}
 

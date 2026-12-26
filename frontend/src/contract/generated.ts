@@ -353,6 +353,10 @@ export interface Run {
    * The shift-response guardrail is on: on an alarm of an active guarantee the server moves the run to the next certified alpha below (guardrail.tightened). Absent in recordings made before it existed.
    */
   auto_guardrail?: boolean
+  /**
+   * Key of the run's report link: POST /v1/reports/{report_key} adds a report to the run. It opens nothing, while the id of the run opens the whole console. Absent in recordings made before it existed.
+   */
+  report_key?: Uuid
 }
 /**
  * GET /v1/runs/{id}/summary: one page of below-line messages matching the search, newest first.

@@ -143,6 +143,10 @@ pub struct Run {
     /// alpha below. Absent in recordings made before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_guardrail: Option<bool>,
+    /// Key of the run's report link (`POST /v1/reports/{report_key}`): it adds a report to the run
+    /// and opens nothing. Absent in recordings made before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report_key: Option<Uuid>,
 }
 
 /// `POST /v1/runs` (`api/run-create`). Absent fields take the schema defaults.
