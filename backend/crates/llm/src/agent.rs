@@ -215,7 +215,8 @@ pub fn parse_step(content: &str) -> Result<AgentStep, String> {
                 team,
                 summary: cut_summary(raw.summary.as_deref().unwrap_or_default()),
                 needs: unique(raw.needs),
-                people: head_count(raw.people),
+                // "0" and "1" are how a model fills in a number that no report gives.
+                people: head_count(raw.people).filter(|n| *n > 1),
                 place: raw.place.as_deref().unwrap_or_default().trim().to_owned(),
                 evidence: raw
                     .evidence
@@ -359,6 +360,17 @@ mod tests {
         assert!(parse_step(r#"{"action":"draft","team":"none"}"#).is_err());
         assert!(parse_step(r#"{"action":"assign_everything"}"#).is_err());
         assert!(parse_step(r#"{"action":"nothing","note":"unknown field"}"#).is_err());
+    }
+
+    #[test]
+    fn nobody_and_a_single_person_are_no_head_count() {
+        for (people, read) in [("0", None), ("1", None), ("2", Some(2)), ("null", None)] {
+            let answer = format!(r#"{{"action":"draft","people":{people},"team":"sar"}}"#);
+            let Ok(AgentStep::Draft(draft)) = parse_step(&answer) else {
+                panic!("{answer}");
+            };
+            assert_eq!(draft.people, read, "{people}");
+        }
     }
 
     #[test]
