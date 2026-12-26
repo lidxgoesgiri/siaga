@@ -19,9 +19,9 @@
 
 No login needed.
 
-![The Siaga console during a live replay of the Kerala floods: three drafts of the agent wait for a decision above the dispatcher's queue, next to the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
+![The Siaga console during a replay of the Kerala floods: an approved draft of the agent, the next one open with the words it quotes and its buttons, the first card of the queue under them, and beside them the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
 
-_The console on the hosted demo, ninety seconds into a replay of the Kerala floods at 300×._
+_The console during a replay of the Kerala floods: three of the agent's drafts are approved, the next one waits for a decision._
 
 </div>
 
@@ -78,7 +78,7 @@ flowchart LR
 3. **Gate.** A message goes to the queue when either score clears its threshold, and so does one with a plain word of distress, such as "trapped" or "send rescue". The rest go to the summary, and a random 3% of them to an audit sample.
 4. **Order.** Likely requests for help lead the queue, then come all other cards, in both parts the most likely urgent first. From s₀ = 0.5 a card is labelled *Urgent*, under that *To check*. The line is set low so that little is missed, which is why most cards are there to be ruled out.
 5. **Extract, upward only.** An LLM fills in structured fields for the requests for help and may move a borderline message up into the queue. It never moves one out.
-6. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason. What passes waits for a person, who approves it, sends another team or dismisses it.
+6. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team. Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. A draft with a claim that no report holds goes back with the reason: in the recorded run one had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out. What passes waits for a person, who approves it, sends another team or dismisses it.
 
 When the LLM is wrong, slow or down, the limit still holds and only the reading load changes; the drafts then come from rules, and say so.
 
@@ -102,7 +102,7 @@ With 95% confidence, at most α of the urgent messages fall below their threshol
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
 - **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed within 5% on 16 of 18 events (pooled miss rate 1.8% [1.5%, 2.1%]), with people reading 65.3% of messages.
 - **What a dispatcher meets first.** On the same held-out events 47.8% of the first 20 cards are requests for help and 67.5% are urgent, against 2.8% and 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages, against 86.9% in order of arrival (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
-- **What the check on the agent catches.** We planted 349 errors in the 4 drafts the model wrote in the recorded run, one at a time, and the check in plain code sent back 336 of them. An item that nobody asked for gets past it (0 of 11), which is one reason why a person decides.
+- **What the check on the agent catches.** We planted 581 errors in the 6 drafts the model wrote in the recorded run, one at a time, and the check in plain code sent back 558 of them. An item that nobody asked for gets past it (0 of 17), which is one reason why a person decides.
 - **The data.** 76,484 labelled tweets from 19 disasters (HumAID): 74,604 in the 18 leave-one-event-out events and 1,880 in the lockbox event.
 
 _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/results/queue_order.json`, `eval/results/agent_check.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
@@ -161,7 +161,7 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 - **The price is reading.** The calibrated thresholds stay under α, and the reading load grows as α shrinks.
 - **An LLM alone reads little and misses a lot:** 16 of 69 urgent messages (23.2%) on a sample of 500, with 15.6% read. On the same messages Siaga at α = 5% missed 1, with 63.0% read. The LLM's label has no threshold to move, so nothing says in advance how much it will miss.
 - **LLM promotion changed little.** Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent.
-- **The agent changes more.** In the recorded run its 4 drafts cite 12 posts. The classifier had scored 6 of them under 0.5, so the queue did not mark them urgent, and 5 of those 6 are urgent by the dataset's labels.
+- **The agent changes more.** In the recorded run its 6 drafts cite 20 posts. The classifier had scored 9 of them under 0.5, so the queue did not mark them urgent, and 8 of those 9 are urgent by the dataset's labels.
 
 `uv run siaga-eval tables` (in `ml/`) writes the generated blocks of this page from `eval/results/*.json` and `loadtest/results/*.json`; CI fails when the page differs from them.
 
@@ -193,7 +193,7 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 | The three teams | **Simulated** | An approval is stored next to the gate's receipt and is sent to nobody. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM alone, and LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026. 69 of the messages are urgent and 23 ask for help, so the intervals are wide. |
-| Recorded run | **Real, recorded** | The first 280 seconds of the Kerala floods at 300× on the hosted demo with the LLM on. Nobody decided on its drafts. |
+| Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on. Nobody decided on its drafts. |
 | Load test | **Real, on the build machine** | Real requests against the real server and Postgres, with generated messages. |
 
 > [!NOTE]

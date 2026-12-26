@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-// The recorded run while the live server played it; scripts/capture-console.mjs takes a new one.
+// A replay with the agent's first three drafts approved; scripts/capture-console.mjs takes a new one.
 import screenshot from '../assets/console-preview.webp'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
@@ -28,7 +28,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
       >
         <img
           src={screenshot}
-          alt="The Siaga console during a live replay of the Kerala floods: three drafts of the agent wait for a decision above the dispatcher's queue, next to the incident map, the alpha dial and the guarantee panel."
+          alt="The Siaga console during a replay of the Kerala floods: an approved draft of the agent, the next one open with the words it quotes and its buttons, the first card of the queue under them, and beside them the incident map, the alpha dial and the guarantee panel."
           width={1440}
           height={900}
           loading="lazy"

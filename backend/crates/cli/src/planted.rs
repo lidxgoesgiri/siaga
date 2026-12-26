@@ -204,8 +204,11 @@ fn errors(case: &Case, draft: &DraftAnswer, elsewhere: &[&str]) -> Vec<(&'static
     for (i, citation) in draft.evidence.iter().enumerate() {
         let words: Vec<&str> = citation.quote.split_whitespace().collect();
         for left_out in 1..words.len().saturating_sub(1) {
-            // A bare "&" or "@" is no word.
-            if words[left_out].contains(char::is_alphanumeric) {
+            // A bare "&" or "@" is no word. Posts write the first one as "&amp;".
+            if words[left_out]
+                .replace("&amp;", "&")
+                .contains(char::is_alphanumeric)
+            {
                 let quote = [&words[..left_out], &words[left_out + 1..]].concat().join(" ");
                 add("quote", &|d| d.evidence[i].quote.clone_from(&quote));
             }
@@ -254,7 +257,7 @@ mod tests {
         let case = Case {
             place: "Aluva".into(),
             reports: vec![
-                report("9 people stuck @ Temple Road, no fuel"),
+                report("SOS &amp; 9 people stuck @ Temple Road, no fuel"),
                 report("Food is short in Aluva"),
                 report("Our thoughts are with Kerala"),
             ],
@@ -269,7 +272,7 @@ mod tests {
             place: "Temple Road, Aluva".into(),
             evidence: vec![Citation {
                 report: 1,
-                quote: "9 people stuck @ Temple Road".into(),
+                quote: "SOS &amp; 9 people stuck @ Temple Road".into(),
             }],
         };
         assert_eq!(check(&case, &draft), Ok(()));
@@ -288,14 +291,15 @@ mod tests {
         assert_eq!(of("name")[0].summary, "Rescue 9 people at Pine Street.");
         assert_eq!(of("name").len(), 1);
         assert_eq!(of("place")[0].place, "Pine Street, Beaumont");
-        // Every inner word left out in turn: "people", "stuck" and "Temple", not the bare "@".
+        // Every inner word left out in turn, not the bare "&", as posts write it, and "@".
         let quotes: Vec<&str> = of("quote").iter().map(|d| d.evidence[0].quote.as_str()).collect();
         assert_eq!(
             quotes,
             [
-                "9 stuck @ Temple Road",
-                "9 people @ Temple Road",
-                "9 people stuck @ Road"
+                "SOS &amp; people stuck @ Temple Road",
+                "SOS &amp; 9 stuck @ Temple Road",
+                "SOS &amp; 9 people @ Temple Road",
+                "SOS &amp; 9 people stuck @ Road"
             ]
         );
         // The same words, credited to each report the draft does not cite.
@@ -318,7 +322,7 @@ mod tests {
                 "Rescue 9 people at Temple Road with blankets.",
             ]
         );
-        assert_eq!(all.len(), 4 + 1 + 1 + 3 + 2 + 2 + 2);
+        assert_eq!(all.len(), 4 + 1 + 1 + 4 + 2 + 2 + 2);
     }
 
     #[test]

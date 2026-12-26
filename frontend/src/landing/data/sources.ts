@@ -51,6 +51,8 @@ export interface DraftSample extends Provenance {
     cited_low_urgent: number
   }
   draft: Draft
+  /** The steps of another draft, which the check sent back and which passed after a correction. */
+  returned: Draft['steps'] | null
   /** The posts the draft read, in its own order. */
   reports: { id: string; text: string; t: number; s0: number }[]
 }

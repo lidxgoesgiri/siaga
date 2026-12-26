@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router'
-import type { DraftReport } from '@/contract'
+import type { Draft, DraftReport } from '@/contract'
 import { decodeEntities } from '@/shared/lib/entities'
 import { ROLE_LABEL, STEP_ACTOR } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
@@ -21,6 +21,8 @@ type AgentCheck = Awaited<ReturnType<typeof loadAgentCheck>>
 
 /** From this score the console calls a post urgent (LIKELY_URGENT on the server). */
 const LIKELY_URGENT = 0.5
+
+const SENT_BACK = 'Sent back, then corrected'
 
 /** One draft of the incident agent out of the recorded run, with the posts it cites and every step. */
 export function Agent() {
@@ -52,12 +54,14 @@ export function Agent() {
 }
 
 function Example({ source, check }: { source: Sourced<DraftSample>; check: AgentCheck | null }) {
-  const { draft, event_name, reports, run } = source.data
+  const { draft, event_name, reports, returned, run } = source.data
   const posts = new Map(reports.map((report) => [report.id, report]))
   const cases = [
     `${count(run.by_model)} drafted by the model`,
-    // A test holds this reason against the recording.
-    ...(run.by_rules > 0 ? [`${count(run.by_rules)} by rules after its calls were used up`] : []),
+    // A test holds these reasons against the recording.
+    ...(run.by_rules > 0
+      ? [`${count(run.by_rules)} by rules (its calls were used up or its answer was unusable)`]
+      : []),
     ...(run.nothing > 0 ? [`${count(run.nothing)} with nothing to assign`] : []),
   ]
   return (
@@ -106,21 +110,7 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
               </div>
             )}
           </dl>
-          <ol aria-label="What happened" className="mt-5 flex flex-col gap-2 border-t border-border pt-5 text-sm">
-            {draft.steps.map((step, index) => (
-              <li key={index} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3">
-                <span className={cn('font-semibold', step.kind === 'checked' ? 'text-verify' : 'text-ink-dim')}>
-                  {STEP_ACTOR[step.kind]}
-                </span>
-                <span className="break-words">
-                  {step.kind === 'checked' ? (
-                    <ShieldCheck aria-hidden="true" className="mr-1 inline size-4 align-[-0.2em] text-verify" />
-                  ) : null}
-                  {decodeEntities(step.text)}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Steps label="What happened" steps={draft.steps} className="mt-5 border-t border-border pt-5" />
           <p className="mt-5 border-t border-border pt-4 text-sm text-ink-dim">
             Now it waits for a person, who approves it, sends another team or dismisses it.
           </p>
@@ -129,6 +119,19 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
           </Link>
         </div>
       </Reveal>
+
+      {returned ? (
+        <Reveal className="grid gap-x-10 gap-y-5 rounded-xl border border-border bg-surface p-5 sm:p-6 lg:grid-cols-[2fr_3fr]">
+          <div>
+            <h3 className="font-display text-2xl leading-tight font-semibold">{SENT_BACK}</h3>
+            <p className="mt-1 text-sm text-ink-dim">
+              Another draft of this run made a claim that is in none of its posts. The check returned it with the reason,
+              and the model wrote it again.
+            </p>
+          </div>
+          <Steps label={SENT_BACK} steps={returned} />
+        </Reveal>
+      ) : null}
 
       <Reveal>
         <dl title={sourceTitle(source)} className="grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -156,6 +159,27 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
         </Link>
       </Reveal>
     </>
+  )
+}
+
+/** Who did what on the way to a draft: the agent, the check, a person. */
+function Steps({ label, steps, className }: { label: string; steps: Draft['steps']; className?: string }) {
+  return (
+    <ol aria-label={label} className={cn('flex flex-col gap-2 text-sm', className)}>
+      {steps.map((step, index) => (
+        <li key={index} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3">
+          <span className={cn('font-semibold', step.kind === 'checked' ? 'text-verify' : 'text-ink-dim')}>
+            {STEP_ACTOR[step.kind]}
+          </span>
+          <span className={cn('break-words', step.kind === 'sent_back' && 'font-semibold')}>
+            {step.kind === 'checked' ? (
+              <ShieldCheck aria-hidden="true" className="mr-1 inline size-4 align-[-0.2em] text-verify" />
+            ) : null}
+            {decodeEntities(step.text)}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 

@@ -61,6 +61,12 @@ const sample: Sourced<DraftSample> = {
       cited_low_urgent: 4,
     },
     draft,
+    returned: [
+      { at, kind: 'draft', text: 'Drafted an assignment for the SAR team from report 4.' },
+      { at, kind: 'sent_back', text: 'Sent back: The number 4042 is in no cited report.' },
+      { at, kind: 'draft', text: 'Drafted an assignment for the SAR team from reports 3 and 4.' },
+      { at, kind: 'checked', text: 'Checked: every number is in the cited reports.' },
+    ],
     reports: [
       { id: 'm1', text: 'Thoughts with Aluva', t: 60, s0: 0.1 },
       { id: 'm2', text: 'URGENT: Family of 5, stuck on a roof. Aluva &amp; nobody comes', t: 120, s0: 0.98 },
@@ -129,6 +135,19 @@ describe('Agent', () => {
     expect(steps[3].textContent).toContain('The number 50 is in no cited report.')
   })
 
+  it('shows what happened to another draft, which the check sent back', async () => {
+    await renderAgent(sample)
+    const steps = within(await screen.findByRole('list', { name: 'Sent back, then corrected' })).getAllByRole('listitem')
+    expect(steps.map((step) => step.firstElementChild?.textContent)).toEqual(['Agent', 'Check', 'Agent', 'Check'])
+    expect(steps[1].textContent).toContain('The number 4042 is in no cited report.')
+  })
+
+  it('leaves that case out of a run in which every draft passed at once', async () => {
+    await renderAgent({ ...sample, data: { ...sample.data, returned: null } })
+    expect(await screen.findByRole('list', { name: 'What happened' })).toBeDefined()
+    expect(screen.queryByText('Sent back, then corrected')).toBeNull()
+  })
+
   it('leaves the decision to a person, in the live console', async () => {
     await renderAgent(sample)
     expect(await screen.findByText(/waits for a person/)).toBeDefined()
@@ -138,7 +157,7 @@ describe('Agent', () => {
   it('counts the whole run, not only the draft on show, and leads to it', async () => {
     await renderAgent(sample)
     const run = (await screen.findByText('Cases in this run')).closest('dl')!
-    expect(run.textContent).toContain('6 drafted by the model, 2 by rules after its calls were used up, 1 with nothing to assign')
+    expect(run.textContent).toContain('6 drafted by the model, 2 by rules (its calls were used up or its answer was unusable), 1 with nothing to assign')
     expect(run.textContent).toContain('1,018')
     expect(run.textContent).toContain('12 of 14')
     // What the model adds: urgent posts that the classifier had scored low.
