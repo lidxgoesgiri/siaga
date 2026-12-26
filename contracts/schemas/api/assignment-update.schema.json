@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siaga.invalid/contracts/schemas/api/assignment-update.schema.json",
+  "title": "AssignmentUpdate",
+  "description": "POST /v1/teams/{team_key}/assignments/{assignment_id} body: the team takes an assignment, or is done with it. taken after finished takes the finish back.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["state"],
+  "properties": {
+    "state": { "type": "string", "enum": ["taken", "finished"] }
+  }
+}

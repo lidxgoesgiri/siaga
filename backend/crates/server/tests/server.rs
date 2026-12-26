@@ -774,6 +774,23 @@ async fn an_action_carries_the_name_of_the_person_who_signed_in() {
 }
 
 #[tokio::test]
+async fn who_can_only_look_gets_no_key_of_a_team() {
+    let app = app!(Options {
+        config: with_sign_in(),
+        ..Options::default()
+    });
+    let run = common::new_run(&app, false).await;
+    for (name, acts) in [("dewi", true), ("watch-wall", false)] {
+        let read = async |uri: String| send(app.router(), signed_in(get(&uri), name)).await.body;
+        let one = read(format!("/v1/runs/{run}")).await;
+        assert_eq!(one["id"], run.to_string());
+        assert_eq!(one["team_keys"].is_object(), acts, "{name}");
+        let open = read("/v1/runs".into()).await;
+        assert_eq!(open["runs"][0]["team_keys"].is_object(), acts, "{name}");
+    }
+}
+
+#[tokio::test]
 async fn whoever_signs_in_finds_the_open_runs() {
     let app = app!(Options {
         config: with_sign_in(),
@@ -2821,7 +2838,13 @@ async fn mcp_tools_read_the_same_models_as_the_api() {
         common::event_id()
     );
     let got = call("siaga_get_run", serde_json::json!({ "run_id": run })).await;
-    assert_eq!(got["result"]["structuredContent"]["auto_guardrail"], true);
+    let known = &got["result"]["structuredContent"];
+    assert_eq!(known["auto_guardrail"], true);
+    // With a key, whoever reads here could write.
+    assert!(
+        known["report_key"].is_null() && known["team_keys"].is_null(),
+        "{known}"
+    );
 
     // An unknown run is the tool's error; a malformed id or an unknown tool is the caller's.
     let missing = call("siaga_get_run", serde_json::json!({ "run_id": Uuid::now_v7() })).await;

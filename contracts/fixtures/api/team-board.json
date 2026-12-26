@@ -1,0 +1,42 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/team-board.schema.json",
+  "description": "GET /v1/teams/{team_key}: a team with two assignments, and one with none after the run has stopped.",
+  "examples": [
+    {
+      "team": "sar",
+      "event_name": "Synthetic Hurricane",
+      "replay": true,
+      "open": true,
+      "assignments": [
+        {
+          "id": "01a2456e-8280-7000-8000-00000000238d",
+          "assigned_at": "2026-12-05T09:33:20.000Z",
+          "instruction": null,
+          "place": null,
+          "reports": ["Rockport water plant offline after the storm"],
+          "state": "new",
+          "state_at": null
+        },
+        {
+          "id": "01a2456e-8280-7000-8000-00000000238c",
+          "assigned_at": "2026-12-05T09:00:40.000Z",
+          "instruction": "An elderly couple is trapped at Pine Rd, Beaumont and needs a boat. A man last seen near Market St, Beaumont is missing.",
+          "place": "Pine Rd, Beaumont",
+          "reports": ["Please send a boat to Pine Rd, Beaumont. Elderly couple trapped, call [phone]", "Looking for my brother, last seen near Market St in Beaumont. Please share"],
+          "state": "finished",
+          "state_at": "2026-12-05T09:31:40.000Z"
+        }
+      ]
+    },
+    {
+      "team": "medical",
+      "event_name": "Synthetic Hurricane",
+      "replay": true,
+      "open": false,
+      "assignments": []
+    }
+  ]
+}

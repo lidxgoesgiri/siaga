@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, report_key, country\n                 FROM runs WHERE id = $1 AND expires_at > now()",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,\n                      logistics_key, country\n                 FROM runs WHERE id = $1 AND expires_at > now()",
   "describe": {
     "columns": [
       {
@@ -100,6 +100,21 @@
       },
       {
         "ordinal": 19,
+        "name": "sar_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 20,
+        "name": "medical_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 21,
+        "name": "logistics_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 22,
         "name": "country",
         "type_info": "Text"
       }
@@ -129,8 +144,11 @@
       false,
       false,
       false,
+      false,
+      false,
+      false,
       true
     ]
   },
-  "hash": "5a850d599f3c9a887c7cc0b3c238750761bcba087cf0ad845a1daef4e20edc36"
+  "hash": "097ac5c05ad841d68a872a06ebe361e8dc68d5e54eadb59b1aa169374380766b"
 }

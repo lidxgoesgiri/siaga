@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, CASE WHEN sar_key = $1 THEN 'sar' WHEN medical_key = $1 THEN 'medical'\n                       ELSE 'logistics' END AS \"team!\"\n             FROM runs WHERE $1 IN (sar_key, medical_key, logistics_key) AND expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "1ca0fe0f8778adf944f59412c95f52247ff7723441e96505c594e5dffbfe7cf9"
+}

@@ -73,9 +73,9 @@
     },
     "DraftStepKind": {
       "title": "DraftStepKind",
-      "description": "The writing agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The reviewing agent: objected (two jobs in one, the wrong team, something nobody asks for, people left out or no longer in need), agreed. The dispatcher: approved, dismissed.",
+      "description": "The writing agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The reviewing agent: objected (two jobs in one, the wrong team, something nobody asks for, people left out or no longer in need), agreed. The dispatcher: approved, dismissed. The team, on its page: taken, finished.",
       "type": "string",
-      "enum": ["read", "search", "draft", "nothing", "sent_back", "checked", "objected", "agreed", "rules", "approved", "dismissed"]
+      "enum": ["read", "search", "draft", "nothing", "sent_back", "checked", "objected", "agreed", "rules", "approved", "dismissed", "taken", "finished"]
     }
   }
 }

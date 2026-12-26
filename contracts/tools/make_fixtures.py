@@ -1886,6 +1886,7 @@ def api_files(
         "expires_at": iso(created + timedelta(hours=24)),
         "auto_guardrail": True,
         "report_key": uuid7(run.start_ms - 50, 2),
+        "team_keys": {team: uuid7(run.start_ms - 50, 3 + i) for i, team in enumerate(("sar", "medical", "logistics"))},
     }
     run_later = run_obj | {"status": "stopped", "progress": r6(run.final_progress), "alpha": 0.1, "llm": llm_down}
 
@@ -1950,10 +1951,37 @@ def api_files(
     unread = {"author": None, "team": None, "summary": None, "needs": [], "people": None}
     seen = [r | {"quote": None} for r in first["reports"]]
     news = "Nothing to assign: These reports are news of the death toll."
+    approved = decided("approved", f"Approved: {n_cited} reports assigned to the SAR team.")
+    done_at = iso_ms(int(RECORDED_AT.timestamp() * 1000) + 1_900_000)
+    answers = [
+        {"at": iso_ms(int(RECORDED_AT.timestamp() * 1000) + 90_000), "kind": "taken", "text": "The SAR team took it."},
+        {"at": done_at, "kind": "finished", "text": "The SAR team is done."},
+    ]
+    text_of = {c.id: c.card()["text"] for c in run.cards}
+    job = {
+        "id": uuid7(run.start_ms, 9100),
+        "assigned_at": decided_at,
+        "instruction": first["summary"],
+        "place": first["place"],
+        "reports": [text_of[r["message_id"]] for r in first["reports"] if r["quote"] is not None],
+        "state": "finished",
+        "state_at": done_at,
+    }
+    by_hand = {
+        "id": uuid7(run.start_ms, 9101),
+        "assigned_at": iso_ms(int(RECORDED_AT.timestamp() * 1000) + 2_000_000),
+        "instruction": None,
+        "place": None,
+        "reports": [next(text_of[a["message_id"]] for a in all_actions if a["action"] == "assign")],
+        "state": "new",
+        "state_at": None,
+    }
+    board = {"event_name": EVENT_BY_ID[HERO_EVENT].name, "replay": True, "open": True}
     other_drafts = [
         first | unread | {"status": "working", "model": None, "origin": None, "reports": [], "steps": []},
         first | {"objection": objection, "steps": [*first["steps"][:-1], objected]},
-        decided("approved", f"Approved: {n_cited} reports assigned to the SAR team."),
+        approved,
+        approved | {"steps": approved["steps"] + answers},
         decided("dismissed", "Dismissed."),
         first
         | unread
@@ -2083,6 +2111,19 @@ def api_files(
             "api/draft-decision.schema.json",
             "POST /v1/drafts/{draft_id}/decision bodies.",
             [{"decision": "approve", "role": "sar"}, {"decision": "dismiss"}],
+        ),
+        "team-board": collection(
+            "api/team-board.schema.json",
+            "GET /v1/teams/{team_key}: a team with two assignments, and one with none after the run has stopped.",
+            [
+                {"team": "sar"} | board | {"assignments": [by_hand, job]},
+                {"team": "medical"} | board | {"open": False, "assignments": []},
+            ],
+        ),
+        "assignment-update": collection(
+            "api/assignment-update.schema.json",
+            "POST /v1/teams/{team_key}/assignments/{assignment_id} bodies.",
+            [{"state": "taken"}, {"state": "finished"}],
         ),
         "message-detail": collection("api/message-detail.schema.json", "GET /v1/messages/{message_id}.", details),
         "action-request": collection(

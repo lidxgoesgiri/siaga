@@ -1,0 +1,15 @@
+{
+  "commit": "0000000",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "fixture": true,
+  "schema": "api/assignment-update.schema.json",
+  "description": "POST /v1/teams/{team_key}/assignments/{assignment_id} bodies.",
+  "examples": [
+    {
+      "state": "taken"
+    },
+    {
+      "state": "finished"
+    }
+  ]
+}

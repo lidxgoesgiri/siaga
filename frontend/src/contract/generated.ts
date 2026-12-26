@@ -15,6 +15,10 @@ export type DraftDecision = ApproveDraft | DismissDraft
 export type IngestRequest = IngestMessage | IngestBatch
 export type CheckStatus = 'ok' | 'fail'
 /**
+ * new = the team has not answered; taken = it goes; finished = it is done.
+ */
+export type AssignmentState = 'new' | 'taken' | 'finished'
+/**
  * Git commit of the code that produced a file. A -dirty suffix means the working tree had uncommitted changes; the production guard rejects it.
  */
 export type CommitSha = string
@@ -82,7 +86,10 @@ export type Need =
   | 'missing_person'
   | 'other'
 export type Urgency = 'high' | 'medium' | 'low'
-export type ActionKind = 'acknowledge' | 'assign' | 'wrong_class'
+/**
+ * A dispatcher: acknowledge, assign, wrong_class. The team it is assigned to, on its page: take (it goes), finish (it is done).
+ */
+export type ActionKind = 'acknowledge' | 'assign' | 'wrong_class' | 'take' | 'finish'
 /**
  * Demo roles from the server config, labeled "demo roles" in the UI.
  */
@@ -96,7 +103,7 @@ export type DraftStatus = 'working' | 'ready' | 'approved' | 'dismissed' | 'noth
  */
 export type DraftAuthor = 'agent' | 'rules'
 /**
- * The writing agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The reviewing agent: objected (two jobs in one, the wrong team, something nobody asks for, people left out or no longer in need), agreed. The dispatcher: approved, dismissed.
+ * The writing agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The reviewing agent: objected (two jobs in one, the wrong team, something nobody asks for, people left out or no longer in need), agreed. The dispatcher: approved, dismissed. The team, on its page: taken, finished.
  */
 export type DraftStepKind =
   | 'read'
@@ -110,6 +117,8 @@ export type DraftStepKind =
   | 'rules'
   | 'approved'
   | 'dismissed'
+  | 'taken'
+  | 'finished'
 export type RunStatus = 'playing' | 'paused' | 'stopped'
 
 export interface AcknowledgeAction {
@@ -122,6 +131,12 @@ export interface AssignAction {
 export interface WrongClassAction {
   action: 'wrong_class'
   class: HumaidClass
+}
+/**
+ * POST /v1/teams/{team_key}/assignments/{assignment_id} body: the team takes an assignment, or is done with it. taken after finished takes the finish back.
+ */
+export interface AssignmentUpdate {
+  state: 'taken' | 'finished'
 }
 export interface ApproveDraft {
   decision: 'approve'
@@ -367,9 +382,21 @@ export interface Run {
    */
   report_key?: Uuid
   /**
+   * Keys of the teams' pages: GET /v1/teams/{team_key} shows a team what stands assigned to it. Absent in recordings made before they existed, and for a person whose sign-in can only look.
+   */
+  team_keys?: TeamKeys
+  /**
    * Where the towns of an own_messages run are looked up (ISO 3166-1 alpha-2). Absent when it was started without one, and in every other run.
    */
   country?: string
+}
+/**
+ * One key per team. It opens that team's page of the run and nothing else.
+ */
+export interface TeamKeys {
+  sar: Uuid
+  medical: Uuid
+  logistics: Uuid
 }
 /**
  * GET /v1/runs/{id}/summary: one page of below-line messages matching the search, newest first.
@@ -384,6 +411,54 @@ export interface SummaryPage {
    * Opaque cursor for the next page; null on the last page.
    */
   next_cursor: string | null
+}
+/**
+ * GET /v1/teams/{team_key}: what stands assigned to one team of a run, for the team's own page. Nothing in it opens the run: neither its id nor that of a report or a draft.
+ */
+export interface TeamBoard {
+  team: DemoRole
+  event_name: string
+  /**
+   * The run replays a past disaster, so nobody waits for help. False for a run of own messages.
+   */
+  replay: boolean
+  /**
+   * False once the run has stopped. The team can still answer then.
+   */
+  open: boolean
+  /**
+   * Newest first.
+   */
+  assignments: Assignment[]
+}
+/**
+ * One job of a team: an approved draft with the reports it cites, or one report that a dispatcher assigned by hand.
+ */
+export interface Assignment {
+  /**
+   * The assignment's own id, for the team's answer. No other route knows it.
+   */
+  id: Uuid
+  assigned_at: Timestamp
+  /**
+   * The summary of the draft; null for a report assigned by hand.
+   */
+  instruction: string | null
+  /**
+   * The place of the draft, else the one the report names; null when neither has one.
+   */
+  place: string | null
+  /**
+   * The texts of the reports, in the order they were sent.
+   *
+   * @minItems 1
+   */
+  reports: string[]
+  state: AssignmentState
+  /**
+   * When the team said so; null while the assignment is new.
+   */
+  state_at: Timestamp | null
 }
 /**
  * 202 response of POST /v1/runs/{id}/messages.
@@ -1168,7 +1243,7 @@ export interface Receipt {
   audit_seed: number
 }
 /**
- * Payload of action.applied and the response of POST /v1/messages/{id}/actions: a dispatcher action as stored. role is set for assign; class for wrong_class (stored as an audit label).
+ * Payload of action.applied and the response of POST /v1/messages/{id}/actions: what a dispatcher or a team did with a card, as stored. role is the team of assign, take and finish; class is set for wrong_class (stored as an audit label).
  */
 export interface ActionApplied {
   id: Uuid
