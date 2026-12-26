@@ -28,8 +28,8 @@ order settles both without a commit:
    and `contracts/schemas/` next to `frontend/`); framework preset Other (`vercel.json` sets the
    install and build commands and `frontend/dist` as output); Node.js 24.x (the version CI builds with). Production
    environment variables: `VITE_API_BASE` = `https://siaga-api.onrender.com` for now (corrected in
-   step 4 if Render gives another URL) and `VITE_SITE_URL` = the project's production URL (for
-   example `https://siaga.vercel.app`). Deploy, and note the production URL.
+   step 4 if Render gives another URL). Set `VITE_SITE_URL` only if the site gets a domain of its
+   own: link previews use the project's production URL without it. Deploy, and note that URL.
 3. **Render Blueprint.** Render dashboard, New, Blueprint, pick this repository and branch
    `main`. Enter the values it asks for:
    - `SIAGA_ALLOWED_ORIGIN`: the Vercel production origin from step 2, without a trailing slash;

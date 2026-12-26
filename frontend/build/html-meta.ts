@@ -4,11 +4,21 @@ import type { Plugin } from 'vite'
   Adds to index.html what needs the build output or the site's address:
   - preloads of the Barlow Condensed 600 and Public Sans latin woff2 files (hashed by the build),
     so both are ready for the first paint (fonts.css shows them only then);
-  - Open Graph and Twitter card tags. Crawlers need an absolute image URL: set VITE_SITE_URL to the
-    deployed origin at build time. Without it the tags use a root-relative path.
+  - Open Graph and Twitter card tags. Crawlers need an absolute image URL, so they name the site's
+    address (siteOrigin). Without one the tags use a root-relative path.
 */
-export function htmlMeta(siteUrl: string): Plugin {
-  const origin = siteUrl.trim().replace(/\/+$/, '')
+
+/**
+ * The site's address at build time: VITE_SITE_URL, or on Vercel the project's production address,
+ * which every build is told (without its scheme). Empty when neither is set.
+ */
+export function siteOrigin(env: Record<string, string | undefined>): string {
+  const set = env.VITE_SITE_URL?.trim().replace(/\/+$/, '')
+  if (set) return set
+  return env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : ''
+}
+
+export function htmlMeta(origin: string): Plugin {
   const title = 'Siaga'
   const description =
     'Siaga sorts disaster posts as they arrive, drafts the next assignment for a person to approve, and bounds how many urgent posts it misses.'
