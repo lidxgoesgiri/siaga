@@ -86,3 +86,26 @@ def test_refuses_a_place_without_a_draft_of_the_model() -> None:
     for place in ("Aluva", "Thrissur", "Munnar", "Paris"):
         with pytest.raises(SystemExit):
             draft_sample.sample(RECORDING, place)
+
+
+def test_the_landing_page_shows_a_draft_of_the_committed_recording() -> None:
+    committed = json.loads((ROOT / draft_sample.OUT).read_text(encoding="utf-8"))
+    lines = draft_sample.read(ROOT / draft_sample.RECORDING)
+    assert committed == draft_sample.sample(lines, committed["draft"]["place"])
+
+
+def test_the_rules_drafted_only_what_the_model_had_no_calls_left_for() -> None:
+    # The landing page gives this reason next to their number.
+    events = draft_sample.read(ROOT / draft_sample.RECORDING)[1:]
+    drafts = {e["data"]["id"]: e["data"] for e in events if e["event"] == "draft.updated"}
+    reasons = [s["text"] for d in drafts.values() for s in d["steps"] if s["kind"] == "rules"]
+    assert reasons and all("calls are used up" in reason for reason in reasons)
+
+
+def test_the_readme_says_what_the_agent_added_with_the_counts_of_the_sample() -> None:
+    run = json.loads((ROOT / draft_sample.OUT).read_text(encoding="utf-8"))["run"]
+    assert (
+        f"its {run['by_model']} drafts cite {run['cited']} posts. The classifier had scored {run['cited_low']} of them"
+        f" under 0.5, so the queue did not mark them urgent, and {run['cited_low_urgent']} of those {run['cited_low']}"
+        " are urgent by the dataset's labels."
+    ) in (ROOT / "README.md").read_text(encoding="utf-8")

@@ -19,9 +19,9 @@
 
 No login needed.
 
-![The Siaga console during a live replay of Hurricane Maria: the dispatcher's queue, the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
+![The Siaga console during a live replay of the Kerala floods: three drafts of the agent wait for a decision above the dispatcher's queue, next to the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
 
-_The console on the hosted demo, about thirty-five seconds into a replay of Hurricane Maria at 300×._
+_The console on the hosted demo, ninety seconds into a replay of the Kerala floods at 300×._
 
 </div>
 
@@ -147,7 +147,7 @@ Siaga is a research demo; no agency uses it. This is what running it at a desk w
 | Incident agent | **Real on the hosted demo** | The same model answers one step at a time. The check and the rules that step in without a model are plain code (`backend/crates/core/src/agent.rs`). The three teams are demo roles: an approval is stored next to the gate's receipt and is sent to nobody. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM-only baseline (B2), Siaga with LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026 with `nemotron-SEA-LION-v4.8-120b-a12b`, hosted by Adaption. Both methods and the gate alone were measured on the same leave-one-event-out messages, drawn with a committed seed; 69 are urgent and 23 ask for help, so the intervals are wide (`eval/results/llm_only.json`, `eval/results/siaga_llm.json`). |
-| Recorded run | **Real, recorded** | A real run of the integrated server on `ecuador_earthquake_2016` with the LLM off, saved to `frontend/public/data/recorded-run.ndjson`. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
+| Recorded run | **Real, recorded** | The first 280 seconds of `kerala_floods_2018` at 300× on the hosted demo with the LLM on, saved to `frontend/public/data/recorded-run.ndjson`. Nobody decided on its drafts. The console offers it while the server wakes up or is busy, and labels every card "recorded run". |
 | Load test | **Real, on the build machine** | Real `oha` runs against the real server and Postgres, on the build machine (not the hosted instance), with generated messages. |
 | Place names and incidents | **Real** | Offline geocoding against GeoNames `cities15000`; incidents are clusters of queued messages. |
 | Cost per 1,000 messages | **Measured, at list price** | From the tokens of that run, in Adaption's credits: 0.0214 for the LLM alone, 0.0020 for LLM promotion at α = 5%. Adaption publishes no dollar value for a credit. The classifier path makes no paid API calls. |
@@ -182,6 +182,7 @@ Read together:
 - Two of the 18 held-out disasters went over α = 5%. That is the assumption failing on new data, and it is why the console tracks the running miss rate.
 - An LLM alone makes people read little and misses a lot: 16 of 69 urgent messages (23.2%) on a sample of 500, with 15.6% read. On the same messages Siaga at α = 5% missed 1, with 63.0% read. The LLM's label has no threshold to move, so nothing says in advance how much it will miss.
 - LLM promotion changed little. Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent. What the LLM adds in the demo is the fields on the cards and the agent's drafts.
+- The agent changes more. In the recorded run its 4 drafts cite 12 posts. The classifier had scored 6 of them under 0.5, so the queue did not mark them urgent, and 5 of those 6 are urgent by the dataset's labels.
 
 <details>
 <summary><b>All evaluation tables</b>: in-distribution, leave-one-event-out, per held-out event, lockbox, the LLM on 500 messages</summary>
