@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { joinUrl } from './config'
+
+async function loadConfig() {
+  vi.resetModules()
+  return import('./config')
+}
 
 describe('joinUrl', () => {
   it('puts exactly one slash between base and path', () => {
@@ -20,11 +26,6 @@ describe('joinUrl', () => {
 })
 
 describe('API_BASE and apiUrl', () => {
-  async function loadConfig() {
-    vi.resetModules()
-    return import('./config')
-  }
-
   it('read VITE_API_BASE and drop its trailing slash', async () => {
     vi.stubEnv('VITE_API_BASE', 'https://api.example.org/')
     const { API_BASE, apiUrl } = await loadConfig()
@@ -42,5 +43,15 @@ describe('API_BASE and apiUrl', () => {
     config = await loadConfig()
     expect(config.API_BASE).toBe('')
     expect(config.apiUrl('readyz')).toBe('/readyz')
+  })
+})
+
+describe('OWN_SERVER', () => {
+  it('is what the image of a desk is built with, and off everywhere else', async () => {
+    const [, value] = /VITE_OWN_SERVER=(\S+)/.exec(readFileSync('../infra/desk/Dockerfile', 'utf8')) ?? []
+    vi.stubEnv('VITE_OWN_SERVER', value)
+    expect((await loadConfig()).OWN_SERVER).toBe(true)
+    vi.stubEnv('VITE_OWN_SERVER', undefined)
+    expect((await loadConfig()).OWN_SERVER).toBe(false)
   })
 })

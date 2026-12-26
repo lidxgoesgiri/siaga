@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { domMax, LazyMotion } from 'motion/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -154,6 +154,16 @@ describe('Agent', () => {
     expect(screen.getByRole('link', { name: 'Decide on one in the live console' }).getAttribute('href')).toBe('/console')
   })
 
+  it('says that a run had no second agent, until one has read the draft on show', async () => {
+    await renderAgent(sample)
+    expect(await screen.findByText(/recorded before there was a second agent/)).toBeDefined()
+    cleanup()
+    const reviewed: Draft = { ...draft, steps: [...draft.steps, { at, kind: 'agreed', text: 'Agreed.' }] }
+    await renderAgent({ ...sample, data: { ...sample.data, draft: reviewed } })
+    expect(await screen.findByText(/waits for a person/)).toBeDefined()
+    expect(screen.queryByText(/recorded before/)).toBeNull()
+  })
+
   it('counts the whole run, not only the draft on show, and leads to it', async () => {
     await renderAgent(sample)
     const run = (await screen.findByText('Cases in this run')).closest('dl')!
@@ -180,6 +190,7 @@ describe('Agent', () => {
     // The sentence under the number holds for the committed file.
     expect(stat.textContent).toContain('An item nobody asked for gets past it')
     expect(agentCheck.errors.find(({ error }) => error === 'item')?.sent_back).toBe(0)
+    expect(stat.textContent).toContain('the second agent, not measured yet, looks for those')
     expect(agentCheck.untouched_sent_back).toBe(0)
   })
 

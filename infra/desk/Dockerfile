@@ -10,7 +10,7 @@ COPY data/ /app/data/
 COPY eval/ /app/eval/
 COPY loadtest/results/ /app/loadtest/results/
 COPY frontend/ ./
-RUN npx --yes pnpm@10.28.0 build
+RUN VITE_OWN_SERVER=1 npx --yes pnpm@10.28.0 build
 
 FROM caddy:2-alpine
 COPY infra/desk/Caddyfile /etc/caddy/Caddyfile

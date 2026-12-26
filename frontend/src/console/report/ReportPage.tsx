@@ -1,6 +1,7 @@
 import { Send, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { OWN_SERVER } from '@/shared/api/config'
 import { SiagaLogo } from '@/shared/components/SiagaLogo'
 import { Button } from '@/shared/ui/button'
 import { ApiRequestError, api } from '../data/api'
@@ -57,8 +58,10 @@ export default function ReportPage() {
       <p className="flex gap-2 rounded-md border border-input bg-surface p-3 text-sm">
         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
-          <strong className="font-semibold">This is a demonstration: nobody will be sent.</strong> In an emergency, call your
-          local emergency number.
+          <strong className="font-semibold">
+            {OWN_SERVER ? 'The desk reads your report, but nobody answers here.' : 'This is a demonstration: nobody will be sent.'}
+          </strong>{' '}
+          In an emergency, call your local emergency number.
         </span>
       </p>
       <form className="flex flex-col gap-3" onSubmit={(event) => void send(event)}>
@@ -87,8 +90,10 @@ export default function ReportPage() {
           {problem ?? (sent === 0 ? null : sent === 1 ? 'Report sent. The desk has it.' : `${sent} reports sent. The desk has them.`)}
         </p>
         <p id={`${id}-privacy`} className="text-sm text-ink-dim">
-          Leave out names and phone numbers. An external AI model may read the text and log it. The desk's run, and your
-          report with it, is deleted after 24 hours.
+          Leave out names and phone numbers. An external AI model may read the text and log it.{' '}
+          {OWN_SERVER
+            ? "Your report is deleted with the desk's run."
+            : "The desk's run, and your report with it, is deleted after 24 hours."}
         </p>
       </form>
       <Link to="/" className="mt-auto self-start py-3 text-sm underline underline-offset-4">

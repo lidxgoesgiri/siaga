@@ -8,6 +8,9 @@ function trimTrailingSlashes(base: string): string {
  */
 export const API_BASE: string = trimTrailingSlashes(import.meta.env.VITE_API_BASE ?? '')
 
+/** The site of a desk's own server, as infra/desk builds it. Any other is a demo, whose reports send nobody. */
+export const OWN_SERVER: boolean = import.meta.env.VITE_OWN_SERVER === '1'
+
 /** Joins a base URL and a path with exactly one slash between them. An empty base gives "/path". */
 export function joinUrl(base: string, path: string): string {
   return `${trimTrailingSlashes(base)}/${path.replace(/^\/+/, '')}`
