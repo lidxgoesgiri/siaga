@@ -208,6 +208,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
         onUndo={actions.waiting.has(card.id) ? () => actions.undo(card.id) : null}
         error={actions.errors[card.id] ?? null}
         actionsOff={offReason !== null}
+        showTime={!source.own}
         onLoadReceipt={source.fetchReceipt ? () => loadReceipt(card.id) : null}
       />
     </motion.div>

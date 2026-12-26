@@ -4,11 +4,13 @@ import type {
   ActionRequest,
   Alpha,
   ApiError,
+  Card,
   Draft,
   DraftDecision,
   DraftList,
   EventList,
   IncidentList,
+  IngestAccepted,
   LlmState,
   MessageDetail,
   Run,
@@ -102,6 +104,20 @@ export const api = {
     request<SummaryPage>(
       `/v1/runs/${runId}/summary?${new URLSearchParams({ q, limit: '20', ...(cursor ? { cursor } : {}) })}`,
     ),
+  /** Every message below the line, all pages of the summary. */
+  below: async (runId: string): Promise<Card[]> => {
+    const items: Card[] = []
+    let cursor: string | null = null
+    do {
+      const query = new URLSearchParams({ limit: '100', ...(cursor ? { cursor } : {}) })
+      const page: SummaryPage = await request<SummaryPage>(`/v1/runs/${runId}/summary?${query}`)
+      items.push(...page.items)
+      cursor = page.next_cursor
+    } while (cursor !== null)
+    return items
+  },
+  importMessages: (runId: string, messages: string[]) =>
+    post<IngestAccepted>(`/v1/runs/${runId}/import`, { messages }),
   incidents: (runId: string) => request<IncidentList>(`/v1/runs/${runId}/incidents`),
   drafts: (runId: string) => request<DraftList>(`/v1/runs/${runId}/drafts`),
   streamUrl: (runId: string) => apiUrl(`/v1/runs/${runId}/stream`),

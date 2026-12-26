@@ -19,12 +19,15 @@ function readRequested(value: string | null): 'live' | 'mock' | 'recorded' {
   return 'live'
 }
 
-/** The operations console at /console. ?event=<id> preselects an event; the replay waits for "Start replay". */
+/**
+ * The operations console at /console. ?event=<id> preselects an event; the replay waits for "Start replay".
+ * ?event=own_messages opens the form for the visitor's own list.
+ */
 export default function ConsolePage() {
   const [params] = useSearchParams()
   const requested = readRequested(params.get('source'))
   const rate = Number(params.get('rate')) || undefined
-  const { phase, start, watchRecorded, reset } = useConsoleSession({ requested, rate })
+  const { phase, start, startOwn, watchRecorded, reset } = useConsoleSession({ requested, rate })
   const { animate } = useMotionPreference()
 
   useEffect(() => {
@@ -83,6 +86,7 @@ export default function ConsolePage() {
                 phase={phase}
                 initialEvent={params.get('event')}
                 onStart={(eventId, speed) => void start(eventId, speed)}
+                onStartOwn={(list) => void startOwn(list)}
                 onWatchRecorded={() => void watchRecorded()}
                 onRetry={reset}
               />

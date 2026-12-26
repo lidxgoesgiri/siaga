@@ -144,7 +144,8 @@ export function SummaryFold({
                     <span>{CLASS_LABEL[card.class]}</span>
                     <OriginLabel origin={card.origin} recorded={source.kind === 'recorded'} />
                     <span className="ml-auto font-mono tabular-nums">
-                      g {formatScore(card.g, 2)} · {formatEventTime(card.t)}
+                      g {formatScore(card.g, 2)}
+                      {!source.own && ` · ${formatEventTime(card.t)}`}
                     </span>
                   </div>
                   <p className="mt-1 break-words">{decodeEntities(card.text)}</p>

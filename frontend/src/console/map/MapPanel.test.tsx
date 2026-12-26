@@ -39,6 +39,23 @@ describe('MapPanel', () => {
     expect(incidentLabel({ ...incident, open_urgent: 0 })).toBe('Aluva: 3 reports, no urgent card open')
   })
 
+  it('says one time for reports that came together, and why an own list without a country has no incident', () => {
+    const incident = { ...(state.incidents[0] as Incident), first_at: '2026-12-26T12:00:00Z', last_at: '2026-12-26T12:00:00Z' }
+    const { rerender } = render(
+      <MotionPreferenceProvider>
+        <MapPanel state={{ ...state, incidents: [incident] }} onShowCard={() => {}} />
+      </MotionPreferenceProvider>,
+    )
+    fireEvent.click(within(screen.getByRole('list', { name: 'Incident list' })).getByRole('button'))
+    expect(screen.getByRole('region', { name: 'Selected incident' }).textContent).toMatch(/· 12:00:00 UTC(?! to)/)
+    rerender(
+      <MotionPreferenceProvider>
+        <MapPanel state={initialConsoleState()} noCountry onShowCard={() => {}} />
+      </MotionPreferenceProvider>,
+    )
+    expect(screen.getByText(/No country was chosen/)).toBeDefined()
+  })
+
   it('says that the basemap is missing, lists the coordinates and loads it again on request', async () => {
     render(
       <MotionPreferenceProvider>

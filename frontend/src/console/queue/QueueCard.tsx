@@ -26,6 +26,8 @@ export interface QueueCardProps {
   error: string | null
   /** A recorded run: the card has no action buttons, the queue says why. */
   actionsOff: boolean
+  /** Off for the visitor's own messages: they have no event to count the time from. */
+  showTime: boolean
   onLoadReceipt: (() => void) | null
   ref?: Ref<HTMLElement>
 }
@@ -45,6 +47,7 @@ export function QueueCard({
   onUndo,
   error,
   actionsOff,
+  showTime,
   onLoadReceipt,
   ref,
 }: QueueCardProps) {
@@ -98,10 +101,12 @@ export function QueueCard({
           <span>
             score <span title="How likely the message is urgent, from 0 to 1 (s0)">{formatScore(card.s0, 2)}</span>
           </span>
-          <span>
-            <span className="sr-only">event time </span>
-            {formatEventTime(card.t)}
-          </span>
+          {showTime && (
+            <span>
+              <span className="sr-only">event time </span>
+              {formatEventTime(card.t)}
+            </span>
+          )}
         </span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

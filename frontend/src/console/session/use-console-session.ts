@@ -9,7 +9,7 @@ import type { EventSummary } from '@/contract'
 import { ApiRequestError, api } from '../data/api'
 import { createLiveSource } from '../data/live-source'
 import { loadRecordedSource } from '../data/recorded'
-import type { RunSource } from '../data/source'
+import { OWN_MESSAGES, type RunSource } from '../data/source'
 
 /** True in development and in the e2e build; false in production, so the fixtures stay out. */
 export const MOCK_AVAILABLE = import.meta.env.DEV || import.meta.env.MODE === 'e2e'
@@ -31,6 +31,15 @@ export type Phase =
   | { kind: 'loading-recorded' }
   | { kind: 'no-recording'; message: string }
   | { kind: 'running'; source: RunSource }
+
+/** A list of the visitor's own messages, and how to sort it. */
+export interface OwnList {
+  messages: string[]
+  /** Where towns are looked up; null for no map. */
+  country: string | null
+  /** Lets a language model read the messages. */
+  llm: boolean
+}
 
 export interface SessionOptions {
   /** ?source=mock (development and e2e builds) or ?source=recorded. */
@@ -126,21 +135,16 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
     }
   }, [begin])
 
-  const start = useCallback(
-    async (eventId: string, speed: number) => {
+  /** Leaves the start screen for the run that `open` brings, or says why there is none. */
+  const launch = useCallback(
+    async (open: (mode: SessionMode) => Promise<RunSource>) => {
       if (phase.kind !== 'setup' && phase.kind !== 'busy' && phase.kind !== 'failed') return
       const events = phase.events
       const mode: SessionMode = phase.kind === 'setup' ? phase.mode : 'live'
       const gen = ++generation.current
       safeSet(gen, { kind: 'starting', mode, events })
-      if (mode === 'mock' && MOCK_AVAILABLE) {
-        const { createMockSource } = await import('../data/mock')
-        safeSet(gen, { kind: 'running', source: createMockSource({ speed, rate }) })
-        return
-      }
       try {
-        const run = await api.createRun({ event: eventId, speed })
-        safeSet(gen, { kind: 'running', source: createLiveSource(run) })
+        safeSet(gen, { kind: 'running', source: await open(mode) })
       } catch (error) {
         if (error instanceof ApiRequestError && error.status === 429) {
           const seconds = error.retryAfterS ?? 30
@@ -150,12 +154,42 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
         if (unavailable(error)) return void safeSet(gen, { kind: 'unreachable', status: 503 })
         safeSet(gen, {
           kind: 'failed',
-          message: error instanceof Error ? error.message : 'The replay could not start.',
+          message: error instanceof Error ? error.message : 'The run could not start.',
           events,
         })
       }
     },
-    [phase, rate, safeSet],
+    [phase, safeSet],
+  )
+
+  const start = useCallback(
+    (eventId: string, speed: number) =>
+      launch(async (mode) => {
+        if (mode === 'mock' && MOCK_AVAILABLE) {
+          const { createMockSource } = await import('../data/mock')
+          return createMockSource({ speed, rate })
+        }
+        return createLiveSource(await api.createRun({ event: eventId, speed }))
+      }),
+    [launch, rate],
+  )
+
+  const startOwn = useCallback(
+    ({ messages, country, llm }: OwnList) =>
+      launch(async () => {
+        const run = await api.createRun({ event: OWN_MESSAGES, ...(country && { country }) })
+        try {
+          // The server starts such a run with the model off.
+          if (llm) await api.setLlm(run.id, 'on')
+          const { accepted } = await api.importMessages(run.id, messages)
+          return createLiveSource(run, { imported: accepted, country })
+        } catch (error) {
+          // An empty run would hold one of the shared slots.
+          api.stopOnLeave(run.id)
+          throw error
+        }
+      }),
+    [launch],
   )
 
   /**
@@ -173,5 +207,5 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
     )
   }, [requested, begin, setParams])
 
-  return { phase, start, watchRecorded, reset }
+  return { phase, start, startOwn, watchRecorded, reset }
 }

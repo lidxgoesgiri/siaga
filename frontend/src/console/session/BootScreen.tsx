@@ -1,15 +1,19 @@
 import { Loader, Play } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import type { EventSummary } from '@/contract'
 import { Button } from '@/shared/ui/button'
-import { FEATURED_EVENT, SPEEDS } from '../data/source'
+import { FEATURED_EVENT, OWN_MESSAGES, SPEEDS } from '../data/source'
 import { plural } from '../format'
-import { MOCK_AVAILABLE, WAKE_LIMIT_MS, type Phase } from './use-console-session'
+import { OwnMessagesForm, type OwnDraft } from '../own/OwnMessagesForm'
+import { MOCK_AVAILABLE, WAKE_LIMIT_MS, type OwnList, type Phase } from './use-console-session'
 
 export interface BootScreenProps {
   phase: Exclude<Phase, { kind: 'running' }>
+  /** The event the address asks for; OWN_MESSAGES opens the form for the visitor's own list. */
   initialEvent: string | null
   onStart: (eventId: string, speed: number) => void
+  onStartOwn: (list: OwnList) => void
   onWatchRecorded: () => void
   onRetry: () => void
 }
@@ -54,7 +58,9 @@ function RecordedButton({ onClick, primary = false }: { onClick: () => void; pri
 }
 
 /** Everything before a run plays: checking, waking, choosing an event, and the failure states. */
-export function BootScreen({ phase, initialEvent, onStart, onWatchRecorded, onRetry }: BootScreenProps) {
+export function BootScreen({ phase, initialEvent, onStart, onStartOwn, onWatchRecorded, onRetry }: BootScreenProps) {
+  const own = initialEvent === OWN_MESSAGES
+  const [draft, setDraft] = useState<OwnDraft>({ text: '', country: '', llm: false })
   switch (phase.kind) {
     case 'checking':
     case 'loading-recorded':
@@ -89,7 +95,7 @@ export function BootScreen({ phase, initialEvent, onStart, onWatchRecorded, onRe
       return <Busy retryAt={phase.retryAt} onRetry={onRetry} onWatchRecorded={onWatchRecorded} />
     case 'failed':
       return (
-        <Frame title="The replay could not start">
+        <Frame title={own ? 'Your messages could not be sorted' : 'The replay could not start'}>
           <p className="text-ink-dim">{phase.message}</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={onRetry}>Try again</Button>
@@ -108,7 +114,15 @@ export function BootScreen({ phase, initialEvent, onStart, onWatchRecorded, onRe
       )
     case 'setup':
     case 'starting':
-      return (
+      return own && phase.mode === 'live' ? (
+        <Frame title="Sort your own messages">
+          <p className="text-ink-dim">
+            Texts, posts or call notes about a disaster, in English. The gate puts requests for help and other urgent
+            messages first and sets aside what nobody has to read. <AskLink to="?">Replay a disaster instead</AskLink>
+          </p>
+          <OwnMessagesForm draft={draft} onChange={setDraft} starting={phase.kind === 'starting'} onStart={onStartOwn} />
+        </Frame>
+      ) : (
         <Setup
           events={phase.events}
           mock={phase.mode === 'mock'}
@@ -119,6 +133,15 @@ export function BootScreen({ phase, initialEvent, onStart, onWatchRecorded, onRe
         />
       )
   }
+}
+
+/** A link inside the start screen's text; only the address changes. */
+function AskLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="text-ink underline underline-offset-4 hover:text-ink-dim">
+      {children}
+    </Link>
+  )
 }
 
 function Waking({ startedAt, onWatchRecorded }: { startedAt: number; onWatchRecorded: () => void }) {
@@ -249,6 +272,11 @@ function Setup({
           {starting ? 'Starting…' : 'Start replay'}
         </Button>
       </form>
+      {!mock && (
+        <p className="border-t border-border pt-4 text-ink-dim">
+          Have a list of your own? <AskLink to={`?event=${OWN_MESSAGES}`}>Sort your own messages</AskLink>
+        </p>
+      )}
     </Frame>
   )
 }

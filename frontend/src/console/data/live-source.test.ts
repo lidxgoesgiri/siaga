@@ -125,6 +125,27 @@ describe('live source', () => {
     expect(search).toHaveBeenCalledWith(run.id, 'flood', 'cursor-2')
   })
 
+  it('adds to an own list, and fetches everything below the line page by page', async () => {
+    expect(createLiveSource(run).own).toBeUndefined()
+
+    const { own } = createLiveSource(run, { imported: 2, country: 'PH' })
+    vi.spyOn(api, 'importMessages').mockResolvedValue({ accepted: 1, duplicates: 1, ids: ['a', 'b'] })
+    await expect(own?.add(['new', 'known'])).resolves.toBe(1)
+    expect(api.importMessages).toHaveBeenCalledWith(run.id, ['new', 'known'])
+
+    const pages = [
+      { items: [{ id: 'c1' }, { id: 'c2' }], total: 3, next_cursor: 'next' },
+      { items: [{ id: 'c3' }], total: 3, next_cursor: null },
+    ]
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url.replace(/^.*\?/, ''))
+      return Response.json(pages[asked.length - 1])
+    })
+    await expect(own?.below()).resolves.toEqual([{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }])
+    expect(asked).toEqual(['limit=100', 'limit=100&cursor=next'])
+  })
+
   it('stops the run when the page goes away, not when it goes into the back/forward cache', () => {
     const listener = connect()
     latest().open()

@@ -6,12 +6,18 @@
 */
 import { SSE_EVENT_NAMES, type Run, type SseEnvelope } from '@/contract'
 import { api } from './api'
-import { newIdempotencyKey, type RunSource, type RunSourceListener } from './source'
+import { newIdempotencyKey, type OwnMessages, type RunSource, type RunSourceListener } from './source'
 
-export function createLiveSource(run: Run): RunSource {
+/** `list` is set for a run of the visitor's own messages. */
+export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' | 'country'>): RunSource {
   const runId = run.id
   return {
     kind: 'live',
+    own: list && {
+      ...list,
+      add: async (messages) => (await api.importMessages(runId, messages)).accepted,
+      below: () => api.below(runId),
+    },
     info: {
       runId,
       eventId: run.event,

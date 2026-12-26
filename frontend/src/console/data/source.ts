@@ -8,6 +8,7 @@ import type {
   ActionRequest,
   Alpha,
   AlphaOption,
+  Card,
   Draft,
   DraftDecision,
   Incident,
@@ -45,9 +46,23 @@ export interface RunInfo {
   autoGuardrail?: boolean
 }
 
+/** What a run of the visitor's own messages has that a replay has not. */
+export interface OwnMessages {
+  /** How many messages the run started with. */
+  imported: number
+  /** Where towns are looked up; without a country no message gets a place. */
+  country: string | null
+  /** Adds messages; resolves to how many of them the run had not seen. */
+  add: (messages: string[]) => Promise<number>
+  /** Every message below the line, from the server: this view may have missed some. */
+  below: () => Promise<Card[]>
+}
+
 export interface RunSource {
   readonly kind: SourceKind
   readonly info: RunInfo
+  /** Set when the run sorts the visitor's own messages and replays nothing. */
+  readonly own?: OwnMessages
   /** Dispatcher actions are off in a recorded run; the reason is shown next to them. */
   readonly actionsDisabledReason: string | null
   /** The "Try a message" box needs the live server; the reason is shown when it is off. */
@@ -78,6 +93,9 @@ export const SPEEDS = [1, 10, 60, 150, 300, 600] as const
 
 /** The replay offered first: in its opening half minute at 300×, urgent reports gather at four places for the agent. */
 export const FEATURED_EVENT = 'kerala_floods_2018'
+
+/** The event of a run that replays nothing and sorts the visitor's own messages. */
+export const OWN_MESSAGES = 'own_messages'
 
 /** A key unique per intended action, for the Idempotency-Key header. */
 export function newIdempotencyKey(): string {

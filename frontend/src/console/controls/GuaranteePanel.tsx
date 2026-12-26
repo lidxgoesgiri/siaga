@@ -18,10 +18,12 @@ const TITLES = {
 export interface GuaranteePanelProps {
   guarantee: GuaranteeUpdated | null
   alphaOptions: readonly AlphaOption[]
+  /** The run sorts the visitor's own messages: nobody has labelled them, so nothing is measured on them. */
+  own?: boolean
 }
 
 /** Both guarantees: calibration bound, running miss rate and its bounds, and the alarm. */
-export function GuaranteePanel({ guarantee: live, alphaOptions }: GuaranteePanelProps) {
+export function GuaranteePanel({ guarantee: live, alphaOptions, own = false }: GuaranteePanelProps) {
   // guarantee.updated comes at most 4 times a second; the panel holds to the same rate.
   const guarantee = useThrottledValue(live, 1000 / COUNTER_MAX_HZ)
   const alarm = guarantee?.guarantees.some((g) => g.active && g.alarm) ?? false
@@ -39,6 +41,7 @@ export function GuaranteePanel({ guarantee: live, alphaOptions }: GuaranteePanel
             <GuaranteeCard
               key={state.score}
               state={state}
+              own={own}
               reason={
                 alphaOptions
                   .find((o) => o.alpha === guarantee.alpha)
@@ -48,8 +51,9 @@ export function GuaranteePanel({ guarantee: live, alphaOptions }: GuaranteePanel
           ))}
           <p className="text-xs text-ink-dim">
             Each bound holds with {formatPercent(1 - guarantee.delta, 0)} confidence while new posts resemble the
-            calibration data. The LLM is not part of it. The running bounds hold at every moment of the run, however
-            often they are read.
+            calibration data{own && ', posts from 18 past disasters. The less yours are like them, the less it says'}. The
+            LLM is not part of it.
+            {!own && ' The running bounds hold at every moment of the run, however often they are read.'}
           </p>
           {(guarantee.corrections ?? 0) > 0 &&
             (guarantee.guarantees[0]?.label_source === 'dataset' ? (
@@ -72,13 +76,14 @@ export function GuaranteePanel({ guarantee: live, alphaOptions }: GuaranteePanel
   )
 }
 
-function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: string | null }) {
+function GuaranteeCard({ state, reason, own }: { state: GuaranteeState; reason: string | null; own: boolean }) {
   const { animate } = useMotionPreference()
   const flash = useAnimationControls()
   const wasAlarm = useRef(state.alarm)
   const alarm = state.active && state.alarm
   // Over the limit so far, on too few messages to tell.
   const above = state.active && !alarm && (state.fnr_running ?? 0) > state.alpha
+  const measured = state.active && !own
   const { title, score } = TITLES[state.score]
 
   useEffect(() => {
@@ -110,10 +115,10 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
       <p
         className={cn(
           'mt-1 flex items-center gap-1.5 text-sm font-semibold',
-          !state.active ? 'text-ink-dim' : alarm ? 'text-emergency' : above ? 'text-ink' : 'text-verify',
+          !measured ? 'text-ink-dim' : alarm ? 'text-emergency' : above ? 'text-ink' : 'text-verify',
         )}
       >
-        {!state.active ? (
+        {!measured ? (
           <ShieldOff aria-hidden="true" className="size-4" />
         ) : alarm ? (
           <AlertOctagon aria-hidden="true" className="size-4" />
@@ -124,11 +129,13 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
         )}
         {!state.active
           ? `Not active at α ${formatAlpha(state.alpha)}`
-          : alarm
-            ? 'Alarm'
-            : above
-              ? 'No alarm, but above α so far'
-              : 'Guarantee holds'}
+          : own
+            ? 'Not measured on these messages'
+            : alarm
+              ? 'Alarm'
+              : above
+                ? 'No alarm, but above α so far'
+                : 'Guarantee holds'}
       </p>
       {!state.active && reason && <p className="mt-1 text-xs text-ink-dim">{reason}</p>}
       {alarm && (
@@ -145,30 +152,34 @@ function GuaranteeCard({ state, reason }: { state: GuaranteeState; reason: strin
       )}
       {state.active && !alarm && !above && (
         <p className="mt-1 text-xs text-ink-dim">
-          At most {formatAlpha(state.alpha)} of these missed, with {formatPercent(1 - state.delta * 2, 0)} confidence
-          for both bounds together.
+          {own ? 'The line is set to miss at most' : 'At most'} {formatAlpha(state.alpha)} of these{own ? '' : ' missed'}, with{' '}
+          {formatPercent(1 - state.delta * 2, 0)} confidence for both bounds together.
         </p>
       )}
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-        <Stat label="Running miss rate vs α" value={`${formatPercent(state.fnr_running)} vs ${formatAlpha(state.alpha)}`} />
-        {/* Each running bound is held at its own δ, so the two together leave out 2δ. */}
-        <Stat
-          label={`${formatPercent(1 - state.delta * 2, 0)} CI`}
-          value={state.fnr_lcb === null ? '–' : `${formatPercent(state.fnr_lcb)}–${formatPercent(state.fnr_ucb)}`}
-        />
-      </dl>
-      <p className="mt-1 text-xs text-ink-dim">
-        {state.label_source === 'dataset' ? (
-          <>
-            <span className="font-mono tabular-nums">
-              {state.running_missed.toLocaleString('en-US')} of {state.running_n.toLocaleString('en-US')}
-            </span>{' '}
-            missed, by the dataset’s labels.
-          </>
-        ) : (
-          'Not measured: these messages have no dataset labels.'
-        )}
-      </p>
+      {!own && (
+        <>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            <Stat label="Running miss rate vs α" value={`${formatPercent(state.fnr_running)} vs ${formatAlpha(state.alpha)}`} />
+            {/* Each running bound is held at its own δ, so the two together leave out 2δ. */}
+            <Stat
+              label={`${formatPercent(1 - state.delta * 2, 0)} CI`}
+              value={state.fnr_lcb === null ? '–' : `${formatPercent(state.fnr_lcb)}–${formatPercent(state.fnr_ucb)}`}
+            />
+          </dl>
+          <p className="mt-1 text-xs text-ink-dim">
+            {state.label_source === 'dataset' ? (
+              <>
+                <span className="font-mono tabular-nums">
+                  {state.running_missed.toLocaleString('en-US')} of {state.running_n.toLocaleString('en-US')}
+                </span>{' '}
+                missed, by the dataset’s labels.
+              </>
+            ) : (
+              'Not measured: these messages have no dataset labels.'
+            )}
+          </p>
+        </>
+      )}
       <div className="mt-3 border-t border-border pt-1">
         <Fold summary={<span className="text-xs font-semibold">Calibration details</span>}>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
