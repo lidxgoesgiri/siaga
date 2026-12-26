@@ -95,8 +95,9 @@ impl DraftAnswer {
     }
 }
 
-/// Compares every claim of a draft with the reports it cites. `Err` lists what is wrong, in words
-/// that both the model and the dispatcher can read.
+/// Compares every quote, number, name and the place of a draft with the reports it cites, and its
+/// team with its needs. `Err` lists what is wrong, in words that both the model and the dispatcher
+/// can read.
 pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
     let mut wrong = Vec::new();
     if draft.evidence.is_empty() {

@@ -314,7 +314,7 @@ pub enum DraftStepKind {
     Search,
     Draft,
     Nothing,
-    /// Plain code: a claim does not hold, or every claim holds.
+    /// Plain code: something in the draft does not hold, or there is nothing to send back.
     SentBack,
     Checked,
     /// Drafted without the model.

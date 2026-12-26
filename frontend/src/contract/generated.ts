@@ -96,7 +96,7 @@ export type DraftStatus = 'working' | 'ready' | 'approved' | 'dismissed' | 'noth
  */
 export type DraftAuthor = 'agent' | 'rules'
 /**
- * The agent: read, search, draft, nothing. Plain code: sent_back (a claim does not hold), checked (every claim holds), rules (drafted without the model). The dispatcher: approved, dismissed.
+ * The agent: read, search, draft, nothing. Plain code: sent_back (a quote, number, name or place is in no cited report, or the draft contradicts itself), checked (nothing to send back), rules (drafted without the model). The dispatcher: approved, dismissed.
  */
 export type DraftStepKind =
   'read' | 'search' | 'draft' | 'nothing' | 'sent_back' | 'checked' | 'rules' | 'approved' | 'dismissed'
@@ -970,7 +970,7 @@ export interface Card {
    */
   text: string
   /**
-   * Seconds since the start of the replayed event for replayed messages, or since the run was created for other messages.
+   * Seconds since the start of the replayed event: when a replayed message was posted, or how far the replay was when any other message came in.
    */
   t: number
   received_at: Timestamp
@@ -1136,7 +1136,7 @@ export interface ActionApplied {
   at: Timestamp
 }
 /**
- * Payload of draft.updated, sent at every step of the incident agent, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name, need and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.
+ * Payload of draft.updated, sent at every step of the incident agent, an item of GET /v1/runs/{id}/drafts and the response of POST /v1/drafts/{id}/decision: one assignment for one team, drafted from the reports of one incident for a person to approve or dismiss. The language model only proposes: plain code compares every quote, number, name and place of its draft with the reports it cites, and sends it back with the reasons when one does not hold. Without a model the server drafts by rules from the reports the classifier marks urgent. Nothing is assigned before a person approves.
  */
 export interface Draft {
   id: Uuid

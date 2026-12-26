@@ -408,8 +408,8 @@ paths:
       summary: Assignments the incident agent drafted
       description: |
         When two urgent reports of one place are open, the server starts a draft. A language model
-        reads that place's reports, may search the run twice for more, and drafts one assignment for
-        one team. Plain code compares every quote, number, name, need and place of the draft with the
+        reads that place's reports, may search the run once for more, and drafts one assignment for
+        one team. Plain code compares every quote, number, name and place of the draft with the
         reports it cites and sends it back with the reasons when one does not hold. Without a model
         the server drafts by rules. Every step is in the draft, and on the stream as draft.updated.
       security: []

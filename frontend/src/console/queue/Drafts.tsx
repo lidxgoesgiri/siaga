@@ -127,8 +127,8 @@ export function Drafts({ drafts, cards, recorded, waiting, errors, onDecide, onU
           Drafts to decide ({drafts.filter((d) => d.status === 'ready').length.toLocaleString('en-US')})
         </h3>
         <p className="text-xs text-ink-dim">
-          An AI agent writes them, and code checks every claim against the reports. Nothing is assigned until a person
-          approves.
+          An AI agent writes them, and code checks every quote, number, name and place against the reports. Nothing is
+          assigned until a person approves.
         </p>
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>

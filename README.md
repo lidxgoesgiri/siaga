@@ -27,7 +27,7 @@ _The console on the hosted demo, about thirty-five seconds into a replay of Hurr
 
 ## TL;DR
 
-- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue, the most likely urgent message on top. The rest goes to a low-priority summary that stays searchable. When urgent reports gather at one place, an AI agent drafts one assignment from them, plain code checks every claim of the draft against the reports, and a person approves or dismisses it.
+- **What it is.** A gate for disaster messages. A small classifier scores each message, and Siaga sends everything it cannot safely set aside to the dispatcher's queue, the most likely urgent message on top. The rest goes to a low-priority summary that stays searchable. When urgent reports gather at one place, an AI agent drafts one assignment from them, plain code checks every quote, number, name and place of the draft against the reports, and a person approves or dismisses it.
 - **Who it is for.** Dispatchers who cannot read every message in time. An operator picks α, the share of urgent messages Siaga is allowed to miss.
 - **Why it is different.** The limit is a statistical guarantee: with 95% confidence, at most α of urgent messages skip the queue, as long as new messages resemble the calibration data. No LLM decides what is hidden or who is sent: it may move a message up but never out, and its drafts assign nothing until a person approves.
 - **How to check it.** The protocol was pre-registered, the tables on this page are generated from committed result files, and the demo replays real posts through a model trained without that disaster.
