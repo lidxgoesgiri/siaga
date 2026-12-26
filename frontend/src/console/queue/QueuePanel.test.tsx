@@ -421,6 +421,19 @@ describe('drafts of the incident agent', () => {
     ])
   })
 
+  it('say which cited report the queue had not marked as urgent', () => {
+    const [id] = cited(beaumont)
+    const scored = (s0: number): ConsoleState => ({
+      ...withDrafts(beaumont),
+      cards: state.cards.map((c) => (c.id === id ? { ...c, s0, promoted: false, extraction: null } : c)),
+    })
+    const { rerender } = render(queue(fakeSource(), null, scored(0.03)))
+    const note = 'Only “To check” in the queue, score 0.03. The agent put it forward.'
+    expect(within(draftOf('Beaumont')).getByText(note)).toBeDefined()
+    rerender(queue(fakeSource(), null, scored(0.5)))
+    expect(within(draftOf('Beaumont')).queryByText(/To check/)).toBeNull()
+  })
+
   it('show the steps of a draft in the works, and nothing to decide yet', () => {
     render(queue(fakeSource(), null, withDrafts(working)))
     const article = draftOf('Beaumont')

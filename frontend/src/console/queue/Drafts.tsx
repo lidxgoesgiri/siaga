@@ -10,7 +10,7 @@ import { cn } from '@/shared/lib/utils'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Button } from '@/shared/ui/button'
-import { formatClock, plural } from '../format'
+import { formatClock, formatScore, plural } from '../format'
 import { UndoButton } from './QueueCard'
 import { DEMO_ROLES, statusOf } from './status'
 
@@ -452,6 +452,11 @@ function CitedReport({
         <p className="py-1">{words}</p>
       )}
       {status?.tone === 'done' && <p className="pb-1 text-ink-dim">{status.text}</p>}
+      {card && status?.tone === 'check' && (
+        <p className="pb-1 text-ink-dim">
+          Only “{status.text}” in the queue, score {formatScore(card.s0, 2)}. The agent put it forward.
+        </p>
+      )}
     </li>
   )
 }
