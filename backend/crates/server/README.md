@@ -46,7 +46,13 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    Without an LLM, or when none of its drafts pass, rules write one from the urgent reports. Each step is a `draft.updated` event. Only
    `POST /v1/drafts/{id}/decision` assigns reports, the way a dispatcher's own action does; every
    draft that found nothing doubles how many reports the incident needs for the next one.
-6. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
+6. **Teams.** `GET /v1/teams/{team_key}` shows a team what stands assigned to it: each report that a
+   dispatcher gave it, and the reports of an approved draft as one assignment. With
+   `POST /v1/teams/{team_key}/assignments/{id}` the team takes an assignment or is done with it, which
+   the server stores as actions on the reports (`take`, `finish`) and as a step of the draft. The desk's
+   last word counts: a report given to another team, or marked as a wrong class, leaves the page. A key
+   opens the page of one team in one run, and no id on it leads to the run.
+7. **Out.** Every change appends events to `run_events` in its own transaction; `NOTIFY` wakes the
    SSE streams. `GET /v1/runs/{id}/stream` sends the current state first, then the log; with
    `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
    events behind.
@@ -68,7 +74,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | Tool | What it returns |
 |---|---|
 | `siaga_list_events` | The replayable events and the α options their calibration certifies |
-| `siaga_get_run` | A run's status, progress, α, LLM state and guardrail switch |
+| `siaga_get_run` | A run's status, progress, α, LLM state and guardrail switch, without the keys of its report link and its teams' pages, which write |
 | `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
 | `siaga_get_queue` | The top cards of the queue, requests for help first, with the LLM's fields |
 | `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |
@@ -108,7 +114,7 @@ The MCP Inspector works too: `npx @modelcontextprotocol/inspector`, transport "S
 | `SIAGA_DEDUP_KEY` | random per process | Key of the dedup hash (HMAC-SHA256 of source, text as received and send time); set it so duplicates are found across restarts |
 | `SIAGA_METRICS_TOKEN` | | Bearer token for `GET /metrics`; unset keeps the metrics public (no message text, no secret) |
 | `SIAGA_ALLOWED_ORIGIN` | | The static site's origin for CORS; unset means same-origin only |
-| `SIAGA_USER_HEADER` | | The header in which a sign-in in front of the server names the person behind a request. Their name then stands on every action, on the steps of a draft and in the audit log, and `GET /v1/runs` lists the open runs. Set it only where that proxy overwrites the header and nobody gets past it; unset means it is not read |
+| `SIAGA_USER_HEADER` | | The header in which a sign-in in front of the server names the person behind a request. Their name then stands on every action, on the steps of a draft and in the audit log, and `GET /v1/runs` lists the open runs. A name that starts with `watch-` gets no key of a team's page; that it changes nothing else is up to the proxy. Set it only where that proxy overwrites the header and nobody gets past it; unset means it is not read |
 | `SIAGA_TRUSTED_PROXIES` | 0 | Proxies whose `X-Forwarded-For` entry is trusted (1 on Render) |
 | `RENDER_EXTERNAL_URL` | | This server's public address; Render sets it. With it the server asks its own `/healthz` every 5 minutes until January 9, 2027, 17:00 UTC, so that Render's free plan does not put it to sleep |
 | `SIAGA_MAX_RUNS` | 5 | Runs playing or paused at once |
