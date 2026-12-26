@@ -4,7 +4,9 @@
   it), so the reconnect test needs a real server. For each run id: the first connection gets the
   first 40 events of the mock recording and is then dropped; a later connection records its
   Last-Event-ID, waits 1.5 s before answering and streams the rest, staying open. A run whose id
-  starts with "endless-" never gets the event that stops it.
+  starts with "endless-" never gets the event that stops it. One that starts with "over-" is a run
+  that stopped a while ago: its stream ends after the last event, and a client that has them all is
+  turned away with 204.
 */
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
@@ -32,7 +34,8 @@ export default async function globalSetup() {
     const resume = req.url?.match(/^\/__resumed\/([^/]+)$/)
     if (resume) {
       res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ last_event_id: resumedWith.get(resume[1] as string) ?? null }))
+      const id = resume[1] as string
+      res.end(JSON.stringify({ last_event_id: resumedWith.get(id) ?? null, connections: connections.get(id) ?? 0 }))
       return
     }
     const stream = req.url?.match(/^\/v1\/runs\/([^/]+)\/stream$/)
@@ -56,13 +59,19 @@ export default async function globalSetup() {
     const header = req.headers['last-event-id']
     if (!resumedWith.has(runId) && typeof header === 'string') resumedWith.set(runId, header)
     const start = Number(header ?? 0)
+    const over = runId.startsWith('over-')
+    if (over && start === envelopes.at(-1)?.id) {
+      res.writeHead(204).end()
+      return
+    }
     // The reconnect answers after 1.5 s, headers included: the browser counts the stream as open
     // once headers arrive, so this keeps "Reconnecting" up long enough to assert on a busy machine.
     setTimeout(() => {
       open()
       const rest = envelopes.filter((e) => e.id > start && !(runId.startsWith('endless-') && stops(e)))
       res.write(rest.map(frame).join(''))
-      // Stays open, as a live stream does, until the browser goes away.
+      if (over) res.end()
+      // Else it stays open, as a live stream does, until the browser goes away.
     }, 1500)
   })
   await new Promise<void>((resolve) => server.listen(FAKE_STREAM_PORT, '127.0.0.1', resolve))

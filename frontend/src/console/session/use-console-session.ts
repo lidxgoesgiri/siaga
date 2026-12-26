@@ -2,6 +2,7 @@
   How the console gets to a running replay, including the failure states of the UI spec:
   waking the API (/healthz every 5 s for up to 90 s), all five run slots busy (429 with
   Retry-After), an API that stays unreachable or answers 503, and the recorded run as the fallback.
+  The address names a live run (?run=<id>), so a reload or another screen opens the same one.
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -29,6 +30,8 @@ export type Phase =
   | { kind: 'starting'; mode: SessionMode; events: EventSummary[] }
   | { kind: 'busy'; retryAt: number; events: EventSummary[] }
   | { kind: 'failed'; message: string; events: EventSummary[] }
+  /** The server has no run with the id in the address: they are deleted some time after they began. */
+  | { kind: 'gone' }
   | { kind: 'loading-recorded' }
   | { kind: 'no-recording'; message: string }
   | { kind: 'running'; source: RunSource }
@@ -62,8 +65,10 @@ const withTimeout = async <T,>(task: (signal: AbortSignal) => Promise<T>, ms: nu
 const unavailable = (error: unknown) => error instanceof ApiRequestError && error.status === 503
 
 export function useConsoleSession({ requested, rate }: SessionOptions) {
-  const [, setParams] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' })
+  /** The run to open in place of the start screen. */
+  const wanted = useRef(params.get('run'))
   const alive = useRef(true)
   const generation = useRef(0)
 
@@ -112,10 +117,18 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
       }
     }
     try {
+      if (wanted.current) {
+        const run = await api.run(wanted.current)
+        return void safeSet(gen, { kind: 'running', source: createLiveSource(run) })
+      }
       const { events } = await api.events()
       safeSet(gen, { kind: 'setup', mode: 'live', events })
     } catch (error) {
       if (unavailable(error)) return void safeSet(gen, { kind: 'unreachable', status: 503 })
+      // 400: what stands in the address is no id at all.
+      if (wanted.current && error instanceof ApiRequestError && [400, 404].includes(error.status)) {
+        return void safeSet(gen, { kind: 'gone' })
+      }
       safeSet(gen, { kind: 'failed', message: error instanceof Error ? error.message : 'Could not load the events.', events: [] })
     }
   }, [safeSet])
@@ -135,6 +148,19 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
     }
   }, [begin])
 
+  /** Changes the address without a new entry in the browser's history. */
+  const setAddress = useCallback(
+    (change: (params: URLSearchParams) => void) =>
+      setParams(
+        (params) => {
+          change(params)
+          return params
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+
   /** Leaves the start screen for the run that `open` brings, or says why there is none. */
   const launch = useCallback(
     async (open: (mode: SessionMode) => Promise<RunSource>) => {
@@ -144,7 +170,9 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
       const gen = ++generation.current
       safeSet(gen, { kind: 'starting', mode, events })
       try {
-        safeSet(gen, { kind: 'running', source: await open(mode) })
+        const source = await open(mode)
+        if (source.kind === 'live') setAddress((params) => params.set('run', source.info.runId))
+        safeSet(gen, { kind: 'running', source })
       } catch (error) {
         if (error instanceof ApiRequestError && error.status === 429) {
           const seconds = error.retryAfterS ?? 30
@@ -159,7 +187,7 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
         })
       }
     },
-    [phase, safeSet],
+    [phase, safeSet, setAddress],
   )
 
   const start = useCallback(
@@ -188,10 +216,10 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
             const id = ids[i] as string
             list.set(id, { id, text, urgent: urgent.has(text) })
           })
-          return createLiveSource(run, { imported: accepted, country, list: [...list.values()] })
+          return createLiveSource(run, { imported: accepted, list: [...list.values()] })
         } catch (error) {
           // An empty run would hold one of the shared slots.
-          api.stopOnLeave(run.id)
+          api.stop(run.id).catch(() => undefined)
           throw error
         }
       }),
@@ -200,18 +228,20 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
 
   /**
    * Starts over: checks the live server and offers its events. An address that asks for the
-   * recorded run would only play it again, so that part goes first.
+   * recorded run or names a run would only open it again, so those parts go first. A server that
+   * did not answer is asked for the same run once more.
    */
   const reset = useCallback(() => {
-    if (requested !== 'recorded') return begin()
-    setParams(
-      (params) => {
-        params.delete('source')
-        return params
-      },
-      { replace: true },
-    )
-  }, [requested, begin, setParams])
+    if (phase.kind !== 'unreachable' && phase.kind !== 'failed') {
+      wanted.current = null
+      setAddress((params) => {
+        if (requested === 'recorded') params.delete('source')
+        params.delete('run')
+      })
+    }
+    // Without ?source=recorded the effect above begins again by itself.
+    if (requested !== 'recorded') begin()
+  }, [phase, requested, begin, setAddress])
 
   return { phase, start, startOwn, watchRecorded, reset }
 }

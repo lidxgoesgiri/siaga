@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use axum::http::HeaderName;
+
 /// Settings for the server and its workers. Every field has a default except the secrets.
 /// The LLM's settings (`OPENROUTER_API_KEY`, `SIAGA_LLM_*`) are read by
 /// `siaga_llm::OpenRouterConfig::from_env`.
@@ -34,6 +36,9 @@ pub struct Config {
     pub metrics_token: Option<String>,
     /// The one origin CORS allows (`SIAGA_ALLOWED_ORIGIN`); none means same-origin only.
     pub allowed_origin: Option<String>,
+    /// The header in which a proxy with a sign-in names the person behind a request (`SIAGA_USER_HEADER`).
+    /// Only for a server that nobody reaches past that proxy: whoever does can sign as anybody.
+    pub user_header: Option<HeaderName>,
     /// Runs that may be playing or paused at once (`SIAGA_MAX_RUNS`, default 5).
     pub max_runs: i64,
     /// Runs are deleted this long after creation (`SIAGA_RUN_TTL_S`, default 24 h).
@@ -70,6 +75,9 @@ pub struct Config {
     pub max_runs_per_ip: i64,
     /// A run still playing this long after creation is stopped (`SIAGA_RUN_MAX_PLAY_S`, default 1 h).
     pub run_max_play: Duration,
+    /// A run is stopped this long after its last viewer is gone (`SIAGA_RUN_LEFT_S`, default 5 min).
+    /// With 0 it goes on without one, for a desk that takes messages in while nobody looks.
+    pub run_left: Option<Duration>,
     /// Open SSE streams per client (`SIAGA_MAX_STREAMS_PER_IP`, 6) and in total (`SIAGA_MAX_STREAMS`, 200).
     pub max_streams_per_ip: usize,
     pub max_streams: usize,
@@ -126,6 +134,7 @@ impl Default for Config {
             metrics_token: None,
             dedup_key: None,
             allowed_origin: None,
+            user_header: None,
             max_runs: 5,
             run_ttl: Duration::from_secs(24 * 3600),
             run_idle: Duration::from_secs(30 * 60),
@@ -144,6 +153,7 @@ impl Default for Config {
             runs_per_ip_hour: 10,
             max_runs_per_ip: 2,
             run_max_play: Duration::from_secs(3600),
+            run_left: Some(Duration::from_secs(5 * 60)),
             max_streams_per_ip: 6,
             max_streams: 200,
             trusted_proxies: 0,
@@ -175,6 +185,10 @@ impl Config {
             metrics_token: get("SIAGA_METRICS_TOKEN"),
             dedup_key: get("SIAGA_DEDUP_KEY"),
             allowed_origin: get("SIAGA_ALLOWED_ORIGIN"),
+            user_header: get("SIAGA_USER_HEADER")
+                .map(|name| name.parse())
+                .transpose()
+                .map_err(|_| "SIAGA_USER_HEADER is not the name of a header")?,
             max_runs: parse(&get, "SIAGA_MAX_RUNS", d.max_runs)?,
             run_ttl: Duration::from_secs(parse(&get, "SIAGA_RUN_TTL_S", d.run_ttl.as_secs())?),
             run_idle: Duration::from_secs(parse(&get, "SIAGA_RUN_IDLE_S", d.run_idle.as_secs())?),
@@ -193,6 +207,10 @@ impl Config {
             runs_per_ip_hour: parse(&get, "SIAGA_RUNS_PER_IP_HOUR", d.runs_per_ip_hour)?,
             max_runs_per_ip: parse(&get, "SIAGA_MAX_RUNS_PER_IP", d.max_runs_per_ip)?,
             run_max_play: Duration::from_secs(parse(&get, "SIAGA_RUN_MAX_PLAY_S", d.run_max_play.as_secs())?),
+            run_left: match parse(&get, "SIAGA_RUN_LEFT_S", 5 * 60)? {
+                0 => None,
+                seconds => Some(Duration::from_secs(seconds)),
+            },
             max_streams_per_ip: parse(&get, "SIAGA_MAX_STREAMS_PER_IP", d.max_streams_per_ip)?,
             max_streams: parse(&get, "SIAGA_MAX_STREAMS", d.max_streams)?,
             trusted_proxies: parse(&get, "SIAGA_TRUSTED_PROXIES", d.trusted_proxies)?,

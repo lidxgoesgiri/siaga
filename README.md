@@ -123,6 +123,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 📋 **Your own messages** | Puts a pasted list or a file through the same gate, map and drafts, compares the queue with the marks the file brings, and lets a person check what was set aside. No text goes to a language model unless the box for it is ticked; without one, rules write the drafts. |
 | **Receipts** | Keep the scores, thresholds, model and calibration versions of every decision. A receipt never changes; what a dispatcher does is stored next to it. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
+| **Shared run** | The address of a run opens the same queue on another screen, and again after a reload. Behind a proxy with a sign-in, each action says who took it. |
 | 🗺️ **Incident map** | Clusters queued messages that name a place. Places resolve offline against GeoNames `cities15000`; red marks a likely urgent card that nobody has acted on. |
 | **Searchable summary** | Holds the messages below the line, with counts per class and a search box. |
 | **Webhook** | `POST /v1/messages` takes messages from any source, with a bearer token, deduplication, size and rate limits. |

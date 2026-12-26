@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import runFixture from '@fixtures/api/run.json'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
 import { BootScreen, type BootScreenProps } from './BootScreen'
-import { useConsoleSession } from './use-console-session'
+import { useConsoleSession, type Phase } from './use-console-session'
 
 const at = (url: string) =>
   function At({ children }: { children: ReactNode }) {
@@ -103,6 +103,86 @@ describe('console session', () => {
   })
 })
 
+describe('a run in the address', () => {
+  const run = runFixture.examples[0]!
+  const address = `/console?event=${run.event}&run=${run.id}`
+  /** Answers like the server; `found` is its answer to the run's id. */
+  function server(found: () => Response) {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        asked.push(`${init.method ?? 'GET'} ${url.replace(/^.*\/v1/, '')}`)
+        if (url.endsWith(`/runs/${run.id}`)) return found()
+        return Response.json(url.endsWith('/runs') ? run : { status: 'ok', events: [] })
+      }),
+    )
+    return asked
+  }
+  const running = (phase: Phase) => (phase.kind === 'running' ? phase.source.info.runId : phase.kind)
+
+  it('stands there once the run starts, and opens the same run after a reload', async () => {
+    const asked = server(() => Response.json(run))
+    const first = renderHook(useSessionAt, { wrapper: at(`/console?event=${run.event}`) })
+    await waitFor(() => expect(first.result.current.phase.kind).toBe('setup'))
+    await act(() => first.result.current.start(run.event, 300))
+    expect(first.result.current.search).toBe(`?event=${run.event}&run=${run.id}`)
+
+    asked.length = 0
+    const again = renderHook(useSessionAt, { wrapper: at(`/console${first.result.current.search}`) })
+    await waitFor(() => expect(running(again.result.current.phase)).toBe(run.id))
+    expect(asked).toEqual(['GET /healthz', `GET /runs/${run.id}`].map((line) => expect.stringContaining(line)))
+  })
+
+  it('goes from the address with "New replay", which starts over', async () => {
+    server(() => Response.json(run))
+    const { result } = renderHook(useSessionAt, { wrapper: at(address) })
+    await waitFor(() => expect(running(result.current.phase)).toBe(run.id))
+    act(() => result.current.reset())
+    await waitFor(() => expect(result.current.phase.kind).toBe('setup'))
+    expect(result.current.search).toBe(`?event=${run.event}`)
+  })
+
+  it.each([
+    ['the server no longer has it', 404],
+    ['it is no id at all', 400],
+  ])('says that the run is over when %s, and starts a new one from there', async (_why, status) => {
+    server(() => new Response('', { status }))
+    const { result } = renderHook(useSessionAt, { wrapper: at(address) })
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'gone' }))
+    act(() => result.current.reset())
+    await waitFor(() => expect(result.current.phase.kind).toBe('setup'))
+    expect(result.current.search).toBe(`?event=${run.event}`)
+  })
+
+  it('is asked for again after the server could not be reached', async () => {
+    let up = false
+    server(() => (up ? Response.json(run) : new Response('', { status: 503 })))
+    const { result } = renderHook(useSessionAt, { wrapper: at(address) })
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'unreachable', status: 503 }))
+    up = true
+    act(() => result.current.reset())
+    await waitFor(() => expect(running(result.current.phase)).toBe(run.id))
+  })
+
+  it('has a screen of its own once the run is over', () => {
+    const onRetry = vi.fn()
+    render(
+      <BootScreen
+        phase={{ kind: 'gone' }}
+        initialEvent={null}
+        onStart={() => {}}
+        onStartOwn={() => {}}
+        onWatchRecorded={() => {}}
+        onRetry={onRetry}
+      />,
+    )
+    expect(screen.getByRole('heading', { name: 'This run is over' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new run' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("a run of the visitor's own messages", () => {
   const run = { ...runFixture.examples[0], event: 'own_messages' }
   /** Answers like the server and keeps what was asked; `imported` is the answer to the list. */
@@ -114,7 +194,7 @@ describe("a run of the visitor's own messages", () => {
         const path = url.replace(/^.*\/v1/, '')
         if (init.method) asked.push(`${init.method} ${path} ${String(init.body ?? '')}`.trim())
         if (path.endsWith('/import')) return imported()
-        return Response.json(path === '/runs' ? run : { status: 'ok', events: [] })
+        return Response.json(path === '/runs' ? { ...run, ...JSON.parse(String(init.body)) } : { status: 'ok', events: [] })
       }),
     )
     return asked

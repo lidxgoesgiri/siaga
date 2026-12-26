@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT m.id, m.text_masked, m.t, m.received_at, m.origin, d.s0, d.s1, d.class, d.audit,\n               d.distress_word,\n               e.status AS \"e_status?\", e.needs AS \"e_needs?\", e.location AS \"e_location?\",\n               e.people AS \"e_people?\", e.urgency AS \"e_urgency?\", e.contact AS \"e_contact?\",\n               e.summary AS \"e_summary?\", e.origin AS \"e_origin?\", e.model AS \"e_model?\",\n               coalesce(e.promoted, false) AS \"promoted!\",\n               im.incident_id AS \"incident_id?\",\n               a.id AS \"a_id?\", a.action AS \"a_action?\", a.role AS \"a_role?\", a.class AS \"a_class?\",\n               a.at AS \"a_at?\"\n          FROM decisions d\n          JOIN messages m ON m.id = d.message_id\n          LEFT JOIN extractions e ON e.message_id = d.message_id\n          LEFT JOIN incident_messages im ON im.message_id = d.message_id\n          LEFT JOIN LATERAL (\n               SELECT x.id, x.action, x.role, x.class, x.at FROM actions x\n                WHERE x.message_id = d.message_id\n                ORDER BY x.at DESC, x.id DESC LIMIT 1) a ON true\n         WHERE d.run_id = $1 AND ($2::uuid[] IS NULL OR d.message_id = ANY($2))\n        ",
+  "query": "\n        SELECT m.id, m.text_masked, m.t, m.received_at, m.origin, d.s0, d.s1, d.class, d.audit,\n               d.distress_word,\n               e.status AS \"e_status?\", e.needs AS \"e_needs?\", e.location AS \"e_location?\",\n               e.people AS \"e_people?\", e.urgency AS \"e_urgency?\", e.contact AS \"e_contact?\",\n               e.summary AS \"e_summary?\", e.origin AS \"e_origin?\", e.model AS \"e_model?\",\n               coalesce(e.promoted, false) AS \"promoted!\",\n               im.incident_id AS \"incident_id?\",\n               a.id AS \"a_id?\", a.action AS \"a_action?\", a.role AS \"a_role?\", a.class AS \"a_class?\",\n               a.at AS \"a_at?\", a.person AS \"a_person?\"\n          FROM decisions d\n          JOIN messages m ON m.id = d.message_id\n          LEFT JOIN extractions e ON e.message_id = d.message_id\n          LEFT JOIN incident_messages im ON im.message_id = d.message_id\n          LEFT JOIN LATERAL (\n               SELECT x.id, x.action, x.role, x.class, x.at, x.person FROM actions x\n                WHERE x.message_id = d.message_id\n                ORDER BY x.at DESC, x.id DESC LIMIT 1) a ON true\n         WHERE d.run_id = $1 AND ($2::uuid[] IS NULL OR d.message_id = ANY($2))\n        ",
   "describe": {
     "columns": [
       {
@@ -132,6 +132,11 @@
         "ordinal": 25,
         "name": "a_at?",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 26,
+        "name": "a_person?",
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -166,8 +171,9 @@
       false,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "57c77dc0cca6fb510a9c1a886ecd55ea28be90509e9569de77e41c6596264325"
+  "hash": "3859c140fe6bd257637ebc93910c305de6686d88465cfa490cef8c5ef15585ad"
 }

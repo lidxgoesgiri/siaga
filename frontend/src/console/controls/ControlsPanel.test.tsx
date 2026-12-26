@@ -247,18 +247,18 @@ describe('ControlsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Lower α on alarm' })).toBeNull()
   })
 
-  it('leaves a recorded run for the live server, and stops a live run before switching the event', async () => {
+  it('leaves a recorded run for the live server, and a live run to whoever else watches it', async () => {
     const recorded = { ...createMockSource(), kind: 'recorded' as const, stop: vi.fn(async () => {}) }
     const onNewRun = vi.fn()
     const { rerender } = render(wrap(<ControlsPanel state={playing} source={recorded} onNewRun={onNewRun} onShowCard={() => {}} />))
     fireEvent.click(screen.getByRole('button', { name: 'Try the live server' }))
     expect(onNewRun).toHaveBeenCalledTimes(1)
 
-    // A run left playing would hold one of the five shared slots.
+    // The server stops a run that nobody watches any more; the link to it may be open on another screen.
     const live = { ...recorded, kind: 'live' as const, stop: vi.fn(async () => {}) }
     rerender(wrap(<ControlsPanel state={playing} source={live} onNewRun={onNewRun} onShowCard={() => {}} />))
     fireEvent.click(screen.getByRole('button', { name: 'Switch event' }))
-    expect(live.stop).toHaveBeenCalledTimes(1)
+    expect(live.stop).not.toHaveBeenCalled()
     expect(onNewRun).toHaveBeenCalledTimes(2)
 
     // Once it stopped, "New replay" does the same.
@@ -438,14 +438,28 @@ describe('ControlsPanel', () => {
       expect(description(button)).toMatch(/messages you add while it is on/)
     })
 
-    it('shows how to send messages from a program, and stops the run before starting over', async () => {
+    it('shows how to send messages from a program, and leaves the run to the others when starting over', async () => {
       const stop = vi.fn(async () => {})
       const onNewRun = vi.fn()
       render(wrap(<ControlsPanel state={state} source={{ ...source, stop }} onNewRun={onNewRun} onShowCard={() => {}} />))
       expect(screen.getByText(/^curl/).textContent).toContain(`/v1/runs/${source.info.runId}/import`)
       fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-      expect(stop).toHaveBeenCalledTimes(1)
+      expect(stop).not.toHaveBeenCalled()
       expect(onNewRun).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives out the link that opens the run on another screen, and says what it opens', async () => {
+      const writeText = vi.fn(async () => {})
+      vi.stubGlobal('navigator', { clipboard: { writeText } })
+      const { rerender } = render(panel())
+      const fold = screen.getByRole('heading', { name: 'Work on this with others' }).closest('details') as HTMLDetailsElement
+      expect(fold.open).toBe(false)
+      expect(fold.textContent).toMatch(/reads every message and can act on it/)
+      await act(async () => fireEvent.click(within(fold).getByRole('button', { name: 'Copy link to this run' })))
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/console?run=${source.info.runId}`)
+      // Its queue stays open to the others until the run is deleted.
+      rerender(panel({ run: { status: 'stopped', speed: 1, progress: 0 } }))
+      expect(screen.getByRole('heading', { name: 'Work on this with others' })).toBeDefined()
     })
   })
 })

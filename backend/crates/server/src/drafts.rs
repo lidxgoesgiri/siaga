@@ -29,6 +29,7 @@ use crate::error::{AppError, AppResult};
 use crate::extract_worker::{EXTRACT_LEASE, count_usage, refresh_open_urgent, stored_incident};
 use crate::hub;
 use crate::jobs::{self, Job, JobKind};
+use crate::person;
 use crate::replay::audit;
 use crate::run;
 use crate::state::SharedState;
@@ -683,6 +684,7 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
 
     let mut events = Vec::new();
     let mut assigned = 0;
+    let by = person::current().map_or(String::new(), |name| format!(" by {name}"));
     match decision {
         DraftDecision::Approve { role } => {
             let open = sqlx::query_scalar!(
@@ -710,13 +712,13 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
                 events.extend(stored.map(SseEvent::IncidentUpserted));
             }
             let (n, team) = (counted(assigned), team_name(role));
-            let text = format!("Approved: {n} assigned to the {team} team.");
+            let text = format!("Approved{by}: {n} assigned to the {team} team.");
             note(&mut draft, DraftStepKind::Approved, text);
             draft.team = Some(role);
             draft.status = DraftStatus::Approved;
         }
         DraftDecision::Dismiss {} => {
-            note(&mut draft, DraftStepKind::Dismissed, "Dismissed.");
+            note(&mut draft, DraftStepKind::Dismissed, format!("Dismissed{by}."));
             draft.status = DraftStatus::Dismissed;
         }
     }

@@ -23,10 +23,12 @@ async function serverUp(page: Page, testInfo: TestInfo) {
   const id = `01a2456e-824e-7000-9000-${String(testInfo.workerIndex).padStart(4, '0')}${Date.now().toString(16).slice(-8)}`
   await page.route('**/healthz', (route) => route.fulfill({ json: { status: 'ok', version: 'test', commit: null } }))
   await page.route('**/v1/events', (route) => route.fulfill({ json: eventList }))
+  const own = { ...run, id, event: 'own_messages', event_name: 'Your messages' }
   await page.route('**/v1/runs', (route) => {
     sent.runs.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: { ...run, id, event: 'own_messages', event_name: 'Your messages' } })
+    return route.fulfill({ status: 201, json: own })
   })
+  await page.route(`**/v1/runs/${id}`, (route) => route.fulfill({ json: own }))
   await page.route('**/v1/runs/*/import', (route) => {
     const list = route.request().postDataJSON() as { messages: string[] }
     sent.lists.push(list)
@@ -78,8 +80,9 @@ test("sorts a visitor's own list and gives the result back as a file", async ({ 
   await expect(page.getByRole('heading', { name: 'Your messages' })).toBeVisible()
   await expect(page.getByText('Not measured on these messages').first()).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText('Guarantee holds')).toHaveCount(0)
-  await page.getByRole('heading', { name: 'Add messages' }).click()
-  await page.getByRole('heading', { name: 'Send them from a program' }).click()
+  for (const name of ['Work on this with others', 'Add messages', 'Send them from a program']) {
+    await page.getByRole('heading', { name }).click()
+  }
   await expect(page.getByLabel('Command that adds a message')).toContainText('/import')
   // The stream drops once and comes back; axe judges the resting page.
   await expect(page.getByRole('status').filter({ hasText: 'Reconnecting' })).toHaveCount(0, { timeout: 10_000 })
@@ -138,6 +141,36 @@ test('says how many of the messages it set aside can be urgent', async ({ page }
   await expect(page.getByTestId('spot-result')).toHaveText(`You read all ${size}: 1 is urgent.`)
 })
 
+test('opens the same run again after a reload, or on another screen', async ({ page }, testInfo) => {
+  const sent = await serverUp(page, testInfo)
+  await page.goto('/console?event=own_messages')
+  await page.getByLabel('Messages, one a line').fill('Trapped on the roof')
+  await page.getByRole('button', { name: 'Sort 1 message' }).click()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  await expect(page).toHaveURL(/\?event=own_messages&run=01a2456e-/)
+
+  await page.reload()
+  await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
+  await showSection(page, 'Controls')
+  await expect(page.getByText(`${sorted} of ${sorted} sorted`)).toBeVisible({ timeout: 10_000 })
+  expect(sent.runs).toHaveLength(1)
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await expect(page.getByRole('heading', { name: 'Sort your own messages' })).toBeVisible()
+  await expect(page).toHaveURL(/\?event=own_messages$/)
+})
+
+test('says when the run of a link is over', async ({ page }, testInfo) => {
+  await serverUp(page, testInfo)
+  await page.route('**/v1/runs/*', (route) => route.fulfill({ status: 404, json: { code: 'not_found', message: 'run not found' } }))
+  await page.goto('/console?run=01a2456e-824e-7000-8000-000000000001')
+  await expect(page.getByRole('heading', { name: 'This run is over' })).toBeVisible()
+  await expectNoSeriousA11yIssues(page, 'a run that is over')
+  await page.getByRole('button', { name: 'Start a new run' }).click()
+  await expect(page.getByRole('heading', { name: 'Replay a disaster' })).toBeVisible()
+  await expect(page).toHaveURL(/\/console$/)
+})
+
 test('leads from the own list back to the replays', async ({ page }, testInfo) => {
   await serverUp(page, testInfo)
   await page.goto('/console?event=own_messages')
@@ -171,8 +204,9 @@ for (const { pointer, min, use } of POINTERS) {
       await page.getByRole('button', { name: /^Sort \d+ messages$/ }).click()
       await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
       await showSection(page, 'Controls')
-      await page.getByRole('heading', { name: 'Add messages' }).click()
-      await page.getByRole('heading', { name: 'Send them from a program' }).click()
+      for (const name of ['Work on this with others', 'Add messages', 'Send them from a program']) {
+        await page.getByRole('heading', { name }).click()
+      }
       await drawMessage(page)
       await page.getByRole('button', { name: 'Urgent', exact: true }).click()
       expect(await undersized(page, { min }), 'controls').toEqual([])

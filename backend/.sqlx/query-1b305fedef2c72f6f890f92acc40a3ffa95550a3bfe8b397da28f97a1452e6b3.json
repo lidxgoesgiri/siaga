@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, message_id, request_hash, action, role, class, at FROM actions\n          WHERE run_id = $1 AND idempotency_key = $2",
+  "query": "SELECT id, message_id, action, role, class, at, person FROM actions WHERE message_id = $1 ORDER BY at, id",
   "describe": {
     "columns": [
       {
@@ -15,45 +15,44 @@
       },
       {
         "ordinal": 2,
-        "name": "request_hash",
-        "type_info": "Bytea"
-      },
-      {
-        "ordinal": 3,
         "name": "action",
         "type_info": "Text"
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "role",
         "type_info": "Text"
       },
       {
-        "ordinal": 5,
+        "ordinal": 4,
         "name": "class",
         "type_info": "Text"
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "at",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "person",
+        "type_info": "Text"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Text"
+        "Uuid"
       ]
     },
     "nullable": [
       false,
       false,
       false,
+      true,
+      true,
       false,
-      true,
-      true,
-      false
+      true
     ]
   },
-  "hash": "ff17b25120d540c0413de519480a2691b7202340c0a493694a7d29d413afb987"
+  "hash": "1b305fedef2c72f6f890f92acc40a3ffa95550a3bfe8b397da28f97a1452e6b3"
 }

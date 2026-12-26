@@ -13,12 +13,12 @@ use crate::error::AppResult;
 use crate::extract_worker::{refresh_open_urgent, stored_incident};
 use crate::hub;
 use crate::jobs::{self, JobKind};
-use crate::replay::audit_as;
+use crate::replay::{audit, audit_as};
 use crate::run::{self, RunRow};
 use crate::state::AppState;
 use crate::view;
 
-/// Who moved the line, as the audit log records it.
+/// Who moved the line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Actor {
     /// Someone at the console (`PUT /v1/runs/{id}/alpha`).
@@ -69,7 +69,10 @@ pub async fn change(
     if let (Some(fields), serde_json::Value::Object(extra)) = (payload.as_object_mut(), details) {
         fields.extend(extra);
     }
-    audit_as(&mut *tx, run.id, actor.as_str(), "alpha", payload).await?;
+    match actor {
+        Actor::Operator => audit(&mut *tx, run.id, "alpha", payload).await?,
+        Actor::Guardrail => audit_as(&mut *tx, run.id, actor.as_str(), "alpha", payload).await?,
+    }
 
     // A card that moved up gets its place on the map now. Every other queue card is there already,
     // or on its way. The LLM is not asked: the highest certified line lies far under likely urgent.

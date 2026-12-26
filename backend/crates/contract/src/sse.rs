@@ -21,6 +21,9 @@ pub struct ActionApplied {
     /// Set for `wrong_class` (the class the operator chose), null otherwise.
     pub class: Option<HumaidClass>,
     pub at: Timestamp,
+    /// The person who acted, on a server with a sign-in in front of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
