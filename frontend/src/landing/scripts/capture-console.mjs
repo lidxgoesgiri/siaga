@@ -5,13 +5,15 @@
   are filled.
 
   Usage, in frontend/:
-    node src/landing/scripts/capture-console.mjs [base-url] [seconds] [--theme=light]
+    node src/landing/scripts/capture-console.mjs [base-url] [seconds] [--decide=3] [--theme=light]
 
   The base URL is a build whose console reaches a server: the deployed site by default, or
   http://localhost:5173 with `make api` and `make web` running. Writes
   src/landing/assets/console-preview.webp (1440x900 at device scale factor 2); rebuild so the
-  landing picks the image up. --theme=light writes console-preview-light.webp instead, which the
-  landing does not show yet: ConsolePreview.tsx has the dark picture in both themes.
+  landing picks the image up. --decide=3 approves the agent's first three drafts first, so the
+  picture shows them decided and the next one open. --theme=light writes
+  console-preview-light.webp instead, which the landing does not show yet: ConsolePreview.tsx has
+  the dark picture in both themes.
 */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -24,7 +26,7 @@ const { chromium } = require('@playwright/test')
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { theme: { type: 'string', default: 'dark' } },
+  options: { theme: { type: 'string', default: 'dark' }, decide: { type: 'string', default: '0' } },
 })
 const base = (positionals[0] ?? 'https://siaga-three.vercel.app').replace(/\/+$/, '')
 const seconds = Number(positionals[1] ?? 45)
@@ -41,6 +43,15 @@ try {
   await page.getByRole('button', { name: 'Start replay' }).click({ timeout: 120_000 })
   await page.getByRole('list', { name: 'Dispatcher queue' }).getByRole('listitem').first().waitFor({ timeout: 60_000 })
   await page.waitForTimeout(seconds * 1000)
+  for (let n = 0; n < Number(values.decide); n++) {
+    await page.getByRole('button', { name: 'Approve', exact: true }).first().click()
+  }
+  // A decided draft folds away once it can no longer be undone.
+  await page.getByRole('button', { name: 'Undo' }).first().waitFor({ state: 'detached', timeout: 30_000 })
+  // The clicks scrolled the queue.
+  await page.getByRole('region', { name: /^Drafts to decide/ }).evaluate((drafts) => {
+    for (let node = drafts; node; node = node.parentElement) node.scrollTop = 0
+  })
   await page.getByRole('button', { name: 'Fit to incidents' }).click()
   // The tiles of the fitted view.
   await page.waitForTimeout(3_000)

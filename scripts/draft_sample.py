@@ -6,8 +6,9 @@ Usage, from the repo root, after scripts/record_run.py:
 
 Writes the draft as it ended, the reports it read and counts over every draft of that run to
 data/agent/draft-sample.json: among them how many posts the model cited in all, how many of those the
-dataset labels urgent, and the same two for the posts that the classifier had scored low. A test
-compares the file with the recording. Standard library only.
+dataset labels urgent, and the same two for the posts that the classifier had scored low. It adds the
+steps of another draft that the check sent back and that passed after a correction, if the run has
+one. A test compares the file with the recording. Standard library only.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ def sample(lines: list[dict], place: str) -> dict:
     draft = next((d for d in by_model if d["place"] == place), None)
     if draft is None:
         sys.exit(f"the model drafted nothing for {place}; it did for {sorted({d['place'] for d in by_model})}")
+    returned = (d for d in by_model if d is not draft and any(s["kind"] == "sent_back" for s in d["steps"]))
     catalog = json.loads((ROOT / "data/events.json").read_text(encoding="utf-8"))["events"]
     # The dataset's own labels, by the time of the post: no two posts of an event share one.
     corpus = json.loads((ROOT / f"data/replay/{header['event']}.json").read_text(encoding="utf-8"))["messages"]
@@ -65,6 +67,7 @@ def sample(lines: list[dict], place: str) -> dict:
             "cited_low_urgent": sum(urgent_at[messages[id]["t"]] for id in low),
         },
         "draft": draft,
+        "returned": next((d["steps"] for d in returned), None),
         "reports": [
             {key: messages[r["message_id"]][key] for key in ("id", "text", "t", "s0")} for r in draft["reports"]
         ],

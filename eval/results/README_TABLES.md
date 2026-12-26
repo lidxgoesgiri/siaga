@@ -84,21 +84,21 @@ Added after the pre-registered runs, as an amendment to the pre-registration say
 
 _Source: `eval/results/queue_order.json`, commit `52e7a80ce58b`, generated 2026-12-26T10:45:36Z._
 
-### What the check on the agent catches (4 drafts of the recorded run)
+### What the check on the agent catches (6 drafts of the recorded run)
 
 | Error | Planted | Sent back |
 |---|---|---|
-| A wrong number, one more or a zero more | 18 | 18 |
-| A name out of another draft | 36 | 36 |
-| The place of another draft | 12 | 12 |
-| A quote with one word left out | 199 | 199 |
-| A quote credited to another report | 65 | 65 |
-| Another team | 8 | 6 |
-| An item that no report names | 11 | 0 |
+| A wrong number, one more or a zero more | 34 | 34 |
+| A name out of another draft | 95 | 95 |
+| The place of another draft | 30 | 30 |
+| A quote with one word left out | 312 | 312 |
+| A quote credited to another report | 81 | 81 |
+| Another team | 12 | 6 |
+| An item that no report names | 17 | 0 |
 
-The check sent back 0 of the drafts as the model wrote them. The 2 wrong teams it let through also handle one of the draft's needs. It looks up quotes, numbers, names and the place in the reports and does not read sense, so an item that nobody asked for gets past it. `siaga-cli planted-errors` counts this, without a language model.
+The check sent back 0 of the drafts as the model wrote them. The 6 wrong teams it let through also handle one of the draft's needs. It looks up quotes, numbers, names and the place in the reports and does not read sense, so an item that nobody asked for gets past it. `siaga-cli planted-errors` counts this, without a language model.
 
-_Source: `eval/results/agent_check.json`, commit `6019793a2713`, generated 2026-12-26T09:46:18.776Z._
+_Source: `eval/results/agent_check.json`, commit `e4fa612bf34c`, generated 2026-12-26T13:45:38.505Z._
 
 ### The LLM on the same 500 messages (B2 and B4 with LLM promotion)
 

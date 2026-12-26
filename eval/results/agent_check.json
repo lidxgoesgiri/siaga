@@ -1,44 +1,44 @@
 {
-  "commit": "6019793a2713886195210c1fa787b2e4dfa3e2ea",
-  "generated_at": "2026-12-26T09:46:18.776Z",
+  "commit": "e4fa612bf34c57ae6b00f77459dd75d8935999f1",
+  "generated_at": "2026-12-26T13:45:38.505Z",
   "fixture": false,
   "event": "kerala_floods_2018",
-  "drafts": 4,
+  "drafts": 6,
   "untouched_sent_back": 0,
   "errors": [
     {
       "error": "number",
-      "planted": 18,
-      "sent_back": 18
+      "planted": 34,
+      "sent_back": 34
     },
     {
       "error": "name",
-      "planted": 36,
-      "sent_back": 36
+      "planted": 95,
+      "sent_back": 95
     },
     {
       "error": "place",
-      "planted": 12,
-      "sent_back": 12
+      "planted": 30,
+      "sent_back": 30
     },
     {
       "error": "quote",
-      "planted": 199,
-      "sent_back": 199
+      "planted": 312,
+      "sent_back": 312
     },
     {
       "error": "source",
-      "planted": 65,
-      "sent_back": 65
+      "planted": 81,
+      "sent_back": 81
     },
     {
       "error": "team",
-      "planted": 8,
+      "planted": 12,
       "sent_back": 6
     },
     {
       "error": "item",
-      "planted": 11,
+      "planted": 17,
       "sent_back": 0
     }
   ]
