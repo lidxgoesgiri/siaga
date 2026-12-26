@@ -75,7 +75,8 @@ export function RunView({ source, onNewRun }: RunViewProps) {
       role={wide ? undefined : 'tabpanel'}
       aria-labelledby={wide ? undefined : `console-tab-${id}`}
       hidden={!wide && tab !== id}
-      className={cn('flex min-h-0 flex-col', className)}
+      // Relative, so that what is hidden for screen readers inside a panel scrolls with it, not with the page.
+      className={cn('relative flex min-h-0 flex-col', className)}
     >
       {children}
     </div>

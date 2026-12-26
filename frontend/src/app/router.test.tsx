@@ -57,6 +57,11 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: 'Connecting to the demo server' })).toBeDefined()
   })
 
+  it('renders the page behind a report link', async () => {
+    renderAt('/report/01a2456e-0000-7000-8000-000000000002')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Send a report' }, { timeout: 4000 })).toBeDefined()
+  })
+
   it('renders the not-found page for unknown paths', () => {
     renderAt('/no-such-page')
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeDefined()

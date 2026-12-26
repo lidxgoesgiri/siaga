@@ -31,6 +31,8 @@ pub struct RunRow {
     pub expires_at: Timestamp,
     /// The shift-response guardrail may lower alpha on an alarm.
     pub auto_guardrail: bool,
+    /// Opens the report link and nothing else.
+    pub report_key: Uuid,
     /// Where the towns of a visitor's own messages are looked up.
     pub country: Option<String>,
 }
@@ -104,7 +106,7 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
             r#"SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
                       model_version, calibration_version, replay_pos, event_t,
                       (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
-                      last_seq, created_at, expires_at, auto_guardrail, country
+                      last_seq, created_at, expires_at, auto_guardrail, report_key, country
                  FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE"#,
             id
         )
@@ -116,7 +118,7 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
             r#"SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,
                       model_version, calibration_version, replay_pos, event_t,
                       (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
-                      last_seq, created_at, expires_at, auto_guardrail, country
+                      last_seq, created_at, expires_at, auto_guardrail, report_key, country
                  FROM runs WHERE id = $1 AND expires_at > now()"#,
             id
         )
@@ -163,5 +165,6 @@ pub fn to_api(state: &AppState, run: &RunRow) -> AppResult<Run> {
         created_at: run.created_at,
         expires_at: run.expires_at,
         auto_guardrail: Some(run.auto_guardrail),
+        report_key: Some(run.report_key),
     })
 }

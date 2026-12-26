@@ -25,6 +25,7 @@ export function createLiveSource(run: Run, list?: Pick<OwnMessages, 'imported' |
       alphaOptions: run.alpha_options,
       speed: run.speed,
       autoGuardrail: run.auto_guardrail,
+      reportKey: run.report_key,
     },
     actionsDisabledReason: null,
     tryMessageDisabledReason: null,

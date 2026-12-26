@@ -1,9 +1,9 @@
 //! HTTP handlers for everything in `contracts/openapi.yaml` except the stream (see `sse`).
 
-use axum::Json;
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use axum::{Form, Json};
 use chrono::Utc;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -781,20 +781,81 @@ pub async fn try_message(
     }
     let body: TryMessage = serde_json::from_value(body)
         .map_err(|e| AppError::bad_request(format!("body does not match its schema: {e}")))?;
-    check_text(&body.text)?;
-    state
-        .limits
-        .check_try(id, client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0))?;
+    let id = add_one(state, id, client, body.text, ingest::CONSOLE).await?;
+    Ok((StatusCode::ACCEPTED, Json(TryMessageAccepted { id })).into_response())
+}
+
+/// What an SMS gateway posts for an incoming message, in the form Twilio gave it: the text is in
+/// `Body`. The sender's number, in `From`, is not read.
+#[derive(Debug, serde::Deserialize)]
+struct IncomingSms {
+    #[serde(rename = "Body")]
+    text: String,
+}
+
+/// A report through a run's report link, as JSON from the page behind it or as a gateway's form. The
+/// answer says nothing: the id of the message would lead to the id of the run, which opens the console.
+pub async fn report(
+    State(state): State<SharedState>,
+    Path(key): Path<Uuid>,
+    client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
+    request: Request,
+) -> AppResult<Response> {
+    let form = request
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|t| t.as_bytes().starts_with(b"application/x-www-form-urlencoded"));
+    let text = if form {
+        let Form(sms) = Form::<IncomingSms>::from_request(request, &state)
+            .await
+            .map_err(|e| AppError::bad_request(e.body_text()))?;
+        sms.text
+    } else {
+        let JsonBody(body) = JsonBody::<TryMessage>::from_request(request, &state).await?;
+        body.text
+    };
+    let run = sqlx::query_scalar!("SELECT id FROM runs WHERE report_key = $1", key)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| AppError::not_found("report link"))?;
+    match add_one(state, run, client, text, ingest::REPORT).await {
+        // The usual words name the run.
+        Err(AppError::Api {
+            code: ErrorCode::Conflict,
+            ..
+        }) => Err(AppError::conflict(
+            "the run has ended, its link takes no more reports",
+        )),
+        Err(error) => Err(error),
+        // A gateway takes the answer for a reply to the sender: an empty one sends none.
+        Ok(_) if form => Ok(([(header::CONTENT_TYPE, "text/xml")], "<Response/>").into_response()),
+        Ok(_) => Ok(StatusCode::NO_CONTENT.into_response()),
+    }
+}
+
+/// Adds the message that one person sent to a run and has it decided at once.
+async fn add_one(
+    state: SharedState,
+    run_id: Uuid,
+    client: Option<axum::Extension<crate::ratelimit::ClientIp>>,
+    text: String,
+    source: &str,
+) -> AppResult<Uuid> {
+    check_text(&text)?;
+    state.limits.check_try(
+        run_id,
+        client.map_or(std::net::IpAddr::from([0, 0, 0, 0]), |c| c.0.0),
+    )?;
     backpressure(&state, 1)?;
-    let runs = live_runs(&state, &[id]).await?;
+    let runs = live_runs(&state, &[run_id]).await?;
     let message = NewMessage {
         id: Uuid::now_v7(),
-        run_id: id,
-        source: ingest::CONSOLE.to_owned(),
+        run_id,
+        source: source.to_owned(),
         external_id: None,
-        text: body.text,
+        text,
         sent_at: Utc::now(),
-        t: runs.get(&id).copied().unwrap_or(0.0),
+        t: runs.get(&run_id).copied().unwrap_or(0.0),
         origin: Origin::Live,
         label: None,
     };
@@ -805,7 +866,7 @@ pub async fn try_message(
     let id = stored.ids.first().copied().unwrap_or(message.id);
     // Someone is waiting for this decision.
     tokio::spawn(crate::gate_worker::decide_now(state, id));
-    Ok((StatusCode::ACCEPTED, Json(TryMessageAccepted { id })).into_response())
+    Ok(id)
 }
 
 fn action_hash(message_id: Uuid, request: &ActionRequest) -> AppResult<Vec<u8>> {

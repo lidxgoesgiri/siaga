@@ -115,6 +115,11 @@ describe('live source', () => {
     expect(drafts).toHaveBeenCalledWith(run.id)
   })
 
+  it("knows the key of the run's report link", () => {
+    expect(run.report_key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(createLiveSource(run).info.reportKey).toBe(run.report_key)
+  })
+
   it('returns the id the API gave a tried message, and pages the summary by cursor', async () => {
     vi.spyOn(api, 'tryMessage').mockResolvedValue({ id: 'message-1' })
     const page = { items: [], total: 41, next_cursor: null }

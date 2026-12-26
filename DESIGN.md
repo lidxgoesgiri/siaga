@@ -382,6 +382,7 @@ All three are OFL-licensed and self-hosted through Fontsource; no request goes t
 
 ### Grid & Container
 - **Landing** (`/`): content up to 1152px on a 12-column grid with 24px gutters; prose stays under about 68 characters a line. The first screen holds the headline, "Open live console", "Watch the demo video", the status pill and the hero data canvas with its τ line, "Read by people" column, and three counters (scanned, read by people, urgent missed). The hero opens 14 s into its replay, so the first frame already shows posts and counts. The landing page never stands between a visitor and the console.
+- **Report page** (`/report/<key>`): one column up to 448px, for a phone. The notice that nobody is sent comes before the form, in ink on `{colors.surface-1}` and not in red, which stays with urgent posts; one primary button.
 - **Console** (`/console`): three columns on desktop. Queue left (starting width 400px), map center (fills), controls right (starting width 340px) with the two guarantees, the α dial, replay controls (event, speed, play, pause, stop), the LLM state badge and the "Simulate LLM down" button. Phones get tabs.
 
 ### Whitespace Philosophy

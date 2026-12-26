@@ -1,7 +1,7 @@
 import { Cpu, Pause, Play, ShieldCheck, ShieldOff, Square, Unplug } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { per_event as readOrders } from '@eval/results/queue_order.json'
-import type { Alpha, LlmState } from '@/contract'
+import type { Alpha, Card, LlmState } from '@/contract'
 import { AlphaDial } from '@/shared/components/AlphaDial'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { OriginLabel } from '@/shared/components/OriginLabel'
@@ -16,6 +16,7 @@ import { inQueue, type ConsoleState } from '../data/store'
 import { LabelCheck } from '../own/LabelCheck'
 import { OwnMessagesControls } from '../own/OwnMessagesControls'
 import { SpotCheck } from '../own/SpotCheck'
+import { ReportLink } from '../report/ReportLink'
 import { CopyButton } from './CopyButton'
 import { Fold } from './Fold'
 import { GuaranteePanel } from './GuaranteePanel'
@@ -396,17 +397,49 @@ function LlmControls({ llm, source }: { llm: LlmState | null; source: RunSource 
   )
 }
 
+/** Where a message that a person sent ended up, and the way to its card. */
+function Outcome({ card, onShowCard }: { card: Card; onShowCard: (id: string) => void }) {
+  return (
+    <>
+      <span>
+        {card.passed
+          ? 'Passed the gate'
+          : card.promoted
+            ? 'Promoted by the LLM'
+            : card.distress_word
+              ? `In the queue by a word of distress (“${card.distress_word}”)`
+              : 'Below the line'}{' '}
+        (g <span className="font-mono tabular-nums">{formatScore(card.g, 2)}</span>)
+      </span>
+      <OriginLabel origin={card.origin} />
+      {card.extraction?.status === 'quota' && <span>{noDetails('quota')}</span>}
+      {inQueue(card) && (
+        <Button size="sm" onClick={() => onShowCard(card.id)}>
+          Show in queue
+        </Button>
+      )}
+    </>
+  )
+}
+
 function TryMessageBox({ state, source, onShowCard }: Omit<ControlsPanelProps, 'onNewRun'>) {
   const id = useId()
   const [text, setText] = useState('')
-  // The id the API gave the message: its card's text may be masked or match another post.
-  const [sentId, setSentId] = useState<string | null>(null)
+  // The ids the API gave the messages typed here: a card's text may be masked or match another post.
+  const [typed, setTyped] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const { error, run } = useActionError()
   const offReason = source.tryMessageDisabledReason
   // What the button still waits for.
   const reason = offReason ?? (text.trim() === '' ? 'Write a message first.' : null)
-  const sentCard = sentId ? [...state.cards, ...state.audit, ...state.below].find((c) => c.id === sentId) : undefined
+  const seen = [...state.cards, ...state.audit, ...state.below]
+  const sentId = typed.at(-1)
+  const sentCard = seen.find((c) => c.id === sentId)
+  const reportKey = offReason === null && state.run?.status !== 'stopped' ? source.info.reportKey : undefined
+  // In a replay only what a person sent is live: typed here, or a report through the link.
+  const report = seen
+    .filter((c) => c.origin === 'live' && !typed.includes(c.id))
+    .reduce<Card | undefined>((newest, c) => (newest && newest.received_at >= c.received_at ? newest : c), undefined)
 
   return (
     <section aria-labelledby={`${id}-title`}>
@@ -424,7 +457,7 @@ function TryMessageBox({ state, source, onShowCard }: Omit<ControlsPanelProps, '
             if (reason || submitting) return
             setSubmitting(true)
             await run(async () => {
-              setSentId(await source.tryMessage(text.trim()))
+              setTyped([...typed, await source.tryMessage(text.trim())])
               setText('')
             })
             setSubmitting(false)
@@ -463,31 +496,26 @@ function TryMessageBox({ state, source, onShowCard }: Omit<ControlsPanelProps, '
           {error && <p className="text-xs text-ink">{error}</p>}
           {sentId && (
             <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
-              {sentCard ? (
-                <>
-                  {sentCard.passed
-                    ? 'Passed the gate'
-                    : sentCard.promoted
-                      ? 'Promoted by the LLM'
-                      : sentCard.distress_word
-                        ? `In the queue by a word of distress (“${sentCard.distress_word}”)`
-                        : 'Below the line'}{' '}
-                  (g{' '}
-                  <span className="font-mono tabular-nums">{formatScore(sentCard.g, 2)}</span>)
-                  <OriginLabel origin={sentCard.origin} />
-                  {sentCard.extraction?.status === 'quota' && <span>{noDetails('quota')}</span>}
-                  {inQueue(sentCard) && (
-                    <Button size="sm" onClick={() => onShowCard(sentCard.id)}>
-                      Show in queue
-                    </Button>
-                  )}
-                </>
-              ) : (
-                'Sent. Waiting for the decision on the stream.'
-              )}
+              {sentCard ? <Outcome card={sentCard} onShowCard={onShowCard} /> : 'Sent. Waiting for the decision on the stream.'}
             </p>
           )}
         </form>
+        {reportKey && (
+          <div className="mt-4 flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">Or send one from a phone</h3>
+            <ReportLink reportKey={reportKey} />
+            <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
+              {report ? (
+                <>
+                  <span className="line-clamp-2 w-full text-ink">“{report.text}”</span>
+                  <Outcome card={report} onShowCard={onShowCard} />
+                </>
+              ) : (
+                'No report has come in through it yet.'
+              )}
+            </p>
+          </div>
+        )}
       </Fold>
     </section>
   )

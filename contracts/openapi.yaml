@@ -587,6 +587,58 @@ paths:
         '503': { $ref: '#/components/responses/Unavailable' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /v1/reports/{report_key}:
+    parameters:
+      - name: report_key
+        in: path
+        required: true
+        description: The `report_key` of a run.
+        schema: { $ref: 'schemas/common.schema.json#/$defs/Uuid' }
+    post:
+      tags: [messages]
+      operationId: sendReport
+      summary: Send a report through a run's report link
+      description: |
+        For people who report and do not work at the desk: the key adds a message to its run and opens
+        nothing. The site's page `/report/{report_key}` sends JSON. An SMS gateway sends the form that
+        Twilio posts for an incoming SMS or WhatsApp message; only `Body` is read, so the sender's
+        number is not kept. The text is gated like any message (origin live) and, while the run's
+        language model is on, may go to an LLM provider that may log it. Shares the limits of
+        POST /v1/runs/{run_id}/messages.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schemas/api/try-message.schema.json' }
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [Body]
+              properties:
+                Body: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Accepted for gating, asked with a form. An empty reply, so the gateway sends none.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            text/xml:
+              schema: { type: string, const: '<Response/>' }
+        '204':
+          description: |
+            Accepted for gating, asked with JSON. No id comes back: with it one could read the message
+            and the id of its run.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /v1/messages:
     post:
       tags: [messages]
