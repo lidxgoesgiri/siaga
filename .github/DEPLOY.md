@@ -60,17 +60,19 @@ order settles both without a commit:
 7. **Check.** Run the `smoke` workflow by hand (Actions, smoke, Run workflow), and open the
    landing in a private window on a desktop and a phone; open `/console?event=<id>` directly too.
 
-The free web service sleeps after a period without traffic and takes about a minute to wake; the
-landing calls `/healthz` on load for that reason. GitHub starts scheduled workflows late and drops
-runs: on Dec 5 (UTC) the 5-minute `uptime` schedule ran twice in 17 hours. The workflow therefore
-samples the uptime and does not keep the service awake. An external monitor pinging `/healthz`
-every 5 minutes (for example UptimeRobot) does both. Keep a single free web service in the
-workspace so the monthly free hours cover the whole window.
+The free web service sleeps after 15 minutes without a request from outside and takes about a minute
+to wake; the landing calls `/healthz` on load for that reason. Until January 10, 2027, 00:00 WIB the
+server asks for its own public `/healthz` every 5 minutes, which keeps it awake
+(`backend/crates/server/src/keep_awake.rs`; the address is Render's `RENDER_EXTERNAL_URL`). After
+that date it sleeps again. A server that has stopped cannot wake itself: a visit or a deploy does.
+GitHub starts scheduled workflows late and drops runs (on Dec 5, UTC, the 5-minute `uptime` schedule
+ran twice in 17 hours), so that workflow only samples the uptime. Keep a single free web service in
+the workspace so the monthly free hours cover the whole window.
 
 Neon's [free plan](https://neon.com/docs/introduction/plans) has no end date, but two monthly
 allowances: 100 CU-hours (400 hours at the smallest size, 0.25 CU) and 5 GB read from the database.
 At either limit the database stops until the next month; nothing is billed. The server's workers
-keep it awake for as long as the API is awake, so run the monitor for the window only: a whole month
+keep it awake for as long as the API is awake, which is why the pings have an end date: a whole month
 (about 730 hours) would use the CU-hours up. Traffic measured on Dec 22, 2026: about 27 MB a day
 while no run is live, and about 2 MB a minute for a replay at 300x with one viewer.
 
