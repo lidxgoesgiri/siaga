@@ -128,7 +128,7 @@ describe('live source', () => {
   it('adds to an own list, and fetches everything below the line page by page', async () => {
     expect(createLiveSource(run).own).toBeUndefined()
 
-    const { own } = createLiveSource(run, { imported: 2, country: 'PH' })
+    const { own } = createLiveSource(run, { imported: 2, country: 'PH', list: [] })
     vi.spyOn(api, 'importMessages').mockResolvedValue({ accepted: 1, duplicates: 1, ids: ['a', 'b'] })
     await expect(own?.add(['new', 'known'])).resolves.toBe(1)
     expect(api.importMessages).toHaveBeenCalledWith(run.id, ['new', 'known'])

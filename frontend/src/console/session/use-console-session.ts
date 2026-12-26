@@ -9,7 +9,8 @@ import type { EventSummary } from '@/contract'
 import { ApiRequestError, api } from '../data/api'
 import { createLiveSource } from '../data/live-source'
 import { loadRecordedSource } from '../data/recorded'
-import { OWN_MESSAGES, type RunSource } from '../data/source'
+import { OWN_MESSAGES, type OwnMessages, type RunSource } from '../data/source'
+import type { MarkedList } from '../own/messages'
 
 /** True in development and in the e2e build; false in production, so the fixtures stay out. */
 export const MOCK_AVAILABLE = import.meta.env.DEV || import.meta.env.MODE === 'e2e'
@@ -33,8 +34,7 @@ export type Phase =
   | { kind: 'running'; source: RunSource }
 
 /** A list of the visitor's own messages, and how to sort it. */
-export interface OwnList {
-  messages: string[]
+export interface OwnList extends MarkedList {
   /** Where towns are looked up; null for no map. */
   country: string | null
   /** Lets a language model read the messages. */
@@ -175,14 +175,20 @@ export function useConsoleSession({ requested, rate }: SessionOptions) {
   )
 
   const startOwn = useCallback(
-    ({ messages, country, llm }: OwnList) =>
+    ({ messages, urgent, country, llm }: OwnList) =>
       launch(async () => {
         const run = await api.createRun({ event: OWN_MESSAGES, ...(country && { country }) })
         try {
           // The server starts such a run with the model off.
           if (llm) await api.setLlm(run.id, 'on')
-          const { accepted } = await api.importMessages(run.id, messages)
-          return createLiveSource(run, { imported: accepted, country })
+          const { accepted, ids } = await api.importMessages(run.id, messages)
+          // The answer names a text that stands in the list twice by one id.
+          const list = new Map<string, OwnMessages['list'][number]>()
+          messages.forEach((text, i) => {
+            const id = ids[i] as string
+            list.set(id, { id, text, urgent: urgent.has(text) })
+          })
+          return createLiveSource(run, { imported: accepted, country, list: [...list.values()] })
         } catch (error) {
           // An empty run would hold one of the shared slots.
           api.stopOnLeave(run.id)

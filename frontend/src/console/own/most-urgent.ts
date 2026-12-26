@@ -1,3 +1,10 @@
+/** log(n!) for every n up to `most`. */
+export function logFactorial(most: number): (n: number) => number {
+  const log = [0]
+  for (let n = 1; n <= most; n++) log.push((log[n - 1] as number) + Math.log(n))
+  return (n) => log[n] as number
+}
+
 /** The chance that the bound fails, 5%, and what it bets on: about one urgent message in forty. */
 const FAILS = 0.05
 const BET = 39
@@ -9,10 +16,7 @@ const BET = 39
  * the true pile are a martingale, and rarely reach 20 to 1 (Ville's inequality).
  */
 export function mostUrgent(size: number, read: number, urgent: number): number {
-  // log(n!) for every n below.
-  const log = [0]
-  for (let n = 1; n <= Math.max(size, read + BET); n++) log.push((log[n - 1] as number) + Math.log(n))
-  const f = (n: number) => log[n] as number
+  const f = logFactorial(Math.max(size, read + BET))
   const choose = (n: number, k: number) => f(n) - f(k) - f(n - k)
   const calm = read - urgent
   const bet = Math.log(BET) + choose(read, urgent) + f(urgent) + f(calm + BET - 1) - f(read + BET)

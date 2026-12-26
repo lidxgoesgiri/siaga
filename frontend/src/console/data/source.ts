@@ -50,6 +50,8 @@ export interface RunInfo {
 export interface OwnMessages {
   /** How many messages the run started with. */
   imported: number
+  /** Those messages in their order, and whether they were marked as urgent before. */
+  list: readonly { id: string; text: string; urgent: boolean }[]
   /** Where towns are looked up; without a country no message gets a place. */
   country: string | null
   /** Adds messages; resolves to how many of them the run had not seen. */

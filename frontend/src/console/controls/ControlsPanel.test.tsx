@@ -314,7 +314,7 @@ describe('ControlsPanel', () => {
     }
     const llm = { mode: 'simulated_down', breaker: 'open', reason: 'simulated', quota_left: 20, resets_at: null } as const
     const state: ConsoleState = { ...initialConsoleState(), run: { status: 'playing', speed: 60, progress: 0 }, decided: 1, llm, guarantee }
-    const own = { imported: 2, country: 'PH', add: vi.fn(async () => 1), below: vi.fn(async () => [card('b', 'The road is open', false)]) }
+    const own = { imported: 2, list: [], country: 'PH', add: vi.fn(async () => 1), below: vi.fn(async () => [card('b', 'The road is open', false)]) }
     const source = { ...createMockSource(), kind: 'live' as const, own }
     const panel = (over: Partial<ConsoleState> = {}, onNewRun = () => {}) =>
       wrap(<ControlsPanel state={{ ...state, ...over }} source={source} onNewRun={onNewRun} onShowCard={() => {}} />)

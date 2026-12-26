@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, Incident } from '@/contract'
 import { COUNTRIES, MAX_MESSAGES, messagesOfFile, resultsCsv, splitMessages } from './messages'
-import { SAMPLE } from './sample'
+import { SAMPLE, SAMPLE_URGENT } from './sample'
 
 describe('messages of a pasted text', () => {
   it('takes one message a line and leaves out the empty ones', () => {
@@ -13,15 +13,28 @@ describe('messages of a pasted text', () => {
 describe('messages of a file', () => {
   it('reads the message column of a table by its header', () => {
     const csv = 'id,Text,phone\r\n1,"Water at the ""old"" bridge,\nsend a boat",0917\r\n2,Road open,0918\r\n'
-    expect(messagesOfFile('reports.csv', csv)).toEqual(['Water at the "old" bridge, send a boat', 'Road open'])
+    expect(messagesOfFile('reports.csv', csv).messages).toEqual(['Water at the "old" bridge, send a boat', 'Road open'])
+  })
+
+  it('takes over which messages a column of the file marks as urgent', () => {
+    const csv = 'text,Urgent\nTrapped on the roof,Yes\nThe road is open,no\nSend a boat, 1 \nGood morning,\n'
+    const { messages, urgent } = messagesOfFile('reports.csv', csv)
+    expect(messages).toHaveLength(4)
+    expect([...urgent]).toEqual(['Trapped on the roof', 'Send a boat'])
+    // Such a column shows that the first row is a header, whatever the other one is called.
+    expect(messagesOfFile('laporan.csv', 'isi laporan;urgent\nAtap rumah roboh;true\n')).toEqual({
+      messages: ['Atap rumah roboh'],
+      urgent: new Set(['Atap rumah roboh']),
+    })
+    expect(messagesOfFile('list.txt', 'Trapped on the roof').urgent.size).toBe(0)
   })
 
   it('takes the column with the most text when no header names one, whatever the separator', () => {
-    expect(messagesOfFile('a.csv', '7;Trapped on the roof;Naga\n8;The road is open;Iriga\n')).toEqual([
+    expect(messagesOfFile('a.csv', '7;Trapped on the roof;Naga\n8;The road is open;Iriga\n').messages).toEqual([
       'Trapped on the roof',
       'The road is open',
     ])
-    expect(messagesOfFile('b.tsv', '7\tTrapped on the roof\n8\tThe road is open')).toEqual([
+    expect(messagesOfFile('b.tsv', '7\tTrapped on the roof\n8\tThe road is open').messages).toEqual([
       'Trapped on the roof',
       'The road is open',
     ])
@@ -29,13 +42,13 @@ describe('messages of a file', () => {
 
   it('takes a list with commas of its own line by line', () => {
     const lines = 'Help, we are trapped, the water rises\nThe road is open'
-    expect(messagesOfFile('list.csv', lines)).toEqual(lines.split('\n'))
+    expect(messagesOfFile('list.csv', lines).messages).toEqual(lines.split('\n'))
     // A quotation mark in a text file is a character like any other.
-    expect(messagesOfFile('list.txt', '"Help" she wrote\n"We are fine')).toEqual(['"Help" she wrote', '"We are fine'])
+    expect(messagesOfFile('list.txt', '"Help" she wrote\n"We are fine').messages).toEqual(['"Help" she wrote', '"We are fine'])
   })
 
   it('ignores the mark some spreadsheets put at the start of a file', () => {
-    expect(messagesOfFile('a.csv', '\uFEFFmessage,id\nTrapped on the roof,1')).toEqual(['Trapped on the roof'])
+    expect(messagesOfFile('a.csv', '\uFEFFmessage,id\nTrapped on the roof,1').messages).toEqual(['Trapped on the roof'])
   })
 })
 
@@ -45,6 +58,15 @@ describe('the sample list', () => {
     expect(messages.length).toBeGreaterThan(30)
     expect(messages.length).toBeLessThanOrEqual(MAX_MESSAGES)
     expect(new Set(messages).size).toBe(messages.length)
+  })
+
+  it('marks some of its own messages as urgent', () => {
+    const messages = splitMessages(SAMPLE)
+    const marked = messages.filter((message) => SAMPLE_URGENT.has(message))
+    expect(marked).toHaveLength(SAMPLE_URGENT.size)
+    expect(marked.length).toBeGreaterThan(10)
+    expect(marked.length).toBeLessThan(messages.length / 2)
+    expect(SAMPLE).not.toContain('!')
   })
 })
 
