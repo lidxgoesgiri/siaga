@@ -1240,6 +1240,24 @@ async fn a_long_silence_in_the_data_is_cut_short() {
                 "{event_t} after {clock}"
             );
         }
+        // Progress counts messages: the clock jumps over the silence.
+        let share = f64::from(pos) / times.len() as f64;
+        let api = send(app.router(), get(&format!("/v1/runs/{run}"))).await.body["progress"].clone();
+        let streamed: serde_json::Value = sqlx::query_scalar(
+            "SELECT payload -> 'progress' FROM run_events
+              WHERE run_id = $1 AND kind = 'run.state' ORDER BY seq DESC LIMIT 1",
+        )
+        .bind(run)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+        for progress in [api, streamed] {
+            assert!(
+                (progress.as_f64().unwrap() - share).abs() < 1e-6,
+                "{progress} with {pos} of {} messages sent",
+                times.len()
+            );
+        }
     }
 }
 
