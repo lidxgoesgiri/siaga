@@ -55,6 +55,25 @@ describe('console session', () => {
     expect(reason?.textContent).toMatch(/A slot frees up in about \d+/)
   })
 
+  it('says in plain words that the server did not answer when the connection drops at the start', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit = {}) => {
+        // What Chrome throws for a dead connection.
+        if (init.method === 'POST') throw new TypeError('Failed to fetch')
+        return new Response(JSON.stringify({ status: 'ok', events: [] }))
+      }),
+    )
+    const { result } = renderHook(() => useConsoleSession({ requested: 'live' }), { wrapper: at('/console') })
+    await waitFor(() => expect(result.current.phase.kind).toBe('setup'))
+
+    await act(() => result.current.start('kerala_floods_2018', 300))
+    expect(result.current.phase).toMatchObject({
+      kind: 'failed',
+      message: 'The demo server did not answer. Check your connection and try again.',
+    })
+  })
+
   it('says at once that the live server is unavailable when it answers 503, with the recorded run first', async () => {
     // A suspended host answers every request 503, with no JSON body.
     const fetch = vi.fn(async () => new Response('Service Suspended', { status: 503 }))
