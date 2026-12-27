@@ -59,7 +59,7 @@ export interface TourStop {
 
 /** The drafts that the guided tour of a recorded run stops at. */
 export interface TourStops {
-  /** The first one of the model that raises no question, or else the first one. */
+  /** The first one of the model that raises no question and is one team's work, or else the first one. */
   first: TourStop
   /** The first one that came back from the check or the second agent and was then written again, with the reason. */
   returned: (TourStop & { reason: string }) | null

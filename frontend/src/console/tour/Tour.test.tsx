@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { per_event as readOrders } from '@eval/results/queue_order.json'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
 import { parseRecording } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
@@ -168,9 +169,23 @@ describe('the tour of a recorded run', () => {
     expect(check(tour)).toMatchObject({ draft: tour.returned })
     expect(check(tour).text).toContain('“Sent back: The number 4042 is in no cited report.”')
     expect(check(tour).text).toContain('On the live server a second agent')
+    expect(check(tour).text).toContain('two jobs for one team')
     expect(check({ ...tour, reviewed: true }).text).not.toContain('On the live server')
     const smooth = check({ ...tour, returned: null })
     expect(smooth).toMatchObject({ draft: tour.first })
     expect(smooth.text).not.toContain('“')
+  })
+
+  it('says what the order of the queue saves, where that was measured', () => {
+    const stops: TourStops = { first: { id: 'a', at: 1 }, returned: null, reviewed: false }
+    const dial = (eventId: string) => tourSteps({ ...info, eventId }, stops)[1]!.text
+    const kerala = readOrders.find((e) => e.event === 'kerala_floods_2018')!
+    const percent = (share: number) => `${Math.round(share * 100)}%`
+    expect(dial('kerala_floods_2018')).toContain(
+      `from the top, ${percent(kerala.read_for_90!)} of all posts hold 90% of the urgent ones. As they came, it takes ${percent(kerala.arrival_for_90)}.`,
+    )
+    expect(dial('e')).not.toContain('90% of the urgent')
+    // "Most posts stay above" is true of every event for which the tour says it.
+    for (const e of readOrders) if (e.read_for_90 !== null) expect(e.n_queue / e.n_messages).toBeGreaterThan(0.5)
   })
 })
