@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET agents_on_duty = true, agents_decided = 0, agents_corrected = 0 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "33e04f04312e351e8c807aafc3fa3775ac5970a3ac4c02b477e2f6cf0cfad64f"
+}

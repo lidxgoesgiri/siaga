@@ -1,7 +1,7 @@
 import { ArrowDown, Check, ListFilter } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { ActionRequest, Card, Draft, Receipt } from '@/contract'
+import type { ActionRequest, AgentsRecord, Card, Draft, Receipt } from '@/contract'
 import { CountingNumber } from '@/shared/components/CountingNumber'
 import { ThresholdLine } from '@/shared/components/ThresholdLine'
 import { formatAlpha } from '@/shared/lib/labels'
@@ -44,7 +44,13 @@ export function QueuePanel({ state, source, actions, counts, focusRequest, tour 
   const [activeId, setActiveId] = useState<string | null>(null)
   // While an action menu is open the order holds still, and so do the drafts above it, so the card
   // does not move under the pointer; new cards wait and are counted until the menu closes.
-  const [menu, setMenu] = useState<{ id: string; menu: OpenMenu; order: string[]; drafts: Draft[] } | null>(null)
+  const [menu, setMenu] = useState<{
+    id: string
+    menu: OpenMenu
+    order: string[]
+    drafts: Draft[]
+    agents: AgentsRecord | undefined
+  } | null>(null)
   const [unactionedOnly, setUnactionedOnly] = useState(false)
   const [fetched, setFetched] = useState<Record<string, Receipt>>({})
   const refs = useRef(new Map<string, HTMLElement>())
@@ -79,8 +85,9 @@ export function QueuePanel({ state, source, actions, counts, focusRequest, tour 
     ? menu.order.map((id) => byId.get(id)).filter((c): c is Card => c !== undefined)
     : listed
   const held = menu ? cards.filter((c) => !menu.order.includes(c.id)).length : 0
+  const { drafts, agents } = menu ?? { drafts: state.drafts, agents: state.run?.agents }
   const openMenu = (id: string, next: OpenMenu) =>
-    setMenu(next ? { id, menu: next, order: above.map((c) => c.id), drafts: menu?.drafts ?? state.drafts } : null)
+    setMenu(next ? { id, menu: next, order: above.map((c) => c.id), drafts, agents } : null)
   const auditShown = state.audit.slice(0, PAGE)
   const visible = [...above, ...auditShown]
   const activeIndex = visible.findIndex((c) => c.id === activeId)
@@ -268,7 +275,8 @@ export function QueuePanel({ state, source, actions, counts, focusRequest, tour 
         }}
       >
         <Drafts
-          drafts={menu?.drafts ?? state.drafts}
+          drafts={drafts}
+          agents={agents}
           cards={byId}
           recorded={recorded}
           teamKeys={source.info.teamKeys}
@@ -287,6 +295,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest, tour 
             reveal(id)
             focusNextFrame(id)
           }}
+          onRecall={source.recallAgents}
         />
         <div
           role="group"

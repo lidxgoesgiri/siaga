@@ -9,6 +9,9 @@
 //! Nothing here changes a decision or takes a card out of the queue. Only an approval assigns
 //! reports, the way a dispatcher's own action does.
 //!
+//! Every answer of a person is also a measurement of the agents (`measure`). When their record
+//! proves that too many of their drafts need a correction, rules draft until a person calls them back.
+//!
 //! Transactions lock the run row in share mode, then incidents, then drafts, and take the run row
 //! for `hub::append` last, so none of them waits for another in a circle.
 
@@ -30,7 +33,7 @@ use crate::extract_worker::{EXTRACT_LEASE, count_usage, refresh_open_urgent, sto
 use crate::hub;
 use crate::jobs::{self, Job, JobKind};
 use crate::person;
-use crate::replay::audit;
+use crate::replay::{audit, audit_as};
 use crate::run;
 use crate::state::SharedState;
 use crate::view::like_pattern;
@@ -213,13 +216,18 @@ pub async fn draft_job(state: &SharedState, job: &Job) -> AppResult<()> {
     // The last draft that passed the check, with what the reviewer has against it.
     let mut contested = None;
     for _ in 0..MAX_ANSWERS {
-        let stopped = sqlx::query_scalar!(
-            r#"SELECT status = 'stopped' AS "stopped!" FROM runs WHERE id = $1"#,
+        let run = sqlx::query!(
+            r#"SELECT status = 'stopped' AS "stopped!", agents_on_duty FROM runs WHERE id = $1"#,
             job.run_id
         )
         .fetch_optional(&state.pool)
-        .await?
-        .unwrap_or(true);
+        .await?;
+        let (stopped, on_duty) = run.map_or((true, true), |r| (r.stopped, r.agents_on_duty));
+        if !on_duty {
+            why_rules = "The agents are off duty";
+            contested = None;
+            break;
+        }
         let turn = AgentTurn {
             run_id: job.run_id,
             case: case.clone(),
@@ -664,6 +672,33 @@ fn changes(draft: &Draft, decision: DraftDecision) -> AppResult<bool> {
     }
 }
 
+/// Adds a person's answer to the agents' record, and takes the agents off duty once it proves that too
+/// many of their drafts need a correction. Returns the event for the caller to append with its own.
+/// This takes the run row, so it comes right before `hub::append`.
+async fn measure(conn: &mut PgConnection, run_id: Uuid, kept: bool) -> AppResult<SseEvent> {
+    sqlx::query!(
+        "UPDATE runs SET agents_decided = agents_decided + 1, agents_corrected = agents_corrected + $2
+          WHERE id = $1",
+        run_id,
+        i32::from(!kept)
+    )
+    .execute(&mut *conn)
+    .await?;
+    let mut run = run::load(&mut *conn, run_id, false).await?;
+    let record = run.agents();
+    if record.on_duty && agent::too_many_corrections(record.corrected, record.decided) {
+        sqlx::query!("UPDATE runs SET agents_on_duty = false WHERE id = $1", run_id)
+            .execute(&mut *conn)
+            .await?;
+        run.agents_on_duty = false;
+        let evidence = serde_json::json!(run.agents());
+        audit_as(conn, run_id, "guardrail", "agents", evidence).await?;
+        metrics::counter!("siaga_agents_off_duty_total").increment(1);
+        tracing::info!(%run_id, record.decided, record.corrected, "the agents are off duty");
+    }
+    Ok(SseEvent::RunState(run.run_state()))
+}
+
 /// Stores a person's answer to a draft. An approval assigns every cited report to the team they
 /// chose, except those somebody has assigned or corrected meanwhile.
 pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> AppResult<Draft> {
@@ -705,6 +740,9 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
         return Ok(draft);
     }
 
+    // With an objection the agents asked for a decision themselves.
+    let measured = draft.author == Some(DraftAuthor::Agent) && draft.objection.is_none();
+    let kept = matches!(decision, DraftDecision::Approve { role } if draft.team == Some(role));
     let mut events = Vec::new();
     let mut assigned = 0;
     let by = person::current().map_or(String::new(), |name| format!(" by {name}"));
@@ -760,6 +798,9 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
         serde_json::json!({ "draft_id": id, "answer": decision, "assigned": assigned }),
     )
     .await?;
+    if measured {
+        events.push(measure(&mut tx, row.run_id, kept).await?);
+    }
     hub::append(&mut tx, row.run_id, &events).await?;
     tx.commit().await?;
     state.hub.notify(row.run_id);

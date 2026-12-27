@@ -1,6 +1,6 @@
 //! A run as stored, and its conversion to the API's `Run`.
 
-use siaga_contract::{Alpha, LlmMode, Run, RunState, RunStatus, TeamKeys, Timestamp};
+use siaga_contract::{AgentsRecord, Alpha, LlmMode, Run, RunState, RunStatus, TeamKeys, Timestamp};
 use siaga_core::{Gate, Place, Thresholds};
 use sqlx::PgExecutor;
 use uuid::Uuid;
@@ -40,6 +40,10 @@ pub struct RunRow {
     pub logistics_key: Uuid,
     /// Where the towns of a visitor's own messages are looked up.
     pub country: Option<String>,
+    /// The agents write the drafts; `false` once their record has cost them that.
+    pub agents_on_duty: bool,
+    pub agents_decided: i32,
+    pub agents_corrected: i32,
 }
 
 impl RunRow {
@@ -71,11 +75,20 @@ impl RunRow {
         }
     }
 
+    pub fn agents(&self) -> AgentsRecord {
+        AgentsRecord {
+            on_duty: self.agents_on_duty,
+            decided: self.agents_decided.max(0) as u64,
+            corrected: self.agents_corrected.max(0) as u64,
+        }
+    }
+
     pub fn run_state(&self) -> RunState {
         RunState {
             status: self.status(),
             speed: self.speed,
             progress: self.progress(),
+            agents: Some(self.agents()),
         }
     }
 }
@@ -112,7 +125,7 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
                       model_version, calibration_version, replay_pos, event_t,
                       (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
                       last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,
-                      logistics_key, country
+                      logistics_key, country, agents_on_duty, agents_decided, agents_corrected
                  FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE"#,
             id
         )
@@ -125,7 +138,7 @@ pub async fn load<'e>(exec: impl PgExecutor<'e>, id: Uuid, for_update: bool) -> 
                       model_version, calibration_version, replay_pos, event_t,
                       (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
                       last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,
-                      logistics_key, country
+                      logistics_key, country, agents_on_duty, agents_decided, agents_corrected
                  FROM runs WHERE id = $1 AND expires_at > now()"#,
             id
         )
@@ -143,7 +156,7 @@ pub async fn open<'e>(exec: impl PgExecutor<'e>) -> AppResult<Vec<RunRow>> {
                   model_version, calibration_version, replay_pos, event_t,
                   (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS "n_messages!",
                   last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,
-                  logistics_key, country
+                  logistics_key, country, agents_on_duty, agents_decided, agents_corrected
              FROM runs WHERE status <> 'stopped' AND expires_at > now()
             ORDER BY created_at DESC"#
     )
@@ -196,6 +209,7 @@ pub fn to_api(state: &AppState, run: &RunRow) -> AppResult<Run> {
         created_at: run.created_at,
         expires_at: run.expires_at,
         auto_guardrail: Some(run.auto_guardrail),
+        agents: Some(run.agents()),
         report_key: Some(run.report_key),
         // Whoever has the key of a team can answer for it.
         team_keys: person::may_act().then_some(TeamKeys {

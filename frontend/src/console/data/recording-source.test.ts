@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
 import eventsFixture from '@fixtures/api/events.json'
 import { parseRecording, type EventList, type SseEnvelope } from '@/contract'
-import { createRecordingSource, gateValue, thresholdsAt } from './recording-source'
+import { FEWEST_CORRECTIONS, createRecordingSource, gateValue, thresholdsAt } from './recording-source'
 import type { ConnectionStatus } from './source'
 import { applyEnvelopes, initialConsoleState, isLikelyUrgent } from './store'
 
@@ -166,6 +166,48 @@ describe('recording source', () => {
     const last = recording.events.findLast((e) => e.event === 'incident.upserted' && e.data.id === draft.incident_id)
     expect(last?.data).toMatchObject({ open_urgent: 2 })
     expect(state().incidents.find((i) => i.id === draft.incident_id)?.open_urgent).toBe(0)
+  })
+
+  it('keeps the record of the agents: people correct three drafts in a row, and they are off duty', async () => {
+    const written = recording.events.find((e) => e.event === 'draft.updated' && e.data.status === 'ready')!
+    if (written.event !== 'draft.updated') throw new Error('no draft')
+    const { team } = written.data
+    const others = { rules: { author: 'rules' }, contested: { objection: 'Two jobs.' }, a: {}, b: {}, c: {}, d: {} } as const
+    const copies = Object.entries(others).map(([id, other]) => ({ ...written, data: { ...written.data, ...other, id } }))
+    const { source, state } = start('recorded', 1, [...recording.events.slice(0, 1), ...copies])
+    vi.advanceTimersByTime(lastAt)
+    const agents = () => state().run?.agents
+    expect(agents()).toEqual({ on_duty: true, decided: 0, corrected: 0 })
+    // Neither a draft by rules nor one that the agents asked about is on their record.
+    await source.decideDraft('rules', { decision: 'dismiss' })
+    await source.decideDraft('contested', { decision: 'dismiss' })
+    expect(agents()).toEqual({ on_duty: true, decided: 0, corrected: 0 })
+    await source.decideDraft('a', { decision: 'dismiss' })
+    await source.decideDraft('b', { decision: 'approve', role: team === 'medical' ? 'sar' : 'medical' })
+    expect(agents()).toEqual({ on_duty: true, decided: 2, corrected: 2 })
+    await source.decideDraft('c', { decision: 'dismiss' })
+    expect(agents()).toEqual({ on_duty: false, decided: 3, corrected: 3 })
+    await source.recallAgents()
+    expect(agents()).toEqual({ on_duty: true, decided: 0, corrected: 0 })
+    await source.decideDraft('d', { decision: 'approve', role: team! })
+    expect(agents()).toEqual({ on_duty: true, decided: 1, corrected: 0 })
+  })
+
+  it('takes the agents off duty at the counts that prove more than one correction in four', () => {
+    const p = 0.25
+    const choose = (n: number, k: number): number => (k === 0 ? 1 : (choose(n - 1, k - 1) * n) / k)
+    const chance = (n: number, k: number) => choose(n, k) * p ** k * (1 - p) ** (n - k)
+    // The mixture martingale of the server's bound: 1 / 0.05 = 20 is proof with 95% confidence.
+    const evidence = (n: number, k: number) => {
+      const atMost = Array.from({ length: k + 1 }, (_, i) => chance(n + 1, i)).reduce((a, b) => a + b, 0)
+      return atMost / ((n + 1) * chance(n, k) * (1 - p))
+    }
+    expect(FEWEST_CORRECTIONS).toHaveLength(21)
+    FEWEST_CORRECTIONS.forEach((fewest, n) => {
+      if (n < 3) return expect([fewest, evidence(n, n) < 20]).toEqual([Infinity, true])
+      expect(evidence(n, fewest)).toBeGreaterThanOrEqual(20)
+      expect(evidence(n, fewest - 1)).toBeLessThan(20)
+    })
   })
 
   it('calls the same cards urgent as the run that was recorded', () => {

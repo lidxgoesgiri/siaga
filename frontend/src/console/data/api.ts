@@ -88,6 +88,7 @@ export const api = {
   setAlpha: (runId: string, alpha: Alpha) => put<Run>(`/v1/runs/${runId}/alpha`, { alpha }),
   setLlm: (runId: string, mode: SetLlm['mode']) => put<LlmState>(`/v1/runs/${runId}/llm`, { mode }),
   setGuardrail: (runId: string, auto: boolean) => put<Run>(`/v1/runs/${runId}/guardrail`, { auto }),
+  recallAgents: (runId: string) => post<Run>(`/v1/runs/${runId}/agents/recall`),
   tryMessage: (runId: string, text: string) =>
     post<TryMessageAccepted>(`/v1/runs/${runId}/messages`, { text }),
   /** Adds a report to the run behind the key. Tells where the map puts it, and nothing else of the run. */

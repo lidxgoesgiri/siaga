@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                  model_version, calibration_version, replay_pos, event_t,\n                  (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                  last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,\n                  logistics_key, country\n             FROM runs WHERE status <> 'stopped' AND expires_at > now()\n            ORDER BY created_at DESC",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,\n                      logistics_key, country, agents_on_duty, agents_decided, agents_corrected\n                 FROM runs WHERE id = $1 AND expires_at > now()",
   "describe": {
     "columns": [
       {
@@ -117,10 +117,27 @@
         "ordinal": 22,
         "name": "country",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 23,
+        "name": "agents_on_duty",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 24,
+        "name": "agents_decided",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 25,
+        "name": "agents_corrected",
+        "type_info": "Int4"
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Uuid"
+      ]
     },
     "nullable": [
       false,
@@ -145,8 +162,11 @@
       false,
       false,
       false,
-      true
+      true,
+      false,
+      false,
+      false
     ]
   },
-  "hash": "4b9321baf57c70a87b0edb5614135de6a8dda8decf9b9ad96fca95d4dce4f9cd"
+  "hash": "757516ba5f842c9f9b41205927d37747978dcfc757c84378368b7f26af81eb48"
 }

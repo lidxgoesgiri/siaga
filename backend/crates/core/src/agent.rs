@@ -15,6 +15,14 @@ use siaga_contract::{DemoRole, Need};
 use uuid::Uuid;
 
 use crate::net;
+use crate::stats::cs_lower;
+
+/// Up to this share of the agents' drafts may need a correction. With one in four, three
+/// corrections in a row are enough to prove more.
+const MAX_CORRECTED: f64 = 0.25;
+
+/// How often agents within that limit may lose their duty by mistake, over a whole run.
+const CORRECTED_DELTA: f64 = 0.05;
 
 /// Where a report of a case comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,6 +238,12 @@ pub fn check(case: &Case, draft: &DraftAnswer) -> Result<(), Vec<String>> {
         }
     }
     if wrong.is_empty() { Ok(()) } else { Err(wrong) }
+}
+
+/// Whether the agents' record proves that more of their drafts need a correction than may. The bound
+/// holds at any time, so the record may be read after every answer of a person.
+pub fn too_many_corrections(corrected: u64, decided: u64) -> bool {
+    cs_lower(corrected, decided, CORRECTED_DELTA) > MAX_CORRECTED
 }
 
 /// A draft without a model: the incident's urgent reports whose words ask for the same team, quoted
@@ -656,6 +670,52 @@ mod tests {
             urgent,
             found: Found::Incident,
         }
+    }
+
+    /// The fewest corrections among `decided` drafts that take the agents off duty.
+    fn fewest(decided: u64) -> Option<u64> {
+        (0..=decided).find(|&k| too_many_corrections(k, decided))
+    }
+
+    #[test]
+    fn a_record_with_too_many_corrections_ends_the_duty_of_the_agents() {
+        // `frontend/src/console/data/recording-source.ts` holds the same numbers.
+        let table: Vec<Option<u64>> = (1..=20).map(fewest).collect();
+        let from_three = [3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 11, 11];
+        assert_eq!(table[..2], [None, None]);
+        assert_eq!(table[2..], from_three.map(Some));
+    }
+
+    /// The share of runs whose agents are off duty after `length` answers, when each draft needs a
+    /// correction with probability `p`: exact, one answer after the other.
+    fn off_duty(p: f64, length: u64) -> f64 {
+        let mut on = vec![1.0];
+        let mut off = 0.0;
+        for decided in 1..=length {
+            let mut next = vec![0.0; decided as usize + 1];
+            for (k, share) in on.iter().enumerate() {
+                next[k] += share * (1.0 - p);
+                next[k + 1] += share * p;
+            }
+            for share in next
+                .iter_mut()
+                .skip(fewest(decided).map_or(usize::MAX, |k| k as usize))
+            {
+                off += std::mem::take(share);
+            }
+            on = next;
+        }
+        off
+    }
+
+    #[test]
+    fn agents_within_the_limit_stay_and_worse_ones_leave_soon() {
+        // At the limit itself, the hardest case, with a look at the record after every answer.
+        let by_mistake = off_duty(0.25, 200);
+        assert!((0.030..0.036).contains(&by_mistake), "{by_mistake}");
+        // Agents that are wrong half the time leave after a median of 20 answers.
+        assert!(off_duty(0.5, 19) < 0.5 && off_duty(0.5, 20) >= 0.5);
+        assert_eq!(off_duty(1.0, 3), 1.0);
     }
 
     fn case() -> Case {

@@ -56,7 +56,11 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    when none of its drafts pass, rules write one from the urgent reports. Each step is a
    `draft.updated` event. Only `POST /v1/drafts/{id}/decision` assigns reports, the way a
    dispatcher's own action does; every draft that found nothing doubles how many reports the
-   incident needs for the next one.
+   incident needs for the next one. A decision on a draft of the agents that carries no objection
+   also enters the run's record: approved for the team it names it counts as kept, otherwise as
+   corrected. When the record proves that more than one in four needs a correction, the agents go off
+   duty, and rules write the next drafts until `POST /v1/runs/{run_id}/agents/recall` starts a new
+   record.
 6. **Teams.** `GET /v1/teams/{team_key}` shows a team what stands assigned to it: each report that a
    dispatcher gave it, and the reports of an approved draft as one assignment. With
    `POST /v1/teams/{team_key}/assignments/{id}` the team takes an assignment or is done with it, which
@@ -85,7 +89,7 @@ new queue snapshot, the guarantee and every incident whose open urgent count cha
 | Tool | What it returns |
 |---|---|
 | `siaga_list_events` | The replayable events and the α options their calibration certifies |
-| `siaga_get_run` | A run's status, progress, α, LLM state and guardrail switch, without the keys of its report link and its teams' pages, which write |
+| `siaga_get_run` | A run's status, progress, α, LLM state, guardrail switch and the agents' record, without the keys of its report link and its teams' pages, which write |
 | `siaga_get_guarantee` | Both guarantees: τ, the calibrated bound, the running miss rate with anytime-valid bounds, the alarm |
 | `siaga_get_queue` | The top cards of the queue, requests for help first, with the LLM's fields |
 | `siaga_get_incidents` | Incidents on the map and their unactioned urgent cards |

@@ -105,6 +105,8 @@ export interface RunSource {
   applyAction: (messageId: string, action: ActionRequest) => Promise<void>
   /** Approves a draft of the incident agent, for the team it names or another one, or dismisses it. */
   decideDraft: (draftId: string, decision: DraftDecision) => Promise<void>
+  /** Puts the agents back on duty, with an empty record. */
+  recallAgents: () => Promise<void>
   /** Sends a message to the gate; resolves to its id, which its card on the stream carries. */
   tryMessage: (text: string) => Promise<string>
   /** Server-side search of the summary, a page at a time; null means search the client's own cache. */

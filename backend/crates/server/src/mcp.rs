@@ -156,8 +156,9 @@ fn tools() -> Vec<Value> {
         tool(
             "siaga_get_run",
             "Read a run",
-            "A run's status, speed, progress, alpha, LLM state and whether the shift-response \
-             guardrail is on.",
+            "A run's status, speed, progress, alpha, LLM state, whether the shift-response \
+             guardrail is on, and the agents' record: how many of their drafts people have decided \
+             and corrected, and whether they are still on duty.",
             json!({ "run_id": run_id_schema() }),
             &["run_id"],
         ),

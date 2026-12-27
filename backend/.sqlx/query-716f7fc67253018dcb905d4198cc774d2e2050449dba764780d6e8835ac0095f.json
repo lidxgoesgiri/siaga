@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,\n                      logistics_key, country\n                 FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
+  "query": "SELECT id, event_id, status, speed, alpha, llm_mode, audit_rate, audit_seed, model_id,\n                      model_version, calibration_version, replay_pos, event_t,\n                      (SELECT e.n_messages FROM events e WHERE e.id = runs.event_id) AS \"n_messages!\",\n                      last_seq, created_at, expires_at, auto_guardrail, report_key, sar_key, medical_key,\n                      logistics_key, country, agents_on_duty, agents_decided, agents_corrected\n                 FROM runs WHERE id = $1 AND expires_at > now() FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -117,6 +117,21 @@
         "ordinal": 22,
         "name": "country",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 23,
+        "name": "agents_on_duty",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 24,
+        "name": "agents_decided",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 25,
+        "name": "agents_corrected",
+        "type_info": "Int4"
       }
     ],
     "parameters": {
@@ -147,8 +162,11 @@
       false,
       false,
       false,
-      true
+      true,
+      false,
+      false,
+      false
     ]
   },
-  "hash": "bb52890e00fcfa775f6930d67d2a24a30020da15412f9fa0169f63c977114aeb"
+  "hash": "716f7fc67253018dcb905d4198cc774d2e2050449dba764780d6e8835ac0095f"
 }

@@ -11,6 +11,7 @@
 */
 import type {
   ActionRequest,
+  AgentsRecord,
   Alpha,
   AlphaOption,
   Card,
@@ -57,6 +58,15 @@ export function gateValue(s0: number, s1: number, { tau0, tau1 }: Thresholds): n
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6
 
+const NEW_RECORD: AgentsRecord = { on_duty: true, decided: 0, corrected: 0 }
+
+/** The fewest corrections that take the agents off duty, by how many of their drafts are decided:
+    the numbers of `too_many_corrections` in backend/crates/core/src/agent.rs. */
+// shortcut: ends at the 20 model calls that a run may make, compute it when a run may make more
+export const FEWEST_CORRECTIONS = [
+  Infinity, Infinity, Infinity, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 11, 11,
+]
+
 /** The drafts that are worth a stop: what the tour says about them holds for any recording that has them. */
 function tourStops(events: Recording['events']): TourStops | undefined {
   const ready = events.flatMap((e) =>
@@ -97,6 +107,8 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
   /** The alpha the operator chose in the mock; null follows the recording. */
   let alpha: Alpha | null = null
   let llmDown = false
+  // shortcut: the viewer's answers alone, add those in the recording when one has any
+  let agents = NEW_RECORD
   /** Urgent reports the viewer has dealt with. The recording does not know, and counts them on. */
   const dealt = new Set<string>()
 
@@ -119,8 +131,8 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
     return kind === 'recorded' && length > 0 ? Math.min(1, currentPosition() / length) : event
   }
 
-  function runState(status: 'playing' | 'paused' | 'stopped'): SseEnvelope {
-    return envelope('run.state', { status, speed, progress: progressOf(shadow.run?.progress ?? 0) })
+  function runState(status = stopped ? ('stopped' as const) : playing ? ('playing' as const) : ('paused' as const)): SseEnvelope {
+    return envelope('run.state', { status, speed, progress: progressOf(shadow.run?.progress ?? 0), agents })
   }
 
   /** Rewrites a recorded envelope for this playback. Returns null to drop it. */
@@ -134,7 +146,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
           stopped = true
           playing = false
         } else if (!playing) status = 'paused'
-        return envelope('run.state', { ...original.data, status, speed, progress: progressOf(original.data.progress) })
+        return envelope('run.state', { ...original.data, status, speed, progress: progressOf(original.data.progress), agents })
       }
       case 'message.decided': {
         let data: MessageDecided = original.data
@@ -329,7 +341,7 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
       position = currentPosition()
       positionAt = now()
       speed = next
-      emit([runState(stopped ? 'stopped' : playing ? 'playing' : 'paused')])
+      emit([runState()])
       schedule()
     },
     skipTo(at) {
@@ -382,6 +394,15 @@ export function createRecordingSource(options: RecordingSourceOptions): RunSourc
         for (const id of open) await source.applyAction(id, { action: 'assign', role: decision.role })
       }
       emit([envelope('draft.updated', decidedDraft(draft, decision, open.length))])
+      if (draft.author !== 'agent' || draft.objection) return
+      const kept = decision.decision === 'approve' && decision.role === draft.team
+      const [decided, corrected] = [agents.decided + 1, agents.corrected + (kept ? 0 : 1)]
+      agents = { on_duty: agents.on_duty && !(corrected >= (FEWEST_CORRECTIONS[decided] ?? Infinity)), decided, corrected }
+      emit([runState()])
+    },
+    async recallAgents() {
+      agents = NEW_RECORD
+      emit([runState()])
     },
     async tryMessage() {
       throw new Error(source.tryMessageDisabledReason ?? 'Not available.')

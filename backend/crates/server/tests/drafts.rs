@@ -623,7 +623,7 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
         .remove(0);
     assert_eq!(incident.open_urgent, 0);
     let kinds: Vec<String> =
-        sqlx::query_scalar("SELECT kind FROM run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 5")
+        sqlx::query_scalar("SELECT kind FROM run_events WHERE run_id = $1 ORDER BY seq DESC LIMIT 6")
             .bind(run)
             .fetch_all(&app.state.pool)
             .await
@@ -631,6 +631,8 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
     assert_eq!(
         kinds,
         [
+            // The record of the agents: their draft went to another team.
+            "run.state",
             "draft.updated",
             "incident.upserted",
             "action.applied",
@@ -920,6 +922,9 @@ async fn when_writer_and_reviewer_do_not_agree_a_person_sees_draft_and_objection
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     let approved: Draft = serde_json::from_value(reply.body).unwrap();
     assert_eq!(approved.objection, ready.objection);
+    // The agents asked here, so the answer is not on their record.
+    let agents = &send(app.router(), get(&format!("/v1/runs/{run}"))).await.body["agents"];
+    assert_eq!(agents["decided"], 0, "{agents}");
     sent(&app, run).await;
 }
 
@@ -981,6 +986,93 @@ async fn a_checked_draft_that_nobody_can_review_says_so() {
             "The language model's calls are used up, so no second agent has reviewed it."
         ))
     );
+    sent(&app, run).await;
+}
+
+/// What people made of the agents' drafts in this run: on duty, drafts decided, drafts corrected.
+async fn record(app: &TestApp, run: Uuid) -> (bool, u64, u64) {
+    let agents = send(app.router(), get(&format!("/v1/runs/{run}"))).await.body["agents"].clone();
+    // The console hears of it on the stream.
+    let last: serde_json::Value = sqlx::query_scalar(
+        "SELECT payload FROM run_events WHERE run_id = $1 AND kind = 'run.state' ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(run)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(last["agents"], agents, "{last}");
+    (
+        agents["on_duty"].as_bool().expect("the agents' record"),
+        agents["decided"].as_u64().unwrap(),
+        agents["corrected"].as_u64().unwrap(),
+    )
+}
+
+#[tokio::test]
+async fn agents_whose_drafts_people_keep_correcting_go_off_duty_until_somebody_calls_them_back() {
+    let roofs = boat(
+        "Boat for people on a roof in Aluva.",
+        None,
+        &[(1, "trapped on a roof"), (2, "trapped on a roof")],
+    );
+    let agent = Scripted::new(std::iter::repeat_n(says(roofs), 9));
+    let Some((app, _workers)) = start(agent.clone()).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    // Two new urgent reports open the next draft.
+    let next = async |n: usize| -> Draft {
+        let texts = [
+            format!("Family {n} trapped on a roof in Aluva"),
+            format!("Neighbours {n} trapped on a roof in Aluva, please help"),
+        ];
+        report(&app, run, 2 * n, &[(&texts[0], 0.9), (&texts[1], 0.8)]).await;
+        draft(&app, run, n, DraftStatus::Ready).await
+    };
+    // Dismissed, sent to another team, dismissed: none of the three went out as written.
+    for (n, answer, on_duty) in [
+        (1, dismiss(), true),
+        (2, approve("logistics"), true),
+        (3, dismiss(), false),
+    ] {
+        let ready = next(n).await;
+        assert_eq!(ready.author, Some(DraftAuthor::Agent), "{:#?}", trace(&ready));
+        assert_eq!(decide(&app, ready.id, answer).await.status, StatusCode::OK);
+        assert_eq!(record(&app, run).await, (on_duty, n as u64, n as u64));
+    }
+    let by_the_server =
+        "SELECT count(*) FROM audit_log WHERE run_id = $1 AND actor = 'guardrail' AND kind = 'agents'";
+    assert_eq!(count(&app.state, by_the_server, run).await, 1);
+
+    // Rules draft now, nobody asks the model, and what people make of their drafts does not count.
+    let ready = next(4).await;
+    assert_eq!(ready.author, Some(DraftAuthor::Rules));
+    let text = "The agents are off duty, so rules drafted this from the urgent reports.";
+    assert_eq!(trace(&ready).last(), Some(&(DraftStepKind::Rules, text)));
+    assert_eq!(agent.asked().len(), 3);
+    assert_eq!(decide(&app, ready.id, dismiss()).await.status, StatusCode::OK);
+    assert_eq!(record(&app, run).await, (false, 3, 3));
+
+    // Called back, they start a new record. A second call changes nothing.
+    let recall = async || {
+        let uri = format!("/v1/runs/{run}/agents/recall");
+        let reply = send(
+            app.router(),
+            common::json_request("POST", &uri, &serde_json::json!({})),
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    };
+    recall().await;
+    assert_eq!(record(&app, run).await, (true, 0, 0));
+    let ready = next(5).await;
+    assert_eq!(ready.author, Some(DraftAuthor::Agent));
+    assert_eq!(
+        decide(&app, ready.id, approve("sar")).await.status,
+        StatusCode::OK
+    );
+    recall().await;
+    assert_eq!(record(&app, run).await, (true, 1, 0));
     sent(&app, run).await;
 }
 

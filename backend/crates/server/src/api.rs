@@ -476,6 +476,29 @@ pub async fn set_guardrail(
     Ok(Json(run::to_api(&state, &updated)?))
 }
 
+/// Puts the agents back on duty with an empty record.
+pub async fn recall_agents(State(state): State<SharedState>, Path(id): Path<Uuid>) -> AppResult<Json<Run>> {
+    state.limits.check_control(id)?;
+    let mut tx = state.pool.begin().await?;
+    let run = run::load(&mut *tx, id, true).await?;
+    if run.agents_on_duty {
+        tx.rollback().await?;
+        return Ok(Json(run::to_api(&state, &run)?));
+    }
+    sqlx::query!(
+        "UPDATE runs SET agents_on_duty = true, agents_decided = 0, agents_corrected = 0 WHERE id = $1",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    let updated = run::load(&mut *tx, id, false).await?;
+    audit(&mut tx, id, "agents", serde_json::json!(updated.agents())).await?;
+    hub::append(&mut tx, id, &[SseEvent::RunState(updated.run_state())]).await?;
+    tx.commit().await?;
+    state.hub.notify(id);
+    Ok(Json(run::to_api(&state, &updated)?))
+}
+
 pub async fn set_llm(
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,

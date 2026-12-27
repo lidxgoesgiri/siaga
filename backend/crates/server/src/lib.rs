@@ -62,6 +62,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/runs/{run_id}/speed", put(api::set_speed))
         .route("/runs/{run_id}/alpha", put(api::set_alpha))
         .route("/runs/{run_id}/guardrail", put(api::set_guardrail))
+        .route("/runs/{run_id}/agents/recall", post(api::recall_agents))
         .route("/runs/{run_id}/llm", put(api::set_llm))
         .route("/runs/{run_id}/queue", get(api::get_queue))
         .route("/runs/{run_id}/summary", get(api::search_summary))

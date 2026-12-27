@@ -46,7 +46,7 @@ pub enum DemoRole {
     Logistics,
 }
 
-/// `run.state`: playback status changed.
+/// `run.state`: the playback or the record of the agents changed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RunState {
@@ -54,6 +54,23 @@ pub struct RunState {
     /// Replay speed as a multiple of event time, 1 to 600.
     pub speed: f64,
     pub progress: Probability,
+    /// Absent in recordings made before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agents: Option<AgentsRecord>,
+}
+
+/// What people made of the agents' drafts in a run. Drafts by rules do not count, nor do drafts that
+/// waited with the reviewer's objection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentsRecord {
+    /// `false` once the record proves that more than one in four of their drafts needs a
+    /// correction: rules draft from then on, until a person calls the agents back.
+    pub on_duty: bool,
+    /// Drafts that a person has decided since the run began or the agents were called back.
+    pub decided: u64,
+    /// Of those, the ones dismissed or sent to another team.
+    pub corrected: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
