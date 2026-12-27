@@ -87,6 +87,13 @@ export function RunView({ source, onNewRun }: RunViewProps) {
     await sendAll()
     await source.setAlpha(alpha)
   }
+  const { sealedLog: readLog } = source
+  const sealedLog: RunSource['sealedLog'] =
+    readLog &&
+    (async () => {
+      await sendAll()
+      return readLog()
+    })
 
   // One pair of numbers for the tab and the queue header, so the two never differ.
   const counted = useThrottledValue(state.cards, 1000 / COUNTER_MAX_HZ)
@@ -172,7 +179,7 @@ export function RunView({ source, onNewRun }: RunViewProps) {
           'flex-1 overflow-y-auto md:col-start-2 md:row-start-1 lg:col-start-3 lg:border-l lg:border-border',
           <ControlsPanel
             state={state}
-            source={{ ...source, setAlpha, stop }}
+            source={{ ...source, setAlpha, sealedLog, stop }}
             onNewRun={onNewRun}
             onShowCard={showCard}
             touring={step !== undefined}
