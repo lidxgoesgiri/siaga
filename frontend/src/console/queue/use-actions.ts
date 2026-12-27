@@ -5,6 +5,7 @@
   Leaving the run or the page sends what still waits, and so does another tab or app coming to
   the front: from there the browser can close the page without another event. A change of α sends
   it first: the server keeps a card in the queue at any α, but only once it has the card's action.
+  So does a check of the sealed log, which holds only what the server was told.
 */
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ActionApplied, ActionRequest, Card, Draft, DraftDecision } from '@/contract'

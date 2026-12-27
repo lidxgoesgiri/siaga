@@ -78,4 +78,35 @@ describe('RunView', () => {
     expect(screen.getByRole('separator', { hidden: true }).textContent).toContain('limit 10%')
     expect(screen.getByText(/to act on/).textContent).toBe('0 urgent to act on · 1 in the queue, requests for help first')
   })
+
+  it('checks a sealed log that holds an action which could still be undone', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    const source: RunSource = {
+      ...createMockSource(),
+      applyAction: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        asked.push('action stored')
+      },
+      sealedLog: async () => {
+        asked.push('log read')
+        return ''
+      },
+    }
+    render(
+      <MotionPreferenceProvider>
+        <RunView source={source} onNewRun={() => {}} />
+      </MotionPreferenceProvider>,
+    )
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Controls' }))
+    // jsdom opens a <details> only through its attribute, and tells nobody.
+    const log = screen.getByRole('heading', { name: 'Activity log' }).closest('details')!
+    log.open = true
+    fireEvent(log, new Event('toggle'))
+    fireEvent.click(screen.getByRole('button', { name: 'Check the sealed log' }))
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(asked).toEqual(['action stored', 'log read'])
+  })
 })
