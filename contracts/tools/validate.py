@@ -367,8 +367,13 @@ def inv_event_list(doc: dict[str, Any]) -> list[str]:
     return [e for ev in doc["events"] for e in option_errors(ev["alpha_options"], ev["id"])]
 
 
+def inv_run_state(doc: dict[str, Any]) -> list[str]:
+    agents = doc.get("agents", {"decided": 0, "corrected": 0})
+    return ["corrected drafts are among the decided ones"] if agents["corrected"] > agents["decided"] else []
+
+
 def inv_run(doc: dict[str, Any]) -> list[str]:
-    errs = option_errors(doc["alpha_options"], "alpha_options")
+    errs = option_errors(doc["alpha_options"], "alpha_options") + inv_run_state(doc)
     if not any(o["alpha"] == doc["alpha"] and o["selectable"] for o in doc["alpha_options"]):
         errs.append("alpha must be one of the selectable alpha_options")
     if parse_ts(doc["expires_at"]) <= parse_ts(doc["created_at"]):
@@ -480,6 +485,7 @@ INVARIANTS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
     "sse/queue-snapshot.schema.json": inv_queue,
     "sse/guarantee-updated.schema.json": inv_guarantee,
     "sse/incident-upserted.schema.json": inv_incident,
+    "sse/run-state.schema.json": inv_run_state,
     "sse/draft-updated.schema.json": inv_draft,
     "api/draft-list.schema.json": lambda doc: [e for d in doc["drafts"] for e in inv_draft(d)],
     "api/team-board.schema.json": inv_team_board,

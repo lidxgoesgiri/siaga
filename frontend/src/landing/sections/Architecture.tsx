@@ -83,7 +83,7 @@ const STEPS = [
   ],
   [
     'Two agents',
-    'take a case once two likely urgent posts name the same place. The first may search the run once and drafts one assignment. Plain code looks up every quote, number, name and place in the cited posts, then the second agent reads the draft for what code cannot see. Either can send it back. Without an LLM, rules write the draft.',
+    'take a case once two likely urgent posts name the same place. The first may search the run once and drafts one assignment. Plain code looks up every quote, number, name and place in the cited posts, then the second agent reads the draft for what code cannot see. Either can send it back. Without an LLM, or when people had to correct too many of their drafts, rules write them.',
   ],
   ['SSE stream', 'pushes every decision, every step of a draft and the guarantee status to the browser.'],
   ['Console', 'shows the queue, requests for help first, the drafts that wait for a person, and the summary below the line.'],

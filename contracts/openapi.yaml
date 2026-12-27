@@ -338,6 +338,26 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /v1/runs/{run_id}/agents/recall:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: recallRunAgents
+      summary: Call the agents back on duty
+      description: |
+        A person's answer to a draft of the agents is also a measurement. When the run's record
+        proves, with 95% confidence, that more than one in four of their drafts needs a correction,
+        the server takes the agents off duty, writes the evidence to the audit log and sends
+        run.state; rules draft from then on. This route puts the agents back on duty with an empty
+        record. Idempotent: agents on duty keep the record they have.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Run' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /v1/runs/{run_id}/llm:
     parameters:
       - $ref: '#/components/parameters/RunId'

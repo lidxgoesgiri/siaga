@@ -133,6 +133,9 @@ export function createLiveSource(
       await api.setAlpha(runId, alpha)
     },
     setGuardrail: async (auto) => (await api.setGuardrail(runId, auto)).auto_guardrail ?? auto,
+    recallAgents: async () => {
+      await api.recallAgents(runId)
+    },
     setLlm: async (mode) => {
       await api.setLlm(runId, mode)
     },

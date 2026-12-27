@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import mockRunText from '@fixtures/sse/mock-run.ndjson?raw'
-import { parseRecording, type ActionApplied, type Card, type Draft, type Receipt } from '@/contract'
+import { parseRecording, type ActionApplied, type AgentsRecord, type Card, type Draft, type Receipt } from '@/contract'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
 import { applyEnvelopes, initialConsoleState, type ConsoleState } from '../data/store'
@@ -28,6 +28,7 @@ function fakeSource(overrides: Partial<RunSource> = {}): RunSource {
     setGuardrail: null,
     applyAction: vi.fn(async () => {}),
     decideDraft: vi.fn(async () => {}),
+    recallAgents: vi.fn(async () => {}),
     tryMessage: vi.fn(),
     searchSummary: null,
     fetchReceipt: null,
@@ -766,6 +767,39 @@ describe('drafts of the incident agent', () => {
     rerender(queue(source, null, run))
     expect(within(section()).getByRole('button', { name: /^Show \d more drafts?$/ })).toBeDefined()
     expect(expanded('Street 4')).toBe('true')
+  })
+
+  it('stand under the record of the agents, which can cost them their duty', async () => {
+    const run = (agents?: AgentsRecord): ConsoleState => ({
+      ...withDrafts(beaumont),
+      run: { status: 'playing', speed: 300, progress: 0.5, agents },
+    })
+    const recallAgents = vi.fn(async () => {
+      throw new Error('too many requests')
+    })
+    const source = fakeSource({ recallAgents })
+    const { rerender } = render(queue(source, null, run({ on_duty: true, decided: 0, corrected: 0 })))
+    expect(section().textContent).toContain('The agents’ record: none of their drafts decided yet.')
+    rerender(queue(source, null, run({ on_duty: true, decided: 3, corrected: 1 })))
+    expect(section().textContent).toContain('The agents’ record: 2 of 3 drafts kept as written.')
+    expect(within(section()).queryByRole('status')).toBeNull()
+
+    rerender(queue(source, null, run({ on_duty: false, decided: 4, corrected: 4 })))
+    const notice = within(section()).getByRole('status')
+    expect(notice.textContent).toContain('The agents are off duty.')
+    expect(notice.textContent).toContain('People corrected 4 of their 4 drafts')
+    expect(notice.textContent).toContain('Rules write the next drafts.')
+    await act(async () => void fireEvent.click(within(section()).getByRole('button', { name: 'Call the agents back' })))
+    expect(recallAgents).toHaveBeenCalledOnce()
+    expect(within(section()).getByText('too many requests')).toBeDefined()
+
+    // A recording goes on with the drafts it holds.
+    const recorded = fakeSource({ kind: 'recorded' })
+    rerender(queue(recorded, null, run({ on_duty: false, decided: 4, corrected: 4 })))
+    expect(within(section()).getByRole('status').textContent).toContain('In a live run, rules would write the next drafts')
+    // A server from before the record says nothing about it.
+    rerender(queue(source, null, run()))
+    expect(section().textContent).not.toContain('record')
   })
 
   it('are not there without a draft', () => {

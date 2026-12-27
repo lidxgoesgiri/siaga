@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status = 'stopped' AS \"stopped!\", agents_on_duty FROM runs WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stopped!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "agents_on_duty",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "58ae5fdb38f8d3969ff192718f5d1c14266885ac58c7640ea88f8bfa2243bf6a"
+}

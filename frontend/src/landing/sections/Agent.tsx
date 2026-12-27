@@ -116,7 +116,8 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
           <p className="mt-5 border-t border-border pt-4 text-sm text-ink-dim">
             {reviewed ? null : 'This run was recorded before there was a second agent. '}
             Now the draft waits for a person, who approves it, sends another team or dismisses it. The team gets the job on
-            its phone, takes it there and says when it is done.
+            its phone, takes it there and says when it is done. Each answer also rates the agents: once it is proven that
+            more than one in four of their drafts needs a correction, rules take over.
           </p>
           <Link to={CONSOLE_HREF} viewTransition className={LINK}>
             Decide on one in the live console

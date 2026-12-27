@@ -161,8 +161,8 @@ async fn advance(
         .await?;
         events.push(SseEvent::RunState(siaga_contract::RunState {
             status: RunStatus::Stopped,
-            speed: run.speed,
             progress: 1.0,
+            ..run.run_state()
         }));
         audit(
             &mut tx,
@@ -187,8 +187,8 @@ async fn advance(
         if due && elapsed > 0.0 {
             events.push(SseEvent::RunState(siaga_contract::RunState {
                 status: RunStatus::Playing,
-                speed: run.speed,
                 progress: pos as f64 / total as f64,
+                ..run.run_state()
             }));
             last_state_event.insert(run_id, Instant::now());
         }

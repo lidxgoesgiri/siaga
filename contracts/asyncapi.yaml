@@ -58,7 +58,7 @@ operations:
   sendRunState:
     action: send
     channel: { $ref: '#/channels/runStream' }
-    summary: The run's status, speed or progress changed.
+    summary: The run's status, speed, progress or record of the agents changed.
     messages:
       - $ref: '#/channels/runStream/messages/runState'
   sendQueueSnapshot:
@@ -133,7 +133,7 @@ components:
     runState:
       name: run.state
       title: Run state
-      summary: Status (playing, paused, stopped), speed and progress. A replay that reaches its end stops with progress 1.
+      summary: Status (playing, paused, stopped), speed, progress and what people made of the agents' drafts. A replay that reaches its end stops with progress 1.
       headers:
         type: object
         required: [id, event]

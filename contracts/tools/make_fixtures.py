@@ -64,6 +64,7 @@ HEAD_DIM = 8
 AUDIT_RATE = 0.03
 AUDIT_SEED = 7231205
 SPEED = 300
+ON_DUTY = {"on_duty": True, "decided": 0, "corrected": 0}
 TWITTER_EPOCH_MS = 1288834974657
 MODEL_VERSION = "fixture"
 CALIBRATION_VERSION = "fixture"
@@ -1721,7 +1722,7 @@ class MockRun:
 
     # the run ---------------------------------------------------------------------------
     def play(self) -> None:
-        self.emit(0, "run.state", {"status": "playing", "speed": SPEED, "progress": 0.0})
+        self.emit(0, "run.state", {"status": "playing", "speed": SPEED, "progress": 0.0, "agents": ON_DUTY})
         self.emit(0, "llm.state", self.llm_state())
         self.emit(0, "queue.snapshot", self.snapshot())
         self.emit(0, "guarantee.updated", self.guarantee())
@@ -1812,7 +1813,7 @@ class MockRun:
         self.final_progress = len(self.cards) / len(self.messages)
         end = max(at for at, _, _ in self.lines) + 1000
         progress = r6(self.final_progress)
-        self.emit(end, "run.state", {"status": "paused", "speed": SPEED, "progress": progress})
+        self.emit(end, "run.state", {"status": "paused", "speed": SPEED, "progress": progress, "agents": ON_DUTY})
         self.emit(end, "guarantee.updated", self.guarantee())
         self.snapshot_05 = self.snapshot()
         # The dispatcher moves the dial to 10%: unactioned cards are re-gated from stored scores.
@@ -1822,7 +1823,9 @@ class MockRun:
             c.passed = c.g >= 1
         self.emit(end + 600, "queue.snapshot", self.snapshot())
         self.emit(end + 600, "guarantee.updated", self.guarantee())
-        self.emit(end + 2000, "run.state", {"status": "stopped", "speed": SPEED, "progress": progress})
+        self.emit(
+            end + 2000, "run.state", {"status": "stopped", "speed": SPEED, "progress": progress, "agents": ON_DUTY}
+        )
 
     def ndjson(self) -> str:
         header = (
@@ -1886,10 +1889,17 @@ def api_files(
         "created_at": iso(created),
         "expires_at": iso(created + timedelta(hours=24)),
         "auto_guardrail": True,
+        "agents": ON_DUTY,
         "report_key": uuid7(run.start_ms - 50, 2),
         "team_keys": {team: uuid7(run.start_ms - 50, 3 + i) for i, team in enumerate(("sar", "medical", "logistics"))},
     }
-    run_later = run_obj | {"status": "stopped", "progress": r6(run.final_progress), "alpha": 0.1, "llm": llm_down}
+    run_later = run_obj | {
+        "status": "stopped",
+        "progress": r6(run.final_progress),
+        "alpha": 0.1,
+        "llm": llm_down,
+        "agents": {"on_duty": False, "decided": 3, "corrected": 3},
+    }
 
     events = []
     for e in LOEO_EVENTS:

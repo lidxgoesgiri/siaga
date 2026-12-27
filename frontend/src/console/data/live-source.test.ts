@@ -125,6 +125,16 @@ describe('live source', () => {
     expect(createLiveSource(run).info.teamKeys).toEqual(run.team_keys)
   })
 
+  it('calls the agents back to the run', async () => {
+    const asked: unknown[] = []
+    vi.stubGlobal('fetch', async (url: string, { method }: RequestInit) => {
+      asked.push([method, url.slice(url.indexOf('/v1/'))])
+      return Response.json(run)
+    })
+    await createLiveSource(run).recallAgents()
+    expect(asked).toEqual([['POST', `/v1/runs/${run.id}/agents/recall`]])
+  })
+
   it('returns the id the API gave a tried message, and pages the summary by cursor', async () => {
     vi.spyOn(api, 'tryMessage').mockResolvedValue({ id: 'message-1' })
     const page = { items: [], total: 41, next_cursor: null }

@@ -2,7 +2,7 @@ import { ChevronDown, CircleAlert, ExternalLink, MapPin, ShieldCheck } from 'luc
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Card, Draft, DraftDecision, DraftReport, TeamKeys } from '@/contract'
+import type { AgentsRecord, Card, Draft, DraftDecision, DraftReport, TeamKeys } from '@/contract'
 import { OriginLabel } from '@/shared/components/OriginLabel'
 import { decodeEntities } from '@/shared/lib/entities'
 import { ROLE_LABEL, STEP_ACTOR } from '@/shared/lib/labels'
@@ -10,6 +10,7 @@ import { cn } from '@/shared/lib/utils'
 import { useMotionPreference } from '@/shared/motion/motion-preference'
 import { DURATION_MS, EASE } from '@/shared/motion/tokens'
 import { Button } from '@/shared/ui/button'
+import { useActionError } from '../controls/use-action-error'
 import { formatClock, formatScore, plural } from '../format'
 import { placesApart } from './places-apart'
 import { UndoButton } from './QueueCard'
@@ -30,11 +31,14 @@ export interface DraftsProps {
   waiting: ReadonlySet<string>
   /** Why a decision was not saved, by draft id. */
   errors: Readonly<Record<string, string>>
+  /** What people made of the agents' drafts; a server or a recording from before has no such record. */
+  agents?: AgentsRecord
   /** The draft that the guided tour is about: in sight and open, with or without its steps. */
   tour?: { draft: string; steps: boolean } | null
   onDecide: (draft: Draft, decision: DraftDecision) => void
   onUndo: (id: string) => void
   onShowCard: (id: string) => void
+  onRecall: () => Promise<void>
 }
 
 const isOpen = (draft: Draft) => draft.status === 'working' || draft.status === 'ready'
@@ -46,7 +50,20 @@ const endedAt = (draft: Draft) => draft.decided_at ?? draft.steps.at(-1)?.at ?? 
  * dismiss. The next one to decide is open and the others are a line; the keys of the queue act on
  * its cards only.
  */
-export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, tour, onDecide, onUndo, onShowCard }: DraftsProps) {
+export function Drafts({
+  drafts,
+  cards,
+  recorded,
+  teamKeys,
+  waiting,
+  errors,
+  agents,
+  tour,
+  onDecide,
+  onUndo,
+  onShowCard,
+  onRecall,
+}: DraftsProps) {
   const { animate } = useMotionPreference()
   const id = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -139,6 +156,7 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, tou
             : 'An AI agent writes them and code checks them against the reports. On the live server a second agent reviews them too.'}{' '}
           Nothing is assigned until a person approves.
         </p>
+        {agents && <Duty agents={agents} recorded={recorded} onRecall={onRecall} />}
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>
       {more.length > 0 && (
@@ -161,6 +179,37 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, tou
         </>
       )}
     </section>
+  )
+}
+
+/** The agents' record. It stands there from the start, so that the first decision moves nothing below it. */
+function Duty({ agents, recorded, onRecall }: { agents: AgentsRecord; recorded: boolean; onRecall: () => Promise<void> }) {
+  const { error, run } = useActionError()
+  const { on_duty, decided, corrected } = agents
+  if (on_duty) {
+    return (
+      <p className="text-xs text-ink-dim">
+        The agents’ record:{' '}
+        {decided === 0
+          ? 'none of their drafts decided yet.'
+          : `${decided - corrected} of ${plural(decided, 'draft')} kept as written.`}
+      </p>
+    )
+  }
+  return (
+    <div className="mt-2 rounded-md border border-border bg-surface px-3 py-2 text-xs text-ink">
+      <p role="status">
+        <span className="font-semibold">The agents are off duty.</span> People corrected {corrected} of their{' '}
+        {plural(decided, 'draft')}, which proves with 95% confidence that more than one in four needs a correction.{' '}
+        {recorded
+          ? 'In a live run, rules would write the next drafts; this recording goes on as it was.'
+          : 'Rules write the next drafts.'}
+      </p>
+      <Button size="sm" className="mt-2" onClick={() => void run(onRecall)}>
+        Call the agents back
+      </Button>
+      {error && <p className="mt-1">{error}</p>}
+    </div>
   )
 }
 
@@ -229,6 +278,7 @@ function DraftCard({
 }) {
   const id = useId()
   const article = useRef<HTMLElement>(null)
+  const top = useRef<HTMLDivElement>(null)
   const status = draftStatus(draft)
 
   useLayoutEffect(() => {
@@ -251,7 +301,7 @@ function DraftCard({
         aria-hidden="true"
         className={cn('absolute inset-y-0 left-0 w-[3px]', draft.status === 'ready' ? 'bg-ink' : 'bg-input')}
       />
-      <div className="flex items-center gap-2 pr-4">
+      <div ref={top} className="flex scroll-mt-1 items-center gap-2 pr-4">
         <h4 className="min-w-0 flex-1">
           <button
             type="button"
@@ -302,6 +352,8 @@ function DraftCard({
           onDecide={(decision) => {
             // The button that was just pressed goes away; the draft takes its focus.
             article.current?.focus({ preventScroll: true })
+            // What was decided stands at the top, with its undo; on a phone the button was a screen below.
+            top.current?.scrollIntoView({ block: 'nearest' })
             onDecide(decision)
           }}
           onShowCard={onShowCard}

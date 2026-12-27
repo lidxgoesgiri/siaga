@@ -391,6 +391,10 @@ export interface Run {
    */
   auto_guardrail?: boolean
   /**
+   * What people made of the agents' drafts. Absent in recordings made before it existed.
+   */
+  agents?: AgentsRecord
+  /**
    * Key of the run's report link: POST /v1/reports/{report_key} adds a report to the run. It opens nothing, while the id of the run opens the whole console. Absent in recordings made before it existed.
    */
   report_key?: Uuid
@@ -1543,7 +1547,7 @@ export interface QueueSnapshot {
   decided: number
 }
 /**
- * Payload of run.state, sent when the run's status, speed or progress changes. A replay that reaches its end is stopped with progress 1.
+ * Payload of run.state, sent when the run's status, speed, progress or record of the agents changes. A replay that reaches its end is stopped with progress 1.
  */
 export interface RunState {
   status: RunStatus
@@ -1555,4 +1559,25 @@ export interface RunState {
    * Share of the event's messages sent so far.
    */
   progress: Probability
+  /**
+   * What people made of the agents' drafts. Absent in recordings made before it existed.
+   */
+  agents?: AgentsRecord
+}
+/**
+ * What people made of the agents' drafts in a run. Drafts by rules do not count, nor do drafts that waited with the reviewer's objection.
+ */
+export interface AgentsRecord {
+  /**
+   * False once the record proves, with 95% confidence at any time it is read, that more than one in four of the agents' drafts needs a correction. Rules draft from then on, until a person calls the agents back.
+   */
+  on_duty: boolean
+  /**
+   * Drafts that a person has decided since the run began or the agents were called back.
+   */
+  decided: number
+  /**
+   * Of those, the ones dismissed or sent to another team.
+   */
+  corrected: number
 }

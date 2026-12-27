@@ -99,6 +99,7 @@ describe('the tour of a recorded run', () => {
 
     press('Next')
     expect(strip()!.textContent).toContain('5 of 5')
+    expect(strip()!.textContent).toContain('rules take over')
     expect(within(marked()).queryByRole('list', { name: 'Steps' })).toBeNull()
     expect(document.activeElement).toBe(next)
     press('Back')

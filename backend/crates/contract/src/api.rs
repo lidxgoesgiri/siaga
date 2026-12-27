@@ -5,7 +5,9 @@ use uuid::Uuid;
 
 use crate::common::{Alpha, ClassProbabilities, EventId, EventKind, HumaidClass, Probability, Timestamp};
 use crate::shared::{AlphaOption, Card, Receipt};
-use crate::sse::{ActionApplied, ActionKind, DemoRole, Draft, Incident, LlmMode, LlmState, RunStatus};
+use crate::sse::{
+    ActionApplied, ActionKind, AgentsRecord, DemoRole, Draft, Incident, LlmMode, LlmState, RunStatus,
+};
 
 /// Body of every error response (`api/error`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,6 +145,9 @@ pub struct Run {
     /// alpha below. Absent in recordings made before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_guardrail: Option<bool>,
+    /// What people made of the agents' drafts. Absent in recordings made before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agents: Option<AgentsRecord>,
     /// Key of the run's report link (`POST /v1/reports/{report_key}`): it adds a report to the run
     /// and opens nothing. Absent in recordings made before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]

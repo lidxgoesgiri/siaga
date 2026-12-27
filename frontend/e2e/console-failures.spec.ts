@@ -83,6 +83,35 @@ test('leads through a recorded run in five steps, up to a decision of the viewer
   await expect(page).toHaveURL(/\/console$/)
 })
 
+test('takes the agents off duty when three of their drafts in a row need a correction', async ({ page }) => {
+  // Each draft three times, so that the first moment of the recording with drafts brings enough of them.
+  const lines = mockRun.split('\n').flatMap((line) => {
+    if (!line.includes('"event":"draft.updated"') || !line.includes('"status":"ready"')) return [line]
+    const { data } = JSON.parse(line) as { data: { id: string } }
+    return [line, ...['a', 'b'].map((start) => line.replace(data.id, start + data.id.slice(1)))]
+  })
+  // The first line is the header; the events after it are numbered in order.
+  const body = lines.map((line, number) => line.replace(/^\{"id":\d+/, `{"id":${number}`)).join('\n')
+  await page.route('**/data/recorded-run.ndjson', (route) => route.fulfill({ body, contentType: 'application/x-ndjson' }))
+  await page.goto('/console?source=recorded')
+  // The third step of the tour brings the drafts.
+  const tour = page.getByRole('region', { name: 'Guided tour' })
+  for (let step = 1; step < 3; step++) await tour.getByRole('button', { name: 'Next' }).click()
+  await tour.getByRole('button', { name: 'End tour' }).click()
+  const drafts = page.getByRole('region', { name: /^Drafts to decide/ })
+  await expect(drafts).toContainText('The agents’ record: none of their drafts decided yet.')
+  for (let n = 1; n <= 3; n++) {
+    await drafts.getByRole('button', { name: 'Dismiss', exact: true }).first().click()
+    await expect(drafts.getByRole('button', { name: /^Undo/ })).toHaveCount(n)
+  }
+  await expect(drafts.getByRole('status')).toContainText('The agents are off duty. People corrected 3 of their 3 drafts', {
+    timeout: 10_000,
+  })
+  await expectNoSeriousA11yIssues(page, 'off duty')
+  await drafts.getByRole('button', { name: 'Call the agents back' }).click()
+  await expect(drafts).toContainText('The agents’ record: none of their drafts decided yet.')
+})
+
 test('says at once when the live server answers 503, and leads to the recorded run', async ({ page }) => {
   // A host suspended by its owner answers every request 503.
   await page.route('**/healthz', (route) =>
