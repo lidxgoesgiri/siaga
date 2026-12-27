@@ -5,6 +5,7 @@
 import type { Card, Incident } from '@/contract'
 import { decodeEntities } from '@/shared/lib/entities'
 import { CLASS_LABEL } from '@/shared/lib/labels'
+import { csvOf } from '../csv'
 import { compareCards } from '../data/store'
 import { formatScore, plural } from '../format'
 import { statusOf } from '../queue/status'
@@ -101,12 +102,6 @@ export const COUNTRIES = (
   .map((code) => ({ code, name: regionName.of(code) ?? code }))
   .sort((a, b) => a.name.localeCompare(b.name, 'en'))
 
-function cell(value: string): string {
-  // A spreadsheet would run a text that starts with one of these as a formula.
-  const safe = /^[=+\-@\t]/.test(value) ? `'${value}` : value
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
-}
-
 /** What the run decided, as a CSV file a spreadsheet opens: the queue in its order, then what stayed below the line. */
 export function resultsCsv(queue: readonly Card[], below: readonly Card[], incidents: readonly Incident[]): string {
   const places = new Map(incidents.map((incident) => [incident.id, incident.place ?? '']))
@@ -119,11 +114,9 @@ export function resultsCsv(queue: readonly Card[], below: readonly Card[], incid
     (card.incident_id && places.get(card.incident_id)) ?? '',
     decodeEntities(card.text),
   ]
-  const rows = [
+  return csvOf([
     ['order', 'status', 'score', 'type', 'word of distress', 'place', 'message'],
     ...queue.map((card, i) => row(card, String(i + 1), statusOf(card).text)),
     ...[...below].sort(compareCards).map((card) => row(card, '', 'Below the line')),
-  ]
-  // The mark at the start tells a spreadsheet that the file is UTF-8.
-  return `\uFEFF${rows.map((cells) => `${cells.map(cell).join(',')}\r\n`).join('')}`
+  ])
 }

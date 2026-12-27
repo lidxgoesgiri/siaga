@@ -13,6 +13,7 @@ import { DURATION_MS } from '@/shared/motion/tokens'
 import { formatScore, noDetails } from '../format'
 import { SPEEDS, type RunSource } from '../data/source'
 import { inQueue, type ConsoleState } from '../data/store'
+import { ActivityLog } from '../log/ActivityLog'
 import { LabelCheck } from '../own/LabelCheck'
 import { OwnMessagesControls } from '../own/OwnMessagesControls'
 import { SpotCheck } from '../own/SpotCheck'
@@ -161,6 +162,7 @@ function ReplayControls({ state, source, onNewRun, touring }: Omit<ControlsPanel
         )}
       </div>
       {error && <p className="text-xs text-ink">{error}</p>}
+      <ActivityLog state={state} runId={source.info.runId} />
     </section>
   )
 }
