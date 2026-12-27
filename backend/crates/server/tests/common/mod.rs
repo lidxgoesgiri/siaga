@@ -16,6 +16,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
+use sha2::Digest;
 use siaga_contract::{Calibration, ClassifierModel, EventCatalog, ReplayCorpus};
 use siaga_core::{CoreError, Embedder, Extractor, Gate};
 use siaga_server::catalog::{Catalog, EventEntry};
@@ -304,6 +305,27 @@ where
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     false
+}
+
+/// The run's sealed log, checked as anybody can check a copy of it: each hash is that of the text next to
+/// it, each text holds the hash before, and the entries are numbered from 1 without a gap.
+pub async fn sealed_log(app: &TestApp, run: Uuid) -> Vec<serde_json::Value> {
+    let reply = send(app.router(), get(&format!("/v1/runs/{run}/audit"))).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.headers["content-type"], "text/plain; charset=utf-8");
+    let mut before = None;
+    let mut entries = Vec::new();
+    for line in reply.body.as_str().unwrap().lines() {
+        let (hash, text) = line.split_once("  ").unwrap();
+        assert_eq!(hex::encode(sha2::Sha256::digest(text)), hash, "{text}");
+        let entry: serde_json::Value = serde_json::from_str(text).unwrap();
+        assert_eq!(entry["seq"], entries.len() + 1, "{text}");
+        assert_eq!(entry["prev"], serde_json::json!(before), "{text}");
+        assert_eq!(entry["run_id"], run.to_string(), "{text}");
+        before = Some(hash.to_owned());
+        entries.push(entry);
+    }
+    entries
 }
 
 pub async fn count(state: &SharedState, sql: &'static str, run_id: Uuid) -> i64 {

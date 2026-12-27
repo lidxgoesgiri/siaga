@@ -83,4 +83,5 @@ The LLM is off without a key. Its [settings](../../backend/crates/server/README.
 - **Update:** `git pull && docker compose pull && docker compose up -d --build`.
 - **Back up:** `docker compose exec -T db pg_dump -U siaga siaga > siaga.sql`, and keep `.env` and `users` with it.
 - **How long it keeps messages:** a run and all its messages are deleted 30 days after it began. `SIAGA_RUN_TTL_S` in [`compose.yml`](compose.yml) sets that, in seconds. Phone numbers are masked before anything is stored.
+- **Keep the log:** what was decided in a run, by whom and when, and what the agents had proposed stays when the run is deleted, without the words of any message. `curl -u dewi -o log.txt https://siaga.example.org/v1/runs/<run id>/audit` saves it, and `python3 scripts/verify_audit.py log.txt` finds an entry that was changed, moved or taken out. Whoever can write to the database could cut the log off at the end or write all of it anew, so keep copies on another machine: `--earlier copy.txt` compares with one.
 - **Remove it with all messages:** `docker compose down -v`.

@@ -120,7 +120,8 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
           <p className="mt-5 border-t border-border pt-4 text-sm text-ink-dim">
             {reviewed ? null : 'This run was recorded before there was a second agent. '}
             Now the draft waits for a person, who approves it, sends another team or dismisses it. The team gets the job on
-            its phone, takes it there and says when it is done.
+            its phone, takes it there and says when it is done. In a live run, the proposal and the decision also go into a
+            log where every entry holds the hash of the one before it, so a later change breaks the chain.
           </p>
           <Link to={CONSOLE_HREF} viewTransition className={LINK}>
             Decide on one in the live console

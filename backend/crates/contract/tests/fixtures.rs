@@ -268,7 +268,9 @@ fn check_fixture(rel: &str, path: &Path, rules: &[Rule]) -> Result<usize, String
 fn every_fixture_round_trips() {
     let root = repo_root();
     let rules = schema_map_rules();
-    let fixtures = files_under(&root.join("contracts/fixtures"));
+    // The map is about JSON files, here as in `validate.py`: a sealed log is plain text.
+    let mut fixtures = files_under(&root.join("contracts/fixtures"));
+    fixtures.retain(|f| f.extension().is_some_and(|e| e == "json" || e == "ndjson"));
     assert!(
         fixtures.len() >= 30,
         "expected the committed fixtures, found {}",

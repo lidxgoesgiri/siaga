@@ -11,8 +11,8 @@ export const csvOf = (rows: string[][]): string =>
   `\uFEFF${rows.map((cells) => `${cells.map(cell).join(',')}\r\n`).join('')}`
 
 /** Gives the browser a file to save. */
-export function saveCsv(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
+export function saveFile(name: string, text: string, type = 'text/csv') {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   const link = document.createElement('a')
   link.href = url
   link.download = name

@@ -71,6 +71,13 @@ survive a crash: messages, the job queue, decision receipts, actions and the per
    SSE streams. `GET /v1/runs/{id}/stream` sends the current state first, then the log; with
    `Last-Event-ID` it replays what was missed, or sends a fresh snapshot when more than 1,000
    events behind.
+8. **The log.** What people, the agents, the guardrail and the server itself did to a run also goes to
+   `audit_log`, by ids and hashes and never with the words of a message or a draft. The table refuses
+   updates and deletes and outlives the run. A trigger seals each entry when it is written: its text
+   holds the hash of the run's entry before it, and `GET /v1/runs/{id}/audit` gives out the texts with
+   their hashes, so [`scripts/verify_audit.py`](../../../scripts/verify_audit.py) checks a copy
+   without the server. The trigger takes the run's row, the lock that also orders the events, so a
+   transaction that locks incidents or drafts does that first.
 
 While no run is live, the server hardly touches the database: replays stop, and the guarantee ticker
 and the workers look every 10 seconds instead of two to four times a second. A new run or job wakes

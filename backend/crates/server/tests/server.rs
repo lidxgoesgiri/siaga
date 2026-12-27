@@ -437,6 +437,12 @@ async fn a_worker_killed_mid_run_loses_no_message() {
         .await
         .unwrap();
     assert_eq!(status, "stopped", "the replay finished");
+    let log = common::sealed_log(&app, run).await;
+    let end = log.last().unwrap();
+    assert_eq!(
+        (&end["actor"], &end["kind"]),
+        (&"server".into(), &"replay_finished".into())
+    );
 }
 
 #[tokio::test]
@@ -1443,6 +1449,75 @@ async fn expired_runs_are_deleted_with_everything_in_them() {
 }
 
 #[tokio::test]
+async fn the_log_of_a_run_is_sealed_entry_by_entry_and_outlives_the_run() {
+    let app = app!();
+    let run = new_run(&app, true).await;
+    let other = new_run(&app, true).await;
+    for (method, what, body) in [
+        ("PUT", "alpha", serde_json::json!({ "alpha": 0.1 })),
+        ("PUT", "guardrail", serde_json::json!({ "auto": false })),
+        ("POST", "stop", serde_json::Value::Null),
+    ] {
+        let reply = send(
+            app.router(),
+            json_request(method, &format!("/v1/runs/{run}/{what}"), &body),
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    }
+    let log = common::sealed_log(&app, run).await;
+    let kinds: Vec<&str> = log.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["run_created", "alpha", "guardrail_mode", "run_control"]);
+    assert_eq!(log[1]["actor"], "operator");
+    assert_eq!(log[1]["payload"]["to"], 0.1);
+    assert!(log.is_sorted_by_key(|e| e["at"].as_str().unwrap()));
+    // Each run has a chain of its own.
+    assert_eq!(common::sealed_log(&app, other).await.len(), 1);
+
+    for change in [
+        "UPDATE audit_log SET actor = 'somebody else'",
+        "DELETE FROM audit_log",
+    ] {
+        let refused = sqlx::query(change).execute(&app.state.pool).await.unwrap_err();
+        assert!(refused.to_string().contains("append-only"), "{refused}");
+    }
+    sqlx::query("DELETE FROM runs WHERE id = $1")
+        .bind(run)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(common::sealed_log(&app, run).await, log);
+    let unknown = send(app.router(), get(&format!("/v1/runs/{}/audit", Uuid::now_v7()))).await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn changes_made_at_once_each_get_their_place_in_the_sealed_log() {
+    let app = app!();
+    let run = decided_run(&app, 12).await;
+    let ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM messages WHERE run_id = $1")
+        .bind(run)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap();
+    let mut requests: Vec<_> = ids.iter().map(|id| acknowledge(*id)).collect();
+    for alpha in [0.1, 0.02, 0.1, 0.05] {
+        let body = serde_json::json!({ "alpha": alpha });
+        requests.push(json_request("PUT", &format!("/v1/runs/{run}/alpha"), &body));
+    }
+    let mut tasks = tokio::task::JoinSet::new();
+    for request in requests {
+        tasks.spawn(send(app.router(), request));
+    }
+    while let Some(reply) = tasks.join_next().await {
+        let reply = reply.unwrap();
+        assert!(reply.status.is_success(), "{}", reply.body);
+    }
+    let log = common::sealed_log(&app, run).await;
+    assert_eq!(log.iter().filter(|e| e["kind"] == "action").count(), 12);
+}
+
+#[tokio::test]
 async fn the_stream_starts_with_a_snapshot_and_resumes_from_last_event_id() {
     let app = app!();
     let run = decided_run(&app, 20).await;
@@ -1810,6 +1885,12 @@ async fn closing_the_last_page_on_a_run_stops_it() {
     unseen_for(&app, 30.0).await;
     maintenance::stop_idle(&app.state).await.unwrap();
     assert_eq!(status_of(&app, run).await, "stopped");
+    let log = common::sealed_log(&app, run).await;
+    let end = log.last().unwrap();
+    assert_eq!(
+        (&end["actor"], &end["kind"]),
+        (&"server".into(), &"idle_stop".into())
+    );
     assert_eq!(leave(&app, Uuid::now_v7()).await, StatusCode::NOT_FOUND);
 }
 

@@ -40,7 +40,12 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  signal?: AbortSignal,
+  read = (response: Response): Promise<unknown> => response.json(),
+): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body !== undefined) headers.set('Content-Type', 'application/json')
   const response = await fetch(apiUrl(path), { ...init, headers, signal }).catch((error: unknown) => {
@@ -60,7 +65,7 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
     throw new ApiRequestError(response.status, body, retryAfterS)
   }
   // 204: accepted, and nothing to read.
-  return (response.status === 204 ? undefined : await response.json()) as T
+  return (response.status === 204 ? undefined : await read(response)) as T
 }
 
 const post = <T>(path: string, body?: unknown) =>
@@ -137,5 +142,6 @@ export const api = {
     post<IngestAccepted>(`/v1/runs/${runId}/import`, { messages }),
   incidents: (runId: string) => request<IncidentList>(`/v1/runs/${runId}/incidents`),
   drafts: (runId: string) => request<DraftList>(`/v1/runs/${runId}/drafts`),
+  sealedLog: (runId: string) => request<string>(`/v1/runs/${runId}/audit`, {}, undefined, (response) => response.text()),
   streamUrl: (runId: string) => apiUrl(`/v1/runs/${runId}/stream`),
 }

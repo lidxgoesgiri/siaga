@@ -2,10 +2,12 @@ import { Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { Fold } from '../controls/Fold'
-import { saveCsv } from '../csv'
+import { saveFile } from '../csv'
+import type { RunSource } from '../data/source'
 import type { ConsoleState } from '../data/store'
 import { formatClock, plural } from '../format'
 import { activityLog, logCsv } from './activity-log'
+import { SealedLog } from './SealedLog'
 
 /** Entries in the list; the file holds all of them. */
 const LISTED = 100
@@ -14,7 +16,15 @@ const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', 
 const dayOf = (iso: string) => date.format(new Date(iso))
 
 /** Who proposed, checked and decided what, and when: to look up during a shift and to keep after it. */
-export function ActivityLog({ state, runId }: { state: ConsoleState; runId: string }) {
+export function ActivityLog({
+  state,
+  runId,
+  sealedLog,
+}: {
+  state: ConsoleState
+  runId: string
+  sealedLog?: RunSource['sealedLog']
+}) {
   const [open, setOpen] = useState(false)
   const entries = useMemo(() => activityLog(state), [state])
   const newest = entries.slice(-LISTED).reverse()
@@ -63,12 +73,13 @@ export function ActivityLog({ state, runId }: { state: ConsoleState; runId: stri
                   )
                 })}
               </ol>
-              <Button size="sm" className="self-start" onClick={() => saveCsv(`siaga-log-${runId}.csv`, logCsv(entries))}>
+              <Button size="sm" className="self-start" onClick={() => saveFile(`siaga-log-${runId}.csv`, logCsv(entries))}>
                 <Download aria-hidden="true" />
                 Download the log (CSV)
               </Button>
             </>
           )}
+          {sealedLog && <SealedLog runId={runId} load={sealedLog} />}
         </div>
       )}
     </Fold>

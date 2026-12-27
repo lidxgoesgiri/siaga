@@ -257,7 +257,7 @@ pub async fn stop_idle(state: &SharedState) -> sqlx::Result<()> {
         let mut tx = state.pool.begin().await?;
         if let Ok(run) = run::load(&mut *tx, run_id, false).await {
             hub::append(&mut tx, run_id, &[SseEvent::RunState(run.run_state())]).await?;
-            crate::replay::audit(&mut tx, run_id, "idle_stop", serde_json::json!({})).await?;
+            crate::replay::audit_as(&mut tx, run_id, "server", "idle_stop", serde_json::json!({})).await?;
         }
         tx.commit().await?;
         state.hub.notify(run_id);

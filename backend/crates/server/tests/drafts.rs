@@ -12,6 +12,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use common::{Options, Reply, TestApp, count, eventually, get, send};
+use sha2::Digest;
 use siaga_contract::{
     ActionKind, AssignmentState, DemoRole, Draft, DraftAuthor, DraftFound, DraftList, DraftStatus,
     DraftStepKind, ExtractionStatus, LlmMode, LlmState, Need, Origin, QueueSnapshot, TeamBoard,
@@ -649,6 +650,55 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
         assert_eq!(decide(&app, ready.id, late).await.status, StatusCode::CONFLICT);
     }
     assert_eq!(count(&app.state, ACTIONS, run).await, 3);
+}
+
+#[tokio::test]
+async fn the_sealed_log_holds_what_the_agents_proposed_and_what_a_person_approved() {
+    let agent = Scripted::new([
+        says(boat(
+            "Boat for 40 people in Aluva.",
+            Some(40),
+            &[(1, "trapped on a roof")],
+        )),
+        says(boat(
+            "Boat for a family in Aluva.",
+            None,
+            &[(1, "trapped on a roof")],
+        )),
+    ]);
+    let Some((app, _workers)) = start(agent).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let reply = decide(&app, ready.id, approve("medical")).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let log = common::sealed_log(&app, run).await;
+    let approved_text = hex::encode(sha2::Sha256::digest(ready.summary.as_deref().unwrap()));
+    let of = |kind: &str| log.iter().find(|e| e["kind"] == kind).unwrap();
+    let proposal = of("proposal");
+    assert_eq!(proposal["actor"], "agents");
+    assert_eq!(
+        proposal["payload"],
+        serde_json::json!({
+            "draft_id": ready.id, "incident_id": ready.incident_id, "status": "ready", "author": "agent",
+            "model": "test/model", "team": "sar", "cited": cited(&ready), "summary_sha256": approved_text,
+            "steps": ["read", "draft", "sent_back", "draft", "checked", "agreed"],
+        })
+    );
+    let decision = of("draft");
+    assert_eq!(decision["actor"], "operator");
+    assert_eq!(
+        decision["payload"],
+        serde_json::json!({
+            "draft_id": ready.id, "answer": approve("medical"), "assigned": 1, "summary_sha256": approved_text,
+        })
+    );
+    // It outlives the run, so it holds no words of a report or a draft.
+    let all = serde_json::to_string(&log).unwrap();
+    assert!(!all.contains("roof") && !all.contains("family"), "{all}");
 }
 
 #[tokio::test]
