@@ -11,7 +11,7 @@ import { useMotionPreference } from '@/shared/motion/motion-preference'
 import type { RunSource } from '../data/source'
 import { inQueue, type ConsoleState } from '../data/store'
 import { plural } from '../format'
-import { Drafts } from './Drafts'
+import { Drafts, type DraftsProps } from './Drafts'
 import { QueueCard, type OpenMenu } from './QueueCard'
 import { SummaryFold } from './SummaryFold'
 import { canAssign } from './status'
@@ -30,6 +30,7 @@ export interface QueuePanelProps {
   counts: { urgent: number; queued: number }
   /** Set by the map: focus this card. The nonce makes a repeated request count. */
   focusRequest: { id: string; nonce: number } | null
+  tour?: DraftsProps['tour']
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -37,7 +38,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
 }
 
-export function QueuePanel({ state, source, actions, counts, focusRequest }: QueuePanelProps) {
+export function QueuePanel({ state, source, actions, counts, focusRequest, tour }: QueuePanelProps) {
   const { animate } = useMotionPreference()
   const [limit, setLimit] = useState(PAGE)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -49,7 +50,6 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
   const refs = useRef(new Map<string, HTMLElement>())
   const summaryRef = useRef<HTMLButtonElement>(null)
   const recorded = source.kind === 'recorded'
-  const offReason = source.actionsDisabledReason
 
   /** Puts a card on the list, however far down it is. */
   const reveal = (id: string) => {
@@ -146,7 +146,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
     }
     // The other shortcuts act on a card.
     const current = visible[activeIndex === -1 ? 0 : activeIndex]
-    if (!current || offReason) return
+    if (!current) return
     switch (event.key) {
       case 'a':
         if (current.action !== null || !inQueue(current)) return
@@ -207,7 +207,6 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
         onAction={(request) => act(card, request, { preventScroll: true })}
         onUndo={actions.waiting.has(card.id) ? () => actions.undo(card.id) : null}
         error={actions.errors[card.id] ?? null}
-        actionsOff={offReason !== null}
         showTime={!source.own}
         onLoadReceipt={source.fetchReceipt ? () => loadReceipt(card.id) : null}
       />
@@ -220,26 +219,24 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
   const undoable = actions.waiting.size
 
   return (
-    <section aria-labelledby="queue-title" className="flex min-h-0 flex-1 flex-col">
+    <section aria-labelledby="queue-title" data-tour-place="queue" className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-col gap-1 border-b border-border px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="queue-title" className="font-display text-xl font-semibold">
             Queue
           </h2>
-          {offReason === null && (
-            <Button
-              size="sm"
-              aria-pressed={unactionedOnly}
-              className="aria-pressed:border-ink aria-pressed:bg-surface-raised"
-              onClick={() => {
-                setUnactionedOnly(!unactionedOnly)
-                setActiveId(null)
-              }}
-            >
-              {unactionedOnly ? <Check aria-hidden="true" /> : <ListFilter aria-hidden="true" />}
-              Unactioned only
-            </Button>
-          )}
+          <Button
+            size="sm"
+            aria-pressed={unactionedOnly}
+            className="aria-pressed:border-ink aria-pressed:bg-surface-raised"
+            onClick={() => {
+              setUnactionedOnly(!unactionedOnly)
+              setActiveId(null)
+            }}
+          >
+            {unactionedOnly ? <Check aria-hidden="true" /> : <ListFilter aria-hidden="true" />}
+            Unactioned only
+          </Button>
         </div>
         <p className="text-xs text-ink-dim">
           {figure(counts.urgent)} urgent to act on · {figure(counts.queued)} in the queue, requests for help first
@@ -250,17 +247,11 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
             came, {figure(reading.in_order)}.
           </p>
         )}
-        {offReason === null ? (
-          <p id="queue-shortcuts" className="text-xs text-ink-dim pointer-coarse:hidden">
-            With the queue focused: <kbd className="font-mono">j</kbd>/<kbd className="font-mono">k</kbd> move,{' '}
-            <kbd className="font-mono">a</kbd> acknowledge, <kbd className="font-mono">t</kbd> assign,{' '}
-            <kbd className="font-mono">x</kbd> wrong class, <kbd className="font-mono">u</kbd> undo.
-          </p>
-        ) : (
-          <p id="queue-actions-disabled" className="text-xs text-ink-dim">
-            {offReason}
-          </p>
-        )}
+        {recorded && <p className="text-xs text-ink-dim">A recorded run: what you decide stays on this screen.</p>}
+        {/* "?" in the page's header shows them to everybody else. */}
+        <p id="queue-shortcuts" className="sr-only">
+          With the queue focused: j and k move, a acknowledge, t assign, x wrong class, u undo.
+        </p>
         <p role="status" className={failed > 0 ? 'text-xs text-ink' : 'sr-only'}>
           {failed > 0
             ? `${plural(failed, 'action was', 'actions were')} not saved: ${failed === 1 ? 'its card shows' : 'their cards show'} why.`
@@ -283,14 +274,11 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
           teamKeys={source.info.teamKeys}
           waiting={actions.waiting}
           errors={actions.errors}
-          onDecide={
-            offReason === null
-              ? (draft, decision) => {
-                  setMenu(null)
-                  actions.decide(draft, decision)
-                }
-              : null
-          }
+          tour={tour}
+          onDecide={(draft, decision) => {
+            setMenu(null)
+            actions.decide(draft, decision)
+          }}
           onUndo={(id) => {
             setMenu(null)
             actions.undo(id)
@@ -303,8 +291,8 @@ export function QueuePanel({ state, source, actions, counts, focusRequest }: Que
         <div
           role="group"
           aria-label="Queue cards"
-          aria-describedby={offReason === null ? 'queue-shortcuts' : 'queue-actions-disabled'}
-          aria-keyshortcuts={offReason === null ? 'j k a t x u' : 'j k'}
+          aria-describedby="queue-shortcuts"
+          aria-keyshortcuts="j k a t x u"
           onKeyDown={onKeyDown}
           className="flex flex-col gap-2 pb-3"
         >

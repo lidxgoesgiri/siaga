@@ -29,6 +29,8 @@ export interface ControlsPanelProps {
   onNewRun: () => void
   /** Asks the queue to focus a card (and the phone layout to switch to the queue tab). */
   onShowCard: (id: string) => void
+  /** The guided tour shows, which has the one primary button of the view. */
+  touring?: boolean
 }
 
 /**
@@ -36,14 +38,14 @@ export interface ControlsPanelProps {
  * The visitor's own messages have no replay to control and no labels to raise an alarm; a person
  * can check what the line set aside instead.
  */
-export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsPanelProps) {
+export function ControlsPanel({ state, source, onNewRun, onShowCard, touring = false }: ControlsPanelProps) {
   const { own } = source
   return (
     <div className="divide-y divide-border px-4 *:py-4">
       {own ? (
         <OwnMessagesControls state={state} source={source} own={own} onNewRun={onNewRun} />
       ) : (
-        <ReplayControls state={state} source={source} onNewRun={onNewRun} />
+        <ReplayControls state={state} source={source} onNewRun={onNewRun} touring={touring} />
       )}
       {own && <LabelCheck state={state} source={source} own={own} />}
       <DialControl state={state} source={source} />
@@ -71,7 +73,7 @@ export function ControlsPanel({ state, source, onNewRun, onShowCard }: ControlsP
   )
 }
 
-function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'onShowCard'>) {
+function ReplayControls({ state, source, onNewRun, touring }: Omit<ControlsPanelProps, 'onShowCard'>) {
   const id = useId()
   const { error, run } = useActionError()
   const status = state.run?.status ?? 'playing'
@@ -79,6 +81,7 @@ function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'o
   const progress = state.run?.progress ?? 0
   const speeds: number[] = SPEEDS.includes(speed as (typeof SPEEDS)[number]) ? [...SPEEDS] : [...SPEEDS, speed].sort((a, b) => a - b)
   const statusText = { playing: 'Playing', paused: 'Paused', stopped: 'Stopped' }[status]
+  const main = touring ? 'secondary' : 'primary'
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
@@ -115,12 +118,12 @@ function ReplayControls({ state, source, onNewRun }: Omit<ControlsPanelProps, 'o
       </div>
       <div className="flex flex-wrap items-end gap-2">
         {status === 'stopped' ? (
-          <Button variant="primary" onClick={onNewRun}>
+          <Button variant={main} onClick={onNewRun}>
             <Play aria-hidden="true" />
             New replay
           </Button>
         ) : status === 'paused' ? (
-          <Button variant="primary" onClick={() => void run(source.play)}>
+          <Button variant={main} onClick={() => void run(source.play)}>
             <Play aria-hidden="true" />
             Resume
           </Button>
@@ -175,7 +178,7 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
   const shareAt = state.guarantee?.read_share ?? null
   const order = readOrders.find((e) => e.event === source.info.eventId)
   return (
-    <section aria-label="Alpha dial" className="flex flex-col gap-2">
+    <section aria-label="Alpha dial" data-tour-place="dial" className="flex flex-col gap-2">
       <AlphaDial
         options={source.info.alphaOptions}
         value={value}

@@ -12,7 +12,7 @@ import { sourceTitle, type Sourced } from '../data/provenance'
 import { splitAtQuote } from '../data/quote'
 import { loadAgentCheck, loadDraftSample, type DraftSample } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
-import { CONSOLE_HREF } from '../links'
+import { CONSOLE_HREF, TOUR_HREF } from '../links'
 
 const LINK =
   'inline-flex min-h-9 w-fit items-center text-sm text-ink underline underline-offset-2 pointer-coarse:min-h-11'
@@ -158,7 +158,7 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
             />
           ) : null}
         </dl>
-        <Link to={`${CONSOLE_HREF}?source=recorded`} viewTransition className={cn(LINK, 'mt-5')}>
+        <Link to={TOUR_HREF} viewTransition className={cn(LINK, 'mt-5')}>
           Watch this run in the console
         </Link>
       </Reveal>

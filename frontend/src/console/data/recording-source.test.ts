@@ -4,7 +4,7 @@ import eventsFixture from '@fixtures/api/events.json'
 import { parseRecording, type EventList, type SseEnvelope } from '@/contract'
 import { createRecordingSource, gateValue, thresholdsAt } from './recording-source'
 import type { ConnectionStatus } from './source'
-import { applyEnvelopes, initialConsoleState } from './store'
+import { applyEnvelopes, initialConsoleState, isLikelyUrgent } from './store'
 
 const recording = parseRecording(mockRunText)
 const event = (eventsFixture.examples[0] as EventList).events[0]!
@@ -17,8 +17,8 @@ const info = {
 }
 const lastAt = recording.events.at(-1)?.at_ms ?? 0
 
-function start(kind: 'mock' | 'recorded', rate = 1) {
-  const source = createRecordingSource({ kind, recording, info, rate })
+function start(kind: 'mock' | 'recorded', rate = 1, events = recording.events) {
+  const source = createRecordingSource({ kind, recording: { ...recording, events }, info, rate })
   const received: SseEnvelope[] = []
   const statuses: ConnectionStatus[] = []
   const disconnect = source.connect({
@@ -145,16 +145,97 @@ describe('recording source', () => {
     await expect(source.decideDraft(draft.id, { decision: 'dismiss' })).rejects.toThrow('decided already')
   })
 
-  it('labels a recorded run as fallback and refuses actions', async () => {
+  it('labels a recorded run as fallback, and leaves the line and the model as they were recorded', async () => {
     const { source, state } = start('recorded')
     vi.advanceTimersByTime(lastAt)
     expect(state().cards.length).toBeGreaterThan(0)
     expect(state().cards.every((c) => c.origin === 'fallback')).toBe(true)
-    expect(source.actionsDisabledReason).not.toBeNull()
-    await expect(source.applyAction('x', { action: 'acknowledge' })).rejects.toThrow()
-    await expect(source.setAlpha(0.1)).rejects.toThrow()
     expect(state().drafts.every((d) => d.origin === null || d.origin === 'fallback')).toBe(true)
-    await expect(source.decideDraft(state().drafts[0]!.id, { decision: 'dismiss' })).rejects.toThrow('recorded run')
+    await expect(source.setAlpha(0.1)).rejects.toThrow('recorded run')
+    await expect(source.setLlm('simulated_down')).rejects.toThrow('recorded run')
+  })
+
+  it('takes decisions in a recorded run, and the recording does not undo them', async () => {
+    const { source, state } = start('recorded')
+    vi.advanceTimersByTime(24_000)
+    const draft = state().drafts.find((d) => d.status === 'ready')!
+    await source.decideDraft(draft.id, { decision: 'approve', role: 'medical' })
+    expect(state().drafts.find((d) => d.id === draft.id)).toMatchObject({ status: 'approved', team: 'medical' })
+    vi.advanceTimersByTime(lastAt)
+    // More came in from there later on, and the recording counts its two urgent reports as open.
+    const last = recording.events.findLast((e) => e.event === 'incident.upserted' && e.data.id === draft.incident_id)
+    expect(last?.data).toMatchObject({ open_urgent: 2 })
+    expect(state().incidents.find((i) => i.id === draft.incident_id)?.open_urgent).toBe(0)
+  })
+
+  it('calls the same cards urgent as the run that was recorded', () => {
+    const urgent = (kind: 'mock' | 'recorded') => {
+      const { state } = start(kind)
+      vi.advanceTimersByTime(lastAt)
+      return state().cards.filter(isLikelyUrgent).map((c) => c.id)
+    }
+    expect(urgent('recorded')).toEqual(urgent('mock'))
+  })
+
+  it('jumps ahead in a recorded run, and never back', () => {
+    const { source, state } = start('recorded')
+    vi.advanceTimersByTime(1000)
+    const { first } = source.tour!
+    expect(state().drafts).toEqual([])
+    source.skipTo!(first.at)
+    expect(state().drafts.find((d) => d.id === first.id)?.status).toBe('ready')
+    const decided = state().decided
+    source.skipTo!(1000)
+    expect(state().decided).toBe(decided)
+    // It goes on from there.
+    vi.advanceTimersByTime(lastAt - first.at + 100)
+    expect(state().run?.status).toBe('stopped')
+  })
+
+  it('stays paused when it jumps ahead', async () => {
+    // A server tells every second that the run plays.
+    const beat = { ...recording.events.find((e) => e.event === 'run.state')!, at_ms: 5000 }
+    const { source, state } = start('recorded', 1, [...recording.events, beat].sort((a, b) => a.at_ms! - b.at_ms!))
+    await source.pause()
+    source.skipTo!(source.tour!.first.at)
+    expect(state().run?.status).toBe('paused')
+    const { decided } = state()
+    vi.advanceTimersByTime(5000)
+    expect(state().decided).toBe(decided)
+  })
+
+  it('names the drafts of the tour: the first one of the model, and the first one that came back', () => {
+    const drafts = recording.events.flatMap((e) => (e.event === 'draft.updated' ? [{ at: e.at_ms!, ...e.data }] : []))
+    const ready = drafts.filter((d) => d.status === 'ready' && d.author === 'agent')
+    expect(start('recorded').source.tour).toEqual({
+      first: { id: ready[0]!.id, at: ready[0]!.at },
+      returned: { id: ready[0]!.id, at: ready[0]!.at, reason: 'Sent back: The number 2 is in no cited report.' },
+      reviewed: true,
+    })
+    const tourOf = (events: typeof recording.events, kind: 'mock' | 'recorded' = 'recorded') =>
+      createRecordingSource({ kind, recording: { ...recording, events }, info }).tour
+    // Without the one that was sent back, the second stop falls away.
+    const smooth = recording.events.filter((e) => e.event !== 'draft.updated' || e.data.id !== ready[0]!.id)
+    expect(tourOf(smooth)).toMatchObject({ first: { id: ready[1]!.id, at: ready[1]!.at }, returned: null })
+    // The console asks whether one team can serve both places of this one: another is the better first example.
+    const quotes = ['A boat to Pine Rd, please', 'Cochin University is now a shelter']
+    const apart = recording.events.map((e) =>
+      e.event === 'draft.updated' && e.data.id === ready[0]!.id
+        ? {
+            ...e,
+            data: {
+              ...e.data,
+              summary: 'Send a boat to Pine Rd and food to Cochin University.',
+              reports: e.data.reports.map((r, i) => ({ ...r, quote: quotes[i] ?? null })),
+            },
+          }
+        : e,
+    )
+    expect(tourOf(apart)?.first.id).toBe(ready[1]!.id)
+    const alone = apart.filter((e) => e.event !== 'draft.updated' || e.data.id === ready[0]!.id)
+    expect(tourOf(alone)?.first.id).toBe(ready[0]!.id)
+    expect(tourOf(recording.events.filter((e) => e.event !== 'draft.updated'))).toBeUndefined()
+    expect(tourOf(recording.events, 'mock')).toBeUndefined()
   })
 
   it('measures a recorded run against the recording, which may hold only the start of its event', async () => {

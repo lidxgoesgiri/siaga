@@ -74,10 +74,10 @@ export default function ConsolePage() {
             )}
             <ThemeToggle />
             {/* Last, so its panel lines up with the edge of the page. */}
-            {source && <HelpPopover actionsOff={source.actionsDisabledReason !== null} />}
+            {source && <HelpPopover />}
           </div>
         </header>
-        <main id="console-main" className="flex min-h-0 flex-1 flex-col">
+        <main id="console-main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
           {source ? (
             <RunView key={source.info.runId + source.kind} source={source} onNewRun={reset} />
           ) : (

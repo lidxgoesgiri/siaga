@@ -24,8 +24,6 @@ export interface QueueCardProps {
   /** Takes the last action back; null when there is nothing to undo. */
   onUndo: (() => void) | null
   error: string | null
-  /** A recorded run: the card has no action buttons, the queue says why. */
-  actionsOff: boolean
   /** Off for the visitor's own messages: they have no event to count the time from. */
   showTime: boolean
   onLoadReceipt: (() => void) | null
@@ -46,7 +44,6 @@ export function QueueCard({
   onAction,
   onUndo,
   error,
-  actionsOff,
   showTime,
   onLoadReceipt,
   ref,
@@ -177,12 +174,12 @@ export function QueueCard({
       {missing && !sharedReason && <p className="mt-2 text-xs text-ink-dim">{missing}</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
-        {queued && !actioned && !actionsOff && (
+        {queued && !actioned && (
           <Button size="sm" aria-keyshortcuts="a" onClick={() => onAction({ action: 'acknowledge' })}>
             Acknowledge
           </Button>
         )}
-        {canAssign(card) && !actionsOff && (
+        {canAssign(card) && (
           <Button
             size="sm"
             aria-expanded={menu === 'assign'}
@@ -193,7 +190,7 @@ export function QueueCard({
             <ChevronDown aria-hidden="true" />
           </Button>
         )}
-        {card.action?.action !== 'wrong_class' && !actionsOff && (
+        {card.action?.action !== 'wrong_class' && (
           <Button
             size="sm"
             aria-expanded={menu === 'wrong_class'}
@@ -207,8 +204,6 @@ export function QueueCard({
         <Button
           size="sm"
           variant="ghost"
-          // Alone in its row, its label lines up with the text above.
-          className={cn(actionsOff && '-ml-3')}
           aria-expanded={showReceipt}
           aria-controls={`${id}-receipt`}
           onClick={() => {

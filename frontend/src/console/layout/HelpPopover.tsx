@@ -4,12 +4,9 @@ import { TERMS } from '@/landing/data/terms'
 import { useDismiss } from '@/shared/hooks/use-dismiss'
 import { Button } from '@/shared/ui/button'
 
-const MOVE_KEYS = [
+const KEYS = [
   ['j', 'next card'],
   ['k', 'previous card'],
-] as const
-
-const ACTION_KEYS = [
   ['a', 'acknowledge'],
   ['t', 'assign'],
   ['x', 'wrong class'],
@@ -28,7 +25,7 @@ const SYMBOLS = [
 ] as const
 
 /** "?" in the header: the queue's shortcuts and the symbols on the screen. */
-export function HelpPopover({ actionsOff }: { actionsOff: boolean }) {
+export function HelpPopover() {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -56,7 +53,7 @@ export function HelpPopover({ actionsOff }: { actionsOff: boolean }) {
         >
           <div className="mb-4 pointer-coarse:hidden">
             <h2 className="text-sm font-semibold">Shortcuts in the queue</h2>
-            <Terms rows={actionsOff ? MOVE_KEYS : [...MOVE_KEYS, ...ACTION_KEYS]} term={(key) => <kbd className="font-mono">{key}</kbd>} />
+            <Terms rows={KEYS} term={(key) => <kbd className="font-mono">{key}</kbd>} />
           </div>
           <h2 className="text-sm font-semibold">Symbols</h2>
           <Terms rows={SYMBOLS} term={(symbol) => <span className="font-mono">{symbol}</span>} />

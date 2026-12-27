@@ -15,7 +15,7 @@
 ![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 
-**Live demo:** https://siaga-three.vercel.app · **Video (3:36):** https://youtu.be/amLYY-qzO-o · **Devpost:** [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/)
+**Live demo:** https://siaga-three.vercel.app · **Guided tour:** https://siaga-three.vercel.app/console?source=recorded · **Video (3:36):** https://youtu.be/amLYY-qzO-o · **Devpost:** [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/)
 
 No login needed.
 
@@ -36,7 +36,9 @@ Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.
 
 ## 🎮 Try it in two minutes
 
-Open the [live console](https://siaga-three.vercel.app/console). It offers a replay of the Kerala floods (2018) at 300×; any of the 19 disasters can be picked in the same form.
+**[Take the tour](https://siaga-three.vercel.app/console?source=recorded)**: five steps through a recorded run of the Kerala floods (2018), from the first post to an assignment that waits for your decision. It plays in the browser, without the server.
+
+Then open the [live console](https://siaga-three.vercel.app/console). It offers a replay of the same floods at 300×; any of the 19 disasters can be picked in the same form.
 
 1. **Watch it sort.** Posts arrive in their original rhythm, sped up. Those above the line fill the queue, requests for help on top; the rest fold into the summary, and incidents appear on the map. The line under **Queue** counts how many posts one has to read to meet 90% of the urgent ones so far: from the top, and in the order they came.
 2. **Decide a draft.** After a few seconds the agent's first draft stands above the queue. Open its steps to see what it read, what it searched for and what was sent back, press a cited report to see its card, then approve it, send another team or dismiss it. After an approval a link beside the draft opens what that team sees on its phone: take the job there, and the draft and its cards say so.
@@ -47,7 +49,7 @@ Open the [live console](https://siaga-three.vercel.app/console). It offers a rep
 7. **See the guarantee fail, and the answer to it.** Replay Hurricane Dorian (2019) at 10%. Its urgent posts slip below the line, the alarm fires, and the guardrail lowers the limit by itself, step by step, with the evidence in the panel.
 
 > [!TIP]
-> **Server asleep or busy?** **Watch a recorded run** plays a real run of the hosted demo and labels every card "recorded run".
+> **Server asleep or busy?** The tour needs none: it plays a real run of the hosted demo and labels every card "recorded run".
 
 ## 🚨 The problem
 
@@ -215,7 +217,7 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 | The three teams | **Simulated** | An approval is stored next to the gate's receipt and shows on the team's page. Behind that page is whoever opens its link, not a rescue team. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM alone, and LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026. 69 of the messages are urgent and 23 ask for help, so the intervals are wide. |
-| Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on, made before there was a second agent. Nobody decided on its drafts. |
+| Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on, made before there was a second agent. Nobody decided on its drafts; what you decide while it plays stays in your browser. |
 | Load test | **Real, on the build machine** | Real requests against the real server and Postgres, with generated messages. |
 
 > [!NOTE]

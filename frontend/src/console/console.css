@@ -1,4 +1,18 @@
-/* Console-only styles: the map markers, which MapLibre places outside React. */
+/* Console-only styles: what the guided tour points at, and the map markers, which MapLibre places outside React. */
+
+/* Ink, because yellow is for the focus and the line. */
+[data-tour='queue'] [data-tour-place='queue'],
+[data-tour='draft'] [data-tour-place='draft'] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Its section has no padding at the sides. */
+[data-tour='dial'] [data-tour-place='dial'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 6px;
+}
+
 .siaga-marker {
   display: inline-flex;
   align-items: center;

@@ -30,8 +30,9 @@ export interface DraftsProps {
   waiting: ReadonlySet<string>
   /** Why a decision was not saved, by draft id. */
   errors: Readonly<Record<string, string>>
-  /** Null in a recorded run: its drafts have no buttons. */
-  onDecide: ((draft: Draft, decision: DraftDecision) => void) | null
+  /** The draft that the guided tour is about: in sight and open, with or without its steps. */
+  tour?: { draft: string; steps: boolean } | null
+  onDecide: (draft: Draft, decision: DraftDecision) => void
   onUndo: (id: string) => void
   onShowCard: (id: string) => void
 }
@@ -45,7 +46,7 @@ const endedAt = (draft: Draft) => draft.decided_at ?? draft.steps.at(-1)?.at ?? 
  * dismiss. The next one to decide is open and the others are a line; the keys of the queue act on
  * its cards only.
  */
-export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onDecide, onUndo, onShowCard }: DraftsProps) {
+export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, tour, onDecide, onUndo, onShowCard }: DraftsProps) {
   const { animate } = useMotionPreference()
   const id = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -62,11 +63,11 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onD
   const ended = oldestFirst.filter((d) => !isOpen(d))
   // The last one to end stays in its place: its end can be seen, and nothing moves later on.
   const last = ended.reduce<Draft | null>((a, b) => (a && endedAt(a) > endedAt(b) ? a : b), null)
-  const earlier = ended.filter((d) => d !== last && !waiting.has(d.id))
-  const outOfSight = new Set([...earlier, ...(showAll ? [] : open.slice(LISTED))])
-  const more = showAll ? 0 : Math.max(0, open.length - LISTED)
+  const earlier = ended.filter((d) => d !== last && !waiting.has(d.id) && d.id !== tour?.draft)
+  const more = showAll ? [] : open.slice(LISTED).filter((d) => d.id !== tour?.draft)
+  const outOfSight = new Set([...earlier, ...more])
   const showMore = () => {
-    const first = open[LISTED]?.id
+    const first = more[0]?.id
     flushSync(() => setShowAll(true))
     // The button that was just pressed is gone; the first draft that it brought takes its focus.
     document.querySelector<HTMLElement>(`[data-draft-id="${first}"]`)?.focus({ preventScroll: true })
@@ -83,7 +84,7 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onD
   const reviewed = !recorded || drafts.some((d) => d.steps.some((step) => STEP_ACTOR[step.kind] === 'Reviewer'))
 
   const renderDraft = (draft: Draft) => {
-    const expanded = toggled[draft.id] ?? draft.id === open[0]?.id
+    const expanded = toggled[draft.id] ?? draft.id === (tour?.draft ?? open[0]?.id)
     const toggle = (next?: boolean) => setToggled((all) => ({ ...all, [draft.id]: next }))
     return (
       <motion.li
@@ -100,14 +101,12 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onD
           teamKey={draft.status === 'approved' && draft.team ? teamKeys?.[draft.team] : undefined}
           expanded={expanded}
           onToggle={() => toggle(!expanded)}
-          onDecide={
-            onDecide &&
-            ((decision) => {
-              // It folds up and the next one opens.
-              toggle(undefined)
-              onDecide(draft, decision)
-            })
-          }
+          tour={draft.id === tour?.draft ? tour : null}
+          onDecide={(decision) => {
+            // It folds up and the next one opens.
+            toggle(undefined)
+            onDecide(draft, decision)
+          }}
           onUndo={
             waiting.has(draft.id)
               ? () => {
@@ -138,13 +137,13 @@ export function Drafts({ drafts, cards, recorded, teamKeys, waiting, errors, onD
           {reviewed
             ? 'An AI agent writes them, code checks them against the reports and a second agent reviews them.'
             : 'An AI agent writes them and code checks them against the reports. On the live server a second agent reviews them too.'}{' '}
-          Fixed rules write when no model answers. Nothing is assigned until a person approves.
+          Nothing is assigned until a person approves.
         </p>
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>
-      {more > 0 && (
+      {more.length > 0 && (
         <Button size="sm" className="self-start" onClick={showMore}>
-          Show {plural(more, 'more draft')}
+          Show {plural(more.length, 'more draft')}
         </Button>
       )}
       {earlier.length > 0 && (
@@ -204,6 +203,7 @@ function DraftCard({
   recorded,
   teamKey,
   expanded,
+  tour,
   onToggle,
   onDecide,
   onUndo,
@@ -217,8 +217,10 @@ function DraftCard({
   /** Opens the page of the team that has the job. */
   teamKey: string | undefined
   expanded: boolean
+  /** Set when the guided tour is about this draft. */
+  tour: DraftsProps['tour']
   onToggle: () => void
-  onDecide: ((decision: DraftDecision) => void) | null
+  onDecide: (decision: DraftDecision) => void
   onUndo: (() => void) | null
   error: string | null
   onShowCard: (id: string) => void
@@ -241,8 +243,9 @@ function DraftCard({
       ref={article}
       tabIndex={-1}
       data-draft-id={draft.id}
+      data-tour-place={tour ? 'draft' : undefined}
       aria-labelledby={status ? `${id}-status ${id}-title` : `${id}-title`}
-      className="relative overflow-hidden rounded-lg border border-border bg-surface text-sm text-ink"
+      className="relative scroll-mt-1 overflow-hidden rounded-lg border border-border bg-surface text-sm text-ink"
     >
       <span
         aria-hidden="true"
@@ -295,14 +298,12 @@ function DraftCard({
           draft={draft}
           cards={cards}
           recorded={recorded}
-          onDecide={
-            onDecide &&
-            ((decision) => {
-              // The button that was just pressed goes away; the draft takes its focus.
-              article.current?.focus({ preventScroll: true })
-              onDecide(decision)
-            })
-          }
+          stepsOpen={tour?.steps}
+          onDecide={(decision) => {
+            // The button that was just pressed goes away; the draft takes its focus.
+            article.current?.focus({ preventScroll: true })
+            onDecide(decision)
+          }}
           onShowCard={onShowCard}
         />
       )}
@@ -325,6 +326,7 @@ function DraftBody({
   draft,
   cards,
   recorded,
+  stepsOpen = false,
   onDecide,
   onShowCard,
 }: {
@@ -332,14 +334,15 @@ function DraftBody({
   draft: Draft
   cards: ReadonlyMap<string, Card>
   recorded: boolean
-  onDecide: ((decision: DraftDecision) => void) | null
+  stepsOpen?: boolean
+  onDecide: (decision: DraftDecision) => void
   onShowCard: (id: string) => void
 }) {
   const [choosing, setChoosing] = useState(false)
   const [stepsShown, setStepsShown] = useState<boolean | null>(null)
   const { author, team } = draft
   // Until there is a draft to read, its steps are what there is to see.
-  const showSteps = stepsShown ?? author === null
+  const showSteps = stepsShown ?? (stepsOpen || author === null)
   const checked = draft.steps.some((step) => step.kind === 'checked')
   const reviewed = draft.steps.some((step) => step.kind === 'agreed')
   const apart = placesApart(

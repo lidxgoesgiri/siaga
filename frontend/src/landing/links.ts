@@ -17,5 +17,8 @@ export const LINKS = {
 /** The console. Without an event in the address it offers the featured replay first. */
 export const CONSOLE_HREF = '/console'
 
+/** The guided tour: a recorded run, which plays without the server. */
+export const TOUR_HREF = `${CONSOLE_HREF}?source=recorded`
+
 /** The console's form for a list of the visitor's own messages. */
 export const OWN_MESSAGES_HREF = `${CONSOLE_HREF}?event=own_messages`

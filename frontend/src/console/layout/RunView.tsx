@@ -13,6 +13,8 @@ import { ReconnectBanner } from '../feedback/ReconnectBanner'
 import { MapPanel } from '../map/MapPanel'
 import { QueuePanel } from '../queue/QueuePanel'
 import { useActions } from '../queue/use-actions'
+import { tourSteps } from '../tour/steps'
+import { Tour } from '../tour/Tour'
 
 type Tab = 'queue' | 'map' | 'controls'
 const TABS: { id: Tab; label: string }[] = [
@@ -36,6 +38,8 @@ export function RunView({ source, onNewRun }: RunViewProps) {
   const wide = useMediaQuery('(min-width: 768px)')
   const [tab, setTab] = useState<Tab>('queue')
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null)
+  /** The step of the guided tour; null when there is none, or when it has ended. */
+  const [tourAt, setTourAt] = useState(source.tour ? 0 : null)
   const skipLayoutAnimation = useInstantLayoutTransition()
 
   const openTab = (id: Tab) => {
@@ -58,6 +62,25 @@ export function RunView({ source, onNewRun }: RunViewProps) {
     if (!next) return
     openTab(next.id)
     document.getElementById(`console-tab-${next.id}`)?.focus()
+  }
+
+  const tour = source.tour ? tourSteps(source.info, source.tour) : []
+  const step = tourAt === null ? undefined : tour[tourAt]
+  const goToStep = (at: number) => {
+    const next = tour[at]
+    if (!next) return
+    if (next.draft) source.skipTo?.(next.draft.at)
+    openTab(next.place === 'dial' ? 'controls' : 'queue')
+    setTourAt(at)
+  }
+  const endTour = () => {
+    setTourAt(null)
+    document.getElementById('console-main')?.focus()
+  }
+  // What the tour still has to show would never come.
+  const stop: RunSource['stop'] = async () => {
+    setTourAt(null)
+    await source.stop()
   }
 
   const setAlpha: RunSource['setAlpha'] = async (alpha) => {
@@ -83,8 +106,9 @@ export function RunView({ source, onNewRun }: RunViewProps) {
   )
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div data-tour={step?.place} className="relative flex min-h-0 flex-1 flex-col">
       <ReconnectBanner connection={connection} />
+      {step && tourAt !== null && <Tour steps={tour} at={tourAt} onGo={goToStep} onEnd={endTour} onNewRun={onNewRun} />}
       <LiveAnnouncer arrivals={state.arrivals} drafts={state.drafts.filter((d) => d.author !== null).length} />
       {!wide && (
         <div role="tablist" aria-label="Console sections" className="grid grid-cols-3 border-b border-border">
@@ -129,7 +153,14 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'queue',
           'flex-1 md:row-span-2 md:border-r md:border-border lg:row-span-1',
-          <QueuePanel state={state} source={source} actions={actions} counts={counts} focusRequest={focusRequest} />,
+          <QueuePanel
+            state={state}
+            source={source}
+            actions={actions}
+            counts={counts}
+            focusRequest={focusRequest}
+            tour={step?.draft && { draft: step.draft.id, steps: step.steps ?? false }}
+          />,
         )}
         {panel(
           'map',
@@ -139,7 +170,13 @@ export function RunView({ source, onNewRun }: RunViewProps) {
         {panel(
           'controls',
           'flex-1 overflow-y-auto md:col-start-2 md:row-start-1 lg:col-start-3 lg:border-l lg:border-border',
-          <ControlsPanel state={state} source={{ ...source, setAlpha }} onNewRun={onNewRun} onShowCard={showCard} />,
+          <ControlsPanel
+            state={state}
+            source={{ ...source, setAlpha, stop }}
+            onNewRun={onNewRun}
+            onShowCard={showCard}
+            touring={step !== undefined}
+          />,
         )}
       </div>
     </div>

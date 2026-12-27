@@ -192,11 +192,13 @@ describe('LandingPage', () => {
     expect(link.getAttribute('href')).toBe('/console?source=recorded')
   })
 
-  it('links the demo video next to the console', async () => {
+  it("offers the tour, the demo video and a list of the visitor's own next to the console", async () => {
     stubBrowser(false)
     renderLanding()
-    const video = await screen.findByRole('link', { name: 'Watch the demo video' })
-    expect(video.getAttribute('href')).toBe('https://youtu.be/amLYY-qzO-o')
+    const tour = await screen.findByRole('link', { name: 'Take the tour' })
+    expect(tour.getAttribute('href')).toBe('/console?source=recorded')
+    expect(screen.getByRole('link', { name: 'watch the demo video' }).getAttribute('href')).toBe('https://youtu.be/amLYY-qzO-o')
+    expect(screen.getByRole('link', { name: 'sort messages of your own' }).getAttribute('href')).toBe('/console?event=own_messages')
   })
 
   it('has no pause buttons: motion follows the system reduced-motion setting', async () => {

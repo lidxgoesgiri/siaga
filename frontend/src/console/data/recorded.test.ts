@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { loadRecordedSource } from './recorded'
 
@@ -34,5 +35,13 @@ describe('recorded run', () => {
       [0.05, true],
       [0.1, false],
     ])
+  })
+
+  it('has a draft for every stop of its tour', async () => {
+    const published = readFileSync('public/data/recorded-run.ndjson', 'utf8')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(published)))
+    const { tour } = await loadRecordedSource()
+    expect(tour?.first).toBeDefined()
+    expect(tour?.returned?.reason).toMatch(/^(Sent back|Objects): /)
   })
 })

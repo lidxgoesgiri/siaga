@@ -59,6 +59,13 @@ describe('ConsolePage', () => {
     await waitFor(() => expect(within(header).getAllByText(/recorded run/i)).toHaveLength(1))
   })
 
+  it('gives the focus to the console when the tour ends', async () => {
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'End tour' }))
+    expect(screen.queryByRole('region', { name: 'Guided tour' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
   it('explains the shortcuts and symbols behind the help button', async () => {
     page()
     const help = await screen.findByRole('button', { name: 'Help and shortcuts' })
@@ -67,6 +74,8 @@ describe('ConsolePage', () => {
     expect(help.getAttribute('aria-expanded')).toBe('true')
     const panel = screen.getByRole('region', { name: 'Help and shortcuts' })
     expect(panel.textContent).toContain('next card')
+    // A recorded run takes actions too.
+    expect(panel.textContent).toContain('acknowledge')
     expect(panel.textContent).toContain('τ')
     expect(panel.textContent).toContain('Requests for help lead the queue')
     // Escape closes it and gives the focus back.

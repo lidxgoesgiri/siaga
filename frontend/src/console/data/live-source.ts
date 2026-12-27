@@ -35,7 +35,6 @@ export function createLiveSource(
       reportKey: run.report_key,
       teamKeys: run.team_keys,
     },
-    actionsDisabledReason: null,
     tryMessageDisabledReason: null,
     connect(listener: RunSourceListener) {
       let closed = false

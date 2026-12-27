@@ -8,10 +8,12 @@ import { SourceNote } from '../components/SourceNote'
 import { TermHint } from '../components/TermHint'
 import { sourceTitle } from '../data/provenance'
 import { TERMS } from '../data/terms'
-import { CONSOLE_HREF, LINKS, OWN_MESSAGES_HREF } from '../links'
+import { CONSOLE_HREF, LINKS, OWN_MESSAGES_HREF, TOUR_HREF } from '../links'
 import { HealthPill } from './HealthPill'
 import { HeroFlow } from './HeroFlow'
 import { buildDots, countsAt, finalCounts, INITIAL_ELAPSED_MS, type FlowCounts } from './flow'
+
+const TEXT_LINK = 'text-ink underline underline-offset-4 hover:text-ink-dim'
 
 export function Hero({ state }: { state: HeroState }) {
   return (
@@ -38,17 +40,24 @@ export function Hero({ state }: { state: HeroState }) {
             >
               Open live console
             </Link>
-            {LINKS.video ? (
-              <a
-                href={LINKS.video}
-                className="inline-flex h-12 items-center rounded-md border border-input bg-surface px-5 font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised"
-              >
-                Watch the demo video
-              </a>
-            ) : null}
+            <Link
+              to={TOUR_HREF}
+              viewTransition
+              className="inline-flex h-12 items-center rounded-md border border-input bg-surface px-5 font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised"
+            >
+              Take the tour
+            </Link>
             <p className="w-full text-ink-dim">
               Or{' '}
-              <Link to={OWN_MESSAGES_HREF} viewTransition className="text-ink underline underline-offset-4 hover:text-ink-dim">
+              {LINKS.video ? (
+                <>
+                  <a href={LINKS.video} className={TEXT_LINK}>
+                    watch the demo video
+                  </a>{' '}
+                  or{' '}
+                </>
+              ) : null}
+              <Link to={OWN_MESSAGES_HREF} viewTransition className={TEXT_LINK}>
                 sort messages of your own
               </Link>
               , up to 300 at a time.

@@ -414,11 +414,13 @@ describe('the form for own messages', () => {
     expect(screen.getByRole('heading', { name: 'The run could not start' })).toBeDefined()
   })
 
-  it('is one step away from the replays, except in a mock run', () => {
+  it('is one step away from the replays, like the tour, except in a mock run', () => {
     const events = [{ id: 'e1', name: 'E1', year: 2018, kind: 'flood', countries: ['IN'], n_messages: 5, duration_s: 60, bbox: { min_lat: 0, min_lon: 0, max_lat: 1, max_lon: 1 } }] as never
     const { rerender } = render(boot({ initialEvent: null, phase: { kind: 'setup', mode: 'live', events } }))
     expect(screen.getByRole('link', { name: 'Sort your own messages' }).getAttribute('href')).toBe('/?event=own_messages')
+    expect(screen.getByRole('link', { name: 'Take the tour' }).getAttribute('href')).toBe('/?source=recorded')
     rerender(boot({ initialEvent: null, phase: { kind: 'setup', mode: 'mock', events } }))
     expect(screen.queryByRole('link', { name: 'Sort your own messages' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Take the tour' })).toBeNull()
   })
 })

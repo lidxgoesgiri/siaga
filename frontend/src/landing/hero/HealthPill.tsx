@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { apiUrl } from '@/shared/api/config'
-import { CONSOLE_HREF } from '../links'
+import { TOUR_HREF } from '../links'
 
 type Status = 'checking' | 'online' | 'waking' | 'unavailable' | 'unreachable'
 
@@ -86,7 +86,7 @@ export function HealthPill() {
       </p>
       {down && (
         <Link
-          to={`${CONSOLE_HREF}?source=recorded`}
+          to={TOUR_HREF}
           viewTransition
           className="inline-flex h-9 items-center rounded-md border border-input bg-surface px-4 text-sm font-semibold text-ink transition-colors duration-(--dur-micro) hover:bg-surface-raised pointer-coarse:min-h-11"
         >
