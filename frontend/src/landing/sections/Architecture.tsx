@@ -225,6 +225,10 @@ export function Architecture() {
           <h3 id={needs} className="font-display text-2xl leading-tight font-semibold text-ink">
             What a desk needs to run it
           </h3>
+          <p className="max-w-prose text-ink">
+            For a desk that gets more messages in a disaster than it can read in time: an emergency operations centre, an
+            aid organisation's hotline, the outage desk of a utility.
+          </p>
           <dl className="grid gap-x-10 gap-y-5 md:grid-cols-2">
             {NEEDS.map(([title, text]) => (
               <div key={title} className="flex flex-col gap-1">

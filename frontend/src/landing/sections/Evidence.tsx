@@ -355,11 +355,16 @@ const ORDERS = [
 ] as const
 
 /** What the first cards are, in the order of the queue and in the order of arrival. */
+/** At ten seconds a post, an assumption the text names. */
+const hoursOfReading = (posts: number) => fixed((posts * 10) / 3600, 1)
+
 function OrderPanel({ source }: { source: QueueOrder }) {
   const { alpha, events, per_event, summary } = source.data
   const { first: urgent, first_requests: requests } = summary
   const { median, highest, n_events } = summary.read_for_90
   const weakest = per_event.find((e) => e.event === urgent.requests_first['20'].lowest_event)
+  // It takes a little more reading than the median event, so its hours do not flatter the queue.
+  const maria = per_event.find((e) => e.event === 'hurricane_maria_2017')
   const caption = 'Shares among the first cards of the queue'
   return (
     <Reveal className="flex flex-col gap-4">
@@ -373,6 +378,13 @@ function OrderPanel({ source }: { source: QueueOrder }) {
             <CountUp value={summary.arrival_for_90.median} format={(v) => percent(v)} />
           </Headline>
         </dl>
+        {maria?.read_for_90 ? (
+          <p className="max-w-prose text-ink">
+            In Hurricane Maria, with {count(maria.n_messages)} posts, that is{' '}
+            {hoursOfReading(maria.read_for_90 * maria.n_messages)} hours of reading instead of{' '}
+            {hoursOfReading(maria.arrival_for_90 * maria.n_messages)}, if a post takes ten seconds.
+          </p>
+        ) : null}
         <p className="max-w-prose text-sm text-ink-dim">
           Shares of all posts, in the median event. The most it took from the top was {percent(highest)}, where the whole
           queue is {percent(summary.queue_share)}. In {events.length - n_events} of the {events.length} events the queue
