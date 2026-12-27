@@ -101,9 +101,16 @@ describe('ReportPage', () => {
     send('Six people trapped in a school')
     await screen.findByLabelText('Where is it?')
     button().focus()
+    // Looked up in the moment the words change: a cursor that comes a frame later is a gap for the reader.
+    const cursor = new Promise<Element | null>((resolve) => {
+      new MutationObserver((_, observer) => {
+        if (!screen.queryByText(/The map does not know that place/)) return
+        observer.disconnect()
+        resolve(document.activeElement)
+      }).observe(document.body, { subtree: true, childList: true, characterData: true })
+    })
     send('near the old mosque', 'Where is it?')
-    await screen.findByText(/The map does not know that place/)
-    expect(field('Where is it?')).toBe(document.activeElement)
+    expect(await cursor).toBe(field('Where is it?'))
   })
 
   it('takes a report without its place from someone who does not know it', async () => {
