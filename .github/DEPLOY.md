@@ -109,7 +109,7 @@ fixture data). Every other setting, with its default, is in `backend/crates/serv
 | A run and everything in it (messages, receipts, extractions, incidents, actions, labels, events) | 24 hours after the run was created (`SIAGA_RUN_TTL_S`), then deleted with the run |
 | LLM answers (`llm_answers`, keyed by the hash of the masked text) | 30 days, deleted by the housekeeping task |
 | Daily LLM counts (`llm_daily`) | One row per day |
-| `audit_log` | Not deleted: it is append-only by design (a trigger refuses updates and deletes) and holds no message text, only operator and guardrail changes, about 200 bytes each. A free Postgres of 0.5 GB holds over a million entries. To archive, export rows older than the window you need with `COPY` and drop the trigger in a maintenance session |
+| `audit_log` | Not deleted: it is append-only by design (a trigger refuses updates and deletes) and holds no message text, only what people, the agents, the guardrail and the server did, 450 to 1,300 bytes each. A free Postgres of 0.5 GB holds several hundred thousand entries. `GET /v1/runs/{run_id}/audit` gives out the entries of a run. To archive, export rows older than the window you need with `COPY` and drop the trigger in a maintenance session |
 
 ## Local equivalents
 

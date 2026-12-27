@@ -548,6 +548,22 @@ pub async fn get_guarantee(
     Ok(Json(view::guarantee(&state, &mut conn, &run).await?))
 }
 
+/// The audit log of a run as it was sealed: for each entry the SHA-256 and the text it was made from.
+/// It is still there when the run is gone.
+pub async fn get_audit(State(state): State<SharedState>, Path(id): Path<Uuid>) -> AppResult<String> {
+    let lines = sqlx::query_scalar!(
+        r#"SELECT hash || '  ' || entry || E'\n' AS "line!"
+             FROM audit_log WHERE run_id = $1 AND seq IS NOT NULL ORDER BY seq"#,
+        id
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    if lines.is_empty() {
+        return Err(AppError::not_found("audit log"));
+    }
+    Ok(lines.concat())
+}
+
 pub async fn get_incidents(
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,
@@ -1052,15 +1068,6 @@ pub async fn apply_action(
         .execute(&mut *tx)
         .await?;
     }
-    audit(
-        &mut tx,
-        run_id,
-        "action",
-        serde_json::json!({
-            "message_id": message_id, "action": applied.action, "role": applied.role, "class": applied.class
-        }),
-    )
-    .await?;
     let mut events = vec![SseEvent::ActionApplied(applied.clone())];
     let incident_id = sqlx::query_scalar!(
         "SELECT incident_id FROM incident_messages WHERE message_id = $1",
@@ -1076,6 +1083,15 @@ pub async fn apply_action(
             events.push(SseEvent::IncidentUpserted(incident));
         }
     }
+    audit(
+        &mut tx,
+        run_id,
+        "action",
+        serde_json::json!({
+            "message_id": message_id, "action": applied.action, "role": applied.role, "class": applied.class
+        }),
+    )
+    .await?;
     hub::append(&mut tx, run_id, &events).await?;
     tx.commit().await?;
     state.hub.notify(run_id);

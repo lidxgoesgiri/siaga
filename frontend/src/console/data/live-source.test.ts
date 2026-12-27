@@ -135,6 +135,16 @@ describe('live source', () => {
     expect(asked).toEqual([['POST', `/v1/runs/${run.id}/agents/recall`]])
   })
 
+  it('fetches the sealed log as the text that was sealed', async () => {
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url.slice(url.indexOf('/v1/')))
+      return new Response('0a1b  {"seq" : 1}\n')
+    })
+    await expect(createLiveSource(run).sealedLog?.()).resolves.toBe('0a1b  {"seq" : 1}\n')
+    expect(asked).toEqual([`/v1/runs/${run.id}/audit`])
+  })
+
   it('returns the id the API gave a tried message, and pages the summary by cursor', async () => {
     vi.spyOn(api, 'tryMessage').mockResolvedValue({ id: 'message-1' })
     const page = { items: [], total: 41, next_cursor: null }

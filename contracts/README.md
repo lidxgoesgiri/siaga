@@ -70,6 +70,8 @@ the calibration, then derives every fixture from that one simulation, so the fil
   `api/drafts.json` also has a draft that the reviewer still objects to.
 - `api/*.json` wrap example request and response bodies: `{"schema": ..., "examples": [...]}`.
 - `data/phone-mask-cases.json` is the masking specification shared by Python and Rust.
+- `api/run-audit.txt` is the one file that the tool does not make: the sealed log of a small run, as
+  a local server gave it out.
 
 None of these numbers describe Siaga's real performance. The UI, README and submission only show
 numbers from committed result files (evaluation and load tests).

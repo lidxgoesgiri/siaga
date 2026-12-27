@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { CopyButton, CopyRunLink } from '../controls/CopyButton'
 import { Fold } from '../controls/Fold'
 import { useActionError } from '../controls/use-action-error'
-import { saveCsv } from '../csv'
+import { saveFile } from '../csv'
 import type { OwnMessages, RunSource } from '../data/source'
 import { ActivityLog } from '../log/ActivityLog'
 import { ReportLink } from '../report/ReportLink'
@@ -109,7 +109,7 @@ export function OwnMessagesControls({
       <Button
         className="self-start"
         onClick={() =>
-          void run(async () => saveCsv(`siaga-${source.info.runId}.csv`, resultsCsv(state.cards, await own.below(), state.incidents)))
+          void run(async () => saveFile(`siaga-${source.info.runId}.csv`, resultsCsv(state.cards, await own.below(), state.incidents)))
         }
       >
         <Download aria-hidden="true" />
@@ -122,7 +122,7 @@ export function OwnMessagesControls({
         </p>
       )}
       <div>
-        <ActivityLog state={state} runId={source.info.runId} />
+        <ActivityLog state={state} runId={source.info.runId} sealedLog={source.sealedLog} />
         <Fold summary={<h3 className="text-sm font-semibold">Work on this with others</h3>}>
           <div className="mt-2 mb-3 flex flex-col gap-2 text-xs text-ink-dim">
             <p>

@@ -185,6 +185,13 @@ async fn attach(
         .await?;
     // The map finds its place now. A card that stands there already stays where it is.
     if state.geo.is_some() {
+        // A worker may be reading the report without its answer: that job makes way for a new one.
+        sqlx::query!(
+            "DELETE FROM jobs WHERE kind = 'cluster' AND message_id = $1",
+            asked
+        )
+        .execute(&mut *tx)
+        .await?;
         jobs::enqueue(&mut tx, JobKind::Cluster, &[run_id], &[asked], &[None]).await?;
     }
     audit_as(

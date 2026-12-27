@@ -164,9 +164,10 @@ async fn advance(
             progress: 1.0,
             ..run.run_state()
         }));
-        audit(
+        audit_as(
             &mut tx,
             run_id,
+            "server",
             "replay_finished",
             serde_json::json!({ "messages": total }),
         )
@@ -205,6 +206,7 @@ async fn advance(
 }
 
 /// Appends to the audit log, under the name of whoever sent the request (`operator` without a sign-in).
+/// The entry takes the run row, so it comes after every other lock, right before `hub::append`.
 pub async fn audit(
     conn: &mut sqlx::PgConnection,
     run_id: Uuid,
@@ -222,7 +224,7 @@ pub async fn audit(
     .await
 }
 
-/// [`audit`] with another actor (`guardrail` for the server's own decisions).
+/// [`audit`] with another actor, such as `guardrail`, `agents` or `server`.
 pub async fn audit_as(
     conn: &mut sqlx::PgConnection,
     run_id: Uuid,

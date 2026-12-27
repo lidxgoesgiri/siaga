@@ -1,8 +1,8 @@
 /*
   What happened in a run, in the order of its times: what the agents proposed, what the check in code and
   the guardrail did, and what people decided.
-  shortcut: of a report it knows the last action, and of the guardrail the steps since the page opened; read
-  the server's audit_log when a desk needs every change.
+  shortcut: of a report it knows the last action, and of the guardrail the steps since the page opened; list
+  the entries of the server's own log (SealedLog.tsx) when a desk needs every change here.
 */
 import type { ActionApplied } from '@/contract'
 import { decodeEntities } from '@/shared/lib/entities'

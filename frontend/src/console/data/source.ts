@@ -113,6 +113,8 @@ export interface RunSource {
   searchSummary: ((query: string, cursor?: string) => Promise<SummaryPage>) | null
   /** Fetches a receipt the stream did not carry (cards from a snapshot); null when unavailable. */
   fetchReceipt: ((messageId: string) => Promise<Receipt>) | null
+  /** Fetches the log that the server keeps of the run, as it was sealed; only a live run has one. */
+  readonly sealedLog?: () => Promise<string>
 }
 
 /** Replay speeds offered in the console, within the API's 1× to 600× range. */

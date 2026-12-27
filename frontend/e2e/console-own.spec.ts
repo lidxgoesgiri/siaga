@@ -40,6 +40,9 @@ async function serverUp(page: Page, testInfo: TestInfo, { signIn = false } = {})
     return route.fulfill({ status: 202, json: { accepted: ids.length, duplicates: 0, ids } })
   })
   await page.route('**/v1/runs/*/summary**', (route) => route.fulfill({ json: belowLine }))
+  await page.route('**/v1/runs/*/audit', (route) =>
+    route.fulfill({ body: fixtureText('api/run-audit.txt'), contentType: 'text/plain; charset=utf-8' }),
+  )
   return sent
 }
 
@@ -88,6 +91,8 @@ test("sorts a visitor's own list and gives the result back as a file", async ({ 
     await page.getByRole('heading', { name }).click()
   }
   await expect(page.getByLabel('Command that adds a message')).toContainText('/import')
+  await page.getByRole('button', { name: 'Check the sealed log' }).click()
+  await expect(page.getByText('7 sealed entries, unbroken.')).toBeVisible()
   // The stream drops once and comes back; axe judges the resting page.
   await expect(page.getByRole('status').filter({ hasText: 'Reconnecting' })).toHaveCount(0, { timeout: 10_000 })
   await expectNoSeriousA11yIssues(page, "controls of a visitor's own list")

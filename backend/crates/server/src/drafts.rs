@@ -18,6 +18,7 @@
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
+use sha2::{Digest, Sha256};
 use siaga_contract::{
     ActionRequest, Draft, DraftAuthor, DraftDecision, DraftFound, DraftReport, DraftStatus, DraftStep,
     DraftStepKind, ExtractionStatus, Origin, SseEvent, Timestamp,
@@ -609,6 +610,9 @@ async fn save(state: &SharedState, job: &Job, draft: &Draft, until_t: Option<f64
             events.extend(open_if_due(&mut tx, job.run_id, draft.incident_id).await?);
         }
     }
+    if stored && !working {
+        audit_as(&mut tx, job.run_id, "agents", "proposal", proposal(draft)).await?;
+    }
     hub::append(&mut tx, job.run_id, &events).await?;
     tx.commit().await?;
     state.hub.notify(job.run_id);
@@ -617,6 +621,29 @@ async fn save(state: &SharedState, job: &Job, draft: &Draft, until_t: Option<f64
         count_draft(draft.status);
     }
     Ok(working)
+}
+
+/// What the audit log keeps of a finished draft. The log outlives the run, so it holds the hash of the
+/// words and not the words: a copy of the draft can be held against it.
+fn proposal(draft: &Draft) -> serde_json::Value {
+    let steps: Vec<DraftStepKind> = draft.steps.iter().map(|step| step.kind).collect();
+    serde_json::json!({
+        "draft_id": draft.id, "incident_id": draft.incident_id, "status": draft.status,
+        "author": draft.author, "model": draft.model, "steps": steps, "team": draft.team,
+        "cited": cited(draft), "summary_sha256": summary_sha256(draft),
+    })
+}
+
+fn cited(draft: &Draft) -> Vec<Uuid> {
+    let reports = draft.reports.iter().filter(|r| r.quote.is_some());
+    reports.map(|r| r.message_id).collect()
+}
+
+fn summary_sha256(draft: &Draft) -> Option<String> {
+    draft
+        .summary
+        .as_deref()
+        .map(|text| hex::encode(Sha256::digest(text)))
 }
 
 fn count_draft(status: DraftStatus) {
@@ -717,12 +744,7 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
         return Ok(draft);
     }
     state.limits.check_action(row.run_id)?;
-    let cited: Vec<Uuid> = draft
-        .reports
-        .iter()
-        .filter(|r| r.quote.is_some())
-        .map(|r| r.message_id)
-        .collect();
+    let cited = cited(&draft);
     let incidents = sqlx::query_scalar!(
         "SELECT id FROM incidents
           WHERE id = $1 OR id IN (SELECT incident_id FROM incident_messages WHERE message_id = ANY ($2))
@@ -795,7 +817,9 @@ pub async fn decide(state: &SharedState, id: Uuid, decision: DraftDecision) -> A
         &mut tx,
         row.run_id,
         "draft",
-        serde_json::json!({ "draft_id": id, "answer": decision, "assigned": assigned }),
+        serde_json::json!({
+            "draft_id": id, "answer": decision, "assigned": assigned, "summary_sha256": summary_sha256(&draft),
+        }),
     )
     .await?;
     if measured {

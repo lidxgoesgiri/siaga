@@ -548,6 +548,34 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
 
+  /v1/runs/{run_id}/audit:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: getRunAudit
+      summary: The sealed audit log of a run
+      description: |
+        One line for each entry, oldest first: the SHA-256 of the entry in hex, two spaces, and the
+        entry itself, exactly the text that was hashed. An entry is a JSON object with seq (from 1, +1
+        per entry), at, actor, kind, payload, run_id and prev, the hash of the entry before it (null in
+        the first). So anybody can check a copy without this server; `scripts/verify_audit.py` does.
+        Actions of dispatchers, changes of the limit and of the guardrail, what the agents proposed and
+        who approved it are in it, by the ids of the messages and never with their text. The log is
+        still there when its run is deleted.
+      security: []
+      responses:
+        '200':
+          description: The log, one entry per line.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            text/plain; charset=utf-8:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+
   /v1/runs/{run_id}/stream:
     parameters:
       - $ref: '#/components/parameters/RunId'

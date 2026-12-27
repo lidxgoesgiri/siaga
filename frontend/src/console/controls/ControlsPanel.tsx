@@ -162,7 +162,7 @@ function ReplayControls({ state, source, onNewRun, touring }: Omit<ControlsPanel
         )}
       </div>
       {error && <p className="text-xs text-ink">{error}</p>}
-      <ActivityLog state={state} runId={source.info.runId} />
+      <ActivityLog state={state} runId={source.info.runId} sealedLog={source.sealedLog} />
     </section>
   )
 }

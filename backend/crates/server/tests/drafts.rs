@@ -12,6 +12,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use common::{Options, Reply, TestApp, count, eventually, get, send};
+use sha2::Digest;
 use siaga_contract::{
     ActionKind, AssignmentState, DemoRole, Draft, DraftAuthor, DraftFound, DraftList, DraftStatus,
     DraftStepKind, ExtractionStatus, LlmMode, LlmState, Need, Origin, QueueSnapshot, TeamBoard,
@@ -649,6 +650,55 @@ async fn the_agent_searches_corrects_its_draft_and_a_person_sends_another_team()
         assert_eq!(decide(&app, ready.id, late).await.status, StatusCode::CONFLICT);
     }
     assert_eq!(count(&app.state, ACTIONS, run).await, 3);
+}
+
+#[tokio::test]
+async fn the_sealed_log_holds_what_the_agents_proposed_and_what_a_person_approved() {
+    let agent = Scripted::new([
+        says(boat(
+            "Boat for 40 people in Aluva.",
+            Some(40),
+            &[(1, "trapped on a roof")],
+        )),
+        says(boat(
+            "Boat for a family in Aluva.",
+            None,
+            &[(1, "trapped on a roof")],
+        )),
+    ]);
+    let Some((app, _workers)) = start(agent).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    report(&app, run, 0, &[(ROOF, 0.9), (SCHOOL, 0.8)]).await;
+    let ready = draft(&app, run, 1, DraftStatus::Ready).await;
+    let reply = decide(&app, ready.id, approve("medical")).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+
+    let log = common::sealed_log(&app, run).await;
+    let approved_text = hex::encode(sha2::Sha256::digest(ready.summary.as_deref().unwrap()));
+    let of = |kind: &str| log.iter().find(|e| e["kind"] == kind).unwrap();
+    let proposal = of("proposal");
+    assert_eq!(proposal["actor"], "agents");
+    assert_eq!(
+        proposal["payload"],
+        serde_json::json!({
+            "draft_id": ready.id, "incident_id": ready.incident_id, "status": "ready", "author": "agent",
+            "model": "test/model", "team": "sar", "cited": cited(&ready), "summary_sha256": approved_text,
+            "steps": ["read", "draft", "sent_back", "draft", "checked", "agreed"],
+        })
+    );
+    let decision = of("draft");
+    assert_eq!(decision["actor"], "operator");
+    assert_eq!(
+        decision["payload"],
+        serde_json::json!({
+            "draft_id": ready.id, "answer": approve("medical"), "assigned": 1, "summary_sha256": approved_text,
+        })
+    );
+    // It outlives the run, so it holds no words of a report or a draft.
+    let all = serde_json::to_string(&log).unwrap();
+    assert!(!all.contains("roof") && !all.contains("family"), "{all}");
 }
 
 #[tokio::test]
@@ -1742,6 +1792,37 @@ async fn an_answer_to_a_report_below_the_line_is_read_as_a_report_of_its_own() {
     all_decided(&app, run, 2).await;
     // A second answer goes to the report that the first one became.
     assert!(!uri.ends_with(answer.body["report"].as_str().unwrap()));
+}
+
+#[tokio::test]
+async fn an_answer_that_comes_while_the_map_reads_the_report_is_read_too() {
+    let options = Options {
+        geo: Some(Arc::new(NamedTown)),
+        ..Options::default()
+    };
+    // Without workers: the test has the job in hand, as a worker that has read the report has it.
+    let Some(app) = common::app(options).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let uri = asked_about(&app, run, "Six people trapped in a school", 0.9).await;
+    queue(&app, run, JobKind::Cluster, &["Six people trapped in a school"]).await;
+    let lease = Duration::from_secs(30);
+    let pool = &app.state.pool;
+    let in_hand = jobs::claim(pool, JobKind::Cluster, 1, lease, "test")
+        .await
+        .unwrap();
+
+    let answer = write_in(&app, &uri, "Aluva, by the bridge").await;
+    assert_eq!(answer.body["place"], "Aluva", "{}", answer.body);
+    // The report named no place, so that worker is done with it.
+    let mut conn = pool.acquire().await.unwrap();
+    jobs::complete(&mut conn, &[in_hand[0].id]).await.unwrap();
+
+    let next = jobs::claim(pool, JobKind::Cluster, 1, lease, "test")
+        .await
+        .unwrap();
+    assert_eq!(next.len(), 1, "nobody puts the answer on the map");
 }
 
 #[tokio::test]

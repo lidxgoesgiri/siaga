@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import sealed from '@fixtures/api/run-audit.txt?raw'
 import type { ActionApplied, Card } from '@/contract'
 import { initialConsoleState, type ConsoleState } from '../data/store'
 import { ActivityLog } from './ActivityLog'
@@ -54,6 +55,36 @@ describe('ActivityLog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download the log (CSV)' }))
     expect(click).toHaveBeenCalledTimes(1)
     expect((await saved[0]!.text()).trim().split('\r\n')).toHaveLength(121)
+  })
+
+  it('checks the log that the server sealed, and gives it as it is', async () => {
+    const saved: Blob[] = []
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (saved.push(blob), 'blob:x'), revokeObjectURL: () => {} }))
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const sealedLog = vi.fn(async () => sealed)
+    render(<ActivityLog state={withCards([])} runId="r1" sealedLog={sealedLog} />)
+    open(screen.getByRole('heading', { name: 'Activity log' }))
+
+    const check = screen.getByRole('button', { name: 'Check the sealed log' })
+    fireEvent.click(check)
+    expect(await screen.findByText(/^7 sealed entries, unbroken\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Download the sealed log' }))
+    expect(await saved[0]!.text()).toBe(sealed)
+
+    sealedLog.mockResolvedValue(sealed.replace('"approve"', '"dismiss"'))
+    fireEvent.click(check)
+    expect(await screen.findByText(/^Entry 3 does not fit\./)).toBeTruthy()
+
+    sealedLog.mockRejectedValue(new Error('The demo server did not answer.'))
+    fireEvent.click(check)
+    expect(await screen.findByText('The demo server did not answer.')).toBeTruthy()
+    expect(screen.queryByText(/does not fit|unbroken/)).toBeNull()
+  })
+
+  it('has nothing to check where no server keeps a log', () => {
+    render(<ActivityLog state={withCards([])} runId="r1" />)
+    open(screen.getByRole('heading', { name: 'Activity log' }))
+    expect(screen.queryByRole('button', { name: 'Check the sealed log' })).toBeNull()
   })
 
   it('says that nothing has happened yet', () => {

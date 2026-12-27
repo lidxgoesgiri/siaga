@@ -148,5 +148,6 @@ export function createLiveSource(
     tryMessage: async (text) => (await api.tryMessage(runId, text)).id,
     searchSummary: (query, cursor) => api.searchSummary(runId, query, cursor),
     fetchReceipt: async (messageId) => (await api.message(messageId)).receipt,
+    sealedLog: () => api.sealedLog(runId),
   }
 }
