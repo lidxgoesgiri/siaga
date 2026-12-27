@@ -512,15 +512,22 @@ describe('drafts of the incident agent', () => {
     expect(within(draftOf('Beaumont')).queryByText(/The reviewer objects/)).toBeNull()
   })
 
-  it('claim no second agent for a recorded run without one', () => {
+  it('stand under the way they come about, without a second agent for a recorded run that had none', () => {
     const unread: Draft = { ...beaumont, steps: beaumont.steps.filter((step) => step.kind !== 'agreed') }
     const recorded = fakeSource({ kind: 'recorded' })
+    const way = () => {
+      const list = within(section()).getByRole('list', { name: 'How a draft comes about' })
+      return within(list).getAllByRole('listitem').map((step) => step.textContent)
+    }
+    const elsewhere = 'On the live server a second agent reviews them too.'
     const { rerender } = render(queue(recorded, null, withDrafts(unread)))
-    expect(section().textContent).toContain('On the live server a second agent reviews them too.')
+    expect(way()).toEqual(['Writer agent', 'Code check', 'A person decides'])
+    expect(section().textContent).toContain(elsewhere)
     rerender(queue(recorded, null, withDrafts(beaumont, unread)))
-    expect(section().textContent).toContain('against the reports and a second agent reviews them.')
+    expect(way()).toEqual(['Writer agent', 'Code check', 'Reviewer agent', 'A person decides'])
     rerender(queue(fakeSource(), null, withDrafts(unread)))
-    expect(section().textContent).toContain('against the reports and a second agent reviews them.')
+    expect(way()).toEqual(['Writer agent', 'Code check', 'Reviewer agent', 'A person decides'])
+    expect(section().textContent).not.toContain(elsewhere)
   })
 
   it('say which cited report the queue had not marked as urgent', () => {

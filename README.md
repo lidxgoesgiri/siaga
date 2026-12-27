@@ -19,7 +19,7 @@
 
 No login needed.
 
-![The Siaga console in its guided tour: a draft of the agent with the posts it quotes and every step, among them the check in code that sent the first version back, the buttons for a decision, and beside it the incident map, the α dial and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
+![The Siaga console in its guided tour: a draft of the agent with the posts it quotes and every step, among them the check in code that sent the first version back, the buttons for a decision, and beside it the incident map, the α dial, two bars for how much has to be read and the guarantee panel](frontend/src/landing/assets/console-preview.webp)
 
 _The guided tour of a recorded run, Kerala floods 2018: code sent the agent's first version back, because no report holds the number 4042. The second one waits for a person._
 

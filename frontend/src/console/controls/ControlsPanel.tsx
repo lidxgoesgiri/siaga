@@ -204,19 +204,41 @@ function DialControl({ state, source }: { state: ConsoleState; source: RunSource
           durationMs={DURATION_MS.emph}
           className="text-ink"
         />{' '}
-        of the messages. A smaller α moves the line down: fewer urgent messages are missed and more wait in the queue.
+        of the messages. A smaller α misses fewer and keeps more.
       </p>
-      {typeof order?.read_for_90 === 'number' && (
-        <p className="text-xs text-ink-dim">
-          The queue is read from the top. For this event the first{' '}
-          <span className="font-mono text-ink tabular-nums">{formatPercent(order.read_for_90, 0)}</span> of its messages were
-          enough to meet 90% of the urgent ones. In order of arrival it takes{' '}
-          <span className="font-mono text-ink tabular-nums">{formatPercent(order.arrival_for_90, 0)}</span>. Measured on the
-          whole event at α 5%.
-        </p>
-      )}
+      {typeof order?.read_for_90 === 'number' && <ReadShares queue={order.read_for_90} arrival={order.arrival_for_90} />}
       {error && <p className="text-xs text-ink">{error}</p>}
     </section>
+  )
+}
+
+/** What the order of the queue is worth: how much of the event has to be read, from its top and as it came. */
+function ReadShares({ queue, arrival }: { queue: number; arrival: number }) {
+  const id = useId()
+  const orders = [
+    ['In queue order', queue, 'text-ink'],
+    ['As they came', arrival, 'text-ink-dim'],
+  ] as const
+  return (
+    <div role="group" aria-labelledby={id} className="mt-1 flex flex-col gap-1 text-xs">
+      <p id={id} className="font-semibold text-ink">
+        Read to meet 90% of the urgent messages
+      </p>
+      <dl className="flex flex-col gap-1">
+        {orders.map(([label, share, tone]) => (
+          <div key={label} className={cn('grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-2', tone)}>
+            <dt>{label}</dt>
+            <dd className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-2 font-mono tabular-nums">
+              <span aria-hidden="true" className="h-2 rounded-r-sm bg-border">
+                <span className="block h-full rounded-r-sm bg-current" style={{ width: `${share * 100}%` }} />
+              </span>
+              <span className="text-right">{formatPercent(share, 0)}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-ink-dim">Shares of this whole event, measured at α 5%.</p>
+    </div>
   )
 }
 

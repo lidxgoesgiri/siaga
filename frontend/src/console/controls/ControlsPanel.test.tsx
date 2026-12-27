@@ -73,15 +73,19 @@ describe('ControlsPanel', () => {
       )
     const measured = readOrders.find((e) => e.event === 'kerala_floods_2018')
     const { unmount } = show('kerala_floods_2018')
-    const text = screen.getByText(/enough to meet 90%/).textContent
-    expect(text).toContain(`the first ${formatPercent(measured!.read_for_90, 0)} of its messages`)
-    expect(text).toContain(`In order of arrival it takes ${formatPercent(measured!.arrival_for_90, 0)}`)
+    const bars = screen.getByRole('group', { name: 'Read to meet 90% of the urgent messages' })
+    expect(within(bars).getAllByRole('term').map((order) => order.textContent)).toEqual(['In queue order', 'As they came'])
+    expect(within(bars).getAllByRole('definition').map((share) => share.textContent)).toEqual([
+      formatPercent(measured!.read_for_90, 0),
+      formatPercent(measured!.arrival_for_90, 0),
+    ])
+    expect(bars.textContent).toContain('at α 5%')
     unmount()
 
     // Its queue holds fewer than 90% of the urgent messages, so there is no such number.
     expect(readOrders.find((e) => e.event === 'hurricane_dorian_2019')?.read_for_90).toBeNull()
     show('hurricane_dorian_2019')
-    expect(screen.queryByText(/enough to meet 90%/)).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Read to meet 90% of the urgent messages' })).toBeNull()
   })
 
   it('finds a tried message by the id the API gave it, not by its text', async () => {
