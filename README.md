@@ -84,6 +84,8 @@ The agent read 8 reports and cites 4 of them. The classifier had scored 2 of the
 _Source: `data/agent/draft-sample.json`, commit `e4fa612bf34c`, recorded 2026-12-26T13:45:38.505Z, before there was a second agent._
 <!-- tables:end case -->
 
+**[The agents' log](eval/results/AGENT_LOG.md)** has every case of this run: who read, wrote, checked or sent back what, at which second, and the words each draft relies on.
+
 ## 🛟 How Siaga works
 
 Siaga does two things: it decides which message a person reads first, and it turns the reports of one place into an assignment.
@@ -223,7 +225,7 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 - **LLM promotion changed little.** Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent.
 - **The agent changes more.** In the recorded run its 6 drafts cite 20 posts. The classifier had scored 9 of them under 0.5, so the queue did not mark them urgent, and 8 of those 9 are urgent by the dataset's labels.
 
-`uv run siaga-eval tables` (in `ml/`) writes the generated blocks of this page from `eval/results/*.json` and `loadtest/results/*.json`; CI fails when the page differs from them.
+`uv run siaga-eval tables` (in `ml/`) writes the generated blocks of this page from the result files and the draft sample, and the agents' log from the recorded run; CI fails when one of them differs.
 
 ## ⚡ Scale
 
@@ -386,7 +388,7 @@ make web                                  # the frontend dev server, proxying AP
 | [`backend/`](backend/README.md) | Rust workspace: the [server](backend/crates/server/README.md), the gate, the LLM, geocoding and a CLI |
 | [`frontend/`](frontend/README.md) | React single-page app: the landing page and the console |
 | [`ml/`](ml/README.md) | Python: training, calibration and evaluation |
-| `eval/` | [The pre-registration](eval/PREREGISTRATION.md), the result files and [their tables](eval/results/README_TABLES.md) |
+| `eval/` | [The pre-registration](eval/PREREGISTRATION.md), the result files, [their tables](eval/results/README_TABLES.md) and [the agents' log](eval/results/AGENT_LOG.md) |
 | [`contracts/`](contracts/README.md) | JSON Schemas, OpenAPI and AsyncAPI; CI validates every committed data file against them |
 | [`loadtest/`](loadtest/README.md) | The load test scenarios, their runner and results |
 | `data/` | Committed models, calibration, replays, parity scores and event statistics |

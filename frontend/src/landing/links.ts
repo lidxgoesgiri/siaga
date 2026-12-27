@@ -6,6 +6,8 @@ export const LINKS = {
   readme: `${REPO_URL}#readme`,
   preregistration: `${REPO_URL}/blob/main/eval/PREREGISTRATION.md`,
   credits: `${REPO_URL}/blob/main/CREDITS.md`,
+  /** The recorded run as text: every step of every draft. */
+  agentLog: `${REPO_URL}/blob/main/eval/results/AGENT_LOG.md`,
   /** How a desk sets up a server of its own. */
   desk: `${REPO_URL}/tree/main/infra/desk#readme`,
   humaid: 'https://huggingface.co/datasets/QCRI/HumAID-events',

@@ -115,6 +115,46 @@ def test_the_case_says_when_no_second_agent_read_it() -> None:
     assert "| Reviewer | Agrees: one job. |" in reviewed
 
 
+def test_the_log_has_every_case_of_the_run_with_the_time_of_each_step() -> None:
+    def update(at_ms: int, **draft: Any) -> dict[str, Any]:
+        base = {"team": None, "author": None, "summary": None, "reports": [], "steps": []}
+        return {"at_ms": at_ms, "event": "draft.updated", "data": base | draft}
+
+    def step(second: str, kind: str, text: str) -> dict[str, str]:
+        return {"at": f"2026-12-26T13:45:{second}Z", "kind": kind, "text": text}
+
+    read, returned = step("40.500", "read", "Read 2 reports."), step("41.250931307", "sent_back", "Sent back: 12.")
+    lines = [
+        {"commit": "0123abcdef0123", "generated_at": "2026-12-26T13:45:38.500Z", "event": "kerala_floods_2018"},
+        update(2000, id="a", status="working", place="Old Mill", steps=[read]),
+        {"at_ms": 2500, "event": "message.decided", "data": {"id": "m"}},
+        update(3000, id="b", status="nothing", place="New Mill", steps=[step("41.500", "rules", "No urgent report.")]),
+        update(
+            4000,
+            id="a",
+            status="ready",
+            place="Old Mill",
+            team="sar",
+            author="agent",
+            summary="Fetch 9 people.",
+            reports=[{"message_id": "m", "quote": None}, {"message_id": "n", "quote": "9 on a roof"}],
+            steps=[read, returned],
+        ),
+    ]
+    text = tables.agent_log(lines)
+    assert "2 cases: 1 drafted by the model, 0 by rules, 1 with nothing to assign. The check sent 1 draft back." in text
+    assert "1 draft waits for a person: no team is sent before somebody approves." in text
+    # A case counts once, as it ended.
+    assert text.count("## ") == 2
+    assert "## 1. Old Mill" in text and "## 2. New Mill" in text
+    # A no-break space keeps the time on one line in the narrow column.
+    assert "| 2.0\u00a0s | Writer | Read 2 reports. |\n| 2.8\u00a0s | Check | Sent back: 12. |" in text
+    assert "- Report 2: \u201c9 on a roof\u201d" in text
+    assert "> **Search and rescue to Old Mill.** Fetch 9 people." in text
+    assert "| 3.0\u00a0s | Rules | No urgent report. |" in text
+    assert "commit `0123abcdef01`" in text
+
+
 def test_readme_has_every_block() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
     names = {m.group(2) for m in tables.BLOCK.finditer(text)}

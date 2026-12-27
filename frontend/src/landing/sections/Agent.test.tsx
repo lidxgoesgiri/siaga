@@ -176,6 +176,10 @@ describe('Agent', () => {
     expect(screen.getByRole('link', { name: 'Watch this run in the console' }).getAttribute('href')).toBe(
       '/console?source=recorded',
     )
+    // The same run as text, for a reader who does not want to open the console.
+    expect(screen.getByRole('link', { name: 'Read the agents\u2019 log' }).getAttribute('href')).toBe(
+      'https://github.com/lidxgoesgiri/siaga/blob/main/eval/results/AGENT_LOG.md',
+    )
   })
 
   it('says how many planted errors the check sent back, and what gets past it', async () => {
