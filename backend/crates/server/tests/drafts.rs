@@ -1745,6 +1745,37 @@ async fn an_answer_to_a_report_below_the_line_is_read_as_a_report_of_its_own() {
 }
 
 #[tokio::test]
+async fn an_answer_that_comes_while_the_map_reads_the_report_is_read_too() {
+    let options = Options {
+        geo: Some(Arc::new(NamedTown)),
+        ..Options::default()
+    };
+    // Without workers: the test has the job in hand, as a worker that has read the report has it.
+    let Some(app) = common::app(options).await else {
+        return;
+    };
+    let run = common::new_run(&app, true).await;
+    let uri = asked_about(&app, run, "Six people trapped in a school", 0.9).await;
+    queue(&app, run, JobKind::Cluster, &["Six people trapped in a school"]).await;
+    let lease = Duration::from_secs(30);
+    let pool = &app.state.pool;
+    let in_hand = jobs::claim(pool, JobKind::Cluster, 1, lease, "test")
+        .await
+        .unwrap();
+
+    let answer = write_in(&app, &uri, "Aluva, by the bridge").await;
+    assert_eq!(answer.body["place"], "Aluva", "{}", answer.body);
+    // The report named no place, so that worker is done with it.
+    let mut conn = pool.acquire().await.unwrap();
+    jobs::complete(&mut conn, &[in_hand[0].id]).await.unwrap();
+
+    let next = jobs::claim(pool, JobKind::Cluster, 1, lease, "test")
+        .await
+        .unwrap();
+    assert_eq!(next.len(), 1, "nobody puts the answer on the map");
+}
+
+#[tokio::test]
 async fn a_cry_for_help_in_an_answer_does_not_stay_on_a_calm_card() {
     let Some((app, _workers)) = start(Arc::new(OffExtractor::new())).await else {
         return;
