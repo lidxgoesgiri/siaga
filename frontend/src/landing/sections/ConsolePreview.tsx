@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-// A replay with the agent's first three drafts approved; scripts/capture-console.mjs takes a new one.
+// The fourth step of the guided tour; scripts/capture-console.mjs takes a new one.
 import screenshot from '../assets/console-preview.webp'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
@@ -14,7 +14,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
             <SectionHeading
               id="console-preview-title"
               title="The console a dispatcher works in."
-              lead="The agent's drafts first, under them a queue with the requests for help on top. Beside them the map, the α dial and the guarantee status. The replay runs on real posts from a held-out event."
+              lead="The agents' drafts first, with the posts they quote and every step. Under them a queue with the requests for help on top, beside them the map, the α dial and the guarantee status. The replay runs on real posts from a held-out event."
             />
             <Link
               to={consoleHref}
@@ -28,7 +28,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
       >
         <img
           src={screenshot}
-          alt="The Siaga console during a replay of the Kerala floods: an approved draft of the agent, the next one open with the words it quotes and its buttons, the first card of the queue under them, and beside them the incident map, the alpha dial and the guarantee panel."
+          alt="The Siaga console in its guided tour: a draft of the agent with the posts it quotes and every step, among them the check in code that sent the first version back, the buttons for a decision, and beside it the incident map, the alpha dial and the guarantee panel."
           width={1440}
           height={900}
           loading="lazy"
