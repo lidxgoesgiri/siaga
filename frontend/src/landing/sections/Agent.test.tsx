@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { domMax, LazyMotion } from 'motion/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import agentCheck from '@eval/results/agent_check.json'
 import type { Draft } from '@/contract'
 import { loadAgentCheck, loadDraftSample, type DraftSample } from '../data/sources'
 import type { Sourced } from '../data/provenance'
+import { FEWEST_CORRECTIONS } from '@/shared/lib/agents-record'
 import { Agent } from './Agent'
 
 vi.mock('../data/sources', () => ({ loadAgentCheck: vi.fn(), loadDraftSample: vi.fn() }))
@@ -76,6 +77,20 @@ const sample: Sourced<DraftSample> = {
 }
 
 beforeEach(() => {
+  // The chart draws once it knows its width.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe() {
+        this.callback([{ contentRect: { width: 600, height: 220 } } as ResizeObserverEntry], this as unknown as ResizeObserver)
+      }
+      disconnect() {}
+    },
+  )
   vi.stubGlobal('IntersectionObserver', class {
     observe() {}
     unobserve() {}
@@ -204,6 +219,40 @@ describe('Agent', () => {
     expect(await screen.findByText('Cases in this run')).toBeDefined()
     expect(screen.queryByText('0 of 0')).toBeNull()
     expect(screen.queryByText(/by rules/)).toBeNull()
+  })
+
+  it('lets a reader take the agents off duty, by the rule of a run', async () => {
+    await renderAgent(sample)
+    await screen.findByRole('heading', { name: 'The agents have a limit as well' })
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    const duty = () => screen.getByRole('status').textContent
+    expect(duty()).toBe('On duty. No draft decided yet.')
+    press('Correct it')
+    press('Correct it')
+    expect(duty()).toBe('On duty. 2 of 2 drafts corrected.')
+    press('Correct it')
+    expect(duty()).toBe('Off duty. 3 of 3 drafts corrected: rules write the next ones.')
+    // Rules write from here, so there is no draft of the agents left to answer.
+    press('Correct it')
+    press('Keep it as written')
+    expect(duty()).toContain('3 of 3 drafts corrected')
+    press('Call the agents back')
+    expect(duty()).toBe('On duty. No draft decided yet.')
+    // A mistake now and then costs them nothing.
+    for (let draft = 1; draft <= 20; draft++) press(draft % 4 === 0 ? 'Correct it' : 'Keep it as written')
+    expect(duty()).toBe('On duty. 5 of 20 drafts corrected.')
+    press('Start again')
+    expect(duty()).toBe('On duty. No draft decided yet.')
+  })
+
+  it('draws how many corrections are proof, and says it in words', async () => {
+    await renderAgent(sample)
+    const chart = await screen.findByRole('img', { name: /^How many corrections take the agents off duty/ })
+    expect(chart.textContent).toContain('3 of the first 3 drafts, 5 of 6, 8 of 13 or 11 of 20')
+    // The numbers of the rule itself.
+    for (const [corrected, decided] of [[3, 3], [5, 6], [8, 13], [11, 20]]) {
+      expect(FEWEST_CORRECTIONS[decided]).toBe(corrected)
+    }
   })
 
   it('says that the draft is missing instead of inventing one', async () => {

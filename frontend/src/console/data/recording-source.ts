@@ -25,6 +25,7 @@ import type {
   SseEventMap,
   SseEventName,
 } from '@/contract'
+import { FEWEST_CORRECTIONS } from '@/shared/lib/agents-record'
 import { STEP_ACTOR } from '@/shared/lib/labels'
 import { placesApart } from '../queue/places-apart'
 import { applyEnvelope, citedIds, initialConsoleState, inQueue, isLikelyUrgent, isSettled, type ConsoleState } from './store'
@@ -59,13 +60,6 @@ export function gateValue(s0: number, s1: number, { tau0, tau1 }: Thresholds): n
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6
 
 const NEW_RECORD: AgentsRecord = { on_duty: true, decided: 0, corrected: 0 }
-
-/** The fewest corrections that take the agents off duty, by how many of their drafts are decided:
-    the numbers of `too_many_corrections` in backend/crates/core/src/agent.rs. */
-// shortcut: ends at the 20 model calls that a run may make, compute it when a run may make more
-export const FEWEST_CORRECTIONS = [
-  Infinity, Infinity, Infinity, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 11, 11,
-]
 
 /** The drafts that are worth a stop: what the tour says about them holds for any recording that has them. */
 function tourStops(events: Recording['events']): TourStops | undefined {

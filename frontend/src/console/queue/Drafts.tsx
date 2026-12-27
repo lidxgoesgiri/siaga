@@ -1,4 +1,4 @@
-import { ChevronDown, CircleAlert, ExternalLink, MapPin, ShieldCheck } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleAlert, ExternalLink, MapPin, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -150,12 +150,15 @@ export function Drafts({
         <h3 ref={heading} id={`${id}-title`} tabIndex={-1} className="font-display text-lg font-semibold">
           Drafts to decide ({drafts.filter((d) => d.status === 'ready').length.toLocaleString('en-US')})
         </h3>
-        <p className="text-xs text-ink-dim">
-          {reviewed
-            ? 'An AI agent writes them, code checks them against the reports and a second agent reviews them.'
-            : 'An AI agent writes them and code checks them against the reports. On the live server a second agent reviews them too.'}{' '}
-          Nothing is assigned until a person approves.
-        </p>
+        <ol aria-label="How a draft comes about" className="flex flex-wrap items-center gap-x-1 text-xs text-ink">
+          {['Writer agent', 'Code check', ...(reviewed ? ['Reviewer agent'] : []), 'A person decides'].map((step, i) => (
+            <li key={step} className="flex items-center gap-x-1">
+              {i > 0 && <ChevronRight aria-hidden="true" className="size-3 text-ink-dim" />}
+              {step}
+            </li>
+          ))}
+        </ol>
+        {!reviewed && <p className="text-xs text-ink-dim">On the live server a second agent reviews them too.</p>}
         {agents && <Duty agents={agents} recorded={recorded} onRecall={onRecall} />}
       </div>
       <ul className="flex flex-col gap-2">{oldestFirst.filter((d) => !outOfSight.has(d)).map(renderDraft)}</ul>

@@ -1,9 +1,12 @@
 import { ShieldCheck } from 'lucide-react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import type { Draft, DraftReport } from '@/contract'
+import { FEWEST_CORRECTIONS } from '@/shared/lib/agents-record'
 import { decodeEntities } from '@/shared/lib/entities'
 import { ROLE_LABEL, STEP_ACTOR } from '@/shared/lib/labels'
 import { cn } from '@/shared/lib/utils'
+import { Button } from '@/shared/ui/button'
 import { Reveal } from '../components/Reveal'
 import { Pending, Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
@@ -12,6 +15,7 @@ import { sourceTitle, type Sourced } from '../data/provenance'
 import { splitAtQuote } from '../data/quote'
 import { loadAgentCheck, loadDraftSample, type DraftSample } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
+import { useElementSize } from '../hooks/useElementSize'
 import { CONSOLE_HREF, LINKS, TOUR_HREF } from '../links'
 
 const LINK =
@@ -116,8 +120,7 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
           <p className="mt-5 border-t border-border pt-4 text-sm text-ink-dim">
             {reviewed ? null : 'This run was recorded before there was a second agent. '}
             Now the draft waits for a person, who approves it, sends another team or dismisses it. The team gets the job on
-            its phone, takes it there and says when it is done. Each answer also rates the agents: once it is proven that
-            more than one in four of their drafts needs a correction, rules take over.
+            its phone, takes it there and says when it is done.
           </p>
           <Link to={CONSOLE_HREF} viewTransition className={LINK}>
             Decide on one in the live console
@@ -137,6 +140,8 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
           <Steps label={SENT_BACK} steps={returned} />
         </Reveal>
       ) : null}
+
+      <AgentsLimit />
 
       <Reveal>
         <dl title={sourceTitle(source)} className="grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -169,6 +174,115 @@ function Example({ source, check }: { source: Sourced<DraftSample>; check: Agent
         </div>
       </Reveal>
     </>
+  )
+}
+
+/** The drafts a reader may decide on here: as far as the numbers of the rule go. */
+const DRAFTS = FEWEST_CORRECTIONS.length - 1
+
+/** The agents' own limit, to try: too many corrections take them off duty, by the rule of a run. */
+function AgentsLimit() {
+  const id = useId()
+  const [answers, setAnswers] = useState<boolean[]>([])
+  const decided = answers.length
+  const corrected = answers.filter(Boolean).length
+  const off = corrected >= FEWEST_CORRECTIONS[decided]
+  const over = off || decided === DRAFTS
+  const answer = (correction: boolean) => setAnswers((all) => [...all, correction])
+  return (
+    <Reveal className="grid gap-x-10 gap-y-6 rounded-xl border border-border bg-surface p-5 sm:p-6 lg:grid-cols-[2fr_3fr]">
+      <div className="flex flex-col items-start gap-4">
+        <div>
+          <h3 className="font-display text-2xl leading-tight font-semibold">The agents have a limit as well</h3>
+          <p className="mt-1 text-sm text-ink-dim">
+            Each answer of a person also rates the agents. Once it is proven, with 95% confidence, that more than one in
+            four of their drafts needs a correction, they go off duty. Decide on a few drafts to see when that is.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button softDisabled={over} aria-describedby={id} onClick={() => answer(false)}>
+            Keep it as written
+          </Button>
+          <Button softDisabled={over} aria-describedby={id} onClick={() => answer(true)}>
+            Correct it
+          </Button>
+          <Button variant="ghost" softDisabled={decided === 0} onClick={() => setAnswers([])}>
+            {off ? 'Call the agents back' : 'Start again'}
+          </Button>
+        </div>
+        <p id={id} role="status">
+          <span className="font-semibold">{off ? 'Off duty.' : 'On duty.'}</span>{' '}
+          {decided === 0
+            ? 'No draft decided yet.'
+            : `${corrected} of ${decided} ${decided === 1 ? 'draft' : 'drafts'} corrected${off ? ': rules write the next ones.' : '.'}`}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <LimitChart answers={answers} />
+        <p className="text-sm text-ink-dim">
+          The proof holds however often one looks: agents that need a correction in exactly one of four drafts go off duty
+          by mistake in 3.4% of runs of 200 drafts.
+        </p>
+      </div>
+    </Reveal>
+  )
+}
+
+const CHART = { height: 220, top: 8, right: 8, bottom: 38, left: 28, most: 12 }
+
+/** How many corrections are proof, by how many drafts are decided, and the way of the reader's answers. */
+function LimitChart({ answers }: { answers: boolean[] }) {
+  const id = useId()
+  const [ref, { width }] = useElementSize<HTMLDivElement>()
+  const right = Math.max(width - CHART.right, CHART.left + 10)
+  const bottom = CHART.height - CHART.bottom
+  const x = (decided: number) => CHART.left + (decided / DRAFTS) * (right - CHART.left)
+  const y = (corrected: number) => bottom - (corrected / CHART.most) * (bottom - CHART.top)
+  const line = (points: number[][]) => points.map(([decided, corrected]) => `${x(decided)},${y(corrected)}`).join(' ')
+  // Counts are whole, so the edge runs half a step below the ones that are proof.
+  const edge = FEWEST_CORRECTIONS.flatMap((fewest, n) =>
+    fewest === Infinity ? [] : [[n - 0.5, fewest - 0.5], [Math.min(n + 0.5, DRAFTS), fewest - 0.5]],
+  )
+  const way = [0, ...answers].map((_, n) => [n, answers.slice(0, n).filter(Boolean).length])
+  const [at, up] = way[way.length - 1]
+  return (
+    <div ref={ref} style={{ height: CHART.height }}>
+      {width > 0 ? (
+        <svg width={width} height={CHART.height} role="img" aria-labelledby={id} className="block">
+          <title id={id}>
+            How many corrections take the agents off duty: 3 of the first 3 drafts, 5 of 6, 8 of 13 or 11 of 20.
+          </title>
+          <polygon
+            points={line([...edge, [DRAFTS, CHART.most], [edge[0][0], CHART.most]])}
+            fill="var(--surface-raised)"
+          />
+          <polyline points={line([[edge[0][0], CHART.most], ...edge])} fill="none" stroke="var(--ink-dim)" />
+          <line x1={x(0)} x2={right} y1={bottom} y2={bottom} stroke="var(--border)" />
+          <line x1={x(0)} x2={right} y1={y(0)} y2={y(DRAFTS / 4)} stroke="var(--ink-dim)" strokeDasharray="4 4" />
+          {[0, 5, 10].map((corrected) => (
+            <text key={corrected} x={CHART.left - 8} y={y(corrected) + 4} textAnchor="end" className="fill-ink-dim font-mono text-xs">
+              {corrected}
+            </text>
+          ))}
+          {[0, 5, 10, 15, 20].map((decided) => (
+            <text key={decided} x={x(decided)} y={bottom + 16} textAnchor={decided === DRAFTS ? 'end' : 'middle'} className="fill-ink-dim font-mono text-xs">
+              {decided}
+            </text>
+          ))}
+          <text x={right} y={CHART.height - 4} textAnchor="end" className="fill-ink-dim text-xs">
+            drafts decided, corrected ones upwards
+          </text>
+          <text x={x(4)} y={y(10.4)} className="fill-ink text-xs font-semibold">
+            Off duty
+          </text>
+          <text x={right - 4} y={y(5) - 8} textAnchor="end" className="fill-ink-dim text-xs">
+            one in four
+          </text>
+          <polyline points={line(way)} fill="none" stroke="var(--ink)" strokeWidth={2} strokeLinejoin="round" />
+          <circle cx={x(at)} cy={y(up)} r={4.5} fill="var(--ink)" />
+        </svg>
+      ) : null}
+    </div>
   )
 }
 

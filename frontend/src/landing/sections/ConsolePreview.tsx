@@ -28,7 +28,7 @@ export function ConsolePreview({ consoleHref }: { consoleHref: string }) {
       >
         <img
           src={screenshot}
-          alt="The Siaga console in its guided tour: a draft of the agent with the posts it quotes and every step, among them the check in code that sent the first version back, the buttons for a decision, and beside it the incident map, the alpha dial and the guarantee panel."
+          alt="The Siaga console in its guided tour: a draft of the agent with the posts it quotes and every step, among them the check in code that sent the first version back, the buttons for a decision, and beside it the incident map, the alpha dial, two bars for how much has to be read and the guarantee panel."
           width={1440}
           height={900}
           loading="lazy"

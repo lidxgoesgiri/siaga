@@ -155,6 +155,15 @@ describe('Evidence', () => {
     expect(note).toContain(`${count(lowest.n_urgent)} of its ${count(lowest.n_messages)} posts in all`)
   })
 
+  it('says in hours what the order of the queue saves in one disaster, and what that assumes', async () => {
+    renderSection(<Evidence />)
+    const maria = queueOrder.per_event.find((e) => e.event === 'hurricane_maria_2017')!
+    const hours = (share: number | null) => ((share! * maria.n_messages * 10) / 3600).toFixed(1)
+    const saved = (await screen.findByText(/if a post takes ten seconds/)).textContent
+    expect(saved).toContain(`${hours(maria.read_for_90)} hours of reading instead of ${hours(maria.arrival_for_90)}`)
+    expect(saved).toContain(`Hurricane Maria, with ${count(maria.n_messages)} posts`)
+  })
+
   it('tells what was measured, not with which tools', async () => {
     renderSection(<Evidence />)
     expect(await screen.findAllByText('Test server: 4 vCPU, 16 GB RAM')).toHaveLength(3)
@@ -172,9 +181,10 @@ describe('Architecture', () => {
     expect([...described].sort()).toEqual([...boxes].sort())
   })
 
-  it('says what a desk brings to run it, and that none does yet', () => {
+  it('says which desks it is for, what they bring to run it, and that none does yet', () => {
     renderSection(<Architecture />)
     const needs = screen.getByRole('group', { name: 'What a desk needs to run it' })
+    expect(needs.textContent).toContain("an emergency operations centre, an aid organisation's hotline, the outage desk of a utility")
     // Half the labels set the line, and with no miss at all 36 of them prove 10% and 72 prove 5%: 0.9^36 and
     // 0.95^72 are under δ / 2.
     expect(needs.textContent).toContain('72 urgent messages prove a limit of 10%, 144 one of 5%')
