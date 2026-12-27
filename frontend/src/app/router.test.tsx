@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadConsolePage, loadReportPage, loadTeamPage } from '@/console'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import { routes } from './router'
 
@@ -12,6 +13,10 @@ function renderAt(path: string) {
     </MotionPreferenceProvider>,
   )
 }
+
+// Each of these pages is its own chunk. The first import compiles it, which on a busy machine takes
+// longer than a test waits.
+beforeAll(() => Promise.all([loadConsolePage(), loadReportPage(), loadTeamPage()]), 120_000)
 
 beforeEach(() => {
   // ScrollRestoration scrolls the window, which jsdom does not implement.
@@ -49,22 +54,19 @@ describe('routes', () => {
   it('shows a loading status, then the lazily loaded console at /console', async () => {
     renderAt('/console')
     expect(screen.getByRole('status').textContent).toBe('Loading…')
-    // The console is its own chunk; importing it can take longer than the default one-second wait.
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Operations console' }, { timeout: 4000 }),
-    ).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Operations console' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Siaga home' }).getAttribute('href')).toBe('/')
     expect(await screen.findByRole('heading', { name: 'Connecting to the demo server' })).toBeDefined()
   })
 
   it('renders the page behind a report link', async () => {
     renderAt('/report/01a2456e-0000-7000-8000-000000000002')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Send a report' }, { timeout: 4000 })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Send a report' })).toBeDefined()
   })
 
   it("renders the page behind a team's link", async () => {
     renderAt('/team/01a2456e-0000-7000-8000-000000000003')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Team page' }, { timeout: 4000 })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team page' })).toBeDefined()
   })
 
   it('renders the not-found page for unknown paths', () => {

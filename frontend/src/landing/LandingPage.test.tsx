@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MotionPreferenceProvider } from '@/shared/motion/motion-preference'
 import sample from '@fixtures/data/hero-sample.json'
 import { LandingPage } from './LandingPage'
@@ -16,6 +16,10 @@ vi.mock('./sections/Protocol', () => ({
     return null
   },
 }))
+
+// The sections are their own chunk. The first import compiles it, which on a busy machine takes longer
+// than a test waits.
+beforeAll(() => import('./sections/Sections'), 120_000)
 
 afterEach(async () => {
   window.history.replaceState(null, '', '/')
@@ -89,7 +93,7 @@ describe('LandingPage', () => {
     renderLanding()
     expect(document.getElementById('guarantee')).toBeNull()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Guarantee' }))
-    // The sections are their own chunk; importing it can take longer than the default one second.
+    // Drawing every section can take longer than the default wait.
     await waitFor(() => expect(scrolled).toHaveBeenCalledWith('guarantee'), { timeout: 8000 })
     expect(document.getElementById('guarantee')).not.toBeNull()
   }, 10_000)
