@@ -277,6 +277,13 @@ describe('recording source', () => {
     expect(tourOf(apart)?.first.id).toBe(ready[1]!.id)
     const alone = apart.filter((e) => e.event !== 'draft.updated' || e.data.id === ready[0]!.id)
     expect(tourOf(alone)?.first.id).toBe(ready[0]!.id)
+    // The tour says "one job for one team", so a draft that also asks for another team's work comes later.
+    const mixed = recording.events.map((e) =>
+      e.event === 'draft.updated' && e.data.id === ready[0]!.id
+        ? { ...e, data: { ...e.data, needs: ['rescue' as const, 'food' as const] } }
+        : e,
+    )
+    expect(tourOf(mixed)?.first.id).toBe(ready[1]!.id)
     expect(tourOf(recording.events.filter((e) => e.event !== 'draft.updated'))).toBeUndefined()
     expect(tourOf(recording.events, 'mock')).toBeUndefined()
   })

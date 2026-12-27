@@ -15,10 +15,12 @@ import type {
   Alpha,
   AlphaOption,
   Card,
+  DemoRole,
   DraftDecision,
   GuaranteeUpdated,
   LlmState,
   MessageDecided,
+  Need,
   Recording,
   SetLlm,
   SseEnvelope,
@@ -61,6 +63,9 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6
 
 const NEW_RECORD: AgentsRecord = { on_duty: true, decided: 0, corrected: 0 }
 
+/** Whose work a need is, as the server shares it out (team_for). All others are for logistics. */
+const TEAM_OF: Partial<Record<Need, DemoRole>> = { rescue: 'sar', evacuation: 'sar', missing_person: 'sar', medical: 'medical' }
+
 /** The drafts that are worth a stop: what the tour says about them holds for any recording that has them. */
 function tourStops(events: Recording['events']): TourStops | undefined {
   const ready = events.flatMap((e) =>
@@ -69,7 +74,8 @@ function tourStops(events: Recording['events']): TourStops | undefined {
   const clear = ready.filter(
     (d) => !d.objection && placesApart(d.summary ?? '', d.reports.flatMap((r) => r.quote ?? [])).length === 0,
   )
-  const first = clear[0] ?? ready[0]
+  const oneJob = clear.find((d) => d.needs.every((need) => (TEAM_OF[need] ?? 'logistics') === d.team))
+  const first = oneJob ?? clear[0] ?? ready[0]
   // The objection of a draft that was never written again stands on the draft itself.
   const [returned = null] = ready.flatMap(({ id, at, objection, steps }) => {
     const back = steps.find((s) => s.kind === 'sent_back' || s.kind === 'objected')
