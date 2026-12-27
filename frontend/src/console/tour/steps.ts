@@ -38,7 +38,7 @@ export function tourSteps({ eventName, speed, alphaOptions }: RunInfo, { first, 
     },
     {
       place: 'draft',
-      title: 'Every claim is checked',
+      title: 'Code checks the draft',
       text: [
         'Code looks up each quote, number, name and place in the reports that a draft cites.',
         returned

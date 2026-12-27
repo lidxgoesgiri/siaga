@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -75,10 +76,89 @@ def test_the_check_on_the_agent_is_shown_with_what_gets_past_it() -> None:
     assert "(0 of 7)" in line
 
 
+def a_case(*steps: tuple[str, str]) -> dict[str, Any]:
+    """What the README reads of the file that scripts/draft_sample.py writes."""
+    return {
+        "commit": "0123abcdef0123",
+        "generated_at": "2026-12-26T00:00:00Z",
+        "draft": {
+            "team": "sar",
+            "place": "Old Mill",
+            "summary": "Fetch 9 people from the roof & bring water.",
+            "steps": [{"kind": kind, "text": text} for kind, text in steps],
+            "reports": [
+                {"message_id": "a", "quote": None},
+                {"message_id": "b", "quote": "9 on a roof | Old Mill"},
+                {"message_id": "c", "quote": "food &amp; water,\nplease"},
+            ],
+        },
+        "reports": [{"id": "a", "s0": 0.01}, {"id": "b", "s0": 0.162}, {"id": "c", "s0": 0.71}],
+    }
+
+
+def test_the_case_shows_the_words_it_rests_on_and_who_did_what() -> None:
+    steps = (("read", "Read 3 reports."), ("sent_back", "Sent back: 12."), ("checked", "Checked."))
+    text = tables.case_text(a_case(*steps))
+    assert "read 3 reports and cites 2 of them. The classifier had scored 1 of the 2 under 0.5" in text
+    # The numbers are those the steps use, so the report without a quote counts too.
+    assert "| 2 | 0.16 | 9 on a roof \\| Old Mill |\n| 3 | 0.71 | food &amp; water, please |" in text
+    assert "| Writer | Read 3 reports. |\n| Check | Sent back: 12. |\n| Check | Checked. |\n| Person |" in text
+    assert "> **Search and rescue to Old Mill.** Fetch 9 people from the roof &amp; bring water." in text
+    assert "`data/agent/draft-sample.json`, commit `0123abcdef01`" in text
+
+
+def test_the_case_says_when_no_second_agent_read_it() -> None:
+    note = "before there was a second agent"
+    assert note in tables.case_text(a_case(("checked", "Checked.")))
+    reviewed = tables.case_text(a_case(("checked", "Checked."), ("agreed", "Agrees: one job.")))
+    assert note not in reviewed
+    assert "| Reviewer | Agrees: one job. |" in reviewed
+
+
+def test_the_log_has_every_case_of_the_run_with_the_time_of_each_step() -> None:
+    def update(at_ms: int, **draft: Any) -> dict[str, Any]:
+        base = {"team": None, "author": None, "summary": None, "reports": [], "steps": []}
+        return {"at_ms": at_ms, "event": "draft.updated", "data": base | draft}
+
+    def step(second: str, kind: str, text: str) -> dict[str, str]:
+        return {"at": f"2026-12-26T13:45:{second}Z", "kind": kind, "text": text}
+
+    read, returned = step("40.500", "read", "Read 2 reports."), step("41.250931307", "sent_back", "Sent back: 12.")
+    lines = [
+        {"commit": "0123abcdef0123", "generated_at": "2026-12-26T13:45:38.500Z", "event": "kerala_floods_2018"},
+        update(2000, id="a", status="working", place="Old Mill", steps=[read]),
+        {"at_ms": 2500, "event": "message.decided", "data": {"id": "m"}},
+        update(3000, id="b", status="nothing", place="New Mill", steps=[step("41.500", "rules", "No urgent report.")]),
+        update(
+            4000,
+            id="a",
+            status="ready",
+            place="Old Mill",
+            team="sar",
+            author="agent",
+            summary="Fetch 9 people.",
+            reports=[{"message_id": "m", "quote": None}, {"message_id": "n", "quote": "9 on a roof"}],
+            steps=[read, returned],
+        ),
+    ]
+    text = tables.agent_log(lines)
+    assert "2 cases: 1 drafted by the model, 0 by rules, 1 with nothing to assign. The check sent 1 draft back." in text
+    assert "1 draft waits for a person: no team is sent before somebody approves." in text
+    # A case counts once, as it ended.
+    assert text.count("## ") == 2
+    assert "## 1. Old Mill" in text and "## 2. New Mill" in text
+    # A no-break space keeps the time on one line in the narrow column.
+    assert "| 2.0\u00a0s | Writer | Read 2 reports. |\n| 2.8\u00a0s | Check | Sent back: 12. |" in text
+    assert "- Report 2: \u201c9 on a roof\u201d" in text
+    assert "> **Search and rescue to Old Mill.** Fetch 9 people." in text
+    assert "| 3.0\u00a0s | Rules | No urgent report. |" in text
+    assert "commit `0123abcdef01`" in text
+
+
 def test_readme_has_every_block() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
     names = {m.group(2) for m in tables.BLOCK.finditer(text)}
-    assert names == {"headline", "desk", "eval", "load"}
+    assert names == {"headline", "case", "desk", "eval", "load"}
 
 
 @pytest.fixture

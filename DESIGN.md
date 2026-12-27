@@ -619,7 +619,7 @@ Contrast measured for this document with the WCAG 2.x relative-luminance formula
 - The Siaga UI specification fixes the palette, families, weights and motion tokens. The type scale, spacing, radii, breakpoints, column widths and the two derived border colors are set in this document.
 - The specification's component notes tint the footer wordmark and a once-drawn keyword underline signal yellow, outside yellow's three jobs. This document keeps the wordmark gray and marks key phrases with ink at weight 500, with no line.
 - Open: the console motion table gives a new P0 card 240 ms while the token table puts it on `--dur-emph` (360 ms); 160, 200 and 300 ms also fall between tokens.
-- The console preview, which is also the README's first image, is the dark console in both themes. `frontend/src/landing/scripts/capture-console.mjs` takes it and needs the live server; `--theme=light` takes a light one, which the landing does not show yet.
+- The console preview, which is also the README's first image, is the dark console in both themes. `frontend/src/landing/scripts/capture-console.mjs` takes it from the guided tour of the recorded run; `--theme=light` takes a light one, which the landing does not show yet.
 - Not covered yet: form error states.
 
 ## Sources

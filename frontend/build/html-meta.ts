@@ -21,7 +21,7 @@ export function siteOrigin(env: Record<string, string | undefined>): string {
 export function htmlMeta(origin: string): Plugin {
   const title = 'Siaga'
   const description =
-    'Siaga sorts disaster posts as they arrive, drafts the next assignment for a person to approve, and bounds how many urgent posts it misses.'
+    'Siaga puts the urgent posts of a disaster first and bounds how many it misses. Two AI agents draft the next assignment from them, and a person approves it.'
   const image = `${origin}/og.png`
   return {
     name: 'siaga:html-meta',

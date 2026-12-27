@@ -27,10 +27,9 @@ export function Hero({ state }: { state: HeroState }) {
             The calls for help, found in the flood.
           </h1>
           <p className="relative max-w-[34rem] text-lg leading-relaxed text-ink-dim sm:text-xl">
-            Siaga sorts disaster posts as they arrive and drafts the next assignment for a person to approve. You choose
-            how many urgent posts it may miss,{' '}
-            <strong className="font-medium text-ink">at most 2%, 5% or 10%, with 95% confidence</strong>, and it checks
-            that live.
+            Siaga puts the urgent posts first, and two AI agents turn them into the next assignment: one drafts it, code
+            checks it, the other reviews it, a person approves. You choose how many urgent posts may be missed,{' '}
+            <strong className="font-medium text-ink">at most 2%, 5% or 10%, with 95% confidence</strong>.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link
