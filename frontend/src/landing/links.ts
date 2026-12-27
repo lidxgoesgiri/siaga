@@ -12,6 +12,9 @@ export const LINKS = {
   desk: `${REPO_URL}/tree/main/infra/desk#readme`,
   humaid: 'https://huggingface.co/datasets/QCRI/HumAID-events',
   humaidLicense: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  /** The National Association of Counties on who works in emergency management (survey of June 2018). */
+  countySurvey:
+    'https://www.naco.org/sites/default/files/documents/Emergency%20Management%20in%20County%20Government_03.25.19.pdf',
   /** The demo video on YouTube, as README links it; null hides its links. */
   video: 'https://youtu.be/amLYY-qzO-o' as string | null,
 } as const
