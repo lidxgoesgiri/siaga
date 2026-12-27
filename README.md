@@ -326,11 +326,22 @@ Dashed lines are the LLM. It sits outside the decision path: the gate decides qu
 | A worker killed in the middle of its work loses no message | [`a_worker_killed_mid_run_loses_no_message`](backend/crates/server/tests/server.rs) |
 | The guardrail lowers α one step on an alarm, and only then | [`the_guardrail_lowers_alpha_on_an_alarm_and_only_then`](backend/crates/server/tests/server.rs) |
 | The caps on model calls hold when 40 requests come at once | [`llm_quota_counts_hold_under_concurrency_and_across_days`](backend/crates/server/tests/server.rs) |
-| The text of a message cannot end its place in the prompt | [`the_text_cannot_close_the_data_block`](backend/crates/llm/src/schema.rs) |
 | By SMS a sender gets at most two questions in half an hour, and their number is kept only as a keyed hash | [`an_sms_that_names_no_town_is_answered_with_the_question_and_the_next_one_is_the_answer`](backend/crates/server/tests/drafts.rs) |
 | A phone number in a message is masked before anything is stored | [`a_phone_number_never_reaches_the_database`](backend/crates/server/tests/server.rs) |
 | What the agents proposed and what a person approved stand in the log, with the same hash of the same words | [`the_sealed_log_holds_what_the_agents_proposed_and_what_a_person_approved`](backend/crates/server/tests/drafts.rs) |
 | An entry that was changed, moved or taken out of the middle shows in any copy of that log | [`test_a_changed_copy_gives_itself_away`](scripts/tests/test_verify_audit.py) |
+
+**When a post gives orders to the model.** Anyone can write a post, so the tests also play a model that obeys one. This is how far the post gets:
+
+| It tries to | What stops it | Test |
+|---|---|---|
+| End its place in the prompt and speak as the system | The tags that mark a text as data are made harmless inside it | [`the_text_cannot_close_the_data_block`](backend/crates/llm/src/schema.rs), [`a_report_cannot_open_or_close_a_report`](backend/crates/llm/src/agent.rs) |
+| Have a team sent, or a draft approved | The agents can search the run and draft, nothing else; only a person's answer assigns | [`a_model_that_obeys_a_post_can_only_quote_it_and_sends_nobody`](backend/crates/server/tests/drafts.rs) |
+| Put its numbers and places under somebody else's report | The check sends the draft back, because that report does not hold them. A draft that gets through quotes the post itself, so a person reads whose words it rests on | the same |
+| Have a place called safe | The cards stay in the queue, and the place stays red on the map | [`a_model_that_obeys_a_post_and_calls_a_place_safe_hides_no_card`](backend/crates/server/tests/drafts.rs) |
+| Leave Siaga, as a formula in a spreadsheet or as an order to an agent that reads over MCP | The downloads keep it a text, and the tools change nothing | [`keeps a text in its cell, so that no spreadsheet runs a part of it`](frontend/src/console/csv.test.ts), [`every_tool_is_read_only_with_an_object_schema`](backend/crates/server/src/mcp.rs) |
+
+Nothing here stops a lie: the check proves that a draft says what its reports say, not that they are true.
 
 The parts one by one are in [DEVELOPMENT.md](DEVELOPMENT.md#the-parts), the server's flow in [its README](backend/crates/server/README.md).
 
@@ -374,6 +385,7 @@ Three failures appeared only there. Each was reproduced before it was fixed, and
 - **One LLM run on a small sample.** The LLM-only baseline and LLM promotion ran once, with one model, on 500 messages. The accuracy of the extracted fields (needs, place, people) is not measured.
 - **The drafts are checked, not graded.** The check proves that every quote, number, name and place of a draft stands in the reports it cites. It does not prove that a report is true, that the claims of a draft belong together (a number may come from another cited report) or that the team is the right one, and nobody has measured how often a dispatcher would approve. The agents' record counts that in every run, but no dispatcher has worked with it yet, and it starts anew with the next run. When the reports of a draft name no place in common, the console asks the person to check that one team can serve them; the draft still passes. A draft that rules wrote says so.
 - **The second agent is not measured yet.** It is a language model too, so it can agree with a bad draft or object to a good one, and nobody has counted how often it does. The drafts for that count, 23 with a known flaw and 10 without, are in [`review_cases.json`](backend/crates/cli/review_cases.json), and `siaga-cli review-drafts` asks about each of them once.
+- **What the agents say about their work is not checked.** The check holds the draft to its reports. The sentences around it, such as why there is nothing to assign or what the second agent objects to, are shown as the agents' own words. How often the real model obeys a post that gives it orders has not been measured, and such a post can talk its own card up the queue, since the LLM may raise a card.
 - **The log is chained, not signed.** Whoever can write to the database can cut a log off at the end or write all of it anew, and that shows only against a copy from before. The log holds ids and hashes: the words of the reports and drafts are deleted with the run.
 - **No number and no feed of its own.** Messages come from a replay, a list in the console, the report page on a phone or a program that posts them. The address for an SMS gateway is tested with the form Twilio documents, not with a real number, and nothing reads X or another network. After a question by SMS the sender's next message counts as the answer, whatever it says, so someone who reports for several people does better on the page.
 - **Not an emergency service.** A research demo, not connected to any agency. The HumAID licence (CC BY-NC-SA 4.0) makes it non-commercial.
