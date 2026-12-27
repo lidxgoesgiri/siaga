@@ -13,6 +13,7 @@ import { LINKS } from '../links'
 import { Architecture } from './Architecture'
 import { Evidence } from './Evidence'
 import { FailSafe } from './FailSafe'
+import { Problem } from './Problem'
 import { Protocol } from './Protocol'
 
 // The sections that show committed results, read from the same files. Outside the motion provider
@@ -49,6 +50,15 @@ function renderSection(section: ReactElement) {
     </MemoryRouter>,
   )
 }
+
+describe('Problem', () => {
+  it('says how few people a desk has to read them all, with the survey that counted', () => {
+    renderSection(<Problem hero={{ status: 'missing' }} />)
+    const section = screen.getByRole('region')
+    expect(section.textContent).toContain('1.14 full-time employees on average')
+    expect(within(section).getByRole('link', { name: 'survey of 397 US counties' }).getAttribute('href')).toBe(LINKS.countySurvey)
+  })
+})
 
 describe('FailSafe', () => {
   it('fades a value in when the switch turns, not when the section is first drawn', async () => {

@@ -11,6 +11,7 @@ import { sourceTitle, type Sourced } from '../data/provenance'
 import { loadStats } from '../data/sources'
 import { useAsyncData } from '../data/useAsyncData'
 import type { HeroState } from '../data/useHeroSample'
+import { LINKS } from '../links'
 import { InfiniteMovingCards } from '../vendor/aceternity/infinite-moving-cards/infinite-moving-cards'
 import { Backdrop } from '../backdrop/Backdrop'
 import { backdropControl } from '../backdrop/control'
@@ -45,16 +46,25 @@ export function Problem({ hero }: { hero: HeroState }) {
           id="problem-title"
           title="In a disaster, the urgent posts arrive buried in everything else."
           lead={
-            selected ? (
-              <p title={sourceTitle(selected)}>
-                In {selected.data.event_name}, {count(selected.data.n_labeled)} labeled tweets came in.{' '}
-                <span className="text-ink">{count(selected.data.n_p0)}</span> of them were urgent: someone hurt, missing, or
-                asking for help ({percent(selected.data.share_p0)}). Every red ring behind this text is one of those posts,
-                replayed at the event&apos;s own pace.
+            <>
+              {selected ? (
+                <p title={sourceTitle(selected)}>
+                  In {selected.data.event_name}, {count(selected.data.n_labeled)} labeled tweets came in.{' '}
+                  <span className="text-ink">{count(selected.data.n_p0)}</span> of them were urgent: someone hurt, missing, or
+                  asking for help ({percent(selected.data.share_p0)}). Every red ring behind this text is one of those posts,
+                  replayed at the event&apos;s own pace.
+                </p>
+              ) : (
+                <p>Posts asking for rescue, reporting injuries or missing people are a small share of the stream.</p>
+              )}
+              <p className="mt-4">
+                Few desks have the people to read them all. In a{' '}
+                <a className="text-ink underline underline-offset-2" href={LINKS.countySurvey}>
+                  survey of 397 US counties
+                </a>
+                , the emergency agency of a county with under 50,000 residents had 1.14 full-time employees on average.
               </p>
-            ) : (
-              <p>Posts asking for rescue, reporting injuries or missing people are a small share of the stream.</p>
-            )
+            </>
           }
         />
         {stats.status === 'loading' ? null : selected ? (

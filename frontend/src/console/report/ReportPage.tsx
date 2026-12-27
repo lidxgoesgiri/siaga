@@ -1,5 +1,5 @@
 import { Send, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ReportReceipt } from '@/contract'
 import { OWN_SERVER } from '@/shared/api/config'
@@ -33,8 +33,8 @@ export default function ReportPage() {
   const off = sending || closed || text.trim() === ''
 
   // The question takes the report's place in the form: what is typed next is the answer, also after one
-  // that the map does not know.
-  useEffect(() => {
+  // that the map does not know. A layout effect, so that the question never shows without the cursor.
+  useLayoutEffect(() => {
     if (asked) field.current?.focus()
   }, [asked])
 
