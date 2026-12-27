@@ -2,8 +2,8 @@
 
 function cell(value: string): string {
   // A spreadsheet would run a text that starts with one of these as a formula.
-  const safe = /^[=+\-@\t]/.test(value) ? `'${value}` : value
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+  const safe = /^[=+\-@＝＋－＠\t\r\n]/.test(value) ? `'${value}` : value
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 /** Rows as a CSV file. The mark at the start tells a spreadsheet that the file is UTF-8. */
