@@ -679,7 +679,7 @@ mod tests {
 
     #[test]
     fn a_record_with_too_many_corrections_ends_the_duty_of_the_agents() {
-        // `frontend/src/console/data/recording-source.ts` holds the same numbers.
+        // `frontend/src/shared/lib/agents-record.ts` holds the same numbers.
         let table: Vec<Option<u64>> = (1..=20).map(fewest).collect();
         let from_three = [3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 11, 11];
         assert_eq!(table[..2], [None, None]);
