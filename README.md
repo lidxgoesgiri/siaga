@@ -173,6 +173,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | **Guarantee panel** | Shows each guarantee's calibration next to the running miss rate and its bounds. When that rate is above α but rests on too few labels to raise the alarm, the panel says so. |
 | 🛡️ **Shift guardrail** | Lowers α one certified step when a guarantee's alarm fires, and never raises it. On by default; one switch per run. |
 | ⚖️ **The agents' record** | Counts how many of the agents' drafts people kept as written. When it proves that more than one in four needs a correction, rules write the drafts until somebody calls the agents back. |
+| **Activity log** | Who proposed, checked and decided what, and when, in one list: every step of the agents, the last action on each report and, while the page is open, what the guardrail did. It downloads as a CSV for the report after the event, with the date, time and activity that the [ICS 214 activity log](https://www.nvfc.org/wp-content/uploads/2018/06/nims-ics-forms-booklet.pdf) of US incident command asks for. |
 | 📋 **Your own messages** | Puts a pasted list or a file through the same gate, map and drafts, compares the queue with the marks the file brings, and lets a person check what was set aside. No text goes to a language model unless the box for it is ticked; without one, rules write the drafts. |
 | **Receipts** | Keep the scores, thresholds, model and calibration versions of every decision. A receipt never changes; what a dispatcher does is stored next to it. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
@@ -265,7 +266,7 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 | Load test | **Real, on the build machine** | Real requests against the real server and Postgres, with generated messages. |
 
 > [!NOTE]
-> **The LLM quota.** The server caps itself at 50 LLM requests a day and 20 a replay, 12 of which are kept back for the agents and typed messages. Answers are kept in Postgres by the hash of the question, so what the model has answered once costs no request in a later replay. When the quota is spent or the provider fails, the LLM badge says so, cards show no LLM fields and rules write the drafts.
+> **The LLM quota.** The server caps itself at 50 LLM requests a day and 20 a replay, 12 of which are kept back for the agents and typed messages. Answers are kept in Postgres by the hash of the question, so what the model has answered once costs no request in a later replay. These caps keep the demo free; a server of your own sets its own (`SIAGA_LLM_PER_DAY` and the others in [`backend/.env.example`](backend/.env.example)). When the quota is spent or the provider fails, the LLM badge says so, cards show no LLM fields and rules write the drafts.
 
 ## 🏗️ Architecture
 

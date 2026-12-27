@@ -84,7 +84,7 @@ test("sorts a visitor's own list and gives the result back as a file", async ({ 
   await expect(page.getByRole('heading', { name: 'Your messages' })).toBeVisible()
   await expect(page.getByText('Not measured on these messages').first()).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText('Guarantee holds')).toHaveCount(0)
-  for (const name of ['Work on this with others', 'Add messages', 'Send them from a program']) {
+  for (const name of ['Activity log', 'Work on this with others', 'Add messages', 'Send them from a program']) {
     await page.getByRole('heading', { name }).click()
   }
   await expect(page.getByLabel('Command that adds a message')).toContainText('/import')
@@ -219,7 +219,7 @@ for (const { pointer, min, use } of POINTERS) {
       await page.getByRole('button', { name: /^Sort \d+ messages$/ }).click()
       await expect(page.getByRole('banner').getByText('Live run')).toBeVisible()
       await showSection(page, 'Controls')
-      for (const name of ['Work on this with others', 'Add messages', 'Send them from a program']) {
+      for (const name of ['Activity log', 'Work on this with others', 'Add messages', 'Send them from a program']) {
         await page.getByRole('heading', { name }).click()
       }
       await drawMessage(page)
