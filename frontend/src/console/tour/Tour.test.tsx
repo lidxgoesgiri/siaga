@@ -99,7 +99,9 @@ describe('the tour of a recorded run', () => {
 
     press('Next')
     expect(strip()!.textContent).toContain('5 of 5')
-    expect(strip()!.textContent).toContain('rules take over')
+    expect(strip()!.textContent).toContain('take the agents off duty')
+    // Where to read on after the tour: the control stands in the panel under the same name.
+    expect(strip()!.textContent).toContain('The activity log keeps who wrote, checked and decided what.')
     expect(within(marked()).queryByRole('list', { name: 'Steps' })).toBeNull()
     expect(document.activeElement).toBe(next)
     press('Back')

@@ -53,7 +53,7 @@ export function tourSteps({ eventName, speed, alphaOptions }: RunInfo, { first, 
     {
       place: 'draft',
       title: 'A person decides',
-      text: 'Nothing is assigned until somebody approves. Try it: approve, send another team or dismiss. In a live run the team then gets the job on its phone. Each answer also rates the agents: once it is proven that more than one in four of their drafts needs a correction, rules take over.',
+      text: 'Nothing is assigned until somebody approves. Try it: approve, send another team or dismiss. In a live run the team then gets the job on its phone, and too many corrections take the agents off duty. The activity log keeps who wrote, checked and decided what.',
       draft: returned ?? first,
       end: 'end',
     },
