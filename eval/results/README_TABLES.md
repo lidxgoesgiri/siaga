@@ -88,17 +88,17 @@ _Source: `eval/results/queue_order.json`, commit `52e7a80ce58b`, generated 2026-
 
 | Error | Planted | Sent back |
 |---|---|---|
-| A wrong number, one more or a zero more | 34 | 34 |
-| A name out of another draft | 95 | 95 |
+| A wrong number, one more or a zero more | 32 | 32 |
+| A name out of another draft | 90 | 90 |
 | The place of another draft | 30 | 30 |
-| A quote with one word left out | 312 | 312 |
-| A quote credited to another report | 81 | 81 |
-| Another team | 12 | 6 |
+| A quote with one word left out | 300 | 300 |
+| A quote credited to another report | 80 | 80 |
+| Another team | 12 | 8 |
 | An item that no report names | 17 | 0 |
 
-The check sent back 0 of the drafts as the model wrote them. The 6 wrong teams it let through also handle one of the draft's needs. It looks up quotes, numbers, names and the place in the reports and does not read sense, so an item that nobody asked for gets past it. `siaga-cli planted-errors` counts this, without a language model.
+The check sent back 0 of the drafts as the model wrote them. The 4 wrong teams it let through also handle one of the draft's needs. It looks up quotes, numbers, names and the place in the reports and does not read sense, so an item that nobody asked for gets past it. `siaga-cli planted-errors` counts this, without a language model.
 
-_Source: `eval/results/agent_check.json`, commit `e4fa612bf34c`, generated 2026-12-26T13:45:38.505Z._
+_Source: `eval/results/agent_check.json`, commit `92f6b1a890fe`, generated 2026-12-28T17:59:26.927Z._
 
 ### A model of a desk's own, by how many messages it has labelled
 

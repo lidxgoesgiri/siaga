@@ -81,6 +81,15 @@ describe('ActivityLog', () => {
     expect(screen.queryByText(/does not fit|unbroken/)).toBeNull()
   })
 
+  it('says that the log of a recorded run holds nothing of what is decided here', () => {
+    const view = (recorded: boolean) => <ActivityLog state={withCards([])} runId="r1" recorded={recorded} sealedLog={async () => sealed} />
+    const { rerender } = render(view(true))
+    open(screen.getByRole('heading', { name: 'Activity log' }))
+    expect(screen.getByText(/what you decide here is not in it/)).toBeTruthy()
+    rerender(view(false))
+    expect(screen.queryByText(/what you decide here is not in it/)).toBeNull()
+  })
+
   it('has nothing to check where no server keeps a log', () => {
     render(<ActivityLog state={withCards([])} runId="r1" />)
     open(screen.getByRole('heading', { name: 'Activity log' }))

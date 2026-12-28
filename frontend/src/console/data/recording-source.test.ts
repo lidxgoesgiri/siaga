@@ -254,6 +254,7 @@ describe('recording source', () => {
       first: { id: ready[0]!.id, at: ready[0]!.at },
       returned: { id: ready[0]!.id, at: ready[0]!.at, reason: 'Sent back: The number 2 is in no cited report.' },
       reviewed: true,
+      objected: ready.filter((d) => d.steps.some((s) => s.kind === 'objected')).length,
     })
     const tourOf = (events: typeof recording.events, kind: 'mock' | 'recorded' = 'recorded') =>
       createRecordingSource({ kind, recording: { ...recording, events }, info }).tour

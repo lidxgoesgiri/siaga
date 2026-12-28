@@ -64,14 +64,13 @@ A keyword list or a classifier with a fixed threshold cuts the reading, but neit
 Aluva in the recorded run of the Kerala floods (2018). The posts are real, and the steps are the run's own log; [the tour](https://siaga-three.vercel.app/console?source=recorded) plays them.
 
 <!-- tables:begin case -->
-The agent read 8 reports and cites 4 of them. The classifier had scored 2 of the 4 under 0.5, so the queue did not mark them urgent.
+The agent read 8 reports and cites 3 of them. The classifier had scored 2 of the 3 under 0.5, so the queue did not mark them urgent.
 
 | Report | Classifier's score | Words the agent quotes |
 |---|---|---|
 | 2 | 0.16 | 9ppl stuck in 1st floor @ Aluva, Kerala. Ad: Sivam, Old Desom Road, next to Old Match factory, Thottekattukara |
 | 4 | 0.18 | Urgent help required many families stranded at Location : East Kadungallor, Aluva, Chengamata road joining rajasree school road |
 | 5 | 0.71 | A Family Need urgent Help. contact number:[phone],Chattukulam Siva Temple Rd, Kadungalloor, Aluva, Kerala 683511 |
-| 7 | 0.76 | need help with supplies(food &amp; water) for 91 year old grandmother(she is alone) in aluva |
 
 | Who | What happened |
 |---|---|
@@ -79,11 +78,15 @@ The agent read 8 reports and cites 4 of them. The classifier had scored 2 of the
 | Writer | Searched for “Aluva” or “Kadungalloor” or “Chattukulam”: 1 more report. Search for more reports about the same location and people to ensure all urgent needs are captured before drafting. |
 | Writer | Drafted an assignment for the SAR team from reports 2, 4, 5 and 7. |
 | Check | Checked: every quote, number, name and place is in the cited reports. |
+| Reviewer | Objects: The draft asks SAR to rescue 9 people and evacuate families at three locations, but report 7 asks only for food and water for a 91-year-old grandmother, which is a logistics task, not SAR. |
+| Writer | Drafted an assignment for the SAR team from reports 2, 4 and 5. |
+| Check | Checked: every quote, number, name and place is in the cited reports. |
+| Reviewer | Objects: The draft cites reports 2, 4, and 5 for rescue/evacuation, but report 7 explicitly asks for supplies (food &amp; water) for a 91-year-old grandmother alone in Aluva, which the draft ignores. |
 | Person | Approves the draft, sends another team or dismisses it. |
 
-> **Search and rescue to Aluva, Kerala.** Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd; deliver food and water to 91-year-old grandmother alone in Aluva.
+> **Search and rescue to Aluva, Kerala.** Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd.
 
-_Source: `data/agent/draft-sample.json`, commit `e4fa612bf34c`, recorded 2026-12-26T13:45:38.505Z, before there was a second agent._
+_Source: `data/agent/draft-sample.json`, commit `92f6b1a890fe`, recorded 2026-12-28T17:59:26.927Z._
 <!-- tables:end case -->
 
 **[The agents' log](eval/results/AGENT_LOG.md)** has every case of this run: who read, wrote, checked or sent back what, at which second, and the words each draft relies on.
@@ -128,7 +131,7 @@ flowchart TB
 6. **Ask where.** No team can go to a report without a place, and most cries for help name none: in the recorded run 85 of the 127 likely urgent requests for help name no town that the map knows. The people behind old posts cannot be asked, but whoever reports to Siaga gets the question at once, on the phone page or as the reply to the SMS: where are you? The answer goes onto the card, and with it the report reaches the map and the agents. A rule asks, so it works without an LLM.
 7. **Draft.** Two likely urgent reports at one place open a case. An LLM agent reads the reports, may search the replay for more, and drafts one assignment for one team, with the words it relies on.
 8. **Check.** Plain code compares the draft with the reports it cites: every quote word for word, every number, name and place. What none of them holds sends the draft back with the reason: in the recorded run one draft had added up the people of several reports to 4,042, a number that none of them says, and the next version left it out.
-9. **Review.** A second agent reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it.
+9. **Review.** A second agent reads what passed and looks for what code cannot see: two jobs in one, the wrong team, an item that nobody asked for. Its first objection sends the draft back; after a second one the draft goes to the person with the objection written on it. In the recorded run it read five drafts, agreed with two and objected to three, also after they had been written again.
 10. **Decide.** A person approves the draft, sends another team or dismisses it. The team finds the job on its phone, takes it there and says when it is done.
 11. **Keep the record.** Each decision is also a measurement of the agents: a draft approved for the team it names counts as right, one sent to another team or dismissed as corrected. Once the record proves, with 95% confidence, that more than one in four needs a correction, the agents go off duty and rules write the next drafts, until a person calls them back.
 
@@ -158,7 +161,7 @@ With 95% confidence, at most α of the urgent messages fall below their threshol
 - **The cost of the limit.** People read 56.6% of messages instead of all of them, 43.4% fewer.
 - **A disaster it has never seen.** Trained and calibrated without the event, Siaga stayed within 5% on 16 of 18 events (pooled miss rate 1.8% [1.5%, 2.1%]), with people reading 65.3% of messages.
 - **What a dispatcher meets first.** On the same held-out events 47.8% of the first 20 cards are requests for help and 67.5% are urgent, against 2.8% and 23.9% when the queue runs oldest first. Working from the top, a dispatcher has met 90% of the urgent messages after reading 31.4% of all messages, against 86.9% in order of arrival (median event; the queue of `hurricane_dorian_2019` holds fewer than 90% of them).
-- **What the check on the agent catches.** We planted 581 errors in the 6 drafts the model wrote in the recorded run, one at a time, and the check in plain code sent back 558 of them. An item that nobody asked for gets past it (0 of 17), which is one reason why a person decides.
+- **What the check on the agent catches.** We planted 561 errors in the 6 drafts the model wrote in the recorded run, one at a time, and the check in plain code sent back 540 of them. An item that nobody asked for gets past it (0 of 17), which is one reason why a person decides.
 - **The data.** 76,484 labelled tweets from 19 disasters (HumAID): 74,604 in the 18 leave-one-event-out events and 1,880 in the lockbox event.
 
 _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/results/queue_order.json`, `eval/results/agent_check.json` and `eval/results/lockbox.json`; brackets are 95% Clopper-Pearson intervals._
@@ -174,7 +177,7 @@ _Sources: `eval/results/in_distribution.json`, `eval/results/loeo.json`, `eval/r
 | 🛡️ **Shift guardrail** | Lowers α one certified step when a guarantee's alarm fires, and never raises it. On by default; one switch per run. |
 | ⚖️ **The agents' record** | Counts how many of the agents' drafts people kept as written. When it proves that more than one in four needs a correction, rules write the drafts until somebody calls the agents back. |
 | **Activity log** | Who proposed, checked and decided what, and when, in one list: every step of the agents, the last action on each report and, while the page is open, what the guardrail did. It downloads as a CSV for the report after the event, with the date, time and activity that the [ICS 214 activity log](https://www.nvfc.org/wp-content/uploads/2018/06/nims-ics-forms-booklet.pdf) of US incident command asks for. |
-| **Sealed log** | The server's own log of a live run: what the agents proposed and from which reports, who approved it, every action and every change of α. Each entry holds the hash of the one before it, so an earlier one cannot be changed, moved or taken out without breaking the chain. The console checks it with one click, and [a script](scripts/verify_audit.py) checks a copy without the server. |
+| **Sealed log** | The server's own log of a live run: what the agents proposed and from which reports, who approved it, every action and every change of α. Each entry holds the hash of the one before it, so an earlier one cannot be changed, moved or taken out without breaking the chain. The console checks it with one click, and [a script](scripts/verify_audit.py) checks a copy without the server. The recorded run brings [the log it got](frontend/public/data/recorded-run-log.txt). |
 | 📋 **Your own messages** | Puts a pasted list or a file through the same gate, map and drafts, compares the queue with the marks the file brings, and lets a person check what was set aside. No text goes to a language model unless the box for it is ticked; without one, rules write the drafts. |
 | **Receipts** | Keep the scores, thresholds, model and calibration versions of every decision. A receipt never changes; what a dispatcher does is stored next to it. |
 | **Dispatcher actions** | Acknowledge a card, assign it to search and rescue, medical or logistics, or mark its class as wrong; each can be undone for 5 seconds. Keyboard: `j`/`k` move, `a` acknowledge, `t` assign, `x` wrong class, `u` undo. |
@@ -232,7 +235,7 @@ _Source: `eval/results/in_distribution.json`, commit `42776ee8c615`, generated 2
 - **The price is reading.** The calibrated thresholds stay under α, and the reading load grows as α shrinks.
 - **An LLM alone reads little and misses a lot:** 16 of 69 urgent messages (23.2%) on a sample of 500, with 15.6% read. On the same messages Siaga at α = 5% missed 1, with 63.0% read. The LLM's label has no threshold to move, so nothing says in advance how much it will miss.
 - **LLM promotion changed little.** Of the messages just under the line it moved up none of 20 at α = 5% and 3 of 17 at α = 10%, one of them urgent.
-- **The agent changes more.** In the recorded run its 6 drafts cite 20 posts. The classifier had scored 9 of them under 0.5, so the queue did not mark them urgent, and 8 of those 9 are urgent by the dataset's labels.
+- **The agent changes more.** In the recorded run its 6 drafts cite 19 posts. The classifier had scored 9 of them under 0.5, so the queue did not mark them urgent, and 8 of those 9 are urgent by the dataset's labels.
 
 `uv run siaga-eval tables` (in `ml/`) writes the generated blocks of this page from the result files and the draft sample, and the agents' log from the recorded run; CI fails when one of them differs.
 
@@ -264,7 +267,7 @@ _Source: `loadtest/results/{steady,spike_10x,spike_10x_llm_off}.json`, commit `8
 | The three teams | **Simulated** | An approval is stored next to the gate's receipt and shows on the team's page. Behind that page is whoever opens its link, not a rescue team. |
 | "Simulate LLM down" | **Simulated, on purpose** | A switch in the console that forces the LLM's circuit breaker open. |
 | LLM alone, and LLM promotion | **Real, on 500 messages** | One run on Dec 22, 2026. 69 of the messages are urgent and 23 ask for help, so the intervals are wide. |
-| Recorded run | **Real, recorded** | The first 340 seconds of the Kerala floods at 300× on the hosted demo with the LLM on, made before there was a second agent. Nobody decided on its drafts; what you decide while it plays, and the record it gives the agents, stays in your browser. |
+| Recorded run | **Real, recorded** | The first 350 seconds of the Kerala floods at 300× on the hosted demo with both agents on: 20 calls, and the answers the model had given to earlier runs. Nobody decided on its drafts; what you decide while it plays, and the record it gives the agents, stays in your browser. |
 | Load test | **Real, on the build machine** | Real requests against the real server and Postgres, with generated messages. |
 
 > [!NOTE]

@@ -514,16 +514,19 @@ describe('drafts of the incident agent', () => {
 
   it('stand under the way they come about, without a second agent for a recorded run that had none', () => {
     const unread: Draft = { ...beaumont, steps: beaumont.steps.filter((step) => step.kind !== 'agreed') }
-    const recorded = fakeSource({ kind: 'recorded' })
+    const stop = { id: beaumont.id, at: 0 }
+    const recorded = (reviewed: boolean) =>
+      fakeSource({ kind: 'recorded', tour: { first: stop, returned: null, reviewed, objected: 0 } })
     const way = () => {
       const list = within(section()).getByRole('list', { name: 'How a draft comes about' })
       return within(list).getAllByRole('listitem').map((step) => step.textContent)
     }
     const elsewhere = 'On the live server a second agent reviews them too.'
-    const { rerender } = render(queue(recorded, null, withDrafts(unread)))
+    const { rerender } = render(queue(recorded(false), null, withDrafts(unread)))
     expect(way()).toEqual(['Writer agent', 'Code check', 'A person decides'])
     expect(section().textContent).toContain(elsewhere)
-    rerender(queue(recorded, null, withDrafts(beaumont, unread)))
+    // Also before that agent has read the first draft.
+    rerender(queue(recorded(true), null, withDrafts(unread)))
     expect(way()).toEqual(['Writer agent', 'Code check', 'Reviewer agent', 'A person decides'])
     rerender(queue(fakeSource(), null, withDrafts(unread)))
     expect(way()).toEqual(['Writer agent', 'Code check', 'Reviewer agent', 'A person decides'])

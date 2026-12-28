@@ -65,6 +65,8 @@ export interface TourStops {
   returned: (TourStop & { reason: string }) | null
   /** The recording has a second agent. */
   reviewed: boolean
+  /** How many drafts that agent sent back. */
+  objected: number
 }
 
 /** What a run of the visitor's own messages has that a replay has not. */
@@ -113,7 +115,7 @@ export interface RunSource {
   searchSummary: ((query: string, cursor?: string) => Promise<SummaryPage>) | null
   /** Fetches a receipt the stream did not carry (cards from a snapshot); null when unavailable. */
   fetchReceipt: ((messageId: string) => Promise<Receipt>) | null
-  /** Fetches the log that the server keeps of the run, as it was sealed; only a live run has one. */
+  /** Fetches the log that the server keeps of the run, as it was sealed; a recorded run brings the one it got. */
   readonly sealedLog?: () => Promise<string>
 }
 

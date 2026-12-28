@@ -82,7 +82,8 @@ function tourStops(events: Recording['events']): TourStops | undefined {
     return back && !objection ? [{ id, at, reason: back.text }] : []
   })
   const reviewed = ready.some((d) => d.steps.some((s) => STEP_ACTOR[s.kind] === 'Reviewer'))
-  return first && { first: { id: first.id, at: first.at }, returned, reviewed }
+  const objected = ready.filter((d) => d.steps.some((s) => s.kind === 'objected')).length
+  return first && { first: { id: first.id, at: first.at }, returned, reviewed, objected }
 }
 
 export function createRecordingSource(options: RecordingSourceOptions): RunSource {

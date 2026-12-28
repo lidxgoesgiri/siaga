@@ -1,183 +1,207 @@
 {
- "commit": "e4fa612bf34c57ae6b00f77459dd75d8935999f1",
- "generated_at": "2026-12-26T13:45:38.505Z",
+ "commit": "92f6b1a890febfc2e242769700a791d545a2bb5b",
+ "generated_at": "2026-12-28T17:59:26.927Z",
  "fixture": false,
  "event": "kerala_floods_2018",
  "event_name": "Kerala Floods",
  "alpha": 0.05,
  "run": {
-  "messages": 1778,
+  "messages": 1806,
   "finished": 10,
   "by_model": 6,
   "by_rules": 3,
   "nothing": 1,
-  "sent_back": 1,
-  "cited": 20,
-  "cited_urgent": 17,
+  "sent_back": 2,
+  "cited": 19,
+  "cited_urgent": 16,
   "cited_low": 9,
   "cited_low_urgent": 8
  },
  "draft": {
-  "id": "01a2b29a-73bf-7096-ae90-0f68b586d1b2",
-  "team": "sar",
+  "author": "agent",
+  "created_at": "2026-12-28T18:00:22.842112175Z",
+  "decided_at": null,
+  "id": "01a2bdcf-823a-7330-8809-7652d8fd619f",
+  "incident_id": "01a2bdce-d5e3-765e-9652-3f863e17df5c",
   "model": "nemotron-SEA-LION-v4.8-120b-a12b",
   "needs": [
    "rescue",
-   "evacuation",
-   "food",
-   "water"
+   "evacuation"
   ],
+  "objection": "The draft cites reports 2, 4, and 5 for rescue/evacuation, but report 7 explicitly asks for supplies (food & water) for a 91-year-old grandmother alone in Aluva, which the draft ignores.",
+  "origin": "live",
+  "people": 9,
   "place": "Aluva, Kerala",
+  "reports": [
+   {
+    "found": "incident",
+    "message_id": "01a2bdce-b259-7318-8c33-061dedb3b223",
+    "quote": null
+   },
+   {
+    "found": "incident",
+    "message_id": "01a2bdce-db2d-75ff-ad6e-530ed93ebb26",
+    "quote": "9ppl stuck in 1st floor @ Aluva, Kerala. Ad: Sivam, Old Desom Road, next to Old Match factory, Thottekattukara"
+   },
+   {
+    "found": "incident",
+    "message_id": "01a2bdce-df49-7240-ac62-f18f5ce50b75",
+    "quote": null
+   },
+   {
+    "found": "incident",
+    "message_id": "01a2bdcf-00e0-7663-ba77-d66a164c611b",
+    "quote": "Urgent help required many families stranded at Location : East Kadungallor, Aluva, Chengamata road joining rajasree school road"
+   },
+   {
+    "found": "incident",
+    "message_id": "01a2bdcf-2bd5-7671-bfd5-c008ffbb2f77",
+    "quote": "A Family Need urgent Help. contact number:[phone],Chattukulam Siva Temple Rd, Kadungalloor, Aluva, Kerala 683511"
+   },
+   {
+    "found": "incident",
+    "message_id": "01a2bdcf-3dcd-7647-bcb8-0f21ae7a85c4",
+    "quote": null
+   },
+   {
+    "found": "incident",
+    "message_id": "01a2bdcf-57fa-74a8-bb86-851b1c66be7b",
+    "quote": null
+   },
+   {
+    "found": "search",
+    "message_id": "01a2bdce-b259-7318-8c33-06176ece07d5",
+    "quote": null
+   }
+  ],
+  "status": "ready",
   "steps": [
    {
-    "at": "2026-12-26T13:46:36.558631307Z",
+    "at": "2026-12-28T18:00:22.933426640Z",
     "kind": "read",
     "text": "Read 7 reports from Aluva."
    },
    {
-    "at": "2026-12-26T13:46:36.750821140Z",
+    "at": "2026-12-28T18:00:23.129610893Z",
     "kind": "search",
     "text": "Searched for “Aluva” or “Kadungalloor” or “Chattukulam”: 1 more report. Search for more reports about the same location and people to ensure all urgent needs are captured before drafting."
    },
    {
-    "at": "2026-12-26T13:46:36.848927426Z",
+    "at": "2026-12-28T18:00:23.322920049Z",
     "kind": "draft",
     "text": "Drafted an assignment for the SAR team from reports 2, 4, 5 and 7."
    },
    {
-    "at": "2026-12-26T13:46:36.940117973Z",
+    "at": "2026-12-28T18:00:23.323074062Z",
     "kind": "checked",
     "text": "Checked: every quote, number, name and place is in the cited reports."
+   },
+   {
+    "at": "2026-12-28T18:00:24.318396371Z",
+    "kind": "objected",
+    "text": "Objects: The draft asks SAR to rescue 9 people and evacuate families at three locations, but report 7 asks only for food and water for a 91-year-old grandmother, which is a logistics task, not SAR."
+   },
+   {
+    "at": "2026-12-28T18:00:26.741380745Z",
+    "kind": "draft",
+    "text": "Drafted an assignment for the SAR team from reports 2, 4 and 5."
+   },
+   {
+    "at": "2026-12-28T18:00:26.741572559Z",
+    "kind": "checked",
+    "text": "Checked: every quote, number, name and place is in the cited reports."
+   },
+   {
+    "at": "2026-12-28T18:00:27.922207237Z",
+    "kind": "objected",
+    "text": "Objects: The draft cites reports 2, 4, and 5 for rescue/evacuation, but report 7 explicitly asks for supplies (food & water) for a 91-year-old grandmother alone in Aluva, which the draft ignores."
    }
   ],
-  "author": "agent",
-  "origin": "cache",
-  "people": 9,
-  "status": "ready",
-  "reports": [
-   {
-    "found": "incident",
-    "quote": null,
-    "message_id": "01a2b299-99c8-73e9-9751-930f75bd2c43"
-   },
-   {
-    "found": "incident",
-    "quote": "9ppl stuck in 1st floor @ Aluva, Kerala. Ad: Sivam, Old Desom Road, next to Old Match factory, Thottekattukara",
-    "message_id": "01a2b299-c710-7123-ac9b-cb211645c717"
-   },
-   {
-    "found": "incident",
-    "quote": null,
-    "message_id": "01a2b299-ca39-7715-aa8c-3c237385796d"
-   },
-   {
-    "found": "incident",
-    "quote": "Urgent help required many families stranded at Location : East Kadungallor, Aluva, Chengamata road joining rajasree school road",
-    "message_id": "01a2b299-efbc-7216-97de-59c758e38f88"
-   },
-   {
-    "found": "incident",
-    "quote": "A Family Need urgent Help. contact number:[phone],Chattukulam Siva Temple Rd, Kadungalloor, Aluva, Kerala 683511",
-    "message_id": "01a2b29a-253b-761b-8c3a-7ce5aab7b56a"
-   },
-   {
-    "found": "incident",
-    "quote": null,
-    "message_id": "01a2b29a-2fc8-7578-8202-c6b5c4eb7418"
-   },
-   {
-    "found": "incident",
-    "quote": "need help with supplies(food & water) for 91 year old grandmother(she is alone) in aluva",
-    "message_id": "01a2b29a-460c-7069-a6a9-658d7c0d8a42"
-   },
-   {
-    "found": "search",
-    "quote": null,
-    "message_id": "01a2b299-964c-71a3-b939-168e4abddbbd"
-   }
-  ],
-  "summary": "Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd; deliver food and water to 91-year-old grandmother alone in Aluva.",
-  "created_at": "2026-12-26T13:46:36.351300106Z",
-  "decided_at": null,
-  "incident_id": "01a2b299-bfa2-7223-bba7-59ddbc071f97"
+  "summary": "Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd.",
+  "team": "sar"
  },
  "returned": [
   {
-   "at": "2026-12-26T13:48:17.453722606Z",
+   "at": "2026-12-28T18:02:01.030535873Z",
    "kind": "read",
    "text": "Read 2 reports from Paravūr Tekkumbhāgam."
   },
   {
-   "at": "2026-12-26T13:48:18.557777835Z",
+   "at": "2026-12-28T18:02:01.128579728Z",
    "kind": "search",
    "text": "Searched for “Paravur” or “North Paravur” or “Chirayam”: 3 more reports. Search for more reports about the same location to ensure all stranded people are found before drafting the assignment."
   },
   {
-   "at": "2026-12-26T13:48:31.446814192Z",
+   "at": "2026-12-28T18:02:01.321662788Z",
    "kind": "draft",
    "text": "Drafted an assignment for the SAR team from reports 1, 2, 3 and 4."
   },
   {
-   "at": "2026-12-26T13:48:31.541415107Z",
+   "at": "2026-12-28T18:02:01.322435313Z",
    "kind": "sent_back",
    "text": "Sent back: The number 4042 is in no cited report."
   },
   {
-   "at": "2026-12-26T13:48:48.545643812Z",
+   "at": "2026-12-28T18:02:01.518087515Z",
    "kind": "draft",
    "text": "Drafted an assignment for the SAR team from reports 1, 2, 3 and 4."
   },
   {
-   "at": "2026-12-26T13:48:48.545916699Z",
+   "at": "2026-12-28T18:02:01.518501144Z",
    "kind": "checked",
    "text": "Checked: every quote, number, name and place is in the cited reports."
+  },
+  {
+   "at": "2026-12-28T18:02:01.626753986Z",
+   "kind": "checked",
+   "text": "The language model's calls are used up, so no second agent has reviewed it."
   }
  ],
  "reports": [
   {
-   "id": "01a2b299-99c8-73e9-9751-930f75bd2c43",
+   "id": "01a2bdce-b259-7318-8c33-061dedb3b223",
    "text": "Superb! Adventure sports guys with canoes pitching in to ferry food and water in Aluva, reports @shalinilobo93. #KeralaSOS #KeralaFlood",
    "t": 357.346,
-   "s0": 0.0024383781677176602
+   "s0": 0.00243837816771766
   },
   {
-   "id": "01a2b299-c710-7123-ac9b-cb211645c717",
+   "id": "01a2bdce-db2d-75ff-ad6e-530ed93ebb26",
    "text": "Urgent Help Needed from Navy or Disaster Management Recovery teams. 9ppl stuck in 1st floor @ Aluva, Kerala. Ad: Sivam, Old Desom Road, next to Old Match factory, Thottekattukara Phone: Ayyappa Dass [phone] #KeralaFloods #KeralaSOS",
    "t": 1305.822,
    "s0": 0.15562471142007817
   },
   {
-   "id": "01a2b299-ca39-7715-aa8c-3c237385796d",
+   "id": "01a2bdce-df49-7240-ac62-f18f5ce50b75",
    "text": "Fisherfolk from the coastal areas are leading the rescue efforts right now in Alwaye and Chalakudy. Almost 300 rescued by these boats within an hour. NDRF rescue efforts had come to a standstill. #KeralaFloods",
    "t": 1590.031,
    "s0": 0.01264696331569029
   },
   {
-   "id": "01a2b299-efbc-7216-97de-59c758e38f88",
+   "id": "01a2bdcf-00e0-7663-ba77-d66a164c611b",
    "text": "Urgent help required many families stranded at Location : East Kadungallor, Aluva, Chengamata road joining rajasree school road Water entering home yesterday itself. Phones out of charge  #KeralaFloods #Aluva #KeralaSOS #KeralaRescue #KeralaRelief",
    "t": 2599.019,
    "s0": 0.18423038696377203
   },
   {
-   "id": "01a2b29a-253b-761b-8c3a-7ce5aab7b56a",
+   "id": "01a2bdcf-2bd5-7671-bfd5-c008ffbb2f77",
    "text": "A Family Need urgent Help. contact number:[phone],Chattukulam Siva Temple Rd, Kadungalloor, Aluva, Kerala 683511 #KeralaFloods",
    "t": 3228.816,
    "s0": 0.710701145792717
   },
   {
-   "id": "01a2b29a-2fc8-7578-8202-c6b5c4eb7418",
+   "id": "01a2bdcf-3dcd-7647-bcb8-0f21ae7a85c4",
    "text": "RT @unnuviews: Indian Army entry into Aluva #KeralaFloods",
    "t": 4082.299,
    "s0": 0.002011557652250314
   },
   {
-   "id": "01a2b29a-460c-7069-a6a9-658d7c0d8a42",
+   "id": "01a2bdcf-57fa-74a8-bb86-851b1c66be7b",
    "text": "Guys this not a rescue call, need help with supplies(food &amp; water) for 91 year old grandmother(she is alone) in aluva. Whom should someone get in touch with? #KeralaFlood cc: @nikhilnarayanan",
    "t": 4298.481,
    "s0": 0.7625241442961427
   },
   {
-   "id": "01a2b299-964c-71a3-b939-168e4abddbbd",
+   "id": "01a2bdce-b259-7318-8c33-06176ece07d5",
    "text": "RT @TheHammerSickle: 50k food packets / water fr relief camps in Kochi/ Aluva region needed.Drop them at Kadavanthra indoor stadium. #Kera",
    "t": 310.998,
    "s0": 0.21853097234096

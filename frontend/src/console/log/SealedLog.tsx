@@ -7,7 +7,7 @@ import { plural } from '../format'
 import { checkSealed, type CheckedLog } from './sealed-log'
 
 /** The server's own log of the run, checked here: nobody has to take the server's word for it. */
-export function SealedLog({ runId, load }: { runId: string; load: () => Promise<string> }) {
+export function SealedLog({ runId, recorded, load }: { runId: string; recorded?: boolean; load: () => Promise<string> }) {
   const { error, run } = useActionError()
   const [checked, setChecked] = useState<(CheckedLog & { log: string }) | null>(null)
   const check = async () => {
@@ -19,7 +19,7 @@ export function SealedLog({ runId, load }: { runId: string; load: () => Promise<
     <div className="flex flex-col gap-2 border-t border-border pt-2">
       <p className="text-ink-dim">
         The server keeps a log of its own, where every entry holds the hash of the one before it. A change breaks the chain,
-        or shows against a copy you kept.
+        or shows against a copy you kept.{recorded && ' This is the one of the recorded run: what you decide here is not in it.'}
       </p>
       <Button size="sm" className="self-start" onClick={() => void run(check)}>
         <ShieldCheck aria-hidden="true" />
