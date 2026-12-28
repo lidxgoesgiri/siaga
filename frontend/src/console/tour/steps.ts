@@ -1,6 +1,7 @@
 import { per_event as readOrders } from '@eval/results/queue_order.json'
 import { formatAlpha, formatPercent } from '@/shared/lib/labels'
 import type { RunInfo, TourStop, TourStops } from '../data/source'
+import { plural } from '../format'
 
 export interface TourStep {
   /** What the step is about; the view marks the element with this data-tour-place. */
@@ -18,7 +19,7 @@ export interface TourStep {
 /** The five steps from a post to an assignment, in the words that the recording allows. */
 export function tourSteps(
   { eventId, eventName, speed, alphaOptions }: RunInfo,
-  { first, returned, reviewed }: TourStops,
+  { first, returned, reviewed, objected }: TourStops,
 ): TourStep[] {
   const alpha = alphaOptions.find((option) => option.selectable)?.alpha ?? 0.05
   const order = readOrders.find((e) => e.event === eventId)
@@ -55,7 +56,10 @@ export function tourSteps(
           ? `This one came back first: “${returned.reason}” The agent wrote it again.`
           : 'One that fails goes back to the agent with the reason.',
         `${reviewed ? 'A' : 'On the live server a'} second agent looks for what code cannot see, such as two jobs for one team.`,
-      ].join(' '),
+        objected > 0 && `In this run it sent ${plural(objected, 'draft')} back.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
       draft: returned ?? first,
       steps: true,
       end: 'end',

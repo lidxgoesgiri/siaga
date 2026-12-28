@@ -164,20 +164,24 @@ describe('the tour of a recorded run', () => {
       first: { id: 'a', at: 1 },
       returned: { id: 'b', at: 2, reason: 'Sent back: The number 4042 is in no cited report.' },
       reviewed: false,
+      objected: 0,
     }
     const check = (stops: TourStops) => tourSteps(info, stops)[3]!
     expect(check(tour)).toMatchObject({ draft: tour.returned })
     expect(check(tour).text).toContain('“Sent back: The number 4042 is in no cited report.”')
     expect(check(tour).text).toContain('On the live server a second agent')
     expect(check(tour).text).toContain('two jobs for one team')
-    expect(check({ ...tour, reviewed: true }).text).not.toContain('On the live server')
+    expect(check(tour).text).not.toContain('In this run it sent')
+    const read = check({ ...tour, reviewed: true, objected: 3 }).text
+    expect(read).not.toContain('On the live server')
+    expect(read).toContain('In this run it sent 3 drafts back.')
     const smooth = check({ ...tour, returned: null })
     expect(smooth).toMatchObject({ draft: tour.first })
     expect(smooth.text).not.toContain('“')
   })
 
   it('says what the order of the queue saves, where that was measured', () => {
-    const stops: TourStops = { first: { id: 'a', at: 1 }, returned: null, reviewed: false }
+    const stops: TourStops = { first: { id: 'a', at: 1 }, returned: null, reviewed: false, objected: 0 }
     const dial = (eventId: string) => tourSteps({ ...info, eventId }, stops)[1]!.text
     const kerala = readOrders.find((e) => e.event === 'kerala_floods_2018')!
     const percent = (share: number) => `${Math.round(share * 100)}%`

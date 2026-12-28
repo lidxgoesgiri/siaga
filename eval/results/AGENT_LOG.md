@@ -2,52 +2,60 @@
 
 # The agents' log of the recorded run
 
-The run that the [guided tour](https://siaga-three.vercel.app/console?source=recorded) plays (`frontend/public/data/recorded-run.ndjson`), recorded on the hosted demo at commit `e4fa612bf34c`, before there was a second agent. Times count from its start.
+The run that the [guided tour](https://siaga-three.vercel.app/console?source=recorded) plays (`frontend/public/data/recorded-run.ndjson`), recorded on the hosted demo at commit `92f6b1a890fe`. Times count from its start.
 
-10 cases: 6 drafted by the model, 3 by rules, 1 with nothing to assign. The check sent 1 draft back. 9 drafts wait for a person: no team is sent before somebody approves.
+10 cases: 6 drafted by the model, 3 by rules, 1 with nothing to assign. The check sent 2 drafts back. The second agent read 5 and agreed with 2; the others carry its objection. 9 drafts wait for a person: no team is sent before somebody approves.
 
 ## 1. Kottamam Bridge, Kalady, Ernakulam
 
 | At | Who | What happened |
 |---|---|---|
-| 19.1 s | Writer | Read 7 reports from Kochi. |
-| 19.4 s | Writer | Searched for “Kochi” or “Cochin” or “Ernakulam”: nothing new. Search for more reports about the same emergency to ensure all urgent needs are captured before drafting. |
-| 19.6 s | Writer | Drafted an assignment for the SAR team from reports 4 and 7. |
-| 19.6 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 18.3 s | Writer | Read 7 reports from Kochi. |
+| 18.4 s | Writer | Searched for “Kochi” or “Cochin” or “Ernakulam”: nothing new. Search for more reports about the same emergency to ensure all urgent needs are captured before drafting. |
+| 18.6 s | Writer | Drafted an assignment for the SAR team from reports 4 and 7. |
+| 18.6 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 19.7 s | Reviewer | Objects: The draft asks for rescue and food delivery, but report 4 only asks for food-water urgently for 20 people stuck near Kottamam Bridge, and report 7 only asks for food at Cochin University shelter; no report asks for rescue operations. |
+| 27.2 s | Writer | Drafted an assignment for the logistics team from reports 4 and 7. |
+| 27.2 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 28.2 s | Reviewer | Objects: The draft asks logistics to deliver food and water to 20 people stuck at Kottamam Bridge (report 4) and to Cochin University shelter (report 7), but report 4 is an urgent rescue request for people trapped by rising water, which requires SAR team first. |
 
 Words the draft relies on:
 
 - Report 4: “Got stuck near Kottamam Bridge. Almost 20 people are there including 5 kids. They need food-water urgently”
 - Report 7: “Cochin University of Science and Tech is now a shelter. Food is required.”
 
-> **Search and rescue to Kottamam Bridge, Kalady, Ernakulam.** Rescue 20 people including 5 kids stuck near Kottamam Bridge and deliver food to Cochin University shelter.
+> **Logistics to Kottamam Bridge, Kalady, Ernakulam.** Deliver food and water to 20 people including 5 kids stuck near Kottamam Bridge and to Cochin University shelter.
 
 ## 2. Aluva, Kerala
 
 | At | Who | What happened |
 |---|---|---|
-| 58.1 s | Writer | Read 7 reports from Aluva. |
-| 58.2 s | Writer | Searched for “Aluva” or “Kadungalloor” or “Chattukulam”: 1 more report. Search for more reports about the same location and people to ensure all urgent needs are captured before drafting. |
-| 58.3 s | Writer | Drafted an assignment for the SAR team from reports 2, 4, 5 and 7. |
-| 58.4 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 56.0 s | Writer | Read 7 reports from Aluva. |
+| 56.2 s | Writer | Searched for “Aluva” or “Kadungalloor” or “Chattukulam”: 1 more report. Search for more reports about the same location and people to ensure all urgent needs are captured before drafting. |
+| 56.4 s | Writer | Drafted an assignment for the SAR team from reports 2, 4, 5 and 7. |
+| 56.4 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 57.4 s | Reviewer | Objects: The draft asks SAR to rescue 9 people and evacuate families at three locations, but report 7 asks only for food and water for a 91-year-old grandmother, which is a logistics task, not SAR. |
+| 59.8 s | Writer | Drafted an assignment for the SAR team from reports 2, 4 and 5. |
+| 59.8 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 61.0 s | Reviewer | Objects: The draft cites reports 2, 4, and 5 for rescue/evacuation, but report 7 explicitly asks for supplies (food &amp; water) for a 91-year-old grandmother alone in Aluva, which the draft ignores. |
 
 Words the draft relies on:
 
 - Report 2: “9ppl stuck in 1st floor @ Aluva, Kerala. Ad: Sivam, Old Desom Road, next to Old Match factory, Thottekattukara”
 - Report 4: “Urgent help required many families stranded at Location : East Kadungallor, Aluva, Chengamata road joining rajasree school road”
 - Report 5: “A Family Need urgent Help. contact number:[phone],Chattukulam Siva Temple Rd, Kadungalloor, Aluva, Kerala 683511”
-- Report 7: “need help with supplies(food &amp; water) for 91 year old grandmother(she is alone) in aluva”
 
-> **Search and rescue to Aluva, Kerala.** Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd; deliver food and water to 91-year-old grandmother alone in Aluva.
+> **Search and rescue to Aluva, Kerala.** Rescue 9 people stuck on 1st floor at Old Desom Road and evacuate families stranded at East Kadungallor and Chattukulam Siva Temple Rd.
 
 ## 3. SMV School Thampanoor Trivandrum
 
 | At | Who | What happened |
 |---|---|---|
-| 74.4 s | Writer | Read 11 reports from Thiruvananthapuram. |
-| 74.6 s | Writer | Searched for “SMV School” or “Thampanoor” or “Thiruvananthapuram”: 1 more report. Search for more reports on the same emergency to ensure all needs are captured before drafting. |
-| 74.8 s | Writer | Drafted an assignment for the logistics team from reports 1, 2, 4, 8 and 12. |
-| 74.8 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 72.3 s | Writer | Read 11 reports from Thiruvananthapuram. |
+| 72.4 s | Writer | Searched for “SMV School” or “Thampanoor” or “Thiruvananthapuram”: 1 more report. Search for more reports on the same emergency to ensure all needs are captured before drafting. |
+| 72.6 s | Writer | Drafted an assignment for the logistics team from reports 1, 2, 4, 8 and 12. |
+| 72.6 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 73.7 s | Reviewer | Agrees: The draft correctly consolidates multiple reports (1, 2, 4, 8, 12) requesting ready-to-eat food, candles, matchboxes, poha, jaggery, and cardboard cartons at SMV School, Thampanoor, Thiruvananthapuram for flood relief airdrop, and assigns the logistics team appropriately. |
 
 Words the draft relies on:
 
@@ -63,10 +71,11 @@ Words the draft relies on:
 
 | At | Who | What happened |
 |---|---|---|
-| 89.0 s | Writer | Read 5 reports from Thrissur. |
-| 89.1 s | Writer | Searched for “Kuranchery” or “Annamanada” or “StJohn UP school”: nothing new. Search for more reports on the same emergency to ensure all trapped people are found before drafting. |
-| 89.2 s | Writer | Drafted an assignment for the SAR team from report 5. |
-| 89.2 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 86.1 s | Writer | Read 5 reports from Thrissur. |
+| 86.3 s | Writer | Searched for “Kuranchery” or “Annamanada” or “StJohn UP school”: nothing new. Search for more reports on the same emergency to ensure all trapped people are found before drafting. |
+| 86.4 s | Writer | Drafted an assignment for the SAR team from report 5. |
+| 86.4 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 87.5 s | Reviewer | Agrees: The draft correctly cites report 5 and matches its request for rescue of 50 people at StJohn UP school in Annamanada, Thrissur. |
 
 Words the draft relies on:
 
@@ -78,9 +87,13 @@ Words the draft relies on:
 
 | At | Who | What happened |
 |---|---|---|
-| 132.5 s | Writer | Read 12 reports from Kochi. |
-| 134.6 s | Writer | Searched for “Paravoor” or “Koonammavu”: nothing new. Search for more reports about Paravoor and Koonammavu to confirm the urgent needs before drafting an assignment. |
-| 146.4 s | Rules | The language model gave no usable answer, so rules drafted this from the urgent reports. |
+| 129.5 s | Writer | Read 12 reports from Kochi. |
+| 129.8 s | Writer | Searched for “Paravoor” or “Koonammavu”: nothing new. Search for more reports about Paravoor and Koonammavu to confirm the urgent needs before drafting an assignment. |
+| 138.4 s | Writer | Drafted an assignment for the logistics team from reports 8 and 12. |
+| 138.5 s | Check | Sent back: The number 6200 is in no cited report. The place “Ernakulam and Paravoor” is in no cited report. |
+| 146.9 s | Writer | Drafted an assignment for the logistics team from reports 8 and 12. |
+| 146.9 s | Check | Sent back: The place “Ernakulam and Paravoor” is in no cited report. |
+| 147.0 s | Rules | The language model's calls are used up, so rules drafted this from the urgent reports. |
 
 Words the draft relies on:
 
@@ -93,10 +106,14 @@ Words the draft relies on:
 
 | At | Who | What happened |
 |---|---|---|
-| 135.4 s | Writer | Read 7 reports from Chengannūr. |
-| 137.1 s | Writer | Searched for “Edanad” or “CEC” or “College of Engineering Chengannur”: nothing new. Search for more reports about Edanad and CEC to confirm stranded people and food shortage before drafting. |
-| 145.3 s | Writer | Drafted an assignment for the logistics team from reports 7, 4, 1 and 6. |
-| 145.3 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 132.3 s | Writer | Read 7 reports from Chengannūr. |
+| 132.4 s | Writer | Searched for “Edanad” or “CEC” or “College of Engineering Chengannur”: nothing new. Search for more reports about Edanad and CEC to confirm stranded people and food shortage before drafting. |
+| 132.6 s | Writer | Drafted an assignment for the logistics team from reports 7, 4, 1 and 6. |
+| 132.6 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 134.2 s | Reviewer | Objects: The draft asks logistics to deliver food, water, and medical aid, but report 1 and 7 describe stranded people needing rescue and evacuation, which is SAR work. |
+| 137.2 s | Writer | Drafted an assignment for the SAR team from reports 1, 7, 4 and 6. |
+| 137.2 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 138.5 s | Reviewer | Objects: The draft asks SAR to rescue and evacuate over 10,000 people and deliver food/water/medical to CEC camp, but report 6 only cites food shortage at CEC and report 7 cites 10,000 stranded without food; no report explicitly asks for rescue/evacuation of 10,000 people or medical aid, |
 
 Words the draft relies on:
 
@@ -105,18 +122,19 @@ Words the draft relies on:
 - Report 6: “College of Engineering, Chengannur (CEC) is a major relief camp at #Chengannur. They are facing a serious FOOD shortage now”
 - Report 7: “More than 10000 people stranded without any food for more than 3 days”
 
-> **Logistics to Chengannur.** Deliver emergency food, water, and medical aid to over 10,000 stranded people in Chengannur, including pregnant woman and child at Edanad, and supply CEC relief camp facing critical food shortage.
+> **Search and rescue to Chengannur.** Rescue and evacuate over 10,000 stranded people in Chengannur, including pregnant woman and child at Edanad, and deliver emergency food, water, and medical aid to CEC relief camp facing critical food shortage.
 
 ## 7. Paravūr Tekkumbhāgam, North Paravur, Chirayam, Paanayikkulam, Kunjithai Rd, Vadakkekara
 
 | At | Who | What happened |
 |---|---|---|
-| 158.9 s | Writer | Read 2 reports from Paravūr Tekkumbhāgam. |
-| 160.1 s | Writer | Searched for “Paravur” or “North Paravur” or “Chirayam”: 3 more reports. Search for more reports about the same location to ensure all stranded people are found before drafting the assignment. |
-| 172.9 s | Writer | Drafted an assignment for the SAR team from reports 1, 2, 3 and 4. |
-| 173.0 s | Check | Sent back: The number 4042 is in no cited report. |
-| 190.0 s | Writer | Drafted an assignment for the SAR team from reports 1, 2, 3 and 4. |
-| 190.0 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 154.1 s | Writer | Read 2 reports from Paravūr Tekkumbhāgam. |
+| 154.2 s | Writer | Searched for “Paravur” or “North Paravur” or “Chirayam”: 3 more reports. Search for more reports about the same location to ensure all stranded people are found before drafting the assignment. |
+| 154.4 s | Writer | Drafted an assignment for the SAR team from reports 1, 2, 3 and 4. |
+| 154.4 s | Check | Sent back: The number 4042 is in no cited report. |
+| 154.6 s | Writer | Drafted an assignment for the SAR team from reports 1, 2, 3 and 4. |
+| 154.6 s | Check | Checked: every quote, number, name and place is in the cited reports. |
+| 154.7 s | Check | The language model's calls are used up, so no second agent has reviewed it. |
 
 Words the draft relies on:
 
@@ -131,9 +149,9 @@ Words the draft relies on:
 
 | At | Who | What happened |
 |---|---|---|
-| 203.1 s | Writer | Read 7 reports from Pathanāmthitta. |
-| 205.1 s | Writer | Searched for “Ranni” or “Aranmula” or “Thottapuzha”: nothing new. Search for more reports about the same emergency to ensure all urgent needs are captured before drafting. |
-| 205.2 s | Rules | The language model's calls are used up, so rules drafted this from the urgent reports. |
+| 196.0 s | Writer | Read 7 reports from Pathanāmthitta. |
+| 196.1 s | Writer | Searched for “Ranni” or “Aranmula” or “Thottapuzha”: nothing new. Search for more reports about the same emergency to ensure all urgent needs are captured before drafting. |
+| 196.3 s | Rules | The language model's calls are used up, so rules drafted this from the urgent reports. |
 
 Words the draft relies on:
 
@@ -146,8 +164,8 @@ Words the draft relies on:
 
 | At | Who | What happened |
 |---|---|---|
-| 211.9 s | Writer | Read 10 reports from Aluva. |
-| 212.1 s | Rules | The language model's calls are used up, so rules drafted this from the urgent reports. |
+| 204.2 s | Writer | Read 10 reports from Aluva. |
+| 204.3 s | Rules | The language model's calls are used up, so rules drafted this from the urgent reports. |
 
 Words the draft relies on:
 
@@ -160,5 +178,5 @@ Words the draft relies on:
 
 | At | Who | What happened |
 |---|---|---|
-| 215.2 s | Writer | Read 12 reports from Thiruvananthapuram. |
-| 215.2 s | Rules | The language model's calls are used up, and the rules find no urgent report that asks for a team. |
+| 207.0 s | Writer | Read 12 reports from Thiruvananthapuram. |
+| 207.1 s | Rules | The language model's calls are used up, and the rules find no urgent report that asks for a team. |

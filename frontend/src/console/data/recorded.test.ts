@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { checkSealed } from '../log/sealed-log'
 import { loadRecordedSource } from './recorded'
 
 /** A recording with its header only: enough to name the event. */
@@ -43,5 +44,14 @@ describe('recorded run', () => {
     const { tour } = await loadRecordedSource()
     expect(tour?.first).toBeDefined()
     expect(tour?.returned?.reason).toMatch(/^(Sent back|Objects): /)
+  })
+
+  it('brings the log that the server sealed during that very run', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(readFileSync(`public${url}`))))
+    const { info, sealedLog } = await loadRecordedSource()
+    const log = await sealedLog!()
+    expect(await checkSealed(log)).toMatchObject({ broken: null })
+    const entries = log.trimEnd().split('\n').map((line) => JSON.parse(line.slice(66)) as { run_id: string })
+    expect(new Set(entries.map((entry) => entry.run_id))).toEqual(new Set([info.runId]))
   })
 })

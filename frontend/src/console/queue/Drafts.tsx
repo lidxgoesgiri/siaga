@@ -25,6 +25,8 @@ export interface DraftsProps {
   /** The cards in the queue, by message id. */
   cards: ReadonlyMap<string, Card>
   recorded: boolean
+  /** A second agent reads the drafts of this run; a recording can be older than it. */
+  reviewed: boolean
   /** The keys of the teams' pages; a recorded run has none. */
   teamKeys?: TeamKeys
   /** Ids of the drafts whose decision can still be undone. */
@@ -54,6 +56,7 @@ export function Drafts({
   drafts,
   cards,
   recorded,
+  reviewed,
   teamKeys,
   waiting,
   errors,
@@ -96,9 +99,6 @@ export function Drafts({
   ]
     .filter(Boolean)
     .join(', ')
-
-  // A recorded run can be older than the second agent.
-  const reviewed = !recorded || drafts.some((d) => d.steps.some((step) => STEP_ACTOR[step.kind] === 'Reviewer'))
 
   const renderDraft = (draft: Draft) => {
     const expanded = toggled[draft.id] ?? draft.id === (tour?.draft ?? open[0]?.id)

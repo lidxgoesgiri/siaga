@@ -279,6 +279,7 @@ export function QueuePanel({ state, source, actions, counts, focusRequest, tour 
           agents={agents}
           cards={byId}
           recorded={recorded}
+          reviewed={!recorded || (source.tour?.reviewed ?? false)}
           teamKeys={source.info.teamKeys}
           waiting={actions.waiting}
           errors={actions.errors}

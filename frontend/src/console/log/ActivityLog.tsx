@@ -19,10 +19,12 @@ const dayOf = (iso: string) => date.format(new Date(iso))
 export function ActivityLog({
   state,
   runId,
+  recorded,
   sealedLog,
 }: {
   state: ConsoleState
   runId: string
+  recorded?: boolean
   sealedLog?: RunSource['sealedLog']
 }) {
   const [open, setOpen] = useState(false)
@@ -79,7 +81,7 @@ export function ActivityLog({
               </Button>
             </>
           )}
-          {sealedLog && <SealedLog runId={runId} load={sealedLog} />}
+          {sealedLog && <SealedLog runId={runId} recorded={recorded} load={sealedLog} />}
         </div>
       )}
     </Fold>

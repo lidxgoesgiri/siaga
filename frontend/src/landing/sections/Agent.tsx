@@ -289,15 +289,17 @@ function LimitChart({ answers }: { answers: boolean[] }) {
 
 /** Who did what on the way to a draft: the writer, the check, the reviewer, a person. */
 function Steps({ label, steps, className }: { label: string; steps: Draft['steps']; className?: string }) {
+  // Right after a check that passed, a second step of its kind only says that nobody reviewed the draft.
+  const passed = (index: number) => steps[index].kind === 'checked' && steps[index - 1]?.kind !== 'checked'
   return (
     <ol aria-label={label} className={cn('flex flex-col gap-2 text-sm', className)}>
       {steps.map((step, index) => (
         <li key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3">
-          <span className={cn('font-semibold', step.kind === 'checked' ? 'text-verify' : 'text-ink-dim')}>
+          <span className={cn('font-semibold', passed(index) ? 'text-verify' : 'text-ink-dim')}>
             {STEP_ACTOR[step.kind]}
           </span>
           <span className={cn('break-words', step.kind === 'sent_back' && 'font-semibold')}>
-            {step.kind === 'checked' ? (
+            {passed(index) ? (
               <ShieldCheck aria-hidden="true" className="mr-1 inline size-4 align-[-0.2em] text-verify" />
             ) : null}
             {decodeEntities(step.text)}

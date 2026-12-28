@@ -152,7 +152,15 @@ def test_the_log_has_every_case_of_the_run_with_the_time_of_each_step() -> None:
     assert "- Report 2: \u201c9 on a roof\u201d" in text
     assert "> **Search and rescue to Old Mill.** Fetch 9 people." in text
     assert "| 3.0\u00a0s | Rules | No urgent report. |" in text
-    assert "commit `0123abcdef01`" in text
+    assert "commit `0123abcdef01`, before there was a second agent." in text
+    assert "The second agent read" not in text
+    draft = lines[-1]["data"]
+    objected, agreed = step("42.500", "objected", "Objects: two jobs."), step("43.500", "agreed", "Agrees: one.")
+    draft["steps"] += [objected, agreed]
+    lines.append(update(6000, **draft | {"id": "c", "steps": [read, objected, objected]}))
+    text = tables.agent_log(lines)
+    assert "The second agent read 2 and agreed with 1; the others carry its objection. 2 drafts wait" in text
+    assert "before there was a second agent" not in text
 
 
 def test_readme_has_every_block() -> None:

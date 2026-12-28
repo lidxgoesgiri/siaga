@@ -157,6 +157,13 @@ describe('Agent', () => {
     expect(steps[1].textContent).toContain('The number 4042 is in no cited report.')
   })
 
+  it('gives the shield to a check that passed, not to the note that nobody reviewed the draft', async () => {
+    const note = { at, kind: 'checked' as const, text: 'The calls are used up, so no second agent has reviewed it.' }
+    await renderAgent({ ...sample, data: { ...sample.data, returned: [...sample.data.returned!, note] } })
+    const steps = within(await screen.findByRole('list', { name: 'Sent back, then corrected' })).getAllByRole('listitem')
+    expect(steps.map((step) => step.querySelector('svg') !== null)).toEqual([false, false, false, true, false])
+  })
+
   it('leaves that case out of a run in which every draft passed at once', async () => {
     await renderAgent({ ...sample, data: { ...sample.data, returned: null } })
     expect(await screen.findByRole('list', { name: 'What happened' })).toBeDefined()
