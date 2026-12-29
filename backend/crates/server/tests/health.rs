@@ -281,3 +281,20 @@ async fn mcp_speaks_json_rpc() {
     let batch = post_mcp(r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]"#).await;
     assert_eq!(batch.status, StatusCode::BAD_REQUEST);
 }
+
+// Nesting hidden in strings got past the depth limit of serde_json and overflowed the stack, which
+// ends the whole process (RUSTSEC-2026-0650).
+#[tokio::test]
+async fn json_nested_in_strings_is_400() {
+    let mut body = "1".to_owned();
+    for _ in 0..300 {
+        let text = format!("{}{body}{}", "[".repeat(120), "]".repeat(120))
+            .replace('\\', "\\u005c")
+            .replace('"', "\\u0022");
+        body = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+    }
+    assert!(body.len() < 1024 * 1024, "the size limit would refuse it first");
+    let reply = post_mcp(&body).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    assert_eq!(reply.body["error"]["code"], -32700);
+}
