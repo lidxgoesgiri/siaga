@@ -1249,7 +1249,7 @@ mod tests {
             "No food or water has reached them yet",
             "They need food-water urgently",
             "Food/water are running low",
-            "Three days without food, #water, and medicine",
+            "Three days without food, #water, and clothes",
             "There is no food, no water, and no power",
             "They have no food. No water. No electricity",
             "Still without water, food and power",
