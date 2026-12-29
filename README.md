@@ -2,7 +2,7 @@
 
 # Siaga
 
-**Siaga's AI agents turn disaster messages into one checked assignment for a rescue team: code checks every quote and number, a person approves, and the share of urgent messages that may be missed has a stated limit.**
+**Siaga's AI agents turn disaster messages into one checked assignment for a rescue team: code checks every quote and number, a person approves, and the share of missed urgent messages has a stated limit.**
 
 [![Take the tour](https://img.shields.io/badge/Take_the_tour-FFD23F?style=for-the-badge)](https://siaga-three.vercel.app/console?source=recorded)
 [![Live console](https://img.shields.io/badge/Live_console-495360?style=for-the-badge)](https://siaga-three.vercel.app/console)
@@ -34,7 +34,7 @@ _Code sends a draft back: none of the reports it cites has the number 4042. The 
 | **2 minutes** | [Take the tour](https://siaga-three.vercel.app/console?source=recorded). It replays the Kerala floods of 2018 in your browser, without a server. |
 | **3 minutes** | Watch the video.<br><br><a href="https://youtu.be/xljjyl8BjXE"><img src="https://i.ytimg.com/vi/xljjyl8BjXE/maxresdefault.jpg" width="320" alt="Title card of the video: 4042, struck through, with the line Sent back, the number 4042 is in no cited report"></a> |
 | **10 minutes** | [Sort your own messages](https://siaga-three.vercel.app/console?event=own_messages): paste a list, open a CSV or take the practice one. |
-| **I'm an agent** | Connect to <a href="#mcp">the MCP server</a>. Its eight tools only read. |
+| **I'm an agent** | Connect to <a href="#mcp">the MCP server</a>. It only reads. |
 
 > [!TIP]
 > Nothing here needs a login. If the live server is asleep or busy, take the tour.
@@ -82,7 +82,7 @@ A keyword list or a classifier with a fixed threshold cuts the reading, but neit
 
 ## 🕹️ Can you beat the agents?
 
-The posts and the drafts are real. Guess first, then open the answer.
+The posts and drafts are real. Guess, then open the answer.
 
 **Round 1. Where does 4042 come from?** The writer agent cited these four reports from Paravur. Code sent its draft back: "The number 4042 is in no cited report."
 
@@ -142,7 +142,7 @@ Siaga missed 4.8% of the urgent messages, and people read 47.1% of all messages.
 
 ![The Siaga console in its guided tour. In the queue stands a draft of the agent with the posts it quotes and every step, among them the check in code that sent the first version back, and the buttons for a decision. Beside it are the incident map, the dial for the limit, two bars for how much has to be read and the guarantee panel.](frontend/src/landing/assets/console-preview.webp)
 
-_The console in the guided tour. One draft waits for a decision._
+_The console in the guided tour, with a draft to decide._
 
 ```mermaid
 ---
@@ -168,8 +168,8 @@ flowchart TB
   class W,R agent
 ```
 
-1. 📥 **Sort.** A small classifier queues the messages that may be urgent, requests for help first. People read from the top. The rest stay searchable in a summary.
-2. ✍️ **Write.** Two urgent reports at one place open a case. The writer agent reads them, searches for more and drafts one assignment.
+1. 📥 **Sort.** A small classifier queues the messages that may be urgent, requests for help first, and marks those that probably are. People read from the top. All other messages go to a searchable summary.
+2. ✍️ **Write.** Two reports marked urgent at one place open a case. The writer agent reads them, searches for more and drafts one assignment.
 3. 🔎 **Check.** Each quote, number, name and place in the draft must be in the reports it cites. If not, code sends the draft back.
 4. 🧐 **Review.** The second agent, the reviewer, looks for two jobs mixed in one draft, the wrong team or an item nobody asked for.
 5. ✅ **Decide.** A person approves the draft, picks another team or dismisses it.
@@ -285,12 +285,12 @@ The console checks it with one click, and [a script](scripts/verify_audit.py) ch
 |---|---|
 | [**31.4%** instead of 86.9%](eval/results/queue_order.json) | of all messages until you have read 90% of the urgent ones, in Siaga's order instead of arrival order (median) |
 | [**1.8%**](eval/results/loeo.json) | of all urgent messages in 18 disasters new to the model were missed, with the limit set to 5% |
-| [**540 of 561**](eval/results/agent_check.json) | planted errors caught by the code check: every wrong quote, number, name and place, none of 17 invented items |
-| [**8**](data/agent/draft-sample.json) | urgent posts the agents quoted. They were in the queue too, but not marked as urgent |
-| [**8.6 ms**](loadtest/results/spike_10x.json) | p95 time to take in a message at 500 requests a second, on December 4, 2026, before the agents existed |
+| [**540 of 561**](eval/results/agent_check.json) | planted errors caught by the code check. It missed all 17 invented items and 4 of 12 wrong teams |
+| [**8**](data/agent/draft-sample.json) | urgent posts the agents quoted, which the queue had not marked as urgent |
+| [**8.6 ms**](loadtest/results/spike_10x.json) | p95 time to store a message at 500 requests a second, on December 4, 2026, before the agents existed |
 
 > [!IMPORTANT]
-> The limit holds with 95% confidence, as long as new messages resemble the ones it was set on. In 2 of 18 new disasters they did not, and Siaga missed more than 5%.
+> The limit holds with 95% confidence, as long as new messages resemble the ones it was set on. A new disaster may not: Siaga missed more than 5% in 2 of 18.
 
 <details>
 <summary><b>The numbers in full, and how the limit is set</b></summary>
@@ -400,11 +400,11 @@ No provider key was set on that machine, so no request went to an LLM. The hoste
 
 | If | Then |
 |---|---|
-| **the LLM is down** | The limit still holds, because the classifier needs no LLM, and rules write the drafts. |
+| **the LLM is down** | The limit stays the same, because the classifier needs no LLM, and rules write the drafts. |
 | **the agents keep getting it wrong** | They go off duty once it is proven that people overrule more than a quarter of their drafts. |
 | **two people decide at once** | The first decision counts, and both people see it. |
-| **a post tells the agents what to do** | An agent that obeys can still only search and draft, so no team moves until a person approves. |
-| **a new disaster looks different** | Once a replay's labels prove too many misses, an alarm fires and a guardrail tightens the limit. |
+| **a post tells the agents what to do** | An agent that obeys can only search and draft, so no team moves until a person approves. |
+| **a new disaster looks different** | An alarm tightens the limit in a replay; with your own messages, you check a random sample of the summary. |
 
 <details>
 <summary><b>Each promise, and the test that holds it</b></summary>
@@ -468,8 +468,8 @@ flowchart TB
 ```
 
 - **One Rust server, one Postgres.** The API, the workers and the event stream are one binary. Postgres keeps everything that must survive a crash.
-- **The queue needs no LLM.** The gate, an embedding and a logistic regression, scores each message. An LLM may add messages, never remove one.
-- **A person sets the limit, a formula the score.** Clopper-Pearson computes the score a message needs for the queue, from messages the classifier never trained on.
+- **The queue needs no LLM.** The gate, an embedding and a logistic regression, scores each message. An LLM may let more messages in, never take one out.
+- **A person sets the limit, a formula the pass mark.** Clopper-Pearson computes the score a message needs for the queue, from messages the classifier never trained on.
 
 <details>
 <summary><b>The stack</b></summary>
@@ -571,7 +571,7 @@ _Source: `eval/results/desk_labels.json`, commit `710a4330557a`, generated 2026-
 
 ## 💻 Run it
 
-You need GNU make, [uv](https://docs.astral.sh/uv/), [rustup](https://rustup.rs/), Node.js 22.22.2 or newer with pnpm 10, and Docker or a Postgres 16 of your own.
+You need GNU make, [uv](https://docs.astral.sh/uv/), [rustup](https://rustup.rs/), Node.js 22.22.2 or newer with pnpm 10, and Docker or your own Postgres 16.
 
 ```bash
 (cd frontend && pnpm install)             # once
@@ -579,7 +579,7 @@ You need GNU make, [uv](https://docs.astral.sh/uv/), [rustup](https://rustup.rs/
 cp backend/.env.example backend/.env      # once
 make db                                   # Postgres on port 5432
 make api                                  # the API on port 8080
-make web                                  # the site, with API calls sent to port 8080
+make web                                  # the site, calling that API
 ```
 
 [DEVELOPMENT.md](DEVELOPMENT.md) has the other commands. `make eval` repeats the whole evaluation in 73 minutes on four CPU cores.
@@ -608,7 +608,7 @@ A clean clone gave identical evaluation numbers.
 
 | Part | Status |
 |---|---|
-| Messages | **Real:** 76,484 labelled tweets from 19 disasters, replayed in their original order |
+| Messages | **Real:** 76,484 labelled tweets from 19 disasters, replayed in original order. One was kept for a final test |
 | Classifier, limit and code check | **Real** |
 | The two agents | **Real** on the hosted demo, **recorded** in the tour |
 | Rescue teams | **Simulated:** whoever opens a team's link plays the team |
@@ -642,7 +642,7 @@ These caps keep the demo free. A server of your own sets its own (`SIAGA_LLM_PER
 - **The data are English tweets from 2016 to 2019.** Siaga takes other languages, but I have not evaluated them.
 - **The 5% limit held in 16 of 18 disasters** the model had never seen. In Hurricane Dorian Siaga missed 16.3% of the urgent messages.
 - **I have not measured the second agent, the reviewer.** It can agree with a bad draft or object to a good one.
-- **The code check caught none of the 17 invented items** that I planted. In the recorded run a draft sends boats to StJohn UP school, though its report mentions none. The check and the second agent both let it pass ([case 4](eval/results/AGENT_LOG.md#4-thrissur-annamanada-stjohn-up-school)).
+- **The code check caught none of 17 invented items** that I planted. In the recorded run a draft sends boats to StJohn UP school, though its report mentions none. The check and the second agent let it pass ([case 4](eval/results/AGENT_LOG.md#4-thrissur-annamanada-stjohn-up-school)).
 
 <details>
 <summary><b>More limits</b></summary>
