@@ -96,7 +96,7 @@ The posts and the drafts are real. Guess first, then open the answer.
 
 It looks like a sum: 4000 + 40 + 2 = 4,042. Report 2 has 4000 people, report 4 has 40, and report 1 has 2 small children.
 
-This is a guess. The log keeps the reason why a draft went back and does not keep the draft. The next version left the number out and passed.
+This is a guess. The log keeps the reason why a draft went back and does not keep the draft. The next version left the number out and passed ([case 7](eval/results/AGENT_LOG.md#7-paravūr-tekkumbhāgam-north-paravur-chirayam-paanayikkulam-kunjithai-rd-vadakkekara)).
 
 </details>
 
@@ -111,7 +111,7 @@ This is a guess. The log keeps the reason why a draft went back and does not kee
 
 The boats. The report does not mention any.
 
-Code looks up quotes, numbers, names and places, and a boat is none of these. The second agent is told to object to anything that no report asks for, and it agreed. Only the person who decides can still catch it.
+Code looks up quotes, numbers, names and places, and a boat is none of these. The second agent is told to object to anything that no report asks for, and it agreed. Only the person who decides can still catch it ([case 4](eval/results/AGENT_LOG.md#4-thrissur-annamanada-stjohn-up-school)).
 
 </details>
 
@@ -642,7 +642,7 @@ These caps keep the demo free. A server of your own sets its own (`SIAGA_LLM_PER
 - **The data are English tweets from 2016 to 2019.** Siaga takes other languages, but I have not evaluated them.
 - **The 5% limit held in 16 of 18 disasters** the model had never seen. In Hurricane Dorian it missed 16.3%.
 - **I have not measured the second agent.** It can agree with a bad draft or object to a good one.
-- **The code check caught none of 17 invented items.** In the recorded run a draft sends boats to StJohn UP school. The report it cites mentions none, and both the check and the second agent let it pass ([case 4](eval/results/AGENT_LOG.md)).
+- **The code check caught none of 17 invented items.** In the recorded run a draft sends boats to StJohn UP school. The report it cites mentions none, and both the check and the second agent let it pass ([case 4](eval/results/AGENT_LOG.md#4-thrissur-annamanada-stjohn-up-school)).
 
 <details>
 <summary><b>More limits</b></summary>
