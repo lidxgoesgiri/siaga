@@ -247,8 +247,9 @@ pub fn too_many_corrections(corrected: u64, decided: u64) -> bool {
 }
 
 /// A draft without a model: the incident's urgent reports whose words ask for the same team, quoted
-/// around those words. `None` when none of them asks for one, such as news of a death toll. What a
-/// search found may come from anywhere, so only a model may draw on it.
+/// around those words. Its summary also says what urgent reports ask of another team. `None` when none
+/// of them asks for one, such as news of a death toll. What a search found may come from anywhere, so
+/// only a model may draw on it.
 pub fn rules_draft(case: &Case) -> Option<DraftAnswer> {
     let asked = case
         .reports
@@ -275,32 +276,50 @@ pub fn rules_draft(case: &Case) -> Option<DraftAnswer> {
         }
     }
     let (team, found) = best?;
-    let mut needs: Vec<Need> = Vec::new();
-    for need in found
-        .iter()
-        .flat_map(|(_, _, needs)| needs.iter().map(|(n, _)| *n))
-    {
-        if !needs.contains(&need) {
-            needs.push(need);
-        }
-    }
+    let needs = distinct(
+        found
+            .iter()
+            .flat_map(|(_, _, needs)| needs.iter().map(|(n, _)| *n)),
+    );
     let (reports, ask) = if found.len() == 1 {
         ("report", "asks")
     } else {
         ("reports", "ask")
     };
+    let mut summary = format!(
+        "{} urgent {reports} from {} {ask} for {}",
+        found.len(),
+        case.place,
+        need_names(&needs)
+    );
+    // An approval gives every cited report to this team: what they ask of another one would be lost
+    // without a word. In small letters, because the console takes a word with a capital for a place.
+    for cited in [true, false] {
+        let more: Vec<Vec<Need>> = asked
+            .iter()
+            .filter(|(n, _, _)| found.iter().any(|(k, _, _)| k == n) == cited)
+            .map(|(_, _, needs)| {
+                let needs = needs.iter().map(|(n, _)| *n);
+                needs.filter(|n| team_for(*n) != team).collect()
+            })
+            .filter(|needs: &Vec<Need>| !needs.is_empty())
+            .collect();
+        let who = match (cited, more.len()) {
+            (_, 0) => continue,
+            (true, 1) if found.len() == 1 => "it also asks",
+            (true, 1) => "one of them also asks",
+            (true, n) if n == found.len() => "they also ask",
+            (true, _) => "some of them also ask",
+            (false, 1) => "another one asks",
+            (false, _) => "others ask",
+        };
+        let needs = distinct(more.into_iter().flatten());
+        summary += &format!("; {who} for {}", need_names(&needs));
+    }
+    summary.push('.');
     Some(DraftAnswer {
         team,
-        summary: format!(
-            "{} urgent {reports} from {} {ask} for {}.",
-            found.len(),
-            case.place,
-            needs
-                .iter()
-                .map(|n| need_name(*n))
-                .collect::<Vec<_>>()
-                .join(" and ")
-        ),
+        summary,
         needs,
         people: None,
         place: case.place.clone(),
@@ -343,6 +362,22 @@ fn need_name(need: Need) -> &'static str {
         Need::MissingPerson => "a search for missing people",
         Need::Other => "other help",
     }
+}
+
+fn need_names(needs: &[Need]) -> String {
+    let names: Vec<_> = needs.iter().map(|n| need_name(*n)).collect();
+    names.join(" and ")
+}
+
+/// Each need once, in the order they come up.
+fn distinct(needs: impl Iterator<Item = Need>) -> Vec<Need> {
+    let mut once = Vec::new();
+    for need in needs {
+        if !once.contains(&need) {
+            once.push(need);
+        }
+    }
+    once
 }
 
 /// The words of `text` in lower case with one space around each, so `contains` finds whole words.
@@ -613,7 +648,7 @@ static NEEDS: LazyLock<Vec<(Need, Regex)>> = LazyLock::new(|| {
         (Need::Food, r"food|hungry|starving|meals?"),
         (
             Need::Water,
-            r"(?:drinking|clean|bottled) water|water bottles?|(?:food|need|needs) (?:and |& |&amp; )?water",
+            r"(?:drinking|clean|bottled) water|water bottles?|(?:food|need|needs) (?:and |n |& |&amp; )?water",
         ),
         (Need::Shelter, r"shelter|homeless|tents?|blankets?"),
     ]
@@ -1118,6 +1153,81 @@ mod tests {
             team(&["Death toll rises to 324", "Quake kills at least 41"]),
             None
         );
+    }
+
+    #[test]
+    fn the_rules_say_when_a_report_asks_another_team_too() {
+        let mut c = case();
+        c.place = "Pathanāmthitta".into();
+        // Two posts of the Kerala floods of 2018.
+        c.reports = [
+            "Food needed in college of Engineering Aranmula Situation is urgent. Consists mostly of girls. They are fainting for the lack of food. Need 1500 foodpackets in Ranni ,pathanamthitta",
+            "#KeralaSOS almost 20-30 people stuck with no contact for last 3 days. Thottapuzha cherry, maramon near Marthoma church Sunday school. Need Food n Water n rescue#KeralaSOS",
+        ]
+        .map(|t| report(t, true))
+        .to_vec();
+        let d = rules_draft(&c).expect("both ask for food");
+        assert_eq!(
+            d.summary,
+            "2 urgent reports from Pathanāmthitta ask for food and water; one of them also asks for rescue."
+        );
+        assert_eq!(
+            (d.team, &d.needs),
+            (DemoRole::Logistics, &vec![Need::Food, Need::Water])
+        );
+        assert_eq!(check(&c, &d), Ok(()));
+    }
+
+    #[test]
+    fn the_rules_name_what_is_left_for_another_team_in_every_case() {
+        for (texts, summary) in [
+            (
+                &["Trapped on a roof without food"][..],
+                "1 urgent report from Aluva asks for rescue; it also asks for food.",
+            ),
+            (
+                &["Trapped, no food", "Stuck, need drinking water"],
+                "2 urgent reports from Aluva ask for rescue; they also ask for food and water.",
+            ),
+            (
+                &[
+                    "Send food",
+                    "No meals here",
+                    "Food for the injured",
+                    "Hungry, no doctor",
+                ],
+                "4 urgent reports from Aluva ask for food; some of them also ask for medical help.",
+            ),
+            (
+                &["Trapped on a roof", "Send food"],
+                "1 urgent report from Aluva asks for rescue; another one asks for food.",
+            ),
+            (
+                &[
+                    "Send food",
+                    "No meals here",
+                    "Hungry kids",
+                    "Trapped",
+                    "Old man bleeding",
+                ],
+                "3 urgent reports from Aluva ask for food; others ask for rescue and medical help.",
+            ),
+            (
+                &[
+                    "Send food",
+                    "No meals here",
+                    "Stuck without food",
+                    "Old man bleeding",
+                ],
+                "3 urgent reports from Aluva ask for food; one of them also asks for rescue; another one asks for medical help.",
+            ),
+        ] {
+            let mut c = case();
+            c.reports = texts.iter().map(|t| report(t, true)).collect();
+            let d = rules_draft(&c).expect(summary);
+            assert_eq!(d.summary, summary);
+            assert_eq!(check(&c, &d), Ok(()), "{summary}");
+        }
     }
 
     #[test]
