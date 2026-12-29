@@ -2,7 +2,7 @@
 
 # Siaga
 
-**Siaga's AI agents turn disaster messages into one checked assignment for a rescue team: code checks every quote and number, a person approves, and missed urgent messages have a stated limit.**
+**Siaga's AI agents turn disaster messages into one checked assignment for a rescue team: code checks every quote and number, a person approves, and the share of urgent messages that may be missed has a stated limit.**
 
 [![Take the tour](https://img.shields.io/badge/Take_the_tour-FFD23F?style=for-the-badge)](https://siaga-three.vercel.app/console?source=recorded)
 [![Live console](https://img.shields.io/badge/Live_console-495360?style=for-the-badge)](https://siaga-three.vercel.app/console)
@@ -17,7 +17,7 @@
   </picture>
 </p>
 
-_Code sends a draft back, because no report holds the number 4042. The next version leaves it out, passes and waits for a person._
+_Code sends a draft back: none of the reports it cites has the number 4042. The next version leaves it out and passes._
 
 [![backend](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/backend.yml)
 [![frontend](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/lidxgoesgiri/siaga/actions/workflows/frontend.yml)
@@ -30,14 +30,14 @@ _Code sends a draft back, because no report holds the number 4042. The next vers
 
 | You have | Do this |
 |---|---|
-| **30 seconds** | Watch <a href="#code-check">the picture above</a>: code catches a number that no report holds. |
+| **30 seconds** | Watch <a href="#code-check">the picture above</a>: code sends a draft back. |
 | **2 minutes** | [Take the tour](https://siaga-three.vercel.app/console?source=recorded). It replays the Kerala floods of 2018 in your browser, without a server. |
 | **3 minutes** | Watch the video.<br><br><a href="https://youtu.be/xljjyl8BjXE"><img src="https://i.ytimg.com/vi/xljjyl8BjXE/maxresdefault.jpg" width="320" alt="Title card of the video: 4042, struck through, with the line Sent back, the number 4042 is in no cited report"></a> |
 | **10 minutes** | [Sort your own messages](https://siaga-three.vercel.app/console?event=own_messages): paste a list, open a CSV or take the practice one. |
 | **I'm an agent** | Connect to <a href="#mcp">the MCP server</a>. Its eight tools only read. |
 
 > [!TIP]
-> Nothing here needs a login. If the live server is asleep or busy, take the tour: it plays a recorded run in your browser.
+> Nothing here needs a login. If the live server is asleep or busy, take the tour.
 
 <details>
 <summary><b>Ten things to try in the live console</b></summary>
@@ -68,7 +68,7 @@ The practice list has such marks: turn the limit to 10% and the console names on
 In Hurricane Maria 7,278 labelled tweets came in, and 1,013 of them were urgent: people hurt, dead, missing or asking for help. Whoever reads in order of arrival reaches the urgent ones late, behind damage reports, sympathy and news.
 
 <details>
-<summary><b>How few people read them</b></summary>
+<summary><b>The few people who read them</b></summary>
 
 In a [survey of 397 US counties](https://www.naco.org/sites/default/files/documents/Emergency%20Management%20in%20County%20Government_03.25.19.pdf) (2018), the emergency agency of a county with under 50,000 residents had 1.14 full-time employees on average. A quarter of the counties gave social media in a disaster to one employee, next to their other duties.
 
@@ -115,24 +115,24 @@ Code looks up quotes, numbers, names and places, and a boat is none of these. Th
 
 </details>
 
-**Round 3. Turn the dial.** A dispatcher sets how many of the urgent messages Siaga may miss. In a disaster the model has never seen, how many does it miss, and how much do people still read?
+**Round 3. Turn the dial.** A dispatcher sets what share of the urgent messages may be missed, that is, stay out of the queue. In a new disaster, how many are missed, and how much do people still read?
 
 <details name="dial">
-<summary><b>At most 2%</b></summary>
+<summary><b>Miss at most 2%</b></summary>
 
 Siaga missed 0.4% of the urgent messages, and people read 85.3% of all messages. The limit broke in 1 of 18 disasters.
 
 </details>
 
 <details name="dial">
-<summary><b>At most 5%</b></summary>
+<summary><b>Miss at most 5%</b></summary>
 
 Siaga missed 1.8% of the urgent messages, and people read 65.3% of all messages. The limit broke in 2 of 18 disasters.
 
 </details>
 
 <details name="dial">
-<summary><b>At most 10%</b></summary>
+<summary><b>Miss at most 10%</b></summary>
 
 Siaga missed 4.8% of the urgent messages, and people read 47.1% of all messages. The limit broke in 2 of 18 disasters.
 
@@ -153,8 +153,8 @@ config:
     nodeSpacing: 30
 ---
 flowchart TB
-  M[Message] --> G[Classifier<br/>urgent? asks for help?]
-  G -->|yes| Q[Queue<br/>a person reads it]
+  M[Message] --> G[Classifier<br/>may it be urgent?]
+  G -->|yes| Q[Queue<br/>people read it]
   G -->|no| S[Searchable summary]
   Q -->|two urgent reports<br/>at one place| W[Writer agent<br/>drafts one assignment]
   W --> C[Check in code<br/>quotes, numbers,<br/>names, places]
@@ -168,11 +168,11 @@ flowchart TB
   class W,R agent
 ```
 
-1. 📥 **Sort.** A small classifier puts urgent messages and requests for help in the queue. The rest go to a searchable summary.
+1. 📥 **Sort.** A small classifier queues the messages that may be urgent, requests for help first. People read from the top. The rest stay searchable in a summary.
 2. ✍️ **Write.** Two urgent reports at one place open a case. The writer agent reads them, searches for more and drafts one assignment.
-3. 🔎 **Check.** Code looks up every quote, number, name and place in the reports. If one is missing, the draft goes back.
-4. 🧐 **Review.** The reviewer agent looks for two jobs in one, the wrong team or an item nobody asked for.
-5. ✅ **Decide.** A person approves the draft, sends another team or dismisses it.
+3. 🔎 **Check.** Each quote, number, name and place in the draft must be in the reports it cites. If not, code sends the draft back.
+4. 🧐 **Review.** The second agent, the reviewer, looks for two jobs mixed in one draft, the wrong team or an item nobody asked for.
+5. ✅ **Decide.** A person approves the draft, picks another team or dismisses it.
 6. 📱 **Report back.** The team takes the job on its phone and says when it is done.
 
 <details>
@@ -283,14 +283,14 @@ The console checks it with one click, and [a script](scripts/verify_audit.py) ch
 
 | Number | What it says |
 |---|---|
-| [**31.4%** instead of 86.9%](eval/results/queue_order.json) | of messages read to meet 90% of the urgent ones, in queue order instead of order of arrival (median disaster) |
-| [**1.8%**](eval/results/loeo.json) | of the urgent messages missed at the 5% limit, in 18 disasters the model had never seen |
-| [**540 of 561**](eval/results/agent_check.json) | planted errors caught by the code check |
-| [**8**](data/agent/draft-sample.json) | urgent posts that the agents quoted and the queue had not marked as urgent |
-| [**8.6 ms**](loadtest/results/spike_10x.json) | p95 latency at 500 requests a second, measured on December 4, 2026, before the agents existed |
+| [**31.4%** instead of 86.9%](eval/results/queue_order.json) | of all messages until you have read 90% of the urgent ones, in Siaga's order instead of arrival order (median) |
+| [**1.8%**](eval/results/loeo.json) | of all urgent messages in 18 disasters new to the model were missed, with the limit set to 5% |
+| [**540 of 561**](eval/results/agent_check.json) | planted errors caught by the code check: every wrong quote, number, name and place, none of 17 invented items |
+| [**8**](data/agent/draft-sample.json) | urgent posts the agents quoted. They were in the queue too, but not marked as urgent |
+| [**8.6 ms**](loadtest/results/spike_10x.json) | p95 time to take in a message at 500 requests a second, on December 4, 2026, before the agents existed |
 
 > [!IMPORTANT]
-> The limit holds with 95% confidence, as long as new messages resemble the ones it was set on. A new disaster can break that, and at 5% two of 18 did.
+> The limit holds with 95% confidence, as long as new messages resemble the ones it was set on. In 2 of 18 new disasters they did not, and Siaga missed more than 5%.
 
 <details>
 <summary><b>The numbers in full, and how the limit is set</b></summary>
@@ -401,10 +401,10 @@ No provider key was set on that machine, so no request went to an LLM. The hoste
 | If | Then |
 |---|---|
 | **the LLM is down** | The limit still holds, because the classifier needs no LLM, and rules write the drafts. |
-| **the agents keep getting it wrong** | They go off duty once people's decisions prove that more than one draft in four needs a correction. |
-| **two people decide at once** | The first decision counts, and the second person gets a conflict. |
-| **a post contains orders** | An agent that obeys it can still only search and draft, so no team moves. |
-| **a new disaster looks different** | In a replay an alarm fires once too many misses are proven, and a guardrail tightens the limit. |
+| **the agents keep getting it wrong** | They go off duty once it is proven that people overrule more than a quarter of their drafts. |
+| **two people decide at once** | The first decision counts, and both people see it. |
+| **a post tells the agents what to do** | An agent that obeys can still only search and draft, so no team moves until a person approves. |
+| **a new disaster looks different** | Once a replay's labels prove too many misses, an alarm fires and a guardrail tightens the limit. |
 
 <details>
 <summary><b>Each promise, and the test that holds it</b></summary>
@@ -467,9 +467,9 @@ flowchart TB
   A <-.-> X[LLM<br/>behind a cache,<br/>daily caps and<br/>circuit breakers]
 ```
 
-- **One Rust server, one Postgres.** The API, the workers and the event stream are one binary. Postgres holds everything that must survive a crash.
-- **No LLM in the gate.** An embedding and a logistic regression score each message. An LLM may move one up, never out.
-- **An exact bound sets the limit.** Clopper-Pearson picks each threshold on messages the classifier never trained on.
+- **One Rust server, one Postgres.** The API, the workers and the event stream are one binary. Postgres keeps everything that must survive a crash.
+- **The queue needs no LLM.** The gate, an embedding and a logistic regression, scores each message. An LLM may add messages, never remove one.
+- **A person sets the limit, a formula the score.** Clopper-Pearson computes the score a message needs for the queue, from messages the classifier never trained on.
 
 <details>
 <summary><b>The stack</b></summary>
@@ -582,7 +582,7 @@ make api                                  # the API on port 8080
 make web                                  # the site, with API calls sent to port 8080
 ```
 
-[DEVELOPMENT.md](DEVELOPMENT.md) has every other command. `make eval` repeats the evaluation from the download to the tables, in 73 minutes on four CPU cores.
+[DEVELOPMENT.md](DEVELOPMENT.md) has the other commands. `make eval` repeats the whole evaluation in 73 minutes on four CPU cores.
 
 <details>
 <summary><b>What is in each folder</b></summary>
@@ -640,9 +640,9 @@ These caps keep the demo free. A server of your own sets its own (`SIAGA_LLM_PER
 
 - **No agency uses Siaga.** It is a research demo, not an emergency service.
 - **The data are English tweets from 2016 to 2019.** Siaga takes other languages, but I have not evaluated them.
-- **The 5% limit held in 16 of 18 disasters** the model had never seen. In Hurricane Dorian it missed 16.3%.
-- **I have not measured the second agent.** It can agree with a bad draft or object to a good one.
-- **The code check caught none of 17 invented items.** In the recorded run a draft sends boats to StJohn UP school. The report it cites mentions none, and both the check and the second agent let it pass ([case 4](eval/results/AGENT_LOG.md#4-thrissur-annamanada-stjohn-up-school)).
+- **The 5% limit held in 16 of 18 disasters** the model had never seen. In Hurricane Dorian Siaga missed 16.3% of the urgent messages.
+- **I have not measured the second agent, the reviewer.** It can agree with a bad draft or object to a good one.
+- **The code check caught none of the 17 invented items** that I planted. In the recorded run a draft sends boats to StJohn UP school, though its report mentions none. The check and the second agent both let it pass ([case 4](eval/results/AGENT_LOG.md#4-thrissur-annamanada-stjohn-up-school)).
 
 <details>
 <summary><b>More limits</b></summary>
@@ -667,7 +667,7 @@ These caps keep the demo free. A server of your own sets its own (`SIAGA_LLM_PER
 
 ## 🙏 Credits and licence
 
-The code is under the [MIT License](LICENSE). Files derived from HumAID, among them the posts quoted on this page, stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which allows non-commercial use only.
+The code is under the [MIT License](LICENSE). Files derived from the HumAID dataset, among them the posts quoted on this page, stay under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), for non-commercial use only.
 
 <details>
 <summary><b>Everything that others made</b></summary>
