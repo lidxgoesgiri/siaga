@@ -201,7 +201,7 @@ describe('LandingPage', () => {
     renderLanding()
     const tour = await screen.findByRole('link', { name: 'Take the tour' })
     expect(tour.getAttribute('href')).toBe('/console?source=recorded')
-    expect(screen.getByRole('link', { name: 'watch the demo video' }).getAttribute('href')).toBe('https://youtu.be/amLYY-qzO-o')
+    expect(screen.getByRole('link', { name: 'watch the demo video' }).getAttribute('href')).toBe('https://youtu.be/xljjyl8BjXE')
     expect(screen.getByRole('link', { name: 'sort messages of your own' }).getAttribute('href')).toBe('/console?event=own_messages')
   })
 
