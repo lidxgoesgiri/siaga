@@ -454,6 +454,7 @@ config:
   flowchart:
     padding: 8
     nodeSpacing: 20
+    wrappingWidth: 220
 ---
 flowchart TB
   S[Replay, your own list,<br/>phone page, SMS, webhook] --> I[Ingest<br/>masks phone numbers,<br/>drops duplicates]
