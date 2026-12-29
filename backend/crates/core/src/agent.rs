@@ -1231,6 +1231,34 @@ mod tests {
     }
 
     #[test]
+    fn the_rules_find_water_next_to_food_however_a_post_writes_it() {
+        let needs = |text: &str| {
+            let mut c = case();
+            c.reports = vec![report(text, true)];
+            rules_draft(&c).expect(text).needs
+        };
+        for text in [
+            "No food or water has reached them yet",
+            "They need food-water urgently",
+            "Food/water are running low",
+            "Three days without food, #water, and medicine",
+            "There is no food, no water, and no power",
+            "They have no food. No water. No electricity",
+            "Still without water, food and power",
+            "In need of water&amp;food",
+        ] {
+            assert_eq!(needs(text), [Need::Food, Need::Water], "{text}");
+        }
+        // The water of a flood is no need.
+        for text in [
+            "The water is rising and our food is over",
+            "Food for people in deep water",
+        ] {
+            assert_eq!(needs(text), [Need::Food], "{text}");
+        }
+    }
+
+    #[test]
     fn the_rules_read_only_what_the_classifier_marks_urgent() {
         let mut c = case();
         c.reports[0].text = "Death toll rises to 324 in Aluva".into();
