@@ -409,7 +409,7 @@ No provider key was set on that machine, so no request went to an LLM. The hoste
 <details>
 <summary><b>Each promise, and the test that holds it</b></summary>
 
-| Promise | Test |
+| What&nbsp;Siaga&nbsp;promises&nbsp;to&nbsp;do | Test |
 |---|---|
 | The language model can raise a card, never lower one | [`the_most_urgent_card_comes_first_and_the_llm_can_only_raise_one`](backend/crates/server/src/view.rs) |
 | When none of the agent's drafts passes the check, rules write the draft, and it says so | [`a_model_that_never_gets_it_right_gives_way_to_the_rules`](backend/crates/server/tests/drafts.rs) |
@@ -452,20 +452,17 @@ A draft that gets through quotes the post itself, so a person reads whose words 
 ---
 config:
   flowchart:
-    wrappingWidth: 180
-    rankSpacing: 25
-    nodeSpacing: 30
+    padding: 8
+    nodeSpacing: 20
 ---
 flowchart TB
-  R[Replay of<br/>a real disaster] & L[Your own list] & P[Phone page or<br/>SMS gateway] & H[Webhook] --> I[Ingest<br/>masks phone numbers,<br/>drops duplicates]
+  S[Replay, your own list,<br/>phone page, SMS, webhook] --> I[Ingest<br/>masks phone numbers,<br/>drops duplicates]
   I --> PG[(Postgres<br/>messages, jobs,<br/>receipts, log)]
-  PG <--> G[Gate workers<br/>embedding, classifier,<br/>the limit]
+  O[Console,<br/>team page,<br/>MCP server] <--> PG
+  PG <--> G[Gate workers<br/>embedding,<br/>classifier, limit]
   PG <--> A[LLM workers<br/>drafts, reviews,<br/>card fields]
-  PG <--> M[Monitor and guardrail<br/>tighten the limit<br/>on an alarm]
-  A <-.-> X[LLM<br/>behind caps<br/>and breakers]
-  PG --> E[Event stream] --> UI[Console]
-  PG <--> T[Team page]
-  PG --> MCP[MCP server] --> O[Other agents]
+  PG <--> M[Guardrail<br/>tightens the limit<br/>on an alarm]
+  A <-.-> X[LLM<br/>behind a cache,<br/>caps and breakers]
 ```
 
 - **One Rust server, one Postgres.** The API, the workers and the event stream are one binary. Postgres holds everything that must survive a crash.
