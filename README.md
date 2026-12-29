@@ -9,11 +9,13 @@
 [![Watch the video](https://img.shields.io/badge/Watch_the_video-495360?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/xljjyl8BjXE)
 [![Agents' log](https://img.shields.io/badge/Agents'_log-495360?style=for-the-badge)](eval/results/AGENT_LOG.md)
 
-<a id="code-check"></a>
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/code-check.png">
-  <img src=".github/assets/code-check.gif" width="760" alt="The code check of one case. The writer agent's draft comes back with the line: Sent back, the number 4042 is in no cited report. Beside it stand the four reports, and a sum builds up from their numbers: 4000 plus 40 plus 2. The second version drops the number and passes.">
-</picture>
+<p>
+  <a id="code-check"></a>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/code-check.png">
+    <img src=".github/assets/code-check.gif" width="760" alt="The code check of one case. The writer agent's draft comes back with the line: Sent back, the number 4042 is in no cited report. Beside it stand the four reports, and a sum builds up from their numbers: 4000 plus 40 plus 2. The second version drops the number and passes.">
+  </picture>
+</p>
 
 _Code sends a draft back, because no report holds the number 4042. The next version leaves it out, passes and waits for a person._
 
