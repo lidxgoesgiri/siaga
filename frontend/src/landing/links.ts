@@ -16,7 +16,7 @@ export const LINKS = {
   countySurvey:
     'https://www.naco.org/sites/default/files/documents/Emergency%20Management%20in%20County%20Government_03.25.19.pdf',
   /** The demo video on YouTube, as README links it; null hides its links. */
-  video: 'https://youtu.be/amLYY-qzO-o' as string | null,
+  video: 'https://youtu.be/xljjyl8BjXE' as string | null,
 } as const
 
 /** The console. Without an event in the address it offers the featured replay first. */
