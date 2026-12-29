@@ -454,6 +454,7 @@ config:
   flowchart:
     padding: 8
     nodeSpacing: 20
+    rankSpacing: 60
     wrappingWidth: 220
 ---
 flowchart TB
@@ -463,7 +464,7 @@ flowchart TB
   PG <--> G[Gate workers<br/>embedding,<br/>classifier, limit]
   PG <--> A[LLM workers<br/>drafts, reviews,<br/>card fields]
   PG <--> M[Guardrail<br/>tightens the limit<br/>on an alarm]
-  A <-.-> X[LLM<br/>behind a cache,<br/>caps and breakers]
+  A <-.-> X[LLM<br/>behind a cache,<br/>daily caps and<br/>circuit breakers]
 ```
 
 - **One Rust server, one Postgres.** The API, the workers and the event stream are one binary. Postgres holds everything that must survive a crash.
