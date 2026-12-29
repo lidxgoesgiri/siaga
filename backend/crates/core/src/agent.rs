@@ -646,9 +646,15 @@ static NEEDS: LazyLock<Vec<(Need, Regex)>> = LazyLock::new(|| {
             r"ambulance|doctors?|medical|medicines?|injured|bleeding|unconscious|pregnant|insulin|dialysis|oxygen",
         ),
         (Need::Food, r"food|hungry|starving|meals?"),
+        // Water alone is mostly the flood; next to food it is something to drink.
+        // shortcut: "Send food. Water is rising" reads as a need for water too; look at the words after
+        // it once a post is written like that, as none in the replays is.
         (
             Need::Water,
-            r"(?:drinking|clean|bottled) water|water bottles?|(?:food|need|needs) (?:and |n |& |&amp; )?water",
+            concat!(
+                r"(?:drinking|clean|bottled) water|water bottles?|needs? water",
+                r"|food(?:\W+(?:and|or|no|n|amp))*\W+water|water(?:\W+(?:and|or|no|n|amp))*\W+food",
+            ),
         ),
         (Need::Shelter, r"shelter|homeless|tents?|blankets?"),
     ]
@@ -1227,6 +1233,36 @@ mod tests {
             let d = rules_draft(&c).expect(summary);
             assert_eq!(d.summary, summary);
             assert_eq!(check(&c, &d), Ok(()), "{summary}");
+        }
+    }
+
+    #[test]
+    fn the_rules_find_water_next_to_food_however_a_post_writes_it() {
+        let needs = |text: &str| {
+            let mut c = case();
+            c.reports = vec![report(text, true)];
+            let d = rules_draft(&c).expect(text);
+            assert_eq!(check(&c, &d), Ok(()), "{text}");
+            d.needs
+        };
+        for text in [
+            "No food or water has reached them yet",
+            "They need food-water urgently",
+            "Food/water are running low",
+            "Three days without food, #water, and clothes",
+            "There is no food, no water, and no power",
+            "They have no food. No water. No electricity",
+            "Still without water, food and power",
+            "In need of water&amp;food",
+        ] {
+            assert_eq!(needs(text), [Need::Food, Need::Water], "{text}");
+        }
+        // The water of a flood is no need.
+        for text in [
+            "The water is rising and our food is over",
+            "Food for people in deep water",
+        ] {
+            assert_eq!(needs(text), [Need::Food], "{text}");
         }
     }
 
